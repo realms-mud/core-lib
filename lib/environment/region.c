@@ -178,8 +178,13 @@ public nomask varargs void setCoordinate(int x, int y, string path,
     if(loadFailed || (member(inherit_list(environment), 
         "/lib/environment/environment.c") < 0))
     {
-        raise_error(sprintf("Error in region.c: The provided path "
-            "(%O) is not a valid environment.\n", path));
+        string errorMessage = sprintf("Error in region.c: The provided path "
+            "(%O) is not a valid environment.", path);
+        if (loadFailed)
+        {
+            errorMessage += sprintf(" Loading it failed: %s", loadFailed);
+        }
+        raise_error(errorMessage + "\n");
     }
 
     if (!roomType)

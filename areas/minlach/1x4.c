@@ -25,4 +25,5 @@ public void Setup()
         "east", "/areas/minlach/2x4.c",
         "/lib/environment/doors/plank-door.c");
     addExit("northwest", "/areas/minlach/shore/2x0.c");
+    addExit("north", "/areas/minlach/1x5.c");
 }

@@ -1,0 +1,15 @@
+//*****************************************************************************
+// Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
+//*****************************************************************************
+inherit "/lib/environment/environment.c";
+
+public void Setup()
+{
+    setTerrain("/lib/environment/terrain/rocky-shoreline.c");
+    addDecorator("coast trail west entry");
+    addFeature("/lib/environment/features/landforms/basin.c", "east");
+    addFeature("/lib/environment/features/paths/trail.c", "west");
+    addFeature("/lib/environment/features/water/rocky-ocean-shore.c", "south");
+    addExit("west",
+        "/areas/northern-road/ethyl-corridor/minlach-arthellyn-coves/19x7.c");
+}

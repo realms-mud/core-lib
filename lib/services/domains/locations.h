@@ -200,5 +200,13 @@ protected mapping AuthoredHoldings = ([
         "entry point":
             "/areas/eledhel/estates/celedrath/grounds/0x2.c",
         "type": "keep"
+    ]),
+    "house arthellyn":([
+        "id": "house-arthellyn",
+        "name": "House Arthellyn",
+        "owner": "Lord Tirian Arthellyn",
+        "allegiance": "Eledhel",
+        "entry point": "/areas/arthellyn/grounds/12x1.c",
+        "type": "keep"
     ])
 ]);

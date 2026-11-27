@@ -10,7 +10,7 @@ public void Setup()
     setRegionName("Minlach");
     setRegionType("city");
     setRegionLevel(5);
-    setDimensions(5, 5);
+    setDimensions(5, 6);
     setSettlementChance(-1);
 
     setCoordinate(0, 1, "/areas/minlach/0x1.c", "room");
@@ -29,4 +29,5 @@ public void Setup()
     setCoordinate(3, 2, "/areas/minlach/3x2.c", "room");
     setCoordinate(3, 3, "/areas/minlach/3x3.c", "room");
     setCoordinate(3, 4, "/areas/minlach/3x4.c", "room");
+    setCoordinate(1, 5, "/areas/minlach/1x5.c", "entry");
 }

@@ -1,0 +1,13 @@
+//*****************************************************************************
+// Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
+//*****************************************************************************
+inherit "/lib/environment/environment.c";
+
+public void Setup()
+{
+    setTerrain("/lib/environment/terrain/rocky-mountain.c");
+    addFeature("/lib/environment/features/landforms/precipice.c", "east");
+    addFeature("/lib/environment/features/water/gorge-creek.c", "south");
+    addDecorator("village tree");
+    addExit("south", "/areas/northern-road/ethyl-corridor/arthellyn-snowmelt-foothills/14x1.c");
+}

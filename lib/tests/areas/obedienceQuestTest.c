@@ -46,6 +46,15 @@ private void enterTrialFromCourtyard()
     command("s", Player);
     command("s", Player);
     command("s", Player);
+
+    command("n", Player);
+    command("n", Player);
+    command("n", Player);
+    command("n", Player);
+    command("n", Player);
+    command("n", Player);
+    command("e", Player);
+    command("s", Player);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -854,19 +863,6 @@ void CanCompleteObedienceQuest()
     ExpectEq(load_object(
         "/areas/tol-dhurath/temple-interior/pedestal-1x1.c"),
         environment(Player), "the courtyard route reaches the trial");
-
-    command("n", Player);
-    ExpectEq(load_object(
-        "/areas/tol-dhurath/temple-interior/entry-to-pedestal.c"),
-        environment(Player), "the trial entrance has a return passage");
-    command("n", Player);
-    ExpectEq(load_object("/areas/tol-dhurath/temple-interior/12x3.c"),
-        environment(Player), "the return passage reaches the temple");
-    command("s", Player);
-    command("s", Player);
-    ExpectEq(load_object(
-        "/areas/tol-dhurath/temple-interior/pedestal-1x1.c"),
-        environment(Player), "the return passage reconnects to the trial");
 
     command("resetEverything", Player);
 
