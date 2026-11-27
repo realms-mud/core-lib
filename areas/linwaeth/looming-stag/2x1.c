@@ -13,4 +13,6 @@ public void Setup()
     addExitWithDoor("east", "/areas/linwaeth/11x3.c",
         "/lib/environment/doors/plank-door.c");
     addExit("west", "/areas/linwaeth/looming-stag/1x1.c");
+    addExit("north", "/areas/linwaeth/looming-stag/2x0.c");
+    addExit("south", "/areas/linwaeth/looming-stag/2x2.c");
 }

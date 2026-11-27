@@ -8,7 +8,7 @@ public void Setup()
 {
     setTerrain("/lib/environment/terrain/forest.c");
     addDecorator("forest trail T-north");
-    setShortDescription("The wargame woods");
+    setShortDescription("The hemlock trail");
     addFeature("/lib/environment/features/trees/hemlock-stand.c", "south");
     addFeature("/lib/environment/features/paths/path.c", "west");
     addFeature("/lib/environment/features/paths/path.c", "east");

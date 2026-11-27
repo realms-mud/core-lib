@@ -11,7 +11,7 @@ protected void Setup()
         "and brown eyes are warm. She is charitable and patient.");
     Gender("female");
     Race("maegenstryd");
-    SetUpPersonaOfLevel("fisher", 4);
+    SetUpPersonaOfLevel("fisherman", 4);
     addTrait("/lib/instances/traits/eyes/brown.c");
     addTrait("/lib/instances/traits/hair/honey-brown.c");
     addTrait("/lib/instances/traits/personality/charitable.c");

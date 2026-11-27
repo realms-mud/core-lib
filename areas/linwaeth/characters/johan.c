@@ -15,4 +15,6 @@ protected void Setup()
     Race("human");
     SetUpPersonaOfLevel("blacksmith", 7);
     addConversation("/areas/linwaeth/characters/johanConversation.c");
+    registerEvent(
+        load_object("/areas/linwaeth/quests/grain-and-knot-events.c"));
 }

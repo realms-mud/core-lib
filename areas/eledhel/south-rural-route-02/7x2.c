@@ -1,13 +1,16 @@
 //*****************************************************************************
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
-inherit "/areas/eledhel/southern-road/roadRoom.c";
+inherit "/lib/environment/environment.c";
 
 public void Setup()
 {
-    setRoadCell("A line of pollarded willows follows the King's Road.",
-        "/lib/environment/terrain/plains.c", ([
-            "west": "/areas/eledhel/south-rural-route-02/6x2.c",
-            "east": "/areas/eledhel/south-rural-route-02/8x2.c"
-        ]));
+    setTerrain("/lib/environment/terrain/meadow.c");
+    addFeature("/lib/environment/features/paths/road.c", "west");
+    addFeature("/lib/environment/features/paths/road.c", "east");
+    addFeature("/lib/environment/features/trees/willow-stand.c", "south");
+    addFeature("/lib/environment/features/water/field-drain.c", "north");
+    addDecorator("village east-west road");
+    addExit("west", "/areas/eledhel/south-rural-route-02/6x2.c");
+    addExit("east", "/areas/eledhel/south-rural-route-02/8x2.c");
 }

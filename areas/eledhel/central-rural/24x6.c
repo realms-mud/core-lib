@@ -1,7 +1,7 @@
 //*****************************************************************************
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
-inherit "/lib/environment/environment.c";
+inherit "/areas/eledhel/central-rural/quests/investigation-room.c";
 
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
@@ -12,6 +12,11 @@ public void Setup()
     addFeature("/lib/environment/features/paths/path.c", "west");
     addItem("/lib/environment/items/objects/common-measure-sign.c", "north");
     addItem("/lib/environment/items/objects/notice-board.c", "southwest");
+    addInvestigationClue("Common Measure standard",
+        "/areas/eledhel/central-rural/quests/a-thumb-short.c",
+        "testCommonMeasure",
+        "The iron bushel bears the crown assay stamp. Its rim is true, "
+        "and a level measure matches the older grain weights.");
     addBuildingWithDoor("/lib/environment/buildings/homes/wooden-house.c",
         "east",
         "/areas/eledhel/central-rural/common-measure/0x1.c",

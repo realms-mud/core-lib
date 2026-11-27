@@ -13,7 +13,7 @@ public void Setup()
     addFeature("/lib/environment/features/landforms/hillock.c", "north");
     addFeature("/lib/environment/features/water/spring.c", "south");
     setEncounterLevel(2);
-    addRandomCreature(({ "red fox", "outlaw", "ruffian" }));
+    addRandomCreature(({ "red fox", "badger", "gray fox" }));
 
     addDecorator("village east-west road");
 

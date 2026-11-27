@@ -14,4 +14,6 @@ public void Setup()
     addItem("/lib/environment/items/lighting/fireplace.c", "east");
     addObject("/areas/linwaeth/characters/inaeus-innkeeper.c");
     addExit("east", "/areas/linwaeth/looming-stag/1x1.c");
+    addExit("north", "/areas/linwaeth/looming-stag/0x0.c");
+    addExit("south", "/areas/linwaeth/looming-stag/0x2.c");
 }

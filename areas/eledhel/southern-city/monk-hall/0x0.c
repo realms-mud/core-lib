@@ -15,5 +15,5 @@ public void Setup()
     addObject("/guilds/monk/teachers/ren.c");
     addObject("/guilds/monk/teachers/sora.c");
     addObject("/guilds/monk/teachers/iori.c");
-    addExit("out", "/areas/eledhel/southern-city/11x5.c");
+    addExit("southwest", "/areas/eledhel/southern-city/11x5.c");
 }

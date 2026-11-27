@@ -5,9 +5,9 @@ virtual inherit "/lib/realizations/npc.c";
 
 protected void Setup()
 {
-    Name("Hethin");
-    short("Hethin, a market shopper");
-    description("Hethin's copper hair curls around bright blue eyes. "
+    Name("market shopper");
+    short("a market shopper");
+    description("Copper hair curls around bright blue eyes. "
         "She is talkative and optimistic about the day's errands.");
     Gender("female");
     Race("maegenstryd");

@@ -10,8 +10,8 @@ public void Setup()
     setShortDescription("The Oeldhen manor entrance facing the yard");
     addDecorator("keep interior floor");
     addItem("/lib/environment/items/lighting/lit-sconce.c", "east");
-    addExitWithDoor("south",
+    addExitWithDoor("north",
         "/areas/eledhel/estates/oeldhen/grounds/2x2.c",
         "/lib/environment/doors/plank-door.c");
-    addExit("north", "/areas/eledhel/estates/oeldhen/manor-interior/2x1.c");
+    addExit("east", "/areas/eledhel/estates/oeldhen/manor-interior/3x0.c");
 }

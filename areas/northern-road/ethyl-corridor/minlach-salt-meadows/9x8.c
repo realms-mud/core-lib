@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("A path crosses the public samphire beds");
     addFeature("/lib/environment/features/paths/well-travelled-path.c");
     addFeature("/lib/environment/features/plants/common-pulse-rows.c",
         "north");

@@ -14,7 +14,7 @@ protected void Setup()
         "crosswind makes the fault dangerous.");
     Gender("male");
     Race("human");
-    SetUpPersonaOfLevel("fisher", 4);
+    SetUpPersonaOfLevel("fisherman", 4);
     addTrait("/lib/instances/traits/personality/diligent.c");
     addConversation(
         "/areas/northern-road/ethyl-corridor/arthellyn-southern-headlands/characters/"

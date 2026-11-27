@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("The Minlach north gate meets the raised drove");
     addFeature("/lib/environment/features/paths/gravel-road.c", "east");
     addItem("/lib/environment/items/objects/milestone.c", "south");
     addDecorator("village road corner SE");

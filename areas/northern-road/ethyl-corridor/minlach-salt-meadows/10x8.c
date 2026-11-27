@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("Peat cutters' path above the wet ground");
     addFeature("/lib/environment/features/vegetation/peat-bog.c", "south");
     addFeature("/lib/environment/features/paths/path.c");
     addDecorator("village east-west road");

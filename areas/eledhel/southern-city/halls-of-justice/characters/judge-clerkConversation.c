@@ -25,4 +25,20 @@ protected void Setup()
         "that must be protected.'");
     addResponseTopic("first conversation",
         "Can I read the court records?", "records");
+    addTopic("gate petition receipt", "@S@'I have entered the receipt "
+        "in the public ledger. This stamped copy is for Carn, so he "
+        "can answer the levy notice with the same record.'");
+    addTopicEvent("gate petition receipt", "recordPetitionReceipt");
+    addResponse("first conversation", "Can you stamp this gate receipt?",
+        "@D@Averin verifies the names and records the receipt.");
+    addResponseTopic("first conversation",
+        "Can you stamp this gate receipt?", "gate petition receipt");
+
+    addTopic("wat testimony", "@S@'I will record Wat's account in a "
+        "protected hearing. The record will note that he came forward.'");
+    addTopicEvent("wat testimony", "takeWatToHalls");
+    addResponse("first conversation", "I brought Wat from the outfall.",
+        "@D@You ask Averin to hear Wat's account.");
+    addResponseTopic("first conversation",
+        "I brought Wat from the outfall.", "wat testimony");
 }

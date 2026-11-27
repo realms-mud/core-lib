@@ -7,8 +7,10 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setInterior("/lib/environment/interiors/stone-keep.c");
+    addDecorator("keep interior floor");
     addItem(
-        "/lib/environment/items/objects/battle-morannon-mural.c", "south");
+        "/areas/eledhel/southern-city/halls-of-justice/items/"
+        "zhaghadel-mural.c", "south");
     addItem("/lib/environment/items/lighting/lit-sconce.c", "east");
     addItem("/lib/environment/items/furniture/bench.c", "west");
     addObject("/areas/eledhel/southern-city/halls-of-justice/characters/"
@@ -35,8 +37,7 @@ public int moveToIsAllowed(object user, object toLocation)
         ret = 0;
         if (objectp(user))
         {
-            tell_object(user, "The Battle of the Morannon mural "
-                "shows no opening.\n");
+            tell_object(user, "The Zhaghadel mural shows no opening.\n");
         }
     }
 

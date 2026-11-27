@@ -14,9 +14,11 @@ public void Setup()
     addItem("/lib/environment/items/objects/signPost.c", "northeast");
     addItem("/lib/environment/items/objects/hand-cart.c", "south");
 
-    addDecorator("village road corner NW");
+    addDecorator("village road T-west");
 
     addExit("north",
         "/areas/northern-road/north-gate/market-gardens/2x4.c");
     addExit("west", "/areas/northern-road/north-gate/11x5.c");
+    addExit("south",
+        "/areas/northern-road/north-gate/lead-cut/0x0.c");
 }

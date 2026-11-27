@@ -12,10 +12,11 @@ public void Setup()
     addFeature("/lib/environment/features/paths/path.c", "north");
     addFeature("/lib/environment/features/paths/path.c", "west");
     addFeature("/lib/environment/features/paths/path.c", "east");
+    addFeature("/lib/environment/features/paths/path.c", "south");
     addExit("west", "/areas/eledhel/estates/oeldhen/grounds/1x2.c");
     addExit("north", "/areas/eledhel/estates/oeldhen/grounds/2x1.c");
     addExit("east", "/areas/eledhel/estates/oeldhen/grounds/3x2.c");
-    addExitWithDoor("north",
+    addExitWithDoor("south",
         "/areas/eledhel/estates/oeldhen/manor-interior/2x0.c",
         "/lib/environment/doors/plank-door.c");
 }

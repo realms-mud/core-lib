@@ -10,6 +10,8 @@ public void Setup()
     setShortDescription("The Oeldhen estate office");
     addDecorator("keep interior floor");
     addItem("/lib/environment/items/lighting/lit-sconce.c", "north");
+    addItem("/lib/environment/items/records/ledger-desk.c", "east");
     addObject("/areas/eledhel/estates/oeldhen/characters/reeve.c");
     addExit("east", "/areas/eledhel/estates/oeldhen/manor-interior/2x1.c");
+    addExit("north", "/areas/eledhel/estates/oeldhen/manor-interior/1x2.c");
 }

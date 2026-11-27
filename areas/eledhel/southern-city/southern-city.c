@@ -9,8 +9,11 @@ public void Setup()
 {
     setRegionName("Eledhel-southern-city");
     setRegionType("city");
+    setRegionLevel(2);
     setDimensions(25, 10);
-    // EntryCoordinate
+    setEntryCoordinate(12, 0,
+        "/areas/eledhel/southern-city/12x0.c", "south",
+        "/areas/eledhel/southern-rural/3x9.c");
 
     setCoordinate(0, 0,
         "/areas/eledhel/southern-city/0x0.c", "none");

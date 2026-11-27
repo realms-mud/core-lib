@@ -5,9 +5,9 @@ virtual inherit "/lib/realizations/npc.c";
 
 protected void Setup()
 {
-    Name("Aven");
-    short("Aven, the royal legal adviser");
-    description("Aven keeps the crown's legal precedents close at hand and "
+    Name("Halech");
+    short("Halech, the royal legal adviser");
+    description("Halech keeps the crown's legal precedents close at hand and "
         "reviews petitions before they reach the council table.");
     Gender("male");
     Race("human");

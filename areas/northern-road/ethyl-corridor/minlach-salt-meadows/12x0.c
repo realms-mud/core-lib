@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("The northern milestone at the marsh boundary");
     addFeature("/lib/environment/features/paths/road.c");
     addItem("/lib/environment/items/objects/milestone.c", "west");
     addDecorator("village road corner NE");

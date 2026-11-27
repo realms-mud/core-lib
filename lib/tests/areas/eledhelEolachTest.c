@@ -105,7 +105,8 @@ void EolachUsesDomainInfrastructure()
 void EolachHasItsResidentsAndGateArchers()
 {
     expectEolachResidentAt(
-        "/areas/eledhel/estates/eolach/keep-interior/1x0.c", "Balechor");
+        "/areas/eledhel/estates/eolach/keep-interior/1x0.c",
+        "Lord of Eolach");
     expectEolachResidentAt(
         "/areas/eledhel/estates/eolach/grounds/0x2.c",
         "Eolach steward");

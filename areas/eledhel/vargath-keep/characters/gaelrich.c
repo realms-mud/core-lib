@@ -13,4 +13,7 @@ protected void Setup()
 
     Gender("male");
     Race("human");
+    SetUpPersonaOfLevel("man-at-arms", 20);
+    addConversation("/areas/eledhel/vargath-keep/characters/"
+        "conversations/gaelrich.c");
 }

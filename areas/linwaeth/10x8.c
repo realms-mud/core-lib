@@ -12,4 +12,5 @@ public void Setup()
     addFeature("/lib/environment/features/paths/path.c", "north");
     addItem("/lib/environment/items/lighting/camp-fire.c", "none");
     addExit("north", "/areas/linwaeth/11x7.c");
+    addExit("west", "/areas/linwaeth/outcast-camp/1x1.c");
 }

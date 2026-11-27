@@ -15,7 +15,7 @@ public void Setup()
     addFeature("/lib/environment/features/water/field-drain.c", "northeast");
     addItem("/lib/environment/items/objects/boundary-stone.c", "northwest");
     setEncounterLevel(4);
-    addRandomCreature(({ "red fox", "white-tail deer", "outlaw" }));
+    addRandomCreature(({ "red fox", "gopher", "groundhog" }));
 
     addDecorator("village road corner SE");
 

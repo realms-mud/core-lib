@@ -1,13 +1,18 @@
 //*****************************************************************************
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
-inherit "/areas/eledhel/southern-road/roadRoom.c";
+inherit "/lib/environment/environment.c";
 
 public void Setup()
 {
-    setRoadCell("A raised bank overlooks the Rhuendhen grazing marsh.",
-        "/lib/environment/terrain/farmland.c", ([
-            "west": "/areas/eledhel/south-rural-route-14/20x2.c",
-            "east": "/areas/eledhel/south-rural-route-14/22x2.c"
-        ]));
+    setTerrain("/lib/environment/terrain/farmland.c");
+    addDecorator("village east-west road");
+    addFeature("/lib/environment/features/paths/gravel-road.c", "west");
+    addFeature("/lib/environment/features/paths/gravel-road.c", "east");
+    addFeature("/lib/environment/features/landforms/knoll.c", "south");
+    addItem("/lib/environment/items/objects/feeding-trough.c", "north");
+    setEncounterLevel(2);
+    addRandomCreature(({ "white-tail deer" }));
+    addExit("west", "/areas/eledhel/south-rural-route-14/20x2.c");
+    addExit("east", "/areas/eledhel/south-rural-route-14/22x2.c");
 }

@@ -9,6 +9,7 @@ void Init()
         "MarketAndWarehouseOpenFromTheCommercialStreet",
         "MarketAndWarehouseHaveWorkingStaff",
         "TheBowyerIsReachableFromTheStreet",
+        "TheWainwrightIsReachableFromTheStreet",
         "EveryCommercialInteriorLoads"
     }));
 }
@@ -120,6 +121,19 @@ void TheBowyerIsReachableFromTheStreet()
 
     ExpectTrue(objectp(bowyer));
     ExpectTrue(bowyer->hasTopic("bow care") > -1);
+    Harvested += ({ street, shop });
+}
+
+void TheWainwrightIsReachableFromTheStreet()
+{
+    object street = load_object("/areas/eledhel/southern-city/17x8.c");
+    object shop = clone_object(
+        "/areas/eledhel/southern-city/wainwright/0x1.c");
+
+    ExpectEq("/areas/eledhel/southern-city/wainwright/0x1.c",
+        street->getExitDirections()["default"]["west"]);
+    ExpectEq("/areas/eledhel/southern-city/17x8.c",
+        shop->getExitDirections()["default"]["east"]);
     Harvested += ({ street, shop });
 }
 

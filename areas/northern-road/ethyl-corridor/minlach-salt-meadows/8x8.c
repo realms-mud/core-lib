@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("The inland path reaches a low stone cairn");
     addFeature("/lib/environment/features/paths/path.c");
     addItem("/lib/environment/items/objects/stone-pile.c", "south");
     addDecorator("village east-west road");

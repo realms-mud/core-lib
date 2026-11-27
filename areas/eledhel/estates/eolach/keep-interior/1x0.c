@@ -14,6 +14,6 @@ public void Setup()
         "/areas/eledhel/estates/eolach/keep-interior/0x0.c");
     addExit("east",
         "/areas/eledhel/estates/eolach/keep-interior/2x0.c");
-    addObject("/areas/eledhel/estates/eolach/characters/balechor.c");
+    addObject("/areas/eledhel/estates/eolach/characters/lord.c");
     addObject("/areas/eledhel/estates/eolach/characters/archer.c");
 }

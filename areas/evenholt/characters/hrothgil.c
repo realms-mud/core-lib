@@ -14,4 +14,7 @@ protected void Setup()
 
     Gender("male");
     Race("human");
+    SetUpPersonaOfLevel("farmer", 5);
+    addConversation("/areas/evenholt/characters/conversations/"
+        "hrothgil.c");
 }

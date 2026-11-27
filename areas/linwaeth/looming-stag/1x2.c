@@ -11,4 +11,6 @@ public void Setup()
     addDecorator("keep interior floor");
     addItem("/lib/environment/items/furniture/bed.c", "none");
     addExit("north", "/areas/linwaeth/looming-stag/1x1.c");
+    addExit("west", "/areas/linwaeth/looming-stag/0x2.c");
+    addExit("east", "/areas/linwaeth/looming-stag/2x2.c");
 }

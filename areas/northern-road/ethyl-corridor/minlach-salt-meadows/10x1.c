@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("The old saltern track climbs from the shore");
     addFeature("/lib/environment/features/paths/path.c");
     addItem("/lib/environment/items/objects/signPost.c", "west");
     addDecorator("village north-south road");

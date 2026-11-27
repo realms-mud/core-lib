@@ -10,6 +10,8 @@ public void Setup()
     addFeature("/lib/environment/features/paths/path.c", "north");
     addFeature("/lib/environment/features/water/brook.c", "west");
     addItem("/lib/environment/items/objects/feeding-trough.c", "east");
+    addObject("/areas/northern-road/ethyl-corridor/arthellyn-granite-bends/"
+        "characters/ferrin-ash.c");
     addDecorator("village garden");
 
     addExit("north",

@@ -12,6 +12,7 @@ public void Setup()
     setInterior("/lib/environment/interiors/hallway.c");
     addItem("/lib/environment/items/lighting/lit-sconce.c", "west");
     addDecorator("keep interior west alcove north-south entry");
+    addObject("/areas/argalen-keep/characters/alana/alana.c");
 
     addExitWithDoor("south",
         "/areas/argalen-keep/keep-interior/3x4.c");

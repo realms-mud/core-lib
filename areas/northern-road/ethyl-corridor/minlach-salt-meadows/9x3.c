@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("The creek bends around an eel-fishing stake");
     addFeature("/lib/environment/features/water/tidal-pool.c");
     addItem("/lib/environment/items/marine/fishing-net.c", "south");
     addDecorator("farm path west dead end");

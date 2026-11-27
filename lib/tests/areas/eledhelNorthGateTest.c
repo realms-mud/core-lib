@@ -187,6 +187,9 @@ void NorthGateEncounterPoolsStayAtOpeningLevels()
                     encounter->effectiveLevel() <= 3, path);
                 ExpectTrue(member(inherit_list(encounter),
                     "/lib/realizations/monster.c") >= 0, path);
+                ExpectFalse(encounter->id("outlaw"), path);
+                ExpectFalse(encounter->id("ruffian"), path);
+                ExpectFalse(encounter->id("gray wolf"), path);
                 count++;
                 Harvested += ({ encounter });
             }
@@ -210,6 +213,9 @@ void NorthGateEncounterPoolsStayAtOpeningLevels()
                     gardenEncounter->effectiveLevel() <= 3, gardenPath);
                 ExpectTrue(member(inherit_list(gardenEncounter),
                     "/lib/realizations/monster.c") >= 0, gardenPath);
+                ExpectFalse(gardenEncounter->id("outlaw"), gardenPath);
+                ExpectFalse(gardenEncounter->id("ruffian"), gardenPath);
+                ExpectFalse(gardenEncounter->id("gray wolf"), gardenPath);
                 gardenCount++;
                 Harvested += ({ gardenEncounter });
             }
@@ -225,7 +231,7 @@ void NorthGateResidentsAppearAtTheirWorksites()
         "/areas/northern-road/north-gate/4x1.c": "Maerwen",
         "/areas/northern-road/north-gate/4x5.c": "Daereth",
         "/areas/eledhel/estates/erator/grounds/2x1.c": "Elenwen",
-        "/areas/northern-road/north-gate/market-gardens/2x2.c": "Aelwen",
+        "/areas/northern-road/north-gate/market-gardens/2x2.c": "Clemence",
         "/areas/northern-road/north-gate/market-gardens/3x1.c": "Mereneth"
     ]);
 

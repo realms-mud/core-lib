@@ -1,7 +1,7 @@
 //*****************************************************************************
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
-inherit "/lib/environment/environment.c";
+inherit "/areas/northern-road/north-gate/investigation-room.c";
 
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
@@ -15,6 +15,10 @@ public void Setup()
     addFeature("/lib/environment/features/water/silted-sluice.c", "south");
     addObject(
         "/areas/northern-road/north-gate/market-gardens/characters/mereneth.c");
+    addGardenClue("sluice board", "inspectSluice",
+        "Silt from the gate road has caught against the sluice stones. "
+        "The lower stone has also been shifted by hand since the last "
+        "rain.");
 
     addDecorator("village road intersection");
 

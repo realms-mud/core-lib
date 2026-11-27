@@ -17,4 +17,5 @@ public void Setup()
     addExit("south", "/areas/linwaeth/12x7.c");
     addExit("east", "/areas/linwaeth/13x6.c");
     addExit("west", "/areas/linwaeth/11x6.c");
+    addObject("/areas/linwaeth/characters/lorcan-hale.c");
 }

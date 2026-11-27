@@ -15,5 +15,6 @@ public void Setup()
     addExit("north", "/areas/linwaeth/11x6.c");
     addExit("east", "/areas/linwaeth/12x7.c");
     addExit("south", "/areas/linwaeth/10x8.c");
+    addExit("down", "/areas/linwaeth/south-wall-culvert/0x0.c");
     addItem("/lib/environment/items/objects/notice-board.c", "west");
 }

@@ -8,6 +8,7 @@ public void Setup()
 {
     setRegionName("The Southern Underways of Eledhel");
     setRegionType("cave");
+    setRegionLevel(1);
     asManualRegion();
     setDimensions(25, 10);
     setEntryCoordinate(12, 9,

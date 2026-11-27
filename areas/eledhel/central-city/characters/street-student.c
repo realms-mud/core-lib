@@ -5,9 +5,9 @@ virtual inherit "/lib/realizations/npc.c";
 
 protected void Setup()
 {
-    Name("Edran");
-    short("Edran, a student returning from the academy");
-    description("Edran carries a slate and a stack of lessons "
+    Name("Coby");
+    short("Coby, a student returning from the academy");
+    description("Coby carries a slate and a stack of lessons "
         "along the eastbound street.");
     Gender("male");
     Race("human");

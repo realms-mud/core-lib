@@ -12,5 +12,7 @@ public void Setup()
     addFeature("/lib/environment/features/paths/path.c", "east");
     addExit("east", "/areas/eledhel/south-coast-one/11x6.c");
     addExit("south", "/areas/eledhel/south-coast-one/10x7.c");
+    addExit("down",
+        "/areas/eledhel/south-coast-one/souterrain/0x0.c");
     addObject("/areas/eledhel/south-coast-one/characters/shepherd.c");
 }

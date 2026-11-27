@@ -14,7 +14,7 @@ public void Setup()
     addFeature("/lib/environment/features/landforms/hollow.c", "north");
     addItem("/lib/environment/items/objects/broken-cart.c", "southwest");
     setEncounterLevel(4);
-    addRandomCreature(({ "gray wolf", "outlaw", "ruffian" }));
+    addRandomCreature(({ "gray fox", "badger", "raccoon" }));
 
     addDecorator("village east-west road");
 

@@ -15,7 +15,7 @@ public void Setup()
     addFeature("/lib/environment/features/plants/blackberry-bramble.c",
         "south");
     setEncounterLevel(2);
-    addRandomCreature(({ "red fox", "outlaw", "ruffian" }));
+    addRandomCreature(({ "rat", "gopher", "groundhog" }));
 
     addDecorator("village road T-north");
 

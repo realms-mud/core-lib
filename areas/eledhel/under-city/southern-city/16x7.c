@@ -7,6 +7,7 @@ inherit "/areas/eledhel/under-city/underCityRoom.c";
 public void Setup()
 {
     setInterior("/lib/environment/interiors/ruin-hallway.c");
+    addDecorator("ruined interior south T-intersection");
     addFeature("/lib/environment/features/water/stone-drainage-channel.c",
         "south");
     addExit("west", "/areas/eledhel/under-city/southern-city/15x7.c");

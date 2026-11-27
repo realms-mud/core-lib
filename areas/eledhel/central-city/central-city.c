@@ -9,13 +9,14 @@ public void Setup()
 {
     setRegionName("Eledhel-central-city");
     setRegionType("city");
+    setRegionLevel(1);
     setDimensions(25, 10);
-    // EntryCoordinate
 
     setCoordinate(0, 4,
         "/areas/eledhel/central-city/0x4.c", "none");
-    setCoordinate(0, 5,
-        "/areas/eledhel/central-city/0x5.c", "path");
+    setEntryCoordinate(0, 5,
+        "/areas/eledhel/central-city/0x5.c", "west",
+        "/areas/eledhel/central-rural/24x5.c");
     setCoordinate(0, 6,
         "/areas/eledhel/central-city/0x6.c", "none");
     setCoordinate(1, 0,

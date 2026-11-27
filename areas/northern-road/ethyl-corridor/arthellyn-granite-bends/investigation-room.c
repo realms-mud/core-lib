@@ -11,3 +11,12 @@ protected void addClue(string name, string event, string account)
         "quests/bend-signal.c",
         event, account);
 }
+
+/////////////////////////////////////////////////////////////////////////////
+protected void addLowerPinClue(string name, string event, string account)
+{
+    addInvestigationClue(name,
+        "/areas/northern-road/ethyl-corridor/arthellyn-granite-bends/"
+        "quests/lower-pin.c",
+        event, account);
+}

@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("The drove skirts Halidhen's outer folds");
     addFeature("/lib/environment/features/water/field-drain.c", "south");
     addFeature("/lib/environment/features/paths/road.c", "west");
     addDecorator("village road T-east");

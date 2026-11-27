@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("Blackberries cling to the field boundary");
     addFeature("/lib/environment/features/plants/blackberry-bramble.c", "north");
     addFeature("/lib/environment/features/paths/road.c");
     addDecorator("village east-west road");

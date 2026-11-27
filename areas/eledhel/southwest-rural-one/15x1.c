@@ -11,5 +11,7 @@ public void Setup()
 
     addExit("east", "/areas/eledhel/southwest-rural-one/16x1.c");
     addFeature("/lib/environment/features/paths/road.c", "east");
+    addExit("west",
+        "/areas/eledhel/southwest-rural-one/bracken-hanger/0x0.c");
     addRandomCreature(({ "boar", "coyote", "ruffian" }));
 }

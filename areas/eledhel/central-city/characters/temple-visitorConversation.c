@@ -5,7 +5,7 @@ virtual inherit "/lib/modules/conversations/baseConversation.c";
 
 protected void Setup()
 {
-    addTopic("first conversation", "@D@Estel waits a respectful "
+    addTopic("first conversation", "@D@Alis waits a respectful "
         "distance from the entrance. @S@'I will speak when someone "
         "is free. There is no need to interrupt a lesson.'");
     addTopic("faith", "@S@'People come here for different reasons. "

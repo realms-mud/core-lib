@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("A hillock breaks the wind above the creek");
     addFeature("/lib/environment/features/landforms/hillock.c", "north");
     addFeature("/lib/environment/features/paths/dirt-road.c");
     addDecorator("village east-west road");

@@ -1,7 +1,7 @@
 //*****************************************************************************
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
-inherit "/lib/tests/environment/eledhelCountrysideTest.c";
+inherit "/lib/tests/areas/eledhelCountrysideTest.c";
 
 void Init()
 {
@@ -17,6 +17,8 @@ void RunSelectedTests()
         "DhorlenBranchesFromTheMeasuredRoadAndCrossesTheRiver",
         "DhorlenMillerAppearsAtTheWaterMill",
         "HadrathWatchlandsContainTwoHundredConnectedRooms",
+        "HadrathExplorationSitesConnectBackToTheirApproaches",
+        "HadrathFalseTallyCanReachBothResolutions",
         "HadrathResidentsAppearAtTheirWorksites"
     }));
 }

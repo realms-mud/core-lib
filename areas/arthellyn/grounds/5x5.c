@@ -12,7 +12,7 @@ public void Setup()
     addFeature("/lib/environment/features/paths/path.c", "east");
     addFeature("/lib/environment/features/paths/path.c", "south");
     addFeature("/lib/environment/features/paths/path.c", "west");
-    addItem("/lib/environment/items/objects/milestone.c", "center");
+    addItem("/lib/environment/items/objects/milestone.c", "north");
     addExit("east", "/areas/arthellyn/grounds/6x5.c");
     addExit("south", "/areas/arthellyn/grounds/5x6.c");
     addExit("west", "/areas/arthellyn/grounds/4x5.c");

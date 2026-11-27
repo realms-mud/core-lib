@@ -6,7 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
-    setRegionName("Hrondil Road");
+    setRegionName("The Tor Road");
     setRegionType("rural");
     setRegionLevel(5);
     setSettlementChance(-1);

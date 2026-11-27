@@ -31,6 +31,26 @@ protected void Setup()
     addTopic("hold traffic", "@D@Mairen leaves the red warning in place "
         "and marks the lower staff for repair.");
     addTopicEvent("hold traffic", "holdTraffic");
+    addTopic("lower pin briefing", "@D@Mairen opens the signal case "
+        "and points to the empty lower ring. @S@'The pin split for a "
+        "reason. Find the broken half, match its paint to the quarry "
+        "carts, and ask Ilsa what she saw. Then speak with Wenlo. "
+        "Ferrin can forge a new pin from north-pass iron.'");
+    addTopic("lower pin accepted", "@D@Mairen gives you a small "
+        "evidence pouch. @S@'Bring me an account that can stand on "
+        "its own. Do not send another cart under a guessed signal.'");
+    addTopicEvent("lower pin accepted", "beginLowerPin");
+    addTopic("lower pin findings", "@D@Mairen listens to the evidence. "
+        "@S@'Wenlo can be reported for concealing the damage, persuaded "
+        "to confess and pay for the new pin, or left to answer for it "
+        "between the quarry and the staff.'");
+    addTopic("report Wenlo", "@D@Mairen records the report. The quarry "
+        "will lose a season of its contract, and Ilsa nods once.");
+    addTopicEvent("report Wenlo", "reportWenlo");
+    addTopic("keep secret", "@D@Mairen accepts the quiet repair and "
+        "leaves the record blank. Across the quarry yard, Ilsa turns "
+        "back to her stone.");
+    addTopicEvent("keep secret", "keepSecret");
     addResponse("first conversation", "What happened to the signal?",
         "@D@You ask how the road became hard to read.");
     addResponseTopic("first conversation", "What happened to the signal?",
@@ -57,6 +77,67 @@ protected void Setup()
         ]));
     addResponseTopic("first conversation",
         "I have finished the signal survey.", "signal findings");
+    addResponse("first conversation",
+        "The signal survey is complete; I will trace the lower pin.",
+        "@D@You offer to learn why the pin split and see the staff "
+        "properly repaired.");
+    addResponsePrerequisite("first conversation",
+        "The signal survey is complete; I will trace the lower pin.", ([
+            "local assignment":([
+                "type":"quest state",
+                "state key":
+                    "/areas/northern-road/ethyl-corridor/"
+                    "arthellyn-granite-bends/quests/bend-signal.c",
+                "value":"signal raised"
+            ])
+        ]));
+    addResponseTopic("first conversation",
+        "The signal survey is complete; I will trace the lower pin.",
+        "lower pin briefing");
+    addResponse("first conversation",
+        "I held traffic; now I will trace the lower pin.",
+        "@D@You offer to learn why the pin split and see the staff "
+        "properly repaired.");
+    addResponsePrerequisite("first conversation",
+        "I held traffic; now I will trace the lower pin.", ([
+            "local assignment":([
+                "type":"quest state",
+                "state key":
+                    "/areas/northern-road/ethyl-corridor/"
+                    "arthellyn-granite-bends/quests/bend-signal.c",
+                "value":"traffic held"
+            ])
+        ]));
+    addResponseTopic("first conversation",
+        "I held traffic; now I will trace the lower pin.",
+        "lower pin briefing");
+    addResponse("lower pin briefing", "I will trace the lower pin.",
+        "@D@You agree to find the split half, check its paint, and ask "
+        "the quarry crew what happened.");
+    addResponseTopic("lower pin briefing", "I will trace the lower pin.",
+        "lower pin accepted");
+    addResponse("first conversation", "I have confronted Wenlo.",
+        "@D@You report that Wenlo has heard the evidence.");
+    addResponsePrerequisite("first conversation",
+        "I have confronted Wenlo.", ([
+            "local assignment":([
+                "type":"quest state",
+                "state key":
+                    "/areas/northern-road/ethyl-corridor/"
+                    "arthellyn-granite-bends/quests/lower-pin.c",
+                "value":"pin forged"
+            ])
+        ]));
+    addResponseTopic("first conversation", "I have confronted Wenlo.",
+        "lower pin findings");
+    addResponse("lower pin findings", "Report Wenlo to the house.",
+        "@D@You give Mairen the evidence and its source.");
+    addResponseTopic("lower pin findings", "Report Wenlo to the house.",
+        "report Wenlo");
+    addResponse("lower pin findings", "Keep the matter between us.",
+        "@D@You ask Mairen to close the repair without a report.");
+    addResponseTopic("lower pin findings", "Keep the matter between us.",
+        "keep secret");
     addResponse("signal findings", "Move the signal to the upper ring.",
         "@D@You recommend the clear sightline and a safe replacement "
         "position.");

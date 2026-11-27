@@ -7,6 +7,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setInterior("/lib/environment/interiors/stone-keep.c");
+    addDecorator("keep interior floor");
     addItem("/lib/environment/items/furniture/bench.c", "north");
     addItem("/lib/environment/items/furniture/lectern.c", "east");
 

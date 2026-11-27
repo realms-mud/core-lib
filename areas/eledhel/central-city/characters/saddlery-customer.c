@@ -7,7 +7,7 @@ protected void Setup()
 {
     Name("Saran");
     short("Saran, a carter waiting on a repaired harness");
-    description("Saran has left a work harness with Myrwen and is "
+    description("Saran has left a work harness with Gilda and is "
         "counting the cost of keeping a loaded cart idle.");
     Gender("male");
     Race("human");

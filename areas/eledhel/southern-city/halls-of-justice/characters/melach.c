@@ -17,4 +17,7 @@ protected void Setup()
     addConversation(
         "/areas/eledhel/southern-city/halls-of-justice/characters/"
         "melachConversation.c");
+    registerEvent(load_object(
+        "/areas/eledhel/southern-city/halls-of-justice/quests/"
+        "resident-events.c"));
 }

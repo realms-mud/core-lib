@@ -17,4 +17,6 @@ protected void Setup()
     SetUpPersonaOfLevel("grocer", 3);
     addConversation("/areas/eledhel/central-rural/characters/"
         "nessa/startingConversation.c");
+    registerEvent(load_object(
+        "/areas/eledhel/central-rural/quests/resident-events.c"));
 }

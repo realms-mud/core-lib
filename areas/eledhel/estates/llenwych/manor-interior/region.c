@@ -11,7 +11,7 @@ public void Setup()
     setRegionLevel(2);
     setDimensions(5, 5);
     setEntryCoordinate(2, 0,
-        "/areas/eledhel/estates/llenwych/manor-interior/2x0.c", "south",
+        "/areas/eledhel/estates/llenwych/manor-interior/2x0.c", "north",
         "/areas/eledhel/estates/llenwych/grounds/2x2.c");
 
     setCoordinate(2, 0,

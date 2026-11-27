@@ -14,4 +14,7 @@ protected void Setup()
 
     Gender("male");
     Race("high elf");
+    SetUpPersonaOfLevel("ranger", 10);
+    addConversation("/areas/evenholt/characters/conversations/"
+        "tinruth.c");
 }

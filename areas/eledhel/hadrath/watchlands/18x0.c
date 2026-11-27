@@ -1,9 +1,17 @@
 //*****************************************************************************
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
-inherit "/areas/eledhel/hadrath/watchlands/watchlandCell.c";
+inherit "/lib/environment/environment.c";
 
 public void Setup()
 {
-    setWatchlandCell(18, 0);
+    setTerrain("/lib/environment/terrain/farmland.c");
+    setShortDescription("A dry track crosses the upper keep pasture.");
+    addDecorator("village road intersection");
+    addFeature("/lib/environment/features/paths/path.c", "east");
+    addFeature("/lib/environment/features/paths/path.c", "west");
+    addFeature("/lib/environment/features/paths/path.c", "south");
+    addExit("west", "/areas/eledhel/hadrath/watchlands/17x0.c");
+    addExit("east", "/areas/eledhel/hadrath/watchlands/19x0.c");
+    addExit("south", "/areas/eledhel/hadrath/watchlands/18x1.c");
 }

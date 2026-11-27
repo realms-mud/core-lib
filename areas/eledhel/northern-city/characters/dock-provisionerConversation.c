@@ -22,7 +22,7 @@ protected void Setup()
         "provisions");
     addResponse("first conversation", "Do you supply the ships?",
         "@S@'I sell to sailors and travelers. The naval stores "
-        "are counted separately by Calven.'");
+        "are counted separately by Hask.'");
     addResponse("provisions", "Is the fish always fresh?",
         "@S@'Only when the catch is in. I will tell you what came "
         "off a boat today and what was stored.'");

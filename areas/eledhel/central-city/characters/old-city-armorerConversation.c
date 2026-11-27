@@ -5,7 +5,7 @@ virtual inherit "/lib/modules/conversations/baseConversation.c";
 
 protected void Setup()
 {
-    addTopic("first conversation", "@D@Barad studies the wear on a "
+    addTopic("first conversation", "@D@Orrick studies the wear on a "
         "breastplate before answering. @S@'Armor must fit before it "
         "can protect anyone.'");
     addTopic("armor orders", "@S@'I stock serviceable pieces and can "
@@ -19,7 +19,7 @@ protected void Setup()
     addResponseTopic("first conversation", "What armor do you make?",
         "armor orders");
     addResponse("armor orders", "Will you repair a broken fastening?",
-        "@D@Barad reaches for a set of small tools.");
+        "@D@Orrick reaches for a set of small tools.");
     addResponseTopic("armor orders", "Will you repair a broken "
         "fastening?", "repairs");
 }

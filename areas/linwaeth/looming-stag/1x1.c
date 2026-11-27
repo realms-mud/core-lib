@@ -13,4 +13,5 @@ public void Setup()
     addExit("east", "/areas/linwaeth/looming-stag/2x1.c");
     addExit("west", "/areas/linwaeth/looming-stag/0x1.c");
     addExit("south", "/areas/linwaeth/looming-stag/1x2.c");
+    addExit("north", "/areas/linwaeth/looming-stag/1x0.c");
 }

@@ -8,7 +8,7 @@ public void Setup()
 {
     setRegionName("Evenholt limestone caves");
     setRegionType("cave");
-    setRegionLevel(4);
+    setRegionLevel(8);
     setDimensions(5, 5);
     setEntryCoordinate(0, 0,
         "/areas/evenholt/limestone-caves/0x0.c", "up",
@@ -17,6 +17,8 @@ public void Setup()
     setCoordinate(0, 0, "/areas/evenholt/limestone-caves/0x0.c", "entry");
     setCoordinate(1, 0, "/areas/evenholt/limestone-caves/1x0.c", "path");
     setCoordinate(1, 1, "/areas/evenholt/limestone-caves/1x1.c", "room");
+    setCoordinate(2, 0, "/areas/evenholt/limestone-caves/2x0.c", "room");
+    setCoordinate(3, 0, "/areas/evenholt/limestone-caves/3x0.c", "room");
     setCoordinate(2, 1, "/areas/evenholt/limestone-caves/2x1.c", "room");
     setCoordinate(2, 2, "/areas/evenholt/limestone-caves/2x2.c", "path");
     setCoordinate(3, 2, "/areas/evenholt/limestone-caves/3x2.c", "path");

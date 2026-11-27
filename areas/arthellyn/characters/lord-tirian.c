@@ -12,7 +12,8 @@ protected void Setup()
         "his manner quiet and assured. The roar of the falls carries "
         "through the stone behind him.");
     Gender("male");
-    Race("elf");
+    Race("maegenstryd");
+    SetUpPersonaOfLevel("aegis guard", 8);
     addConversation(
         "/areas/arthellyn/characters/lord-tirianConversation.c");
 }

@@ -17,4 +17,8 @@ protected void Setup()
     SetUpPersonaOfLevel("miller", 4);
     addConversation("/areas/eledhel/central-rural/characters/"
         "torven/startingConversation.c");
+    registerEvent(load_object(
+        "/areas/eledhel/central-rural/quests/resident-events.c"));
+    registerEvent(load_object(
+        "/areas/eledhel/central-rural/quests/resident-events.c"));
 }

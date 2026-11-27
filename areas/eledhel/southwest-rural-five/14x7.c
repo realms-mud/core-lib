@@ -7,7 +7,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/forest-clearing.c");
-    setShortDescription("A rise overlooks the road and Linwaeth's walls");
+    setShortDescription("A rise overlooks the road and Llenadur's common");
     addDecorator("village tree");
     addFeature("/lib/environment/features/landforms/crag.c", "none");
     addFeature("/lib/environment/features/paths/path.c", "south");

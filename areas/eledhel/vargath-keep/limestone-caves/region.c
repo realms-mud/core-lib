@@ -8,7 +8,7 @@ public void Setup()
 {
     setRegionName("Vargath's limestone approach");
     setRegionType("cave");
-    setRegionLevel(8);
+    setRegionLevel(15);
     setDimensions(5, 5);
     setSettlementChance(-1);
     setEntryCoordinate(0, 0,
@@ -27,6 +27,10 @@ public void Setup()
         "/areas/eledhel/vargath-keep/limestone-caves/2x2.c", "room");
     setCoordinate(3, 2,
         "/areas/eledhel/vargath-keep/limestone-caves/3x2.c", "path");
+    setCoordinate(3, 1,
+        "/areas/eledhel/vargath-keep/limestone-caves/3x1.c", "room");
+    setCoordinate(4, 1,
+        "/areas/eledhel/vargath-keep/limestone-caves/4x1.c", "room");
     setCoordinate(3, 3,
         "/areas/eledhel/vargath-keep/limestone-caves/3x3.c", "path");
     setCoordinate(4, 3,

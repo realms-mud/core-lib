@@ -12,8 +12,8 @@ public void Setup()
     setDimensions(5, 5);
     setSettlementChance(-1);
     setEntryCoordinate(0, 2,
-        "/areas/eledhel/estates/urdhan/grounds/0x2.c", "south",
-        "/areas/eledhel/southern-rural/2x6.c");
+        "/areas/eledhel/estates/urdhan/grounds/0x2.c", "north",
+        "/areas/eledhel/southwest-rural-one/13x1.c");
 
     setCoordinate(0, 2,
         "/areas/eledhel/estates/urdhan/grounds/0x2.c", "entry");

@@ -12,4 +12,8 @@ protected void Setup()
     Gender("male");
     Race("human");
     SetUpPersonaOfLevel("city guard", 4);
+    addConversation(
+        "/areas/eledhel/hadrath/characters/thalenConversation.c");
+    registerEvent(
+        load_object("/areas/eledhel/hadrath/quests/resident-events.c"));
 }

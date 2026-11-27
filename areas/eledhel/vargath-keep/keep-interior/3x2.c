@@ -14,7 +14,6 @@ public void Setup()
     addObject("/areas/eledhel/vargath-keep/characters/vargath.c");
     addObject("/areas/eledhel/vargath-keep/characters/gaelrich.c");
     addObject("/areas/eledhel/vargath-keep/characters/meric.c");
-    addRandomCreature(({ "keeper of the night" }));
     addExit("west", "/areas/eledhel/vargath-keep/keep-interior/2x2.c");
     addExit("east", "/areas/eledhel/vargath-keep/keep-interior/4x2.c");
     addExit("north", "/areas/eledhel/vargath-keep/keep-interior/3x1.c");

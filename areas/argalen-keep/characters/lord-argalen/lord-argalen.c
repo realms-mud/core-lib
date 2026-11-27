@@ -14,7 +14,9 @@ protected void Setup()
         "lands under his care. A folded letter lies beside the maps "
         "on his study table.");
     Gender("male");
-    Race("human");
+    Race("maegenstryd");
+    addTrait(
+        "/lib/instances/traits/background/human/eledhelean/noble/argalen.c");
     addConversation(
         "/areas/argalen-keep/characters/lord-argalen/startingConversation.c");
 }

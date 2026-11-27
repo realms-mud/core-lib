@@ -5,9 +5,9 @@ virtual inherit "/lib/realizations/npc.c";
 
 protected void Setup()
 {
-    Name("Rovan");
-    short("Rovan, a wheelwright's apprentice");
-    description("Rovan carries a spoke gauge and studies every cart "
+    Name("Tam");
+    short("Tam, a wheelwright's apprentice");
+    description("Tam carries a spoke gauge and studies every cart "
         "that passes along the avenue.");
     Gender("male");
     Race("human");

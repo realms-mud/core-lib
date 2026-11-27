@@ -11,7 +11,7 @@ protected void Setup()
         "inspect the catch. He is pragmatic and diligent.");
     Gender("male");
     Race("human");
-    SetUpPersonaOfLevel("fisher", 4);
+    SetUpPersonaOfLevel("fisherman", 4);
     addTrait("/lib/instances/traits/eyes/hazel.c");
     addTrait("/lib/instances/traits/hair/russet-brown.c");
     addTrait("/lib/instances/traits/personality/pragmatic.c");

@@ -12,5 +12,5 @@ public void Setup()
     addItem("/lib/environment/items/furniture/table.c", "none");
     addExit("west", "/areas/eledhel/vargath-keep/keep-interior/3x3.c");
     addExit("north", "/areas/eledhel/vargath-keep/keep-interior/4x2.c");
-    addRandomCreature(({ "keeper of the night", "knight of the storm" }));
+    addRandomCreature(({ "man-at-arms", "ruffian" }));
 }

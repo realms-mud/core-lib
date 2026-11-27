@@ -7,7 +7,19 @@ inherit "/lib/environment/environment.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
-    setInterior("/lib/environment/items/shops/grocer.c");
+    object shop;
+
+    setInterior("/lib/environment/interiors/wood-interior-shop.c");
+    setShortDescription("The Rook family's southern quay grocer");
+    addShop("/lib/environment/shopInventories/provisions.c");
+    shop = getShop();
+    if (objectp(shop))
+    {
+        shop->name("The Rook Family Grocer");
+    }
+    addItem("/lib/environment/items/furniture/table.c", "south");
+    addItem("/lib/environment/items/furniture/small-shelf.c", "east");
+    addObject("/areas/eledhel/southern-city/characters/gessa-rook.c");
     addItem("/lib/environment/items/lighting/window.c", "west");
 
     addDecorator("2x1 grocer 0x0");

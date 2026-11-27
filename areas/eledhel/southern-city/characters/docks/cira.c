@@ -12,7 +12,7 @@ protected void Setup()
         "and confident.");
     Gender("female");
     Race("elf");
-    SetUpPersonaOfLevel("fisher", 4);
+    SetUpPersonaOfLevel("fisherman", 4);
     addTrait("/lib/instances/traits/eyes/amber.c");
     addTrait("/lib/instances/traits/hair/raven.c");
     addTrait("/lib/instances/traits/personality/quick-witted.c");

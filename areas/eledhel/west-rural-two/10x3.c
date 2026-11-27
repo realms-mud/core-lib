@@ -18,5 +18,5 @@ public void Setup()
 
     addExit("south", "/areas/eledhel/west-rural-two/10x2.c");
 
-    addRandomCreature(({"outlaw", "porcupine", "gray squirrel", "skeleton"}));
+    addRandomCreature(({"outlaw", "porcupine", "gray squirrel"}));
 }

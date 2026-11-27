@@ -11,6 +11,8 @@ public void Setup()
     setShortDescription("A straight paved block on the west avenue");
     addObject("/areas/eledhel/central-city/characters/street-musician.c");
 
+    addExit("north", "/areas/eledhel/central-city/8x4.c");
     addExit("west", "/areas/eledhel/central-city/7x5.c");
     addExit("east", "/areas/eledhel/central-city/9x5.c");
+    addDecorator("road intersection");
 }

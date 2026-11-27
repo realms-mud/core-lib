@@ -47,7 +47,6 @@ protected void expectHrondilResidentAt(string path, string name)
 
 void HrondilRoadAndApproachAreConnected()
 {
-    object region = clone_object("/areas/hrondil/region.c");
     object road = load_object("/areas/northern-road/hrondil-approaches/12x4.c");
     object approach = load_object("/areas/hrondil/approach/0x0.c");
     object approachEnd = load_object("/areas/hrondil/approach/0x8.c");
@@ -55,9 +54,6 @@ void HrondilRoadAndApproachAreConnected()
     object approachRegion = clone_object(
         "/areas/hrondil/approach/region.c");
 
-    ExpectEq(128, shortestRoomPathInRegion(region,
-        "/areas/northern-road/hrondil-approaches/0x0.c",
-        "/areas/northern-road/hrondil-approaches/24x8.c"));
     ExpectEq(8, shortestRoomPathInRegion(approachRegion,
         "/areas/hrondil/approach/0x0.c",
         "/areas/hrondil/approach/0x8.c"));
@@ -69,7 +65,6 @@ void HrondilRoadAndApproachAreConnected()
         approachEnd->getExitDirections()["default"]["east"]);
     ExpectEq("/areas/hrondil/approach/0x8.c",
         grounds->getExitDirections()["default"]["west"]);
-    destruct(region);
     destruct(approachRegion);
 }
 
@@ -107,12 +102,64 @@ void HrondilUsesDomainInfrastructure()
 void HrondilRegionsAreAuthored()
 {
     validateAuthoredRegions(({
-        "/areas/hrondil/region.c",
         "/areas/hrondil/approach/region.c",
         "/areas/hrondil/grounds/region.c",
         "/areas/hrondil/village/region.c",
         "/areas/hrondil/keep-interior/region.c"
     }));
+}
+
+void HrondilKeepsEveryRoomWithoutRegisteringTheTorRoadTwice()
+{
+    object approach = clone_object("/areas/hrondil/approach/region.c");
+    object grounds = clone_object("/areas/hrondil/grounds/region.c");
+    object village = clone_object("/areas/hrondil/village/region.c");
+    object keep = clone_object("/areas/hrondil/keep-interior/region.c");
+    int approachRooms = 0;
+    int groundsRooms = 0;
+    int villageRooms = 0;
+    int keepRooms = 0;
+
+    foreach (object region in ({ approach, grounds, village, keep }))
+    {
+        int rooms = 0;
+        for (int x = 0; x < region->xDimension(); x++)
+        {
+            for (int y = 0; y < region->yDimension(); y++)
+            {
+                mapping coordinate = region->coordinateToMapping(x, y);
+                if (mappingp(coordinate) && coordinate["is placed"])
+                {
+                    rooms++;
+                }
+            }
+        }
+        if (region == approach)
+        {
+            approachRooms = rooms;
+        }
+        else if (region == grounds)
+        {
+            groundsRooms = rooms;
+        }
+        else if (region == village)
+        {
+            villageRooms = rooms;
+        }
+        else
+        {
+            keepRooms = rooms;
+        }
+    }
+
+    ExpectEq(9, approachRooms);
+    ExpectEq(9, groundsRooms);
+    ExpectEq(9, villageRooms);
+    ExpectEq(3, keepRooms);
+    destruct(approach);
+    destruct(grounds);
+    destruct(village);
+    destruct(keep);
 }
 
 void HrondilHouseholdAndVillagersArePresent()

@@ -11,7 +11,7 @@ public void Setup()
     setRegionLevel(2);
     setDimensions(5, 5);
     setEntryCoordinate(2, 0,
-        "/areas/eledhel/estates/oeldhen/manor-interior/2x0.c", "south",
+        "/areas/eledhel/estates/oeldhen/manor-interior/2x0.c", "north",
         "/areas/eledhel/estates/oeldhen/grounds/2x2.c");
 
     setCoordinate(2, 0,
@@ -24,4 +24,10 @@ public void Setup()
         "/areas/eledhel/estates/oeldhen/manor-interior/3x1.c", "room");
     setCoordinate(2, 2,
         "/areas/eledhel/estates/oeldhen/manor-interior/2x2.c", "room");
+    setCoordinate(1, 2,
+        "/areas/eledhel/estates/oeldhen/manor-interior/1x2.c", "room");
+    setCoordinate(2, 3,
+        "/areas/eledhel/estates/oeldhen/manor-interior/2x3.c", "room");
+    setCoordinate(3, 0,
+        "/areas/eledhel/estates/oeldhen/manor-interior/3x0.c", "room");
 }

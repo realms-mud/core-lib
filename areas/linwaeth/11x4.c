@@ -15,4 +15,8 @@ public void Setup()
     addExit("north", "/areas/linwaeth/11x3.c");
     addExit("east", "/areas/linwaeth/12x4.c");
     addExit("south", "/areas/linwaeth/11x5.c");
+    addBuildingWithDoor(
+        "/areas/linwaeth/buildings/werric-chapter-house.c", "west",
+        "/areas/linwaeth/werric-chapter-house/3x0.c",
+        "/lib/environment/doors/plank-door.c");
 }

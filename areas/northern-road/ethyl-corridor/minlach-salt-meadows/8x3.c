@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("A tidal creek divides the salt grass");
     addFeature("/lib/environment/features/water/tidal-pool.c", "north");
     addFeature("/lib/environment/features/paths/path.c");
     addDecorator("village road corner SE");

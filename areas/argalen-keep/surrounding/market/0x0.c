@@ -12,7 +12,7 @@ public void Setup()
     addItem("/lib/environment/items/furniture/counter.c", "north");
     addItem("/lib/environment/items/furniture/small-shelf.c", "east");
     addItem("/lib/environment/items/furniture/small-shelf.c", "west");
-    addShop("/lib/environment/shopInventories/apothecary.c");
+    addShop("/lib/environment/shopInventories/provisions.c");
 
     addObject("/areas/argalen-keep/surrounding/characters/marta/marta.c");
 

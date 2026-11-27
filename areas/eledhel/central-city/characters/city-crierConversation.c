@@ -6,7 +6,7 @@ virtual inherit "/lib/modules/conversations/baseConversation.c";
 /////////////////////////////////////////////////////////////////////////////
 protected void Setup()
 {
-    addTopic("first conversation", "@D@The crier checks the notices "
+    addTopic("first conversation", "@D@Oswy checks the notices "
         "before speaking. @S@'The plaza is a good place to learn "
         "where the city's public doors lead.'");
     addTopic("the plaza", "@S@'The palace is east. The streets "

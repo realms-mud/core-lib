@@ -10,5 +10,5 @@ public void Setup()
     setShortDescription("The Llenwych wool ledger room");
     addDecorator("keep interior floor");
     addItem("/lib/environment/items/lighting/lit-sconce.c", "west");
-    addExit("south", "/areas/eledhel/estates/llenwych/manor-interior/2x1.c");
+    addExit("north", "/areas/eledhel/estates/llenwych/manor-interior/2x1.c");
 }

@@ -13,4 +13,5 @@ public void Setup()
     addFeature("/lib/environment/features/paths/road.c", "south");
     addExit("north", "/areas/linwaeth/12x8.c");
     addExit("south", "/areas/eledhel/south-coast-one/12x0.c");
+    addObject("/areas/linwaeth/characters/dunstan-clay.c");
 }

@@ -7,7 +7,7 @@ protected void Setup()
 {
     Name("Gethen");
     short("Gethen, a courier awaiting a sword commission");
-    description("Gethen has placed a careful order with Tirwen and "
+    description("Gethen has placed a careful order with Esmer and "
         "checks the shop whenever his route brings him back to the ward.");
     Gender("male");
     Race("human");

@@ -14,6 +14,11 @@ public void Setup()
     addItem("/lib/environment/items/objects/hand-cart.c", "southwest");
     addFeature("/lib/environment/features/plants/common-root-beds.c",
         "north");
+    addFeature("/lib/environment/features/agriculture/fieldstone-wall.c",
+        "northeast");
+    addItem("/lib/environment/items/crafts/kiln.c", "southeast");
+    addObject("/areas/northern-road/hrondil-approaches/characters/"
+        "aldous-pike.c");
 
     addDecorator("village east-west road");
 

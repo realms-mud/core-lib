@@ -6,7 +6,7 @@ virtual inherit "/lib/modules/conversations/baseConversation.c";
 /////////////////////////////////////////////////////////////////////////////
 protected void Setup()
 {
-    addTopic("first conversation", "@D@Aven closes a volume of law "
+    addTopic("first conversation", "@D@Halech closes a volume of law "
         "and listens. @S@'A precedent can guide a decision, but it "
         "cannot decide a new case by itself.'");
     addTopic("precedent", "@S@'I compare the facts and the older "

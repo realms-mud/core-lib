@@ -10,6 +10,9 @@ public void Setup()
     addDecorator("cave south-east passage");
     setShortDescription("The root-bound entrance");
     addFeature("/lib/environment/features/caves/root-lattice.c", "north");
+    setAdditionalLongDescription("A warm draught rises from deeper in the "
+        "den, most noticeable in winter. When wind moves through the "
+        "passage, a low moan answers from within.");
 
     addExit("up", "/areas/eledhel/west-rural-two/7x3.c");
     addExit("east", "/areas/eledhel/west-rural-two/fox-den/1x0.c");

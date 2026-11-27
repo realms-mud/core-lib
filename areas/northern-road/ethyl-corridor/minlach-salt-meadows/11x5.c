@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("A track joins the causeway from Halidhen");
     addFeature("/lib/environment/features/paths/path.c");
     addFeature("/lib/environment/features/plants/blackberry-bramble.c",
         "south");

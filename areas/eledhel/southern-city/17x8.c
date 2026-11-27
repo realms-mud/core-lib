@@ -8,7 +8,8 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/city.c");
-    addBuilding("/lib/environment/buildings/shops/blacksmith.c", "west");
+    addBuilding("/lib/environment/buildings/shops/blacksmith.c", "west",
+        "/areas/eledhel/southern-city/wainwright/0x1.c");
     addBuilding("/lib/environment/buildings/shops/swordsmith.c",
         "east", "/areas/eledhel/southern-city/swordsmith/0x1.c");
 

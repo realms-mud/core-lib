@@ -5,8 +5,8 @@ virtual inherit "/lib/realizations/npc.c";
 
 protected void Setup()
 {
-    Name("Court scribe");
-    short("a court scribe");
+    Name("Atrin");
+    short("Atrin, the king's scribe");
     description("The scribe keeps petitions, household orders, and council "
         "minutes in separate, carefully labelled stacks.");
     Gender("male");

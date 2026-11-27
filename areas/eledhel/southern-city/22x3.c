@@ -17,4 +17,6 @@ public void Setup()
     addExit("west", "/areas/eledhel/southern-city/21x3.c");
     addExit("east", "/areas/eledhel/southern-city/23x3.c");
     addObject("/areas/eledhel/southern-city/characters/rope-mender.c");
+    addObject("/areas/eledhel/southern-city/characters/docks/"
+        "old-skipper.c");
 }

@@ -11,7 +11,7 @@ protected void Setup()
         "blue-green eyes sort the catch. She is gregarious and honest.");
     Gender("female");
     Race("human");
-    SetUpPersonaOfLevel("fisher", 4);
+    SetUpPersonaOfLevel("fisherman", 4);
     addTrait("/lib/instances/traits/eyes/blue-green.c");
     addTrait("/lib/instances/traits/hair/ginger.c");
     addTrait("/lib/instances/traits/personality/gregarious.c");

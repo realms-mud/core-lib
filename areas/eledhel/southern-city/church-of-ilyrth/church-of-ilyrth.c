@@ -9,8 +9,17 @@ public void Setup()
 {
     setRegionName("church-of-ilyrth");
     setRegionType("wooden building");
-    setDimensions(5, 5);
+    setRegionLevel(1);
+    asManualRegion();
+    setDimensions(2, 4);
 
-    setCoordinate(0, 3,
-        "/areas/eledhel/southern-city/church-of-ilyrth/0x3.c", "room");
+    setEntryCoordinate(0, 3,
+        "/areas/eledhel/southern-city/church-of-ilyrth/0x3.c", "west",
+        "/areas/eledhel/southern-city/12x5.c");
+    setCoordinate(0, 2,
+        "/areas/eledhel/southern-city/church-of-ilyrth/0x2.c", "none");
+    setCoordinate(1, 2,
+        "/areas/eledhel/southern-city/church-of-ilyrth/1x2.c", "none");
+    setCoordinate(1, 3,
+        "/areas/eledhel/southern-city/church-of-ilyrth/1x3.c", "none");
 }

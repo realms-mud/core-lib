@@ -11,7 +11,7 @@ protected void Setup()
         "eyes follow each knot. He is patient and reserved.");
     Gender("male");
     Race("maegenstryd");
-    SetUpPersonaOfLevel("fisher", 4);
+    SetUpPersonaOfLevel("fisherman", 4);
     addTrait("/lib/instances/traits/eyes/green.c");
     addTrait("/lib/instances/traits/hair/black.c");
     addTrait("/lib/instances/traits/personality/patient.c");

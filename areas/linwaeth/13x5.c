@@ -13,4 +13,7 @@ public void Setup()
     addFeature("/lib/environment/features/paths/cobblestone-road.c", "west");
     addExit("north", "/areas/linwaeth/13x4.c");
     addExit("west", "/areas/linwaeth/12x5.c");
+    addBuildingWithDoor("/areas/linwaeth/buildings/kell-cart-yard.c",
+        "east", "/areas/linwaeth/kell-cart-yard/0x0.c",
+        "/lib/environment/doors/plank-door.c");
 }

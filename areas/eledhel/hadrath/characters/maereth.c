@@ -12,4 +12,6 @@ protected void Setup()
     Gender("female");
     Race("human");
     SetUpPersonaOfLevel("farmer", 3);
+    addConversation(
+        "/areas/eledhel/hadrath/characters/maerethConversation.c");
 }

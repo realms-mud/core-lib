@@ -10,6 +10,8 @@ public void Setup()
     addObject("/areas/eledhel/southern-city/characters/streets/"
         "arel.c");
     setTerrain("/lib/environment/terrain/city.c");
+    addItem("/areas/eledhel/southern-city/items/"
+        "lantern-law-board.c", "north");
     addBuildingWithDoor("/lib/environment/buildings/shops/inn.c",
         "east", "/areas/eledhel/southern-city/inn/0x1.c",
         "/lib/environment/doors/plank-door.c");

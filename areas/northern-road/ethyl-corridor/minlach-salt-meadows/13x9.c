@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("Fresh hoofprints cross the Minlach approach");
     addFeature("/lib/environment/features/paths/gravel-road.c");
     addItem("/lib/environment/items/objects/muddy-hoofprints.c", "north");
     addDecorator("village east-west road");

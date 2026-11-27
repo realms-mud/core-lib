@@ -11,7 +11,7 @@ public void Setup()
     addFeature("/lib/environment/features/paths/path.c", "south");
     addFeature("/lib/environment/features/paths/path.c", "east");
     addFeature("/lib/environment/features/paths/path.c", "west");
-    addItem("/lib/environment/items/objects/water-trough.c", "center");
+    addItem("/lib/environment/items/objects/water-trough.c", "north");
     addExit("east", "/areas/arthellyn/grounds/5x5.c");
     addExit("south", "/areas/arthellyn/grounds/4x6.c");
     addExit("west", "/areas/arthellyn/grounds/3x5.c");

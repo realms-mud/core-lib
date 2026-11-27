@@ -6,7 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
-    setRegionName("Linwaeth wool commons and approach");
+    setRegionName("Llenadur wool commons");
     setRegionType("rural");
     setRegionLevel(4);
     setDimensions(25, 10);

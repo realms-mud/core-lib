@@ -6,7 +6,7 @@ virtual inherit "/lib/modules/conversations/baseConversation.c";
 /////////////////////////////////////////////////////////////////////////////
 protected void Setup()
 {
-    addTopic("first conversation", "@D@Calven checks a tally against "
+    addTopic("first conversation", "@D@Hask checks a tally against "
         "the crates. @S@'The stores belong to the harbor crews. "
         "If you need provisions for a voyage, ask the stall on the pier.'");
     addTopic("stores", "@S@'I record what comes in and what goes out. "

@@ -9,6 +9,7 @@ public void Setup()
     setTerrain("/lib/environment/terrain/forest-clearing.c");
     addDecorator("village square");
     addItem("/areas/eledhel/west-rural/items/orchard-rules.c", "north");
+    addItem("/areas/eledhel/west-rural/items/mother-tree.c", "south");
     addObject("/areas/eledhel/west-rural/characters/meral/meral.c");
     addBuildingWithDoor("/lib/environment/buildings/trades/cooperage.c",
         "east", "/areas/eledhel/west-rural/orchard-hamlet/cooperage.c",

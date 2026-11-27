@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("The last dry rise before the Ninefold");
     addFeature("/lib/environment/features/landforms/ridge.c", "north");
     addFeature("/lib/environment/features/water/pond.c", "west");
     addDecorator("village road corner NE");

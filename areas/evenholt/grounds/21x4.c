@@ -13,7 +13,6 @@ public void Setup()
     addFeature("/lib/environment/features/paths/path.c", "east");
     addFeature("/lib/environment/features/paths/path.c", "north");
     addObject("/areas/evenholt/characters/cyril.c");
-    addObject("/areas/evenholt/characters/hrothgil.c");
     addExit("west", "/areas/evenholt/grounds/20x4.c");
     addExit("east", "/areas/evenholt/grounds/22x4.c");
     addExit("north", "/areas/evenholt/grounds/21x3.c");

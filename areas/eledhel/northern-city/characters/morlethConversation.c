@@ -6,18 +6,23 @@ virtual inherit "/lib/modules/conversations/baseConversation.c";
 /////////////////////////////////////////////////////////////////////////////
 protected void Setup()
 {
-    addTopic("first conversation", "@D@Morleth turns from his jars "
-        "and gives you a measured look. @S@'I sell herbs and remedies. "
-        "Tell me what you need before you reach for anything.'");
-    addTopic("herb safety", "@S@'A familiar smell is not proof of "
-        "safety. Use only a plant you can identify and prepare correctly.'");
-    addTopic("herb stocks", "@S@'The shelves change with the season. "
-        "I keep what can be gathered responsibly and do not promise "
-        "a remedy I cannot make.'");
+    addTopic("first conversation", "@D@Morleth turns from his jars, "
+        "then smiles as though he has just remembered a pleasant "
+        "thing. @S@'Ah, there you are. Or someone very like you; "
+        "I dreamt of a visitor at the door last night. Sit, if you "
+        "please. The kettle has been expecting company.'");
+    addTopic("herb safety", "@S@'I once mistook a plant by its smell, "
+        "many years ago, and learned to be less proud of my nose. "
+        "Let me show you what is safe, and what must be left alone.'");
+    addTopic("herb stocks", "@S@'The shelves change with the season, "
+        "and I have never been clever enough to persuade spring to "
+        "arrive early. If you need a remedy, we shall see what the "
+        "garden can spare.'");
 
     addResponse("first conversation", "Can you help me choose a remedy?",
-        "@S@'Describe the problem, and I will tell you what I can "
-        "offer. If it is beyond an herbalist, I will say so.'");
+        "@S@'Tell me what troubles you, and we shall see. I am only "
+        "an old man with jars and a rather untidy garden, but those "
+        "have helped people before.'");
     addResponseTopic("first conversation",
         "Can you help me choose a remedy?", "herb safety");
     addResponse("first conversation", "Do you always have the same herbs?",
@@ -25,8 +30,14 @@ protected void Setup()
     addResponseTopic("first conversation",
         "Do you always have the same herbs?", "herb stocks");
     addResponse("herb stocks", "Can I gather the plants myself?",
-        "@S@'Only if you know them. Leave a patch enough to seed, "
-        "and never test an unknown plant on a wound.'");
+        "@S@'Only if you know them well. Leave enough for the patch "
+        "to seed again, please. And if you cannot name a plant, do "
+        "not ask your skin to discover it for you.'");
     addResponseTopic("herb stocks", "Can I gather the plants myself?",
         "herb safety");
+    addResponse("first conversation", "I cannot afford a remedy.",
+        "@S@'Then take what you need and pay me when you are able. "
+        "The garden has fed me for years; it can help a neighbor too.'");
+    addResponseTopic("first conversation",
+        "I cannot afford a remedy.", "herb stocks");
 }

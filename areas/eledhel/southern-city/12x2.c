@@ -17,6 +17,7 @@ public void Setup()
     addFeature("/lib/environment/features/paths/cobblestone-road.c", "north");
     addFeature("/lib/environment/features/paths/cobblestone-road.c", "south");
 
+    addDecorator("road intersection");
     addExit("north", "/areas/eledhel/southern-city/12x3.c");
     addExit("west", "/areas/eledhel/southern-city/11x2.c");
     addExit("east", "/areas/eledhel/southern-city/13x2.c");

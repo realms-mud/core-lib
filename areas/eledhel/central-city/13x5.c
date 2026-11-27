@@ -9,6 +9,7 @@ public void Setup()
 {
     setTerrain("/lib/environment/terrain/plaza.c");
 
+    setShortDescription("The plaza's Oath Stone stands beside the Crowning Day notices");
     addDecorator("road intersection");
     addItem("/lib/environment/items/furniture/bench.c", "north");
     addItem("/lib/environment/items/furniture/bench.c", "south");

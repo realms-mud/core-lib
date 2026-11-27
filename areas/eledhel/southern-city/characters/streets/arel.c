@@ -5,9 +5,9 @@ virtual inherit "/lib/realizations/npc.c";
 
 protected void Setup()
 {
-    Name("Arel");
-    short("Arel, a market shopper");
-    description("Arel's brunette hair is tied in a scarf, and brown "
+    Name("market shopper");
+    short("a market shopper");
+    description("A shopper's brunette hair is tied in a scarf, and brown "
         "eyes check her purchases. She is spirited and generous.");
     Gender("female");
     Race("human");

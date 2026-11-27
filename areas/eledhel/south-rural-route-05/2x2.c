@@ -1,13 +1,18 @@
 //*****************************************************************************
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
-inherit "/areas/eledhel/southern-road/roadRoom.c";
+inherit "/lib/environment/environment.c";
 
 public void Setup()
 {
-    setRoadCell("A low stone wall separates the King's Road from the orchard.",
-        "/lib/environment/terrain/farmland.c", ([
-            "west": "/areas/eledhel/south-rural-route-05/1x2.c",
-            "east": "/areas/eledhel/south-rural-route-05/3x2.c"
-        ]));
+    setTerrain("/lib/environment/terrain/farmland.c");
+    addDecorator("village east-west road");
+    addFeature("/lib/environment/features/paths/road.c", "west");
+    addFeature("/lib/environment/features/paths/road.c", "east");
+    addFeature("/lib/environment/features/agriculture/fieldstone-wall.c",
+        "north");
+    addFeature("/lib/environment/features/trees/crabapple-stand.c", "south");
+
+    addExit("west", "/areas/eledhel/south-rural-route-05/1x2.c");
+    addExit("east", "/areas/eledhel/south-rural-route-05/3x2.c");
 }

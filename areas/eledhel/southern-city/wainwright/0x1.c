@@ -9,6 +9,8 @@ public void Setup()
 {
     setInterior("/lib/environment/interiors/wood-interior-shop.c");
     addItem("/lib/environment/items/lighting/window.c", "west");
+    addObject("/areas/eledhel/southern-city/characters/streets/"
+        "halwen.c");
 
-    addExitWithDoor("west", "/areas/eledhel/southern-city/17x8.c");
+    addExitWithDoor("east", "/areas/eledhel/southern-city/17x8.c");
 }

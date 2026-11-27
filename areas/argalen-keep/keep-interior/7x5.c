@@ -11,7 +11,9 @@ public void Setup()
 
     setInterior("/lib/environment/interiors/hallway.c");
     addItem("/lib/environment/items/lighting/lit-sconce.c", "east");
+    addItem("/lib/environment/items/furniture/writing-desk.c", "north");
     addDecorator("keep interior east alcove north-south entry");
+    addObject("/areas/argalen-keep/characters/elena/elena.c");
 
     addExitWithDoor("south",
         "/areas/argalen-keep/keep-interior/7x4.c");

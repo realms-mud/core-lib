@@ -7,7 +7,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/plains.c");
-    setShortDescription("The road approaches the Linwaeth sheep country");
+    setShortDescription("The road approaches the Llenadur sheep commons");
     addDecorator("village east-west road");
     addFeature("/lib/environment/features/paths/road.c", "west");
     addFeature("/lib/environment/features/paths/road.c", "east");

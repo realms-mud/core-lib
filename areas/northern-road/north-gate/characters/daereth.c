@@ -12,4 +12,9 @@ protected void Setup()
     Gender("male");
     Race("human");
     SetUpPersonaOfLevel("farmer", 3);
+    addConversation(
+        "/areas/northern-road/north-gate/characters/daerethConversation.c");
+    registerEvent(load_object(
+        "/areas/northern-road/north-gate/lead-cut/quests/"
+        "resident-events.c"));
 }

@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("A fieldstone wall hems in the outer folds");
     addFeature("/lib/environment/features/paths/road.c", "west");
     addFeature("/lib/environment/features/agriculture/fieldstone-wall.c", "north");
     addDecorator("village road corner SW");

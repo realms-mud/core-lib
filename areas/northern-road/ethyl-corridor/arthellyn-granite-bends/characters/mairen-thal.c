@@ -21,4 +21,7 @@ protected void Setup()
     registerEvent(load_object(
         "/areas/northern-road/ethyl-corridor/arthellyn-granite-bends/"
         "quests/road-signal-events.c"));
+    registerEvent(load_object(
+        "/areas/northern-road/ethyl-corridor/arthellyn-granite-bends/"
+        "quests/lower-pin-events.c"));
 }

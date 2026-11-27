@@ -1,12 +1,13 @@
 //*****************************************************************************
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
-inherit "/lib/tests/environment/eledhelCountrysideTest.c";
+inherit "/lib/tests/areas/eledhelCountrysideTest.c";
 
 void Init()
 {
     selectTestMethods(({
-        "SouthernStreetsAndDocksHaveConversationalResidents"
+        "SouthernStreetsAndDocksHaveConversationalResidents",
+        "HarborResidentsUseHumanFishingPersonas"
     }));
 }
 
@@ -41,7 +42,7 @@ void SouthernStreetsAndDocksHaveConversationalResidents()
         "/areas/eledhel/southern-city/5x5.c",
         "/areas/eledhel/southern-city/11x2.c",
         "/areas/eledhel/southern-city/11x5.c",
-        "/areas/eledhel/southern-city/12x0.c",
+        "/areas/eledhel/southern-city/wainwright/0x1.c",
         "/areas/eledhel/southern-city/12x1.c",
         "/areas/eledhel/southern-city/12x2.c",
         "/areas/eledhel/southern-city/12x5.c",
@@ -57,7 +58,7 @@ void SouthernStreetsAndDocksHaveConversationalResidents()
         "/areas/eledhel/southern-city/15x2.c",
         "/areas/eledhel/southern-city/15x5.c",
         "/areas/eledhel/southern-city/16x1.c",
-        "/areas/eledhel/southern-city/16x2.c",
+        "/areas/eledhel/southern-city/inn/0x1.c",
         "/areas/eledhel/southern-city/16x3.c",
         "/areas/eledhel/southern-city/16x4.c",
         "/areas/eledhel/southern-city/16x5.c",
@@ -75,50 +76,65 @@ void SouthernStreetsAndDocksHaveConversationalResidents()
         "/areas/eledhel/southern-city/22x4.c",
         "/areas/eledhel/southern-city/23x2.c",
         "/areas/eledhel/southern-city/23x3.c",
-        "/areas/eledhel/southern-city/23x4.c"
+        "/areas/eledhel/southern-city/23x4.c",
+        "/areas/eledhel/southern-city/13x6.c",
+        "/areas/eledhel/southern-city/16x2.c",
+        "/areas/eledhel/southern-city/18x2.c",
+        "/areas/eledhel/southern-city/11x6.c",
+        "/areas/eledhel/southern-city/11x7.c",
+        "/areas/eledhel/southern-city/11x8.c",
+        "/areas/eledhel/southern-city/11x9.c",
+        "/areas/eledhel/southern-city/13x8.c",
+        "/areas/eledhel/southern-city/13x9.c"
     });
     string *residentNames = ({
-        "Berin", "Elset", "Faren", "Hethin", "Irielle", "Jalen",
-        "Kaelin", "Lethan", "Miral", "Norien", "Orven", "Paven",
-        "Rethen", "Sileth", "Taren", "Verran", "Daina", "Halwen",
-        "Telya", "Carn", "Lorian", "Mellen", "Neral", "Ossen",
-        "Peryn", "Quelan", "Rinan", "Soren", "Tavia", "Urian",
-        "Veler", "Weryn", "Yaveth", "Zoran", "Arel", "Brann",
-        "Corwen", "Deyra", "Eland", "Fethil", "Grevan", "Halen",
+        "Dunnet", "Elset",         "Faren", "market shopper", "", "Jalen",
+        "Kaelin", "Lethan", "Miral", "Norien", "", "Paven",
+        "Rethen", "", "", "Verran", "Daina", "Halwen",
+        "Odrel Vanne", "Carn", "", "Mellen", "Neral", "Ossen",
+        "", "Quelan", "Rinan", "Soren", "Gessa Rook", "Urian",
+        "Veler", "Weryn", "", "Zoran", "market shopper", "Brann",
+        "", "Deyra", "Eland", "Taren", "Grevan", "Hob",
         "Iveron", "Jask", "Keryn", "Luvain", "Aedran", "Beryn",
-        "Cira", "Dalon", "Eryth", "Faler"
+        "Cira", "Dalon", "Eryth", "Faler", "Telya", "Fethil",
+        "Irielle", "Lorian", "Aubret", "Ysolt Brack", "Peryn",
+        "Old Cobb", "Dace"
     });
     string *residentRaces = ({
         "human", "maegenstryd", "human", "maegenstryd", "maegenstryd",
         "human", "maegenstryd", "maegenstryd", "elf", "maegenstryd",
         "human", "maegenstryd", "human", "maegenstryd", "human",
-        "maegenstryd", "human", "maegenstryd", "dwarf", "human",
-        "maegenstryd", "human", "maegenstryd", "human", "maegenstryd",
+        "maegenstryd", "human", "maegenstryd", "human", "human",
+        "", "human", "maegenstryd", "human", "",
         "halfling", "human", "maegenstryd", "human", "maegenstryd",
         "human", "maegenstryd", "human", "maegenstryd", "human",
-        "maegenstryd", "human", "maegenstryd", "human", "maegenstryd",
+        "maegenstryd", "human", "maegenstryd", "human", "human",
         "human", "maegenstryd", "human", "maegenstryd", "human",
         "maegenstryd", "maegenstryd", "human", "elf", "human", "dwarf",
-        "halfling"
+        "halfling", "dwarf", "maegenstryd", "maegenstryd",
+        "maegenstryd", "human", "human", "maegenstryd", "human",
+        "human"
     });
     string *topics = ({
         "bread deliveries", "courier routes", "pottery", "market list",
         "street lamps", "tailoring", "water delivery", "watch patrol",
         "fresh herbs", "baking", "messages", "masonry",
-        "brewery deliveries", "temple lamps", "old voyages",
-        "cart loading", "herbal remedies", "wheel repairs", "jewelry work",
-        "cart traffic", "engraving", "glass handling", "pottery purchases",
-        "dye lots", "cloth orders", "market carts", "wheelwright",
+        "brewery deliveries", "", "old voyages",
+        "cart loading", "herbal remedies", "wheel repairs", "gate chits",
+        "cart traffic", "", "glass handling", "pottery purchases",
+        "dye lots", "", "market carts", "wheelwright",
         "spice packets", "provisions list", "street trade", "forge orders",
         "bowstrings", "shop watch", "inn directions", "market purchases",
         "cart routes", "harbor road", "household goods", "cloth sales",
-        "shop patrol", "cargo tally", "loading berth", "fish catch",
+        "old voyages", "cargo tally", "loading berth", "fish catch",
         "net repair", "skiff berths", "ship water", "rigging",
         "fish baskets", "crew supplies", "quay watch", "barrel repair",
-        "berth records"
+        "berth records", "jewelry work", "watch patrol", "street lamps",
+        "engraving", "glass orders", "dye batches", "cloth orders",
+        "pottery", "boat frames"
     });
 
-    ExpectEq(52, sizeof(roomPaths));
+    ExpectEq(61, sizeof(roomPaths));
     ExpectEq(sizeof(roomPaths), sizeof(residentNames));
     ExpectEq(sizeof(roomPaths), sizeof(residentRaces));
     ExpectEq(sizeof(roomPaths), sizeof(topics));
@@ -132,20 +148,46 @@ void SouthernStreetsAndDocksHaveConversationalResidents()
 
         foreach (object candidate in all_inventory(room))
         {
-            if (candidate != Player && candidate->id(residentNames[index]))
+            if (sizeof(residentNames[index]) && candidate != Player &&
+                candidate->id(residentNames[index]))
             {
                 resident = candidate;
             }
         }
 
-        ExpectTrue(objectp(resident), residentNames[index]);
-        if (objectp(resident))
+        if (sizeof(residentNames[index]))
         {
-            ExpectEq(residentRaces[index], resident->Race(),
-                sprintf("%s race", residentNames[index]));
-            ExpectTrue(resident->hasTopic(topics[index]) > -1,
-                sprintf("%s conversation topic", residentNames[index]));
-            Spawned += ({ resident });
+            ExpectTrue(objectp(resident), residentNames[index]);
+            if (objectp(resident))
+            {
+                ExpectEq(residentRaces[index], resident->Race(),
+                    sprintf("%s race", residentNames[index]));
+                ExpectTrue(resident->hasTopic(topics[index]) > -1,
+                    sprintf("%s conversation topic", residentNames[index]));
+                Spawned += ({ resident });
+            }
         }
+
+    }
+}
+
+void HarborResidentsUseHumanFishingPersonas()
+{
+    string *residents = ({
+        "/areas/eledhel/southern-city/characters/docks/beryn.c",
+        "/areas/eledhel/southern-city/characters/docks/cira.c",
+        "/areas/eledhel/southern-city/characters/docks/halen.c",
+        "/areas/eledhel/southern-city/characters/docks/iveron.c",
+        "/areas/eledhel/southern-city/characters/docks/jask.c",
+        "/areas/eledhel/southern-city/characters/docks/keryn.c",
+        "/areas/eledhel/southern-city/characters/docks/luvain.c",
+        "/areas/eledhel/southern-city/characters/streets/taren.c"
+    });
+
+    foreach (string residentPath in residents)
+    {
+        object resident = clone_object(residentPath);
+        ExpectEq("fisherman", resident->persona(), residentPath);
+        Spawned += ({ resident });
     }
 }

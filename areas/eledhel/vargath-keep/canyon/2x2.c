@@ -8,12 +8,15 @@ public void Setup()
 {
     setTerrain("/lib/environment/terrain/forest.c");
     addDecorator("forest trail intersection");
-    setShortDescription("Blocky runes circle the symbol on the northern face");
+    setShortDescription("Blocky runes circle the northern face; a notice "
+        "marks the foundry beyond as restricted");
     addFeature("/lib/environment/features/landforms/crag.c", "north");
     addFeature("/lib/environment/features/paths/path.c", "north");
     addFeature("/lib/environment/features/paths/path.c", "south");
     addFeature("/lib/environment/features/paths/path.c", "west");
     addFeature("/lib/environment/features/paths/path.c", "east");
+    addItem("/areas/eledhel/vargath-keep/items/"
+        "restricted-works-notice.c", "north");
     addExit("west", "/areas/eledhel/vargath-keep/canyon/1x2.c");
     addExit("east", "/areas/eledhel/vargath-keep/canyon/3x2.c");
     addExit("north", "/areas/eledhel/vargath-keep/canyon/2x1.c");

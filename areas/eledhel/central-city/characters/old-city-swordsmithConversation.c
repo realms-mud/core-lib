@@ -5,7 +5,7 @@ virtual inherit "/lib/modules/conversations/baseConversation.c";
 
 protected void Setup()
 {
-    addTopic("first conversation", "@D@Tirwen checks the edge of a "
+    addTopic("first conversation", "@D@Esmer checks the edge of a "
         "finished blade before setting it aside. @S@'Tell me what you "
         "need, and how soon you need it.'");
     addTopic("sword orders", "@S@'A useful sword is balanced for its "
@@ -19,7 +19,7 @@ protected void Setup()
     addResponseTopic("first conversation", "What swords do you have?",
         "sword orders");
     addResponse("sword orders", "Can you repair a damaged blade?",
-        "@D@Tirwen takes a polishing cloth from the bench.");
+        "@D@Esmer takes a polishing cloth from the bench.");
     addResponseTopic("sword orders", "Can you repair a damaged blade?",
         "repairs");
 }

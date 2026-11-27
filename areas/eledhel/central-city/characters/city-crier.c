@@ -6,8 +6,8 @@ virtual inherit "/lib/realizations/npc.c";
 /////////////////////////////////////////////////////////////////////////////
 protected void Setup()
 {
-    Name("Eledhel crier");
-    short("the city crier");
+    Name("Oswy Bellam");
+    short("Oswy Bellam, the city crier");
     description("The crier checks the public notice board and repeats "
         "announcements for people crossing the plaza.");
     Gender("male");

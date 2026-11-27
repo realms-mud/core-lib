@@ -5,9 +5,9 @@ virtual inherit "/lib/realizations/npc.c";
 
 protected void Setup()
 {
-    Name("Tiriel");
-    short("Tiriel, the palace chamberlain");
-    description("Tiriel tracks the household's appointments, stores, and "
+    Name("Timond");
+    short("Timond, the palace chamberlain");
+    description("Timond tracks the household's appointments, stores, and "
         "requests for the king's attention.");
     Gender("female");
     Race("human");

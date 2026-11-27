@@ -12,5 +12,6 @@ public void Setup()
     addFeature("/lib/environment/features/water/ravine-creek.c", "south");
     addExit("south", "/areas/evenholt/limestone-caves/3x2.c");
     addExit("east", "/areas/evenholt/limestone-caves/4x1.c");
+    addExit("up", "/areas/evenholt/limestone-caves/3x0.c");
     addRandomCreature(({ "bat" }));
 }

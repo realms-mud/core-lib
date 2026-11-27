@@ -6,9 +6,9 @@ virtual inherit "/lib/realizations/npc.c";
 /////////////////////////////////////////////////////////////////////////////
 protected void Setup()
 {
-    Name("Tavren");
-    short("Tavren, a petitioner waiting for a hearing");
-    description("Tavren holds a folded statement and waits quietly "
+    Name("Tobin");
+    short("Tobin, a petitioner waiting for a hearing");
+    description("Tobin holds a folded statement and waits quietly "
         "for the court to call his name.");
     Gender("male");
     Race("human");
@@ -16,4 +16,7 @@ protected void Setup()
     addConversation(
         "/areas/eledhel/southern-city/halls-of-justice/characters/"
         "petitionerConversation.c");
+    registerEvent(load_object(
+        "/areas/eledhel/southern-city/halls-of-justice/quests/"
+        "resident-events.c"));
 }

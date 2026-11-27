@@ -10,8 +10,11 @@ public void Setup()
     addObject("/areas/eledhel/southern-city/characters/streets/"
         "norien.c");
     setTerrain("/lib/environment/terrain/city.c");
-    addBuilding("/lib/environment/buildings/civic/university-building.c",
-        "south");
+    addDecorator("building horizontal south");
+    addBuilding(
+        "/areas/eledhel/southern-city/copyists-row/binder-shop.c",
+        "south",
+        "/areas/eledhel/southern-city/copyists-row/1x1.c");
 
     addFeature("/lib/environment/features/paths/cobblestone-road.c", "east");
     addFeature("/lib/environment/features/paths/cobblestone-road.c", "west");

@@ -2,7 +2,8 @@
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD, All rights reserved. See
 //                      the accompanying LICENSE file for details.
 //*****************************************************************************
-virtual inherit "/lib/modules/conversations/baseConversation.c";
+virtual inherit "/areas/eledhel/central-rural/characters/"
+    "quest-conversation.c";
 
 /////////////////////////////////////////////////////////////////////////////
 protected void Setup()
@@ -38,6 +39,18 @@ protected void Setup()
     addTopic("woodland reports", "@S@'The hunters have seen tracks "
         "they cannot name. That is all I know. They keep to the "
         "marked trails and tell the patrol when something changes.'");
+    addTopic("bread cart", "@D@Pera points to a cart tipped beside the "
+        "stand, its wheel off and apples rolling beneath the coach "
+        "traffic. @S@'Ama's loaves can wait a moment. This load cannot.'");
+    addTopicEvent("bread cart", "findCartTrouble");
+    addTopic("help Pera", "@D@You brace the cart while Pera resets "
+        "the wheel. The watch will get the loaves late and cool, but "
+        "the rest of her apples are safe.");
+    addTopicEvent("help Pera", "helpPera");
+    addTopic("hurry to gate", "@D@You carry Ama's loaves straight to "
+        "the west gate. The watch gets its bread before the bell, but "
+        "half of Pera's apples are crushed under passing wheels.");
+    addTopicEvent("hurry to gate", "hurryToGate");
 
     addResponse("first conversation", "How is the road today?",
         "@S@'Clear to the last farm. Beyond that, keep to the marked "
@@ -107,4 +120,22 @@ protected void Setup()
         "The hunters and patrol are better placed to find out.'");
     addResponseTopic("woodland reports",
         "Do you know what made them?", "the west road");
+    addResponse("first conversation", "Did Ama send the gate bread?",
+        "@D@Pera glances toward the cart yard and the gate road.");
+    gateQuestResponse("first conversation",
+        "Did Ama send the gate bread?", "gate-bread", "started");
+    addResponseTopic("first conversation",
+        "Did Ama send the gate bread?", "bread cart");
+    addResponse("bread cart", "Stop and help Pera with the wheel.",
+        "@D@You set the loaves down and take hold of the cart.");
+    gateQuestResponse("bread cart", "Stop and help Pera with the wheel.",
+        "gate-bread", "ready");
+    addResponseTopic("bread cart", "Stop and help Pera with the wheel.",
+        "help Pera");
+    addResponse("bread cart", "Carry the loaves to the gate now.",
+        "@D@You lift the loaves and set off toward the watch.");
+    gateQuestResponse("bread cart", "Carry the loaves to the gate now.",
+        "gate-bread", "ready");
+    addResponseTopic("bread cart", "Carry the loaves to the gate now.",
+        "hurry to gate");
 }

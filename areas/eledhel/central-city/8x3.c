@@ -9,5 +9,11 @@ public void Setup()
 {
     setTerrain("/lib/environment/terrain/city.c");
 
-    addDecorator("tall southwest tower");
+    setShortDescription("A quiet lane of old stone houses on Records Row");
+    addFeature("/lib/environment/features/paths/cobblestone-road.c",
+        "south");
+    addDecorator("north-south road");
+    addObject("/areas/eledhel/central-city/characters/widow-tessaly.c");
+
+    addExit("south", "/areas/eledhel/central-city/8x4.c");
 }

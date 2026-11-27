@@ -11,7 +11,8 @@ public void Setup()
 {
     setInterior("/lib/environment/interiors/ruin-hallway.c");
     addItem(
-        "/lib/environment/items/objects/battle-morannon-mural.c", "north");
+        "/areas/eledhel/southern-city/halls-of-justice/items/"
+        "zhaghadel-mural.c", "north");
     addExit("south", "/areas/eledhel/under-city/justice-mechanism/20x7.c");
     addExit("up", "/areas/eledhel/southern-city/halls-of-justice/0x0.c");
 }

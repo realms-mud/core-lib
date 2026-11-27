@@ -13,7 +13,7 @@ public void Setup()
     addFeature("/lib/environment/features/landforms/knoll.c", "east");
     addItem("/lib/environment/items/objects/fox-tracks.c", "southwest");
     setEncounterLevel(2);
-    addRandomCreature(({ "red fox", "outlaw", "ruffian" }));
+    addRandomCreature(({ "red fox", "badger", "raccoon" }));
 
     addDecorator("village north-south road");
 

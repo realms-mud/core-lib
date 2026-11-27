@@ -5,7 +5,7 @@ virtual inherit "/lib/modules/conversations/baseConversation.c";
 
 protected void Setup()
 {
-    addTopic("first conversation", "@D@Nethor presses a hand "
+    addTopic("first conversation", "@D@Arlo presses a hand "
         "against the pages to keep them from shifting. @S@'The copies "
         "are for the public shelves, not the archive.'");
     addTopic("records", "@S@'A clean copy lets another clerk check "

@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("Halidhen's northbound cart road");
     addFeature("/lib/environment/features/paths/gravel-road.c", "north");
     addItem("/lib/environment/items/objects/signPost.c", "east");
     addDecorator("village road T-north");

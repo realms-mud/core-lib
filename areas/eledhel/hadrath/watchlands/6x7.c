@@ -1,9 +1,20 @@
 //*****************************************************************************
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
-inherit "/areas/eledhel/hadrath/watchlands/watchlandCell.c";
+inherit "/lib/environment/environment.c";
 
 public void Setup()
 {
-    setWatchlandCell(6, 7);
+    setTerrain("/lib/environment/terrain/forest.c");
+    setShortDescription("A path leaves the brook for the south sheep-folds.");
+    addDecorator("village road intersection");
+    addFeature("/lib/environment/features/paths/path.c", "east");
+    addFeature("/lib/environment/features/paths/path.c", "west");
+    addFeature("/lib/environment/features/paths/path.c", "north");
+    addFeature("/lib/environment/features/paths/path.c", "south");
+    addExit("west", "/areas/eledhel/hadrath/watchlands/5x7.c");
+    addExit("east", "/areas/eledhel/hadrath/watchlands/7x7.c");
+    addExit("north", "/areas/eledhel/hadrath/watchlands/6x6.c");
+    addExit("south", "/areas/eledhel/hadrath/watchlands/6x8.c");
+    addRandomCreature(({ "muskrat", "otter" }));
 }

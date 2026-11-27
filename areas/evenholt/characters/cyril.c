@@ -14,4 +14,5 @@ protected void Setup()
 
     Gender("male");
     Race("human");
+    addConversation("/areas/evenholt/characters/conversations/cyril.c");
 }

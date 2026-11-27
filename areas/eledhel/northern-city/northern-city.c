@@ -9,8 +9,8 @@ public void Setup()
 {
     setRegionName("Eledhel-northern-city");
     setRegionType("city");
+    setRegionLevel(1);
     setDimensions(25, 10);
-    // EntryCoordinate
 
     setCoordinate(0, 0,
         "/areas/eledhel/northern-city/0x0.c", "room");
@@ -252,8 +252,9 @@ public void Setup()
         "/areas/eledhel/northern-city/11x8.c", "room");
     setCoordinate(11, 9,
         "/areas/eledhel/northern-city/11x9.c", "room");
-    setCoordinate(12, 0,
-        "/areas/eledhel/northern-city/12x0.c", "room");
+    setEntryCoordinate(12, 0,
+        "/areas/eledhel/northern-city/12x0.c", "south",
+        "/areas/eledhel/central-city/12x9.c");
     setCoordinate(12, 1,
         "/areas/eledhel/northern-city/12x1.c", "room");
     setCoordinate(12, 2,

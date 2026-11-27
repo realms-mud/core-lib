@@ -9,6 +9,7 @@ private int leverPulled = 0;
 public void Setup()
 {
     setInterior("/lib/environment/interiors/ruin-hallway.c");
+    addDecorator("ruined interior west T-intersection");
     addFeature("/lib/environment/features/water/stone-drainage-channel.c",
         "south");
     addItem("/lib/environment/items/objects/sighting-tube.c", "north");

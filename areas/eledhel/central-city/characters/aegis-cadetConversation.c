@@ -6,7 +6,7 @@ virtual inherit "/lib/modules/conversations/baseConversation.c";
 /////////////////////////////////////////////////////////////////////////////
 protected void Setup()
 {
-    addTopic("first conversation", "@D@The cadet resets her stance "
+    addTopic("first conversation", "@D@Aelinwen resets her stance "
         "and begins the drill again. @S@'A clean movement is worth "
         "more than a fast one done badly.'");
     addTopic("training", "@S@'We practice the same guard until "

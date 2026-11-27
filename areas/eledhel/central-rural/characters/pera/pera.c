@@ -20,4 +20,6 @@ protected void Setup()
 
     addConversation(
         "/areas/eledhel/central-rural/characters/pera/startingConversation.c");
+    registerEvent(load_object(
+        "/areas/eledhel/central-rural/quests/resident-events.c"));
 }

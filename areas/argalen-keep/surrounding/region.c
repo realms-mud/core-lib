@@ -10,6 +10,7 @@ public void Setup()
     setRegionName("Argalen Keep and Surroundings");
     setRegionType("forest");
     setDimensions(25, 10);
+    setRegionLevel(1);
 
     // === Southern forest approach (y=0-2) ===
     // Road entry from the south through forest

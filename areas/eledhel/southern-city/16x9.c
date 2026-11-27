@@ -15,6 +15,5 @@ public void Setup()
     addItem("/lib/environment/items/lighting/lit-sconce.c", "north");
 
     addDecorator("2x1 bowyer 1x0");
-    addExitWithDoor("west", "/areas/eledhel/southern-city/15x9.c");
     addExitWithDoor("east", "/areas/eledhel/southern-city/17x9.c");
 }

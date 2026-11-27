@@ -5,7 +5,7 @@ virtual inherit "/lib/modules/conversations/baseConversation.c";
 
 protected void Setup()
 {
-    addTopic("first conversation", "@D@Berin checks the cloth over his "
+    addTopic("first conversation", "@D@Dunnet checks the cloth over his "
         "bread basket. @S@'I need to reach the houses before the loaves "
         "cool.'");
     addTopic("bread deliveries", "@S@'I carry the morning bread to the "

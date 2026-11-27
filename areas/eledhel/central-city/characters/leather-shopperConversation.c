@@ -10,7 +10,7 @@ protected void Setup()
         "his old belt. @S@'I have one more stretch of road before "
         "I can replace this properly.'");
     addTopic("travel gear", "@S@'A belt that holds its stitching "
-        "is worth more to me than a polished one. Tavren says this "
+        "is worth more to me than a polished one. Corlis says this "
         "piece can be repaired, so I am weighing the cost.'");
 
     addResponse("first conversation", "Are you buying a belt?",

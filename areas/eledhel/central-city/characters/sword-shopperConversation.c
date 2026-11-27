@@ -9,7 +9,7 @@ protected void Setup()
         "swordsmith's display. @S@'I want something I can maintain, "
         "not a blade that costs more than the rest of my gear.'");
     addTopic("sword buying", "@S@'A sound grip and a clean edge "
-        "matter more to me than ornament. I will ask Tirwen what "
+        "matter more to me than ornament. I will ask Esmer what "
         "fits the work.'");
     addResponse("first conversation", "What kind of blade do you want?",
         "@D@She studies a plain sword on the rack.");

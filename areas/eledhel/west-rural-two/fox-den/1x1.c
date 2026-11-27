@@ -11,6 +11,9 @@ public void Setup()
     setShortDescription("The quiet inner chamber");
     addFeature("/lib/environment/features/caves/root-lattice.c", "north");
     addNonCombatCreature(({"red fox"}));
+    setAdditionalLongDescription("One face of stone is too smooth and "
+        "square for the surrounding rock. It remains sealed; nothing "
+        "opens here.");
 
     addExit("north", "/areas/eledhel/west-rural-two/fox-den/1x0.c");
     addExit("west", "/areas/eledhel/west-rural-two/fox-den/0x1.c");

@@ -6,7 +6,7 @@ virtual inherit "/lib/modules/conversations/baseConversation.c";
 /////////////////////////////////////////////////////////////////////////////
 protected void Setup()
 {
-    addTopic("first conversation", "@D@Tiriel checks a note against "
+    addTopic("first conversation", "@D@Timond checks a note against "
         "her appointment book. @S@'The palace is a household as well "
         "as a court. What do you need help finding?'");
     addTopic("appointments", "@S@'I keep requests in order and "

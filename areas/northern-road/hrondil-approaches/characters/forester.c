@@ -7,8 +7,9 @@ protected void Setup()
 {
     Name("Iarwen");
     short("Iarwen, a northern forester");
-    description("Iarwen marks safe paths through the alder wood and "
-        "keeps watch for wolves.");
+    description("Iarwen marks safe paths along the ridge and watches "
+        "the Tor Gap. She would rather move a wolf den than kill a "
+        "pair that keeps the croft rats down.");
     Gender("female");
     Race("human");
     SetUpPersonaOfLevel("archer", 3);

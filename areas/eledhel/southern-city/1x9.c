@@ -15,6 +15,5 @@ public void Setup()
 
     addDecorator("inner north-south wall");
 
-    addExit("north", "/areas/eledhel/central-city/1x0.c");
     addExit("south", "/areas/eledhel/southern-city/1x8.c");
 }

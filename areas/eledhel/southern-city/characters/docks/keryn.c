@@ -11,7 +11,7 @@ protected void Setup()
         "light-blue eyes watch the harbor. She is spirited and brave.");
     Gender("female");
     Race("human");
-    SetUpPersonaOfLevel("fisher", 5);
+    SetUpPersonaOfLevel("fisherman", 5);
     addTrait("/lib/instances/traits/eyes/light-blue.c");
     addTrait("/lib/instances/traits/hair/golden.c");
     addTrait("/lib/instances/traits/personality/spirited.c");

@@ -11,14 +11,12 @@ public void Setup()
     setRegionLevel(2);
     setDimensions(5, 5);
     setSettlementChance(-1);
-    setEntryCoordinate(0, 2,
-        "/areas/eledhel/estates/celedrath/grounds/0x2.c", "east",
-        "/areas/eledhel/southwest-rural-three/20x3.c");
-
     setCoordinate(0, 2,
         "/areas/eledhel/estates/celedrath/grounds/0x2.c", "entry");
     setCoordinate(1, 2,
         "/areas/eledhel/estates/celedrath/grounds/1x2.c", "path");
+    setCoordinate(2, 1,
+        "/areas/eledhel/estates/celedrath/grounds/2x1.c", "room");
     setCoordinate(2, 2,
         "/areas/eledhel/estates/celedrath/grounds/2x2.c", "entry");
     setCoordinate(1, 1,

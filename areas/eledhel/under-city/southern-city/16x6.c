@@ -7,6 +7,7 @@ inherit "/areas/eledhel/under-city/underCityRoom.c";
 public void Setup()
 {
     setInterior("/lib/environment/interiors/ruin-hallway.c");
+    addDecorator("ruined interior north-east corner hallway");
     addFeature("/lib/environment/features/water/stone-drainage-channel.c",
         "east");
     addItem("/lib/environment/items/objects/cistern-hand-pump.c", "north");

@@ -5,9 +5,9 @@ virtual inherit "/lib/realizations/npc.c";
 
 protected void Setup()
 {
-    Name("Estel");
-    short("Estel, a visitor to the Werric outpost");
-    description("Estel waits outside the temple doors with a "
+    Name("Alis Corran");
+    short("Alis Corran, a visitor to the Werric outpost");
+    description("Alis Corran waits outside the temple doors with a "
         "question for one of the knights.");
     Gender("female");
     Race("human");

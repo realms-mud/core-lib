@@ -15,7 +15,7 @@ public void Setup()
         "south");
     addItem("/lib/environment/items/objects/fox-tracks.c", "southeast");
     setEncounterLevel(3);
-    addRandomCreature(({ "gray wolf", "outlaw", "ruffian" }));
+    addRandomCreature(({ "gray fox", "white-tail deer", "porcupine" }));
 
     addDecorator("village east-west road");
 

@@ -1,13 +1,17 @@
 //*****************************************************************************
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
-inherit "/areas/eledhel/southern-road/roadRoom.c";
+inherit "/lib/environment/environment.c";
 
 public void Setup()
 {
-    setRoadCell("The King's Road leaves the southwest drove country.",
-        "/lib/environment/terrain/farmland.c", ([
-            "west": "/areas/eledhel/southwest-rural-two/0x2.c",
-            "east": "/areas/eledhel/south-rural-route-01/1x2.c"
-        ]));
+    setTerrain("/lib/environment/terrain/farmland.c");
+    addFeature("/lib/environment/features/paths/road.c", "west");
+    addFeature("/lib/environment/features/paths/road.c", "east");
+    addFeature("/lib/environment/features/plants/common-root-beds.c",
+        "south");
+    addItem("/lib/environment/items/objects/milestone.c", "north");
+    addDecorator("village east-west road");
+    addExit("west", "/areas/eledhel/southwest-rural-two/0x2.c");
+    addExit("east", "/areas/eledhel/south-rural-route-01/1x2.c");
 }

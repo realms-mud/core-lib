@@ -9,7 +9,9 @@ public void Setup()
 {
     setRegionName("Eledhel Monastic Training Hall");
     setRegionType("city");
+    setRegionLevel(1);
     setDimensions(5, 5);
-    setCoordinate(0, 0,
-        "/areas/eledhel/southern-city/monk-hall/0x0.c", "none");
+    setEntryCoordinate(0, 0,
+        "/areas/eledhel/southern-city/monk-hall/0x0.c", "southwest",
+        "/areas/eledhel/southern-city/11x5.c");
 }

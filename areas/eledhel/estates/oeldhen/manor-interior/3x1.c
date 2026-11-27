@@ -11,4 +11,5 @@ public void Setup()
     addDecorator("keep interior floor");
     addItem("/lib/environment/items/lighting/lit-sconce.c", "east");
     addExit("west", "/areas/eledhel/estates/oeldhen/manor-interior/2x1.c");
+    addExit("south", "/areas/eledhel/estates/oeldhen/manor-interior/3x0.c");
 }

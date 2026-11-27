@@ -7,7 +7,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/plains.c");
-    setShortDescription("The King's Road enters Linwaeth's wool commons");
+    setShortDescription("The King's Road enters Llenadur's wool commons");
     addDecorator("village east-west road");
     addFeature("/lib/environment/features/paths/road.c", "west");
     addFeature("/lib/environment/features/paths/road.c", "east");

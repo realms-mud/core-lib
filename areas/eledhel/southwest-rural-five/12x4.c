@@ -7,7 +7,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/plains.c");
-    setShortDescription("The road turns south toward Linwaeth's gate");
+    setShortDescription("The road turns south toward the wool market");
     addDecorator("village road T-south");
     addFeature("/lib/environment/features/paths/road.c", "west");
     addFeature("/lib/environment/features/paths/road.c", "south");

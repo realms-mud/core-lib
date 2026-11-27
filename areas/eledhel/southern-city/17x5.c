@@ -8,9 +8,10 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     addObject("/areas/eledhel/southern-city/characters/streets/"
-        "fethil.c");
+        "taren.c");
     setTerrain("/lib/environment/terrain/city.c");
     addBuilding("/lib/environment/buildings/shops/inn.c", "south");
+    addItem("/lib/environment/items/furniture/bench.c", "east");
 
     addExit("east", "/areas/eledhel/southern-city/18x5.c");
     addExit("west", "/areas/eledhel/southern-city/16x5.c");

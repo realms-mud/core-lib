@@ -93,26 +93,40 @@ void JusticeMustBeReachedBeforeTheFoxDen()
         "/areas/eledhel/under-city/justice-mechanism/20x7.c");
     Harvested += ({ palace, passage, justice, foxMouth, mechanism });
 
-    ExpectTrue(mechanism->isEnvironmentalElement("sighting tube"));
-    ExpectTrue(mechanism->isEnvironmentalElement("lever"));
-    ExpectTrue(mechanism->isEnvironmentalElement("counterweight assembly"));
-    ExpectTrue(hall->isEnvironmentalElement("battle mural"));
+    ExpectTrue(mechanism->isEnvironmentalElement("sighting tube"),
+        "justice mechanism has sighting tube");
+    ExpectTrue(mechanism->isEnvironmentalElement("lever"),
+        "justice mechanism has lever");
+    ExpectTrue(mechanism->isEnvironmentalElement("counterweight assembly"),
+        "justice mechanism has counterweight assembly");
+    ExpectTrue(hall->isEnvironmentalElement("mural"),
+        "justice hall has Zhaghadel mural");
 
     Player->beginQuest(questPath);
     passage->moveFromIsAllowed(Player, palace);
-    ExpectTrue(foxMouth->moveFromIsAllowed(Player, justice));
-    ExpectEq("under city", Player->questState(questPath));
-    ExpectFalse(hall->moveToIsAllowed(Player, justice));
+    ExpectTrue(foxMouth->moveFromIsAllowed(Player, justice),
+        "fox route is accessible before justice");
+    ExpectEq("under city", Player->questState(questPath),
+        "initial fox route check does not advance quest");
+    ExpectFalse(hall->moveToIsAllowed(Player, justice),
+        "justice exit remains closed before mechanism");
 
     move_object(Player, mechanism);
-    ExpectFalse(mechanism->moveToIsAllowed(Player, justice));
+    ExpectFalse(mechanism->moveToIsAllowed(Player, justice),
+        "mechanism blocks stair before lever");
     command("pull lever", Player);
-    ExpectTrue(mechanism->moveToIsAllowed(Player, justice));
-    ExpectTrue(justice->moveFromIsAllowed(Player, palace));
-    ExpectEq("justice reached", Player->questState(questPath));
-    ExpectTrue(hall->moveToIsAllowed(Player, justice));
-    ExpectTrue(foxMouth->moveFromIsAllowed(Player, justice));
-    ExpectEq("escaped", Player->questState(questPath));
+    ExpectTrue(mechanism->moveToIsAllowed(Player, justice),
+        "lever opens the stair");
+    ExpectTrue(justice->moveFromIsAllowed(Player, palace),
+        "justice room accepts the player");
+    ExpectEq("justice reached", Player->questState(questPath),
+        "entering justice advances the quest");
+    ExpectTrue(hall->moveToIsAllowed(Player, justice),
+        "justice hall exit opens after reaching justice");
+    ExpectTrue(foxMouth->moveFromIsAllowed(Player, justice),
+        "fox den route stays accessible after justice");
+    ExpectEq("escaped", Player->questState(questPath),
+        "fox den completes the escape quest");
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -367,6 +381,19 @@ void UnderCityRegionHasAConnectedSpine()
     mapping southernJustice = southern->coordinateToMapping(20, 7);
     ExpectEq("/areas/eledhel/under-city/justice-mechanism/20x7.c",
         southernJustice["name"]);
+    object southernApproach = southern->coordinateToMapping(19, 7)[
+        "environment"];
+    object southernLowerApproach = southern->coordinateToMapping(20, 6)[
+        "environment"];
+    object justiceMechanism = southernJustice["environment"];
+    ExpectEq("/areas/eledhel/under-city/justice-mechanism/20x7.c",
+        southernApproach->getExitDirections()["default"]["east"]);
+    ExpectEq("/areas/eledhel/under-city/southern-city/19x7.c",
+        justiceMechanism->getExitDirections()["default"]["west"]);
+    ExpectEq("/areas/eledhel/under-city/justice-mechanism/20x7.c",
+        southernLowerApproach->getExitDirections()["default"]["north"]);
+    ExpectEq("/areas/eledhel/under-city/southern-city/20x6.c",
+        justiceMechanism->getExitDirections()["default"]["south"]);
 
     mapping grateCell = northern->coordinateToMapping(5, 6);
     object grateRoom = grateCell["environment"];

@@ -11,6 +11,7 @@ public void Setup()
     setShortDescription("The underground lake");
     addFeature("/lib/environment/features/water/ravine-pond.c", "east");
     addFeature("/lib/environment/features/landforms/crag.c", "north");
+    addExit("up", "/areas/evenholt/limestone-caves/2x0.c");
     addExit("west", "/areas/evenholt/limestone-caves/1x1.c");
     addExit("south", "/areas/evenholt/limestone-caves/2x2.c");
     addRandomCreature(({ "bat" }));

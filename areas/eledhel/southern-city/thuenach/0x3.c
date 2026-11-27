@@ -10,5 +10,5 @@ public void Setup()
     setInterior("/lib/environment/interiors/opulent-entry.c");
     addItem("/lib/environment/items/lighting/window.c", "west");
 
-    addExitWithDoor("south", "/areas/eledhel/southern-city/1x4.c");
+    addExitWithDoor("west", "/areas/eledhel/southern-city/1x4.c");
 }

@@ -9,6 +9,8 @@ public void Setup()
     setTerrain("/lib/environment/terrain/rocky-mountain.c");
     addFeature("/lib/environment/features/paths/trail.c", "east");
     addFeature("/lib/environment/features/landforms/crag.c", "north");
+    addObject("/areas/northern-road/ethyl-corridor/arthellyn-granite-bends/"
+        "characters/wenlo-garth.c");
     addDecorator("village east-west road");
 
     addExit("west",

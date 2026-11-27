@@ -6,9 +6,9 @@ virtual inherit "/lib/realizations/npc.c";
 /////////////////////////////////////////////////////////////////////////////
 protected void Setup()
 {
-    Name("Calen");
-    short("Calen, a sheep farmer");
-    description("Calen tends the flock's grazing rotation and watches "
+    Name("Bram Fell");
+    short("Bram Fell, a sheep farmer");
+    description("Bram Fell tends the flock's grazing rotation and watches "
         "for stray animals along the common.");
     Gender("male");
     Race("human");

@@ -10,8 +10,8 @@ public void Setup()
     setShortDescription("The Celedrath manor entrance facing the yard");
     addDecorator("keep interior floor");
     addItem("/lib/environment/items/lighting/lit-sconce.c", "east");
-    addExitWithDoor("south",
+    addExitWithDoor("north",
         "/areas/eledhel/estates/celedrath/grounds/2x2.c",
         "/lib/environment/doors/plank-door.c");
-    addExit("north", "/areas/eledhel/estates/celedrath/manor-interior/2x1.c");
+    addExit("south", "/areas/eledhel/estates/celedrath/manor-interior/2x1.c");
 }

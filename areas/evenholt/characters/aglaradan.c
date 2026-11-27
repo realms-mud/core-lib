@@ -14,4 +14,7 @@ protected void Setup()
 
     Gender("male");
     Race("maegenstryd");
+    SetUpPersonaOfLevel("archer", 12);
+    addConversation("/areas/evenholt/characters/conversations/"
+        "aglaradan.c");
 }

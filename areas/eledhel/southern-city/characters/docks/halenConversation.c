@@ -5,7 +5,7 @@ virtual inherit "/lib/modules/conversations/baseConversation.c";
 
 protected void Setup()
 {
-    addTopic("first conversation", "@D@Halen rolls a cask clear of the "
+    addTopic("first conversation", "@D@Hob rolls a cask clear of the "
         "gangplank. @S@'The next load can come ashore.'");
     addTopic("loading berth", "@S@'We keep the gangplank clear and "
         "move heavy casks first. Small parcels can wait.'");

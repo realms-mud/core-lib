@@ -5,9 +5,9 @@ virtual inherit "/lib/realizations/npc.c";
 
 protected void Setup()
 {
-    Name("Tavia");
-    short("Tavia, a provision buyer");
-    description("Tavia's brunette hair is twisted into a knot, and "
+    Name("Gessa Rook");
+    short("Gessa Rook, a provision buyer");
+    description("Gessa Rook's brunette hair is twisted into a knot, and "
         "light-brown eyes track each item on her list. She is focused "
         "and honest.");
     Gender("female");

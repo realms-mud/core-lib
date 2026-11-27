@@ -12,8 +12,8 @@ protected void Setup()
         "on the moving water beyond the break in the granite. Salt has "
         "bleached the cuffs of her work clothes.");
     Gender("female");
-    Race("elf");
-    SetUpPersonaOfLevel("fisher", 4);
+    Race("human");
+    SetUpPersonaOfLevel("fisherman", 4);
     addConversation(
         "/areas/arthellyn/characters/harbour-handConversation.c");
 }

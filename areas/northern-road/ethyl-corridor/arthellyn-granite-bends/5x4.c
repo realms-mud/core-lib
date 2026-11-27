@@ -1,7 +1,8 @@
 //*****************************************************************************
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
-inherit "/lib/environment/environment.c";
+inherit "/areas/northern-road/ethyl-corridor/arthellyn-granite-bends/"
+    "investigation-room.c";
 
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
@@ -11,6 +12,9 @@ public void Setup()
     addFeature("/lib/environment/features/landforms/crag.c", "west");
     addItem("/lib/environment/items/objects/iron-cotter-pin.c", "east");
     addDecorator("village north-south road");
+    addLowerPinClue("split pin half", "findSplitPinHalf",
+        "The pin's jagged break is old enough for dust to cling to it. "
+        "A line of blue quarry paint has been scraped from one side.");
 
     addExit("south",
         "/areas/northern-road/ethyl-corridor/arthellyn-granite-bends/5x5.c");

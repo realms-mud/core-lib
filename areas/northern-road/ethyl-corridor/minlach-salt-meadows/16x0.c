@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("The eastward road passes a salt tally notice");
     addItem("/lib/environment/items/objects/signPost.c", "south");
     addFeature("/lib/environment/features/paths/road.c");
     addDecorator("village east-west road");

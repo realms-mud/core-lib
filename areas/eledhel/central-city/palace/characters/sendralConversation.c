@@ -35,6 +35,6 @@ protected void Setup()
     addResponseTopic("old passages", "I need to leave the city unseen.",
         "escape route");
     addResponse("household", "Who should I ask about an appointment?",
-        "@S@'Tiriel manages the household's appointments. "
+        "@S@'Timond manages the household's appointments. "
         "I can direct you to her.'");
 }

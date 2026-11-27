@@ -8,8 +8,11 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/city.c");
-    addBuilding("/lib/environment/buildings/civic/university-building.c",
-        "south");
+    addDecorator("building horizontal south");
+    addBuilding(
+        "/areas/eledhel/southern-city/copyists-row/copyist-shop.c",
+        "south",
+        "/areas/eledhel/southern-city/copyists-row/3x1.c");
     addFeature("/lib/environment/features/paths/cobblestone-road.c", "west");
     addFeature("/lib/environment/features/paths/cobblestone-road.c", "east");
 

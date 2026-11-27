@@ -12,13 +12,15 @@ public void Setup()
     setDimensions(5, 5);
     setSettlementChance(-1);
     setEntryCoordinate(0, 2,
-        "/areas/eledhel/estates/llenwych/grounds/0x2.c", "east",
-        "/areas/eledhel/southwest-rural-one/13x1.c");
+        "/areas/eledhel/estates/llenwych/grounds/0x2.c", "north",
+        "/areas/eledhel/south-rural-route-02/12x2.c");
 
     setCoordinate(0, 2,
         "/areas/eledhel/estates/llenwych/grounds/0x2.c", "entry");
     setCoordinate(1, 2,
         "/areas/eledhel/estates/llenwych/grounds/1x2.c", "path");
+    setCoordinate(2, 1,
+        "/areas/eledhel/estates/llenwych/grounds/2x1.c", "room");
     setCoordinate(2, 2,
         "/areas/eledhel/estates/llenwych/grounds/2x2.c", "entry");
     setCoordinate(1, 1,

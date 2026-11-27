@@ -8,7 +8,7 @@ public void Setup()
 {
     setRegionName("Vargath's canyon and ironworks");
     setRegionType("forest");
-    setRegionLevel(8);
+    setRegionLevel(15);
     setDimensions(5, 5);
     setSettlementChance(-1);
     setEntryCoordinate(0, 2,
@@ -41,4 +41,14 @@ public void Setup()
         "room");
     setCoordinate(4, 3, "/areas/eledhel/vargath-keep/canyon/4x3.c",
         "path");
+    setCoordinate(0, 4, "/areas/eledhel/vargath-keep/canyon/0x4.c",
+        "room");
+    setCoordinate(1, 4, "/areas/eledhel/vargath-keep/canyon/1x4.c",
+        "path");
+    setCoordinate(2, 4, "/areas/eledhel/vargath-keep/canyon/2x4.c",
+        "room");
+    setCoordinate(3, 4, "/areas/eledhel/vargath-keep/canyon/3x4.c",
+        "room");
+    setCoordinate(4, 4, "/areas/eledhel/vargath-keep/canyon/4x4.c",
+        "room");
 }

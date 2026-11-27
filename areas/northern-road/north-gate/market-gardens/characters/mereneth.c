@@ -12,4 +12,7 @@ protected void Setup()
     Gender("male");
     Race("human");
     SetUpPersonaOfLevel("farmer", 2);
+    addConversation(
+        "/areas/northern-road/north-gate/market-gardens/characters/"
+        "merenethConversation.c");
 }

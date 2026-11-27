@@ -5,9 +5,9 @@ virtual inherit "/lib/realizations/npc.c";
 
 protected void Setup()
 {
-    Name("Taren");
-    short("Taren, a cart driver");
-    description("Taren walks beside an empty handcart and looks for "
+    Name("Hobb");
+    short("Hobb, a handcart carter");
+    description("Hobb walks beside an empty handcart and looks for "
         "a clear route through the old city.");
     Gender("male");
     Race("human");

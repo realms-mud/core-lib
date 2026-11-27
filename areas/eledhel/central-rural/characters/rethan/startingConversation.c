@@ -1,7 +1,8 @@
 //*****************************************************************************
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
-virtual inherit "/lib/modules/conversations/baseConversation.c";
+virtual inherit "/areas/eledhel/central-rural/characters/"
+    "quest-conversation.c";
 
 /////////////////////////////////////////////////////////////////////////////
 protected void Setup()
@@ -29,6 +30,11 @@ protected void Setup()
         "crooked wheel in that yard. Water the horses at the "
         "trough, and leave the hand-cart where the next carrier "
         "can find it.'");
+    addTopic("night cart", "@D@Rethan checks the date beside a single "
+        "wheel mark. @S@'That load crossed after dark, but I have not "
+        "confirmed what it carried. The cellar tally may tell you "
+        "whether this mark belongs to the same cart.'");
+    addTopicEvent("night cart", "readRoadSlate");
 
     addResponse("first conversation", "What is the Common Measure?",
         "@D@You ask about the painted sign outside.");
@@ -64,4 +70,8 @@ protected void Setup()
         "@D@You glance toward the yard.");
     addResponseTopic("first conversation",
         "Who looks after the horses?", "the yard");
+    addResponse("the road slate", "What was the late cart carrying?",
+        "@D@You ask about the unconfirmed mark.");
+    addResponseTopic("the road slate", "What was the late cart carrying?",
+        "night cart");
 }

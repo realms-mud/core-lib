@@ -13,5 +13,7 @@ public void Setup()
     addItem("/lib/environment/items/marine/harbor-lantern.c", "north");
     addExit("east", "/areas/arthellyn/lift-interior/0x0.c");
     addExit("west", "/areas/arthellyn/grounds/21x6.c");
+    addObject("/areas/arthellyn/characters/arwaniel.c");
+    addObject("/areas/arthellyn/characters/erulasse.c");
     addObject("/areas/arthellyn/characters/harbour-hand.c");
 }

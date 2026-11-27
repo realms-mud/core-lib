@@ -1,7 +1,7 @@
 //*****************************************************************************
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
-inherit "/lib/environment/environment.c";
+inherit "/areas/northern-road/north-gate/investigation-room.c";
 
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
@@ -16,7 +16,12 @@ public void Setup()
         "west");
     addItem("/lib/environment/items/objects/market-stall.c", "south");
     addObject(
-        "/areas/northern-road/north-gate/market-gardens/characters/aelwen.c");
+        "/areas/northern-road/north-gate/market-gardens/characters/"
+        "clemence.c");
+    addGardenClue("turn book", "inspectTurnBook",
+        "Clemence's turn book lists the Alder Cut first and the Low Cut "
+        "after it. The original order is clear, though someone has "
+        "pressed a second set of wet marks into the page.");
 
     addDecorator("village road intersection");
 

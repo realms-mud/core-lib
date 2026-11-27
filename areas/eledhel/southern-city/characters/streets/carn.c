@@ -16,6 +16,8 @@ protected void Setup()
     addTrait("/lib/instances/traits/hair/russet-brown.c");
     addTrait("/lib/instances/traits/personality/brave.c");
     addTrait("/lib/instances/traits/personality/diligent.c");
+    registerEvent(load_object(
+        "/areas/eledhel/southern-city/quests/resident-events.c"));
     addConversation(
         "/areas/eledhel/southern-city/characters/streets/"
         "carnConversation.c");

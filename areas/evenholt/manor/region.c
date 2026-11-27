@@ -16,6 +16,7 @@ public void Setup()
     setCoordinate(1, 0, "/areas/evenholt/manor/1x0.c", "room");
     setCoordinate(2, 0, "/areas/evenholt/manor/2x0.c", "room");
     setCoordinate(3, 0, "/areas/evenholt/manor/3x0.c", "room");
+    setCoordinate(4, 0, "/areas/evenholt/manor/4x0.c", "room");
     setCoordinate(0, 1, "/areas/evenholt/manor/0x1.c", "entry");
     setCoordinate(1, 1, "/areas/evenholt/manor/1x1.c", "room");
     setCoordinate(2, 1, "/areas/evenholt/manor/2x1.c", "room");

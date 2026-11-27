@@ -15,7 +15,7 @@ public void Setup()
         "east");
     addItem("/lib/environment/items/objects/wooden-fence.c", "south");
     setEncounterLevel(2);
-    addRandomCreature(({ "red fox", "outlaw", "ruffian" }));
+    addRandomCreature(({ "rat", "raccoon", "skunk" }));
 
     addDecorator("village road T-east");
 

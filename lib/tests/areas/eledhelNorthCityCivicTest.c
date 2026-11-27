@@ -241,7 +241,7 @@ void NorthernHarborHasItsCrewAndSupplies()
     move_object(Player, stores);
     foreach (object resident in all_inventory(stores))
     {
-        if (resident != Player && resident->id("Calven"))
+        if (resident != Player && resident->id("Hask"))
         {
             quartermasters++;
             ExpectTrue(resident->hasTopic("stores") > -1);

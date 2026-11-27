@@ -6,7 +6,7 @@ virtual inherit "/lib/modules/conversations/baseConversation.c";
 /////////////////////////////////////////////////////////////////////////////
 protected void Setup()
 {
-    addTopic("first conversation", "@D@The scribe checks the labels "
+    addTopic("first conversation", "@D@Atrin checks the labels "
         "on three stacks before answering. @S@'Petitions, household "
         "orders, and council minutes each have their own place.'");
     addTopic("records", "@S@'I keep the record as it was given. "

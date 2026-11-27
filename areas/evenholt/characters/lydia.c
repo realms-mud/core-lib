@@ -14,4 +14,6 @@ protected void Setup()
 
     Gender("female");
     Race("human");
+    SetUpPersonaOfLevel("innkeeper", 5);
+    addConversation("/areas/evenholt/characters/conversations/lydia.c");
 }

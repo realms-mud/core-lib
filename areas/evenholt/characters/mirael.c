@@ -15,4 +15,6 @@ protected void Setup()
 
     Gender("female");
     Race("maegenstryd");
+    addConversation("/areas/evenholt/characters/conversations/"
+        "mirael.c");
 }

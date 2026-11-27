@@ -14,4 +14,5 @@ public void Setup()
     addItem("/lib/environment/items/architecture/museum-display-case.c",
         "east");
     addExit("west", "/areas/eledhel/northern-city/museum/0x0.c");
+    addExit("east", "/areas/eledhel/northern-city/museum/2x0.c");
 }

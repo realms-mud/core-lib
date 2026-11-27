@@ -23,6 +23,14 @@ public void Setup()
         "/areas/eledhel/estates/oeldhen/grounds/2x2.c", "entry");
     setCoordinate(1, 1,
         "/areas/eledhel/estates/oeldhen/grounds/1x1.c", "room");
+    setCoordinate(1, 0,
+        "/areas/eledhel/estates/oeldhen/grounds/1x0.c", "room");
+    setCoordinate(2, 1,
+        "/areas/eledhel/estates/oeldhen/grounds/2x1.c", "room");
+    setCoordinate(2, 0,
+        "/areas/eledhel/estates/oeldhen/grounds/2x0.c", "room");
     setCoordinate(3, 2,
         "/areas/eledhel/estates/oeldhen/grounds/3x2.c", "room");
+    setCoordinate(4, 2,
+        "/areas/eledhel/estates/oeldhen/grounds/4x2.c", "room");
 }

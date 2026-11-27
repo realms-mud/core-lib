@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("A tidal pool spreads beneath the turf");
     addFeature("/lib/environment/features/paths/gravel-road.c");
     addFeature("/lib/environment/features/water/tidal-pool.c", "north");
     addDecorator("village east-west road");

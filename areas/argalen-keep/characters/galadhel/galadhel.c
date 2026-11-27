@@ -10,7 +10,8 @@ protected void Setup()
     Name("galadhel");
     description("Galadhel Marannuminas is one of the youngest members of the Aegis Guard. "
         "She is just shy of six feet tall and athletic. She has piercing gray "
-        "eyes and raven black hair.\n\nHer father, one Bregolas, is a "
+        "eyes and raven black hair.\n\nHer father, Brennoch "
+        "Marannuminas, is a "
         "well-known retired general of the Eledhel army who now serves as "
         "one of the King's advisors in military affairs. She had two "
         "brothers who served with distinction in the Phaedra over a decade "

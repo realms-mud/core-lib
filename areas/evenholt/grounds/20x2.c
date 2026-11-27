@@ -8,7 +8,7 @@ public void Setup()
 {
     setTerrain("/lib/environment/terrain/forest.c");
     addDecorator("forest trail intersection");
-    setShortDescription("The wargame woods below the ridge");
+    setShortDescription("The wind-fallen wood below the ridge");
     addFeature("/lib/environment/features/landforms/hollow.c", "west");
     addFeature("/lib/environment/features/paths/path.c", "north");
     addFeature("/lib/environment/features/paths/path.c", "south");

@@ -13,4 +13,9 @@ public void Setup()
     addFeature("/lib/environment/features/paths/cobblestone-road.c", "east");
     addExit("north", "/areas/linwaeth/11x4.c");
     addExit("east", "/areas/linwaeth/12x5.c");
+    addExit("down", "/areas/linwaeth/south-wall-culvert/2x0.c");
+    addBuildingWithDoor(
+        "/areas/linwaeth/buildings/town-school.c", "south",
+        "/areas/linwaeth/town-school/0x0.c",
+        "/lib/environment/doors/plank-door.c");
 }

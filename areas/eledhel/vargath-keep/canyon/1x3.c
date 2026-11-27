@@ -11,7 +11,7 @@ public void Setup()
     setShortDescription("A cluster of low shelters sits below the west wall");
     addFeature("/lib/environment/features/paths/path.c", "north");
     addFeature("/lib/environment/features/paths/path.c", "east");
+    addObject("/areas/eledhel/vargath-keep/characters/neldras.c");
     addExit("north", "/areas/eledhel/vargath-keep/canyon/1x2.c");
     addExit("east", "/areas/eledhel/vargath-keep/canyon/2x3.c");
-    addRandomCreature(({ "outlaw", "ruffian" }));
 }

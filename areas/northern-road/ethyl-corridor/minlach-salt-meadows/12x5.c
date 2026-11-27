@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("The road passes a pair of tide markers");
     addFeature("/lib/environment/features/paths/gravel-road.c", "west");
     addFeature("/lib/environment/features/paths/road.c", "east");
     addItem("/lib/environment/items/marine/tide-marker.c", "north");

@@ -11,7 +11,9 @@ void Init()
         "NorthernN5RoadShowsUplandCountry",
         "NorthernN5RegionIsAuthored",
         "NorthernN5EncountersStayAtOpeningLevels",
-        "NorthernN5ResidentsArePresent"
+        "NorthernN5ResidentsArePresent",
+        "NorthernN5TorBeaconStartsAndResolvesItsLocalQuest",
+        "NorthernN5TorBeaconCanBeLitOnceForSefa"
     }));
 }
 
@@ -99,6 +101,7 @@ void NorthernN5RoadShowsUplandCountry()
         buildRoomSnapshot();
     mapping northboundRoad = region->getEnvironment("24x8")->
         buildRoomSnapshot();
+    mapping beacon = region->getEnvironment("17x0")->buildRoomSnapshot();
 
     ExpectTrue(sizeof(filter(farm["features"],
         (: $1["name"] == "dirt road" :))) > 0,
@@ -118,6 +121,17 @@ void NorthernN5RoadShowsUplandCountry()
     ExpectTrue(sizeof(filter(northboundRoad["items"],
         (: $1["name"] == "milestone" :))) > 0,
         "24x8 N6 milestone");
+    ExpectTrue(sizeof(filter(beacon["features"],
+        (: $1["name"] == "tor" :))) > 0,
+        "17x0 Tor Beacon outcrop");
+    ExpectTrue(sizeof(filter(beacon["features"],
+        (: $1["name"] == "ruined relay tower" :))) > 0,
+        "17x0 inactive beacon platform");
+    mapping kilnBank = region->getEnvironment("4x2")->
+        buildRoomSnapshot();
+    ExpectTrue(sizeof(filter(kilnBank["items"],
+        (: $1["name"] == "kiln" :))) > 0,
+        "4x2 Kiln Bank worksite");
 
     destruct(region);
 }
@@ -155,4 +169,55 @@ void NorthernN5ResidentsArePresent()
     expectN5ResidentAt("/areas/northern-road/hrondil-approaches/8x2.c", "Iarwen");
     expectN5ResidentAt("/areas/northern-road/hrondil-approaches/12x4.c", "Merron");
     expectN5ResidentAt("/areas/northern-road/hrondil-approaches/18x6.c", "Cerdan");
+    expectN5ResidentAt(
+        "/areas/northern-road/hrondil-approaches/17x0.c", "Sefa Lund");
+    expectN5ResidentAt(
+        "/areas/northern-road/hrondil-approaches/4x2.c", "Aldous Pike");
+}
+
+void NorthernN5TorBeaconStartsAndResolvesItsLocalQuest()
+{
+    string questPath =
+        "/areas/northern-road/hrondil-approaches/quests/tor-beacon.c";
+    object room = clone_object(
+        "/areas/northern-road/hrondil-approaches/17x0.c");
+    object warden = present("Sefa Lund", room);
+    object events = load_object(
+        "/areas/northern-road/hrondil-approaches/quests/"
+        "tor-beacon-events.c");
+
+    Harvested += ({ room });
+    Spawned += ({ warden });
+    move_object(Player, room);
+    set_this_player(Player);
+    ExpectTrue(objectp(warden));
+    ExpectTrue(events->receiveEvent(warden, "beginTorBeacon", Player));
+    ExpectEq("started", Player->questState(questPath));
+    ExpectTrue(room->investigate("old mirror bracket"));
+    ExpectEq("beacon checked", Player->questState(questPath));
+    ExpectTrue(events->receiveEvent(warden, "recordBeaconForBasil", Player));
+    ExpectTrue(Player->questIsCompleted(questPath));
+    ExpectEq("finding recorded", Player->questState(questPath));
+}
+
+void NorthernN5TorBeaconCanBeLitOnceForSefa()
+{
+    string questPath =
+        "/areas/northern-road/hrondil-approaches/quests/tor-beacon.c";
+    object room = clone_object(
+        "/areas/northern-road/hrondil-approaches/17x0.c");
+    object warden = present("Sefa Lund", room);
+    object events = load_object(
+        "/areas/northern-road/hrondil-approaches/quests/"
+        "tor-beacon-events.c");
+
+    Harvested += ({ room });
+    Spawned += ({ warden });
+    move_object(Player, room);
+    set_this_player(Player);
+    ExpectTrue(events->receiveEvent(warden, "beginTorBeacon", Player));
+    ExpectTrue(room->investigate("old mirror bracket"));
+    ExpectTrue(events->receiveEvent(warden, "lightBeaconForSefa", Player));
+    ExpectTrue(Player->questIsCompleted(questPath));
+    ExpectEq("beacon lit", Player->questState(questPath));
 }

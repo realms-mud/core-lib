@@ -5,9 +5,9 @@ virtual inherit "/lib/realizations/npc.c";
 
 protected void Setup()
 {
-    Name("Selenel");
-    short("Selenel, a palace messenger");
-    description("Selenel carries a small sealed message toward "
+    Name("Linnet");
+    short("Linnet, a palace messenger");
+    description("Linnet carries a small sealed message toward "
         "the palace entrance.");
     Gender("female");
     Race("human");

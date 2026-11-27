@@ -5,7 +5,7 @@ virtual inherit "/lib/modules/conversations/baseConversation.c";
 
 protected void Setup()
 {
-    addTopic("first conversation", "@D@Myrwen draws a strap through "
+    addTopic("first conversation", "@D@Gilda draws a strap through "
         "her hands to check its stitching. @S@'Tack must hold when a "
         "horse shies. What has failed on yours?'");
     addTopic("harnesses", "@S@'I fit bridles and harness to the animal, "

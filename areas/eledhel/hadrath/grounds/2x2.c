@@ -8,6 +8,7 @@ public void Setup()
     setTerrain("/lib/environment/terrain/plains.c");
     setShortDescription("The garrison yard of Hadrath Watch");
     addDecorator("village square");
+    addObject("/areas/eledhel/hadrath/characters/mabyn.c");
     addFeature("/lib/environment/features/paths/path.c", "north");
     addExit("west", "/areas/eledhel/hadrath/grounds/1x2.c");
     addExit("east", "/areas/eledhel/hadrath/grounds/3x2.c");

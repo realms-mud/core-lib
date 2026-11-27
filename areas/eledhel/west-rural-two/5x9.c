@@ -15,5 +15,5 @@ public void Setup()
     addExit("east", "/areas/eledhel/west-rural-two/6x9.c");
     addFeature("/lib/environment/features/paths/path.c", "east");
 
-    addRandomCreature(({"hunter","zombie","knight of the storm","outlaw","keeper of the night","red squirrel","skeleton"}));
+    addRandomCreature(({"hunter","outlaw","red squirrel"}));
 }

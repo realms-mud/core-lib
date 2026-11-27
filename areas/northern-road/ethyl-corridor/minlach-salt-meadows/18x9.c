@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("A pond lies beside the Minlach road approach");
     addFeature("/lib/environment/features/water/pond.c", "east");
     addFeature("/lib/environment/features/paths/gravel-road.c", "north");
     addDecorator("village road corner NW");

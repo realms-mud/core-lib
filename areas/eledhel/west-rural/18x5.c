@@ -15,5 +15,5 @@ public void Setup()
     addExit("west", "/areas/eledhel/west-rural/17x5.c");
     addFeature("/lib/environment/features/paths/path.c", "west");
 
-    addRandomCreature(({"warg","mule deer","outlaw"}));
+    addRandomCreature(({"coyote","mule deer","outlaw"}));
 }

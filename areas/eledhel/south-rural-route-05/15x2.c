@@ -1,13 +1,17 @@
 //*****************************************************************************
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
-inherit "/areas/eledhel/southern-road/roadRoom.c";
+inherit "/lib/environment/environment.c";
 
 public void Setup()
 {
-    setRoadCell("A narrow brook winds beside the King's Road.",
-        "/lib/environment/terrain/plains.c", ([
-            "west": "/areas/eledhel/south-rural-route-05/14x2.c",
-            "east": "/areas/eledhel/south-rural-route-05/16x2.c"
-        ]));
+    setTerrain("/lib/environment/terrain/plains.c");
+    addDecorator("village east-west road");
+    addFeature("/lib/environment/features/paths/road.c", "west");
+    addFeature("/lib/environment/features/paths/road.c", "east");
+    addFeature("/lib/environment/features/water/brook.c", "north");
+    addFeature("/lib/environment/features/trees/willow-stand.c", "south");
+
+    addExit("west", "/areas/eledhel/south-rural-route-05/14x2.c");
+    addExit("east", "/areas/eledhel/south-rural-route-05/16x2.c");
 }

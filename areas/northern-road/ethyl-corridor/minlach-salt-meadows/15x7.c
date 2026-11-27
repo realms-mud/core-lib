@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("A sign warns carts away from the soft dike");
     addFeature("/lib/environment/features/paths/gravel-road.c");
     addItem("/lib/environment/items/objects/signPost.c", "south");
     addDecorator("village east-west road");

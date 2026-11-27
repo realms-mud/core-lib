@@ -6,12 +6,12 @@ virtual inherit "/lib/realizations/npc.c";
 protected void Setup()
 {
     Name("Taren");
-    short("Taren, a retired sailor");
+    short("Taren, a retired sailor on a bench");
     description("Taren's salt-and-pepper hair is wind-tossed, and blue "
-        "eyes watch the carts. He is stoic and kind.");
+        "eyes watch the harbor. He is stoic and kind.");
     Gender("male");
     Race("human");
-    SetUpPersonaOfLevel("fisher", 4);
+    SetUpPersonaOfLevel("fisherman", 4);
     addTrait("/lib/instances/traits/eyes/blue.c");
     addTrait("/lib/instances/traits/hair/salt-and-pepper.c");
     addTrait("/lib/instances/traits/personality/stoic.c");

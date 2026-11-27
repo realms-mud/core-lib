@@ -9,7 +9,7 @@ protected void Setup()
     Name("Miren");
     short("Miren, a wool sorter");
     description("Miren grades the fleeces brought in from the commons and "
-        "keeps the shed's tally for the Linwaeth market.");
+        "keeps the shed's tally for the Llenadur market.");
     Gender("female");
     Race("human");
     SetUpPersonaOfLevel("farmer", 4);

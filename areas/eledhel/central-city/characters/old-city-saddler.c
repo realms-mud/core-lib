@@ -5,9 +5,9 @@ virtual inherit "/lib/realizations/npc.c";
 
 protected void Setup()
 {
-    Name("Myrwen");
-    short("Myrwen, a saddler and harness maker");
-    description("Myrwen repairs working tack for couriers, carters, and "
+    Name("Gilda");
+    short("Gilda, a saddler and harness maker");
+    description("Gilda repairs working tack for couriers, carters, and "
         "the households that keep horses in the old ward.");
     Gender("female");
     Race("human");

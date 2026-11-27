@@ -6,13 +6,18 @@ virtual inherit "/lib/realizations/npc.c";
 
 protected void Setup()
 {
-    Name("Mereth");
-    short("Mereth, the museum curator");
-    description("Mereth checks the display cases and explains the museum's "
-        "local collections to the occasional visitor.");
-    Gender("female");
+    Name("Osric Fallow");
+    addAlias("Mereth");
+    short("Osric Fallow, the museum curator");
+    description("Osric checks the display cases and defends the museum's "
+        "small collection from those who would move it elsewhere.");
+    Gender("male");
     Race("human");
     SetUpPersonaOfLevel("grocer", 4);
     addConversation(
-        "/areas/eledhel/northern-city/characters/museum-curatorConversation.c");
+        "/areas/eledhel/northern-city/characters/"
+        "museum-curatorConversation.c");
+    registerEvent(load_object(
+        "/areas/eledhel/northern-city/museum/quests/"
+        "weeping-figurehead-events.c"));
 }

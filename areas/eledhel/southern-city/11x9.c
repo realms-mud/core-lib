@@ -8,7 +8,10 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setInterior("/lib/environment/interiors/wood-interior-shop.c");
-
+    addObject("/areas/eledhel/southern-city/characters/streets/"
+        "peryn.c");
+    addItem("/lib/environment/items/crafts/loom.c", "north");
+    addItem("/lib/environment/items/crafts/bolt-of-cloth.c", "south");
     addItem("/lib/environment/items/lighting/lit-sconce.c", "east");
     addItem("/lib/environment/items/lighting/window.c", "west");
     addItem("/lib/environment/items/lighting/window.c", "south");

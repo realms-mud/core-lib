@@ -1,13 +1,16 @@
 //*****************************************************************************
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
-inherit "/areas/eledhel/southern-road/roadRoom.c";
+inherit "/lib/environment/environment.c";
 
 public void Setup()
 {
-    setRoadCell("The river narrows around a line of flat stones.",
-        "/lib/environment/terrain/plains.c", ([
-            "west": "/areas/eledhel/south-rural-route-07/10x2.c",
-            "east": "/areas/eledhel/south-rural-route-07/12x2.c"
-        ]));
+    setTerrain("/lib/environment/terrain/plains.c");
+    addDecorator("village east-west road");
+    addFeature("/lib/environment/features/paths/road.c", "west");
+    addFeature("/lib/environment/features/paths/road.c", "east");
+    addFeature("/lib/environment/features/water/river.c", "south");
+    addItem("/lib/environment/items/objects/stone-pile.c", "north");
+    addExit("west", "/areas/eledhel/south-rural-route-07/10x2.c");
+    addExit("east", "/areas/eledhel/south-rural-route-07/12x2.c");
 }

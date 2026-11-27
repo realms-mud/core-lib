@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("The boundary stone separates crown and common");
     addFeature("/lib/environment/features/agriculture/fieldstone-wall.c", "north");
     addItem("/lib/environment/items/objects/boundary-stone.c", "east");
     addDecorator("village east-west road");

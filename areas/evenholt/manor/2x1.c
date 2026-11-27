@@ -11,7 +11,7 @@ public void Setup()
     setShortDescription("The kitchen");
     addItem("/lib/environment/items/furniture/counter.c", "north");
     addItem("/lib/environment/items/furniture/hutch.c", "west");
-    addObject("/areas/evenholt/characters/lydia.c");
+    addObject("/areas/evenholt/characters/maudrey.c");
     addExit("west", "/areas/evenholt/manor/1x1.c");
     addExit("east", "/areas/evenholt/manor/3x1.c");
     addExit("north", "/areas/evenholt/manor/2x0.c");

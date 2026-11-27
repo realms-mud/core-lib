@@ -12,8 +12,8 @@ protected void Setup()
         "marked with the house insignia. She watches the flagstaffs "
         "before she turns her attention to travelers.");
     Gender("female");
-    Race("elf");
-    SetUpPersonaOfLevel("city guard", 5);
+    Race("human");
+    SetUpPersonaOfLevel("ranger", 5);
     addConversation(
         "/areas/arthellyn/characters/blue-cloth-guideConversation.c");
 }

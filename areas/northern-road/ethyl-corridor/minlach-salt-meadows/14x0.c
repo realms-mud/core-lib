@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("A hummock rises above the eastern salt grass");
     addFeature("/lib/environment/features/paths/road.c");
     addFeature("/lib/environment/features/landforms/hummock.c", "south");
     addDecorator("village east-west road");

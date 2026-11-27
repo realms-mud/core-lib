@@ -14,7 +14,7 @@ public void Setup()
         "south");
     addItem("/lib/environment/items/objects/broken-cart.c", "east");
     setEncounterLevel(2);
-    addRandomCreature(({ "red fox", "outlaw", "ruffian" }));
+    addRandomCreature(({ "groundhog", "gopher", "raccoon" }));
 
     addDecorator("village road corner NW");
 

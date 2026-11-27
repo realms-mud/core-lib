@@ -1,13 +1,16 @@
 //*****************************************************************************
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
-inherit "/areas/eledhel/southern-road/roadRoom.c";
+inherit "/lib/environment/environment.c";
 
 public void Setup()
 {
-    setRoadCell("The King's Road descends toward the drovers' commons.",
-        "/lib/environment/terrain/plains.c", ([
-            "west": "/areas/eledhel/south-rural-route-09/24x2.c",
-            "east": "/areas/eledhel/south-rural-route-10/1x2.c"
-        ]));
+    setTerrain("/lib/environment/terrain/plains.c");
+    addDecorator("village east-west road");
+    addFeature("/lib/environment/features/paths/road.c", "west");
+    addFeature("/lib/environment/features/paths/road.c", "east");
+    addFeature("/lib/environment/features/landforms/vale.c", "south");
+    addObject("/areas/eledhel/south-rural-route-10/characters/hywel.c");
+    addExit("west", "/areas/eledhel/south-rural-route-09/24x2.c");
+    addExit("east", "/areas/eledhel/south-rural-route-10/1x2.c");
 }

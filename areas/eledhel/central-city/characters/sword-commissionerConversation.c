@@ -7,7 +7,7 @@ protected void Setup()
 {
     addTopic("first conversation", "@D@Gethen counts the coins in his "
         "palm, then looks toward the forge. @S@'Not enough for a rushed "
-        "order, and I will not ask Tirwen to spoil the work.'");
+        "order, and I will not ask Esmer to spoil the work.'");
     addTopic("commission", "@S@'My route takes me through wet roads and "
         "crowded gates. I need a plain blade that can be mended, not a "
         "showpiece that frightens every porter.'");

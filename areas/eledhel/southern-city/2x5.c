@@ -10,8 +10,11 @@ public void Setup()
     addObject("/areas/eledhel/southern-city/characters/streets/"
         "jalen.c");
     setTerrain("/lib/environment/terrain/city.c");
-    addBuilding("/lib/environment/buildings/civic/university-building.c",
-        "north");
+    addDecorator("building horizontal north");
+    addBuilding(
+        "/areas/eledhel/southern-city/copyists-row/copyist-shop.c",
+        "north",
+        "/areas/eledhel/southern-city/copyists-row/0x0.c");
 
     addFeature("/lib/environment/features/paths/cobblestone-road.c", "east");
     addFeature("/lib/environment/features/paths/cobblestone-road.c", "west");

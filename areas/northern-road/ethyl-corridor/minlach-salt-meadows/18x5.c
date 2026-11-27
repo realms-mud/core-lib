@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("The east track skirts Hamm's peat bank");
     addFeature("/lib/environment/features/paths/road.c", "north");
     addFeature("/lib/environment/features/vegetation/peat-bog.c", "east");
     addDecorator("village road corner NW");

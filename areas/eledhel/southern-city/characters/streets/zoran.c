@@ -6,9 +6,10 @@ virtual inherit "/lib/realizations/npc.c";
 protected void Setup()
 {
     Name("Zoran");
-    short("Zoran, a traveler from the inn");
+    short("Zoran, an inn regular");
     description("Zoran's sandy-brown hair falls over his green eyes. "
-        "He is shy but open-minded about unfamiliar roads.");
+        "He is shy but open-minded about unfamiliar roads, and often "
+        "helps travelers find their way through the district.");
     Gender("male");
     Race("maegenstryd");
     SetUpPersonaOfLevel("innkeeper", 4);

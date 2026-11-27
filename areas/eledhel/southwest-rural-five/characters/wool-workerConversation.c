@@ -7,6 +7,6 @@ virtual inherit "/lib/modules/conversations/baseConversation.c";
 protected void Setup()
 {
     addTopic("first conversation", "@S@'The commons are shared by the "
-        "nearby farms. The wool road joins the King's Road just north "
-        "of Linwaeth.'");
+        "nearby farms. The wool road joins the King's Road by the "
+        "Llenadur market.'");
 }

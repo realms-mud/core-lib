@@ -13,5 +13,5 @@ public void Setup()
     addExit("west", "/areas/eledhel/vargath-keep/keep-interior/2x1.c");
     addExit("east", "/areas/eledhel/vargath-keep/keep-interior/4x1.c");
     addExit("south", "/areas/eledhel/vargath-keep/keep-interior/3x2.c");
-    addRandomCreature(({ "knight of the storm" }));
+    addRandomCreature(({ "man-at-arms" }));
 }

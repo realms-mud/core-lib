@@ -12,10 +12,13 @@ public void Setup()
         "east", "/areas/eledhel/southern-city/wainwright/0x1.c");
     addBuilding("/lib/environment/buildings/shops/herbalist.c",
         "west", "/areas/eledhel/southern-city/11x4.c");
+    addItem("/areas/eledhel/under-city/southern-drains/items/"
+        "drainwarden-hatch.c", "east");
 
     addFeature("/lib/environment/features/paths/cobblestone-road.c", "north");
     addFeature("/lib/environment/features/paths/cobblestone-road.c", "south");
 
     addExit("north", "/areas/eledhel/southern-city/12x5.c");
     addExit("south", "/areas/eledhel/southern-city/12x3.c");
+    addExit("down", "/areas/eledhel/under-city/southern-drains/12x8.c");
 }

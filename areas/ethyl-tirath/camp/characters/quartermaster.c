@@ -11,7 +11,7 @@ protected void Setup()
         "past the stores.");
     Gender("male");
     Race("human");
-    SetUpPersonaOfLevel("soldier", 6);
+    SetUpPersonaOfLevel("aegis guard", 6);
     addConversation(
         "/areas/ethyl-tirath/camp/characters/quartermasterConversation.c");
 }

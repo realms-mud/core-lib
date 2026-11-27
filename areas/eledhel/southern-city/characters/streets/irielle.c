@@ -16,6 +16,8 @@ protected void Setup()
     addTrait("/lib/instances/traits/hair/ash-blond.c");
     addTrait("/lib/instances/traits/personality/rational.c");
     addTrait("/lib/instances/traits/personality/diligent.c");
+    registerEvent(load_object(
+        "/areas/eledhel/southern-city/quests/pier-lamp-events.c"));
     addConversation(
         "/areas/eledhel/southern-city/characters/streets/"
         "irielleConversation.c");

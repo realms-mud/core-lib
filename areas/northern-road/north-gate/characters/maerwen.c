@@ -12,4 +12,6 @@ protected void Setup()
     Gender("female");
     Race("human");
     SetUpPersonaOfLevel("farmer", 2);
+    addConversation(
+        "/areas/northern-road/north-gate/characters/maerwenConversation.c");
 }

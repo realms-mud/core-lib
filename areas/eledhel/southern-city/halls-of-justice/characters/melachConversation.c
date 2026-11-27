@@ -3,6 +3,10 @@
 //*****************************************************************************
 virtual inherit "/lib/modules/conversations/baseConversation.c";
 
+private string QuestPath =
+    "/areas/eledhel/southern-city/halls-of-justice/quests/"
+    "broken-wheel.c";
+
 /////////////////////////////////////////////////////////////////////////////
 protected void Setup()
 {
@@ -33,4 +37,35 @@ protected void Setup()
         "@S@'Then take care that your means remain righteous too.'");
     addResponseTopic("judgment", "What if the cause is righteous?",
         "advice");
+    addTopic("wheel findings", "@S@'The evidence separates the "
+        "failed spoke from the damaged cargo. Choose a remedy that "
+        "does not presume guilt.'");
+    addTopic("repair ordered", "@S@'Halwen will repair the wheel "
+        "without charging Tobin damages. The cargo claim remains "
+        "open to its own evidence.'");
+    addTopicEvent("repair ordered", "orderRepairWithoutDamages");
+    addTopic("shared costs agreed", "@S@'Both parties will share "
+        "the repair cost. The decision records the wheel evidence "
+        "without deciding the cargo claim.'");
+    addTopicEvent("shared costs agreed", "settleSharedCosts");
+    addResponse("first conversation", "I have the wheel findings.",
+        "@D@You present the broken spoke and Halwen's verified mark.");
+    addResponsePrerequisite("first conversation",
+        "I have the wheel findings.", ([
+            "local assignment":([
+                "type":"quest state",
+                "state key":QuestPath,
+                "value":"ready"
+            ])
+        ]));
+    addResponseTopic("first conversation", "I have the wheel findings.",
+        "wheel findings");
+    addResponse("wheel findings", "Order repair without damages.",
+        "@D@You recommend repairing the cart without charging damages.");
+    addResponseTopic("wheel findings", "Order repair without damages.",
+        "repair ordered");
+    addResponse("wheel findings", "Share the repair costs.",
+        "@D@You recommend that both parties share the repair cost.");
+    addResponseTopic("wheel findings", "Share the repair costs.",
+        "shared costs agreed");
 }

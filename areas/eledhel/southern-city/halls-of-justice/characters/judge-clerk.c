@@ -13,6 +13,8 @@ protected void Setup()
     Gender("female");
     Race("human");
     SetUpPersonaOfLevel("priest", 5);
+    registerEvent(load_object(
+        "/areas/eledhel/southern-city/quests/resident-events.c"));
     addConversation(
         "/areas/eledhel/southern-city/halls-of-justice/characters/"
         "judge-clerkConversation.c");

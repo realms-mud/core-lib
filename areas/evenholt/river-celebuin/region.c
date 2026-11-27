@@ -8,7 +8,7 @@ public void Setup()
 {
     setRegionName("River Celebuin and the gorge");
     setRegionType("forest");
-    setRegionLevel(4);
+    setRegionLevel(11);
     setDimensions(25, 10);
     setSettlementChance(-1);
     setEntryCoordinate(0, 4,

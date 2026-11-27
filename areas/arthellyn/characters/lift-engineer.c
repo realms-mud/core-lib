@@ -16,4 +16,6 @@ protected void Setup()
     SetUpPersonaOfLevel("blacksmith", 5);
     addConversation(
         "/areas/arthellyn/characters/lift-engineerConversation.c");
+    registerEvent(load_object(
+        "/areas/arthellyn/quests/lift-repair-events.c"));
 }

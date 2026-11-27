@@ -11,6 +11,7 @@ public void Setup()
     addItem("/lib/environment/items/furniture/workbench.c", "east");
     addItem("/lib/environment/items/crafts/flour-sack.c", "south");
     addItem("/lib/environment/items/lighting/oil-lamp.c", "west");
+    addObject("/areas/eledhel/central-rural/characters/ama/ama.c");
 
     addExit("west", "/areas/eledhel/central-rural/common-measure/0x1.c");
     addExit("north", "/areas/eledhel/central-rural/common-measure/1x0.c");

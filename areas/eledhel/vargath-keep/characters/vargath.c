@@ -15,4 +15,7 @@ protected void Setup()
 
     Gender("male");
     Race("human");
+    SetUpPersonaOfLevel("maceman", 18);
+    addConversation("/areas/eledhel/vargath-keep/characters/"
+        "conversations/vargath.c");
 }

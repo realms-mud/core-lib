@@ -5,9 +5,9 @@ virtual inherit "/lib/realizations/npc.c";
 
 protected void Setup()
 {
-    Name("Berin");
-    short("Berin, a baker's assistant");
-    description("Berin's brown hair is tucked under a cap, and his "
+    Name("Dunnet");
+    short("Dunnet, a baker's assistant");
+    description("Dunnet's brown hair is tucked under a cap, and his "
         "hazel eyes are kind. He is diligent about morning bread runs.");
     Gender("male");
     Race("human");

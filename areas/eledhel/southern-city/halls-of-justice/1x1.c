@@ -7,6 +7,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setInterior("/lib/environment/interiors/banquet-hall.c");
+    addDecorator("keep interior floor");
     addItem("/lib/environment/items/furniture/long-table.c", "north");
     addItem("/lib/environment/items/lighting/lit-sconce.c", "west");
     addObject("/areas/eledhel/southern-city/halls-of-justice/characters/"

@@ -1,13 +1,17 @@
 //*****************************************************************************
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
-inherit "/areas/eledhel/southern-road/roadRoom.c";
+inherit "/lib/environment/environment.c";
 
 public void Setup()
 {
-    setRoadCell("The King's Road crosses a broad common pasture.",
-        "/lib/environment/terrain/plains.c", ([
-            "west": "/areas/eledhel/south-rural-route-01/10x2.c",
-            "east": "/areas/eledhel/south-rural-route-01/12x2.c"
-        ]));
+    setTerrain("/lib/environment/terrain/plains.c");
+    addFeature("/lib/environment/features/paths/road.c", "west");
+    addFeature("/lib/environment/features/paths/road.c", "east");
+    addFeature("/lib/environment/features/landforms/dell.c", "south");
+    addFeature("/lib/environment/features/trees/rowan-stand.c", "north");
+    addNonCombatCreature(({ "white-tail deer" }));
+    addDecorator("village east-west road");
+    addExit("west", "/areas/eledhel/south-rural-route-01/10x2.c");
+    addExit("east", "/areas/eledhel/south-rural-route-01/12x2.c");
 }

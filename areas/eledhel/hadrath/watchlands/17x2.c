@@ -1,9 +1,19 @@
 //*****************************************************************************
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
-inherit "/areas/eledhel/hadrath/watchlands/watchlandCell.c";
+inherit "/lib/environment/environment.c";
 
 public void Setup()
 {
-    setWatchlandCell(17, 2);
+    setTerrain("/lib/environment/terrain/plains.c");
+    setShortDescription("A pasture gate leads east toward the watch keep.");
+    addDecorator("village road intersection");
+    addFeature("/lib/environment/features/paths/path.c", "east");
+    addFeature("/lib/environment/features/paths/path.c", "west");
+    addFeature("/lib/environment/features/paths/path.c", "north");
+    addFeature("/lib/environment/features/paths/path.c", "south");
+    addExit("west", "/areas/eledhel/hadrath/watchlands/16x2.c");
+    addExit("east", "/areas/eledhel/hadrath/watchlands/18x2.c");
+    addExit("north", "/areas/eledhel/hadrath/watchlands/17x1.c");
+    addExit("south", "/areas/eledhel/hadrath/watchlands/17x3.c");
 }

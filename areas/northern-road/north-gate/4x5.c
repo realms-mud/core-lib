@@ -1,7 +1,7 @@
 //*****************************************************************************
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
-inherit "/lib/environment/environment.c";
+inherit "/areas/northern-road/north-gate/investigation-room.c";
 
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
@@ -14,6 +14,10 @@ public void Setup()
     addFeature("/lib/environment/features/trees/alder-stand.c", "east");
     addItem("/lib/environment/items/objects/stone-pile.c", "southwest");
     addObject("/areas/northern-road/north-gate/characters/daereth.c");
+    addGardenClue("Alder Cut", "inspectAlderCut",
+        "A mat of road silt and leaves blocks the Alder Cut inlet. "
+        "The water loss began upstream, while the Low Cut's gate stayed "
+        "shut. Clearing the inlet would restore the agreed flow.");
 
     addDecorator("village road corner SW");
 

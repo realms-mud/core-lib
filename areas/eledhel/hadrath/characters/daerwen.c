@@ -12,4 +12,8 @@ protected void Setup()
     Gender("female");
     Race("human");
     SetUpPersonaOfLevel("farmer", 3);
+    addConversation(
+        "/areas/eledhel/hadrath/characters/daerwenConversation.c");
+    registerEvent(
+        load_object("/areas/eledhel/hadrath/quests/resident-events.c"));
 }

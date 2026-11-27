@@ -12,7 +12,7 @@ protected void Setup()
         "ship's next watch to assemble.");
     Gender("male");
     Race("human");
-    SetUpPersonaOfLevel("fisher", 3);
+    SetUpPersonaOfLevel("fisherman", 3);
     addConversation(
         "/areas/eledhel/northern-city/characters/north-dock-customerConversation.c");
 }

@@ -8,14 +8,16 @@ virtual inherit "/areas/minlach/characters/quest-conversation.c";
 protected void Setup()
 {
     addTopic("first conversation", "@D@Basil rolls his map closed and "
-        "studies you before speaking. @S@'I am here on an Aegis road "
-        "survey, working with Minlach's watch. The town decides for "
-        "itself what people or stores it can spare.'");
+        "studies you over its edge. @S@'I am Basil, House Dalthren, "
+        "Aegis. Your father sent you, so I will spare you the polite "
+        "version: Minlach is not a supply cupboard. We ask before we "
+        "take.'");
     addTopic("survey briefing", "@D@Basil opens the report copy and "
         "marks three lines on the map. @S@'I need the forest "
         "waystations, the coverage the town watch can actually "
         "provide, and the stores Minlach can spare without leaving its "
-        "own people short.'");
+        "own people short. A map is useful. A map checked on foot is "
+        "useful twice.'");
     addTopic("survey route", "@D@Basil points first to the forest trail, "
         "then to the watch roster and warehouse account. @S@'Check the "
         "records; do not promise anyone's labor or supplies for them.'");
@@ -35,6 +37,11 @@ protected void Setup()
         "@S@'I will keep the stores for Minlach and alter the Aegis "
         "patrol plan before asking for further support.'");
     addTopicEvent("stores reserved", "reserveStores");
+    addTopic("Tharlen", "@D@Basil's expression closes. He glances toward "
+        "Halgaladh, who has gone still beside you. @S@'Not here, and "
+        "not as a road story. Your father served this company. When I "
+        "can speak without turning his death into a rumor, I will.' "
+        "@D@Halgaladh looks away, jaw set, but does not leave.");
 
     addResponse("first conversation", "Lord Argalen sent me to meet you.",
         "@D@You tell Basil that you have returned from Tol-Dhurath.");
@@ -46,6 +53,12 @@ protected void Setup()
         ]));
     addResponseTopic("first conversation",
         "Lord Argalen sent me to meet you.", "survey briefing");
+    addResponse("first conversation",
+        "Halgaladh wants to speak about Tharlen.",
+        "@D@You tell Basil that Halgaladh has been quiet since the "
+        "northern trail.");
+    addResponseTopic("first conversation",
+        "Halgaladh wants to speak about Tharlen.", "Tharlen");
     addResponse("survey briefing", "What should I inspect?",
         "@D@You ask Basil to mark the records and places he needs checked.");
     addResponseTopic("survey briefing", "What should I inspect?",

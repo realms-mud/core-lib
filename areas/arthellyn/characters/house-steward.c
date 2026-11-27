@@ -12,7 +12,7 @@ protected void Setup()
         "the austere stonework feel formal. She sets a fresh candle "
         "beside the guest book and returns each map to its marked place.");
     Gender("female");
-    Race("elf");
+    Race("human");
     SetUpPersonaOfLevel("grocer", 4);
     addConversation(
         "/areas/arthellyn/characters/house-stewardConversation.c");

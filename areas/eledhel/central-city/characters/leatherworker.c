@@ -5,9 +5,9 @@ virtual inherit "/lib/realizations/npc.c";
 
 protected void Setup()
 {
-    Name("Tavren");
-    short("Tavren, leatherworker of the royal ward");
-    description("Tavren cuts and repairs sturdy leather goods for "
+    Name("Corlis");
+    short("Corlis, leatherworker of the royal ward");
+    description("Corlis cuts and repairs sturdy leather goods for "
         "households, riders, and travelers crossing the capital.");
     Gender("male");
     Race("human");

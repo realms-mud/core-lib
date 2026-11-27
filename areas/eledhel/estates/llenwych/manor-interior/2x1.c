@@ -10,8 +10,8 @@ public void Setup()
     setShortDescription("The Llenwych household hall");
     addDecorator("keep interior north-south hallway");
     addItem("/lib/environment/items/lighting/lit-sconce.c", "west");
-    addExit("south", "/areas/eledhel/estates/llenwych/manor-interior/2x0.c");
+    addExit("north", "/areas/eledhel/estates/llenwych/manor-interior/2x0.c");
     addExit("west", "/areas/eledhel/estates/llenwych/manor-interior/1x1.c");
     addExit("east", "/areas/eledhel/estates/llenwych/manor-interior/3x1.c");
-    addExit("north", "/areas/eledhel/estates/llenwych/manor-interior/2x2.c");
+    addExit("south", "/areas/eledhel/estates/llenwych/manor-interior/2x2.c");
 }

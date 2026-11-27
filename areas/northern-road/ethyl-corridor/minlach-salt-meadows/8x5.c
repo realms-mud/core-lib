@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/meadow.c");
+    setShortDescription("Alder shade shelters the hamlet footpath");
     addFeature("/lib/environment/features/trees/alder-stand.c", "north");
     addFeature("/lib/environment/features/paths/path.c", "north");
     addDecorator("village road T-east");

@@ -2,7 +2,8 @@
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD, All rights reserved. See
 //                      the accompanying LICENSE file for details.
 //*****************************************************************************
-virtual inherit "/lib/modules/conversations/baseConversation.c";
+virtual inherit "/areas/eledhel/central-rural/characters/"
+    "quest-conversation.c";
 
 /////////////////////////////////////////////////////////////////////////////
 protected void Setup()
@@ -23,6 +24,10 @@ protected void Setup()
         "the coppice, off the old cart track. The door still hangs "
         "on its straps, but the room is dark and the timbers have "
         "had too many wet winters. It is no longer a storehouse.'");
+    addTopic("the cracked pin", "@D@Torven turns a small piece of "
+        "iron in his palm. @S@'This gudgeon pin came from Bennic. "
+        "It failed too cleanly for ordinary wear. I have kept it "
+        "because the wheel is worth more than my pride.'");
     addResponse("first conversation", "What keeps the mill working?",
         "@S@'Good water, dry grain, and someone noticing a bad "
         "bearing before the whole wheel tears at it.'");
@@ -49,4 +54,8 @@ protected void Setup()
         "@D@Torven taps the map margin. @S@'No. It ends at the "
         "old retaining wall. For Minlach take the coastal road "
         "and prepare for a long journey.'");
+    addResponse("first conversation", "Why did the mill wheel stop?",
+        "@D@You ask about the pin he is keeping.");
+    addResponseTopic("first conversation", "Why did the mill wheel stop?",
+        "the cracked pin");
 }

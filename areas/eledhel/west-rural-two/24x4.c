@@ -17,6 +17,7 @@ public void Setup()
     addFeature("/lib/environment/features/paths/path.c", "south");
     addExit("north", "/areas/eledhel/west-rural-two/24x5.c");
     addFeature("/lib/environment/features/paths/path.c", "north");
-    addExit("east", "/areas/evenholt/grounds/0x4.c");
+    addExit("east",
+        "/areas/eledhel/west-rural-two/deep-wilds-one/0x1.c");
     addFeature("/lib/environment/features/paths/path.c", "east");
 }

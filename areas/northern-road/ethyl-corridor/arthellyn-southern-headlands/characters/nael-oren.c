@@ -14,7 +14,7 @@ protected void Setup()
         "the settlement's smokehouse.");
     Gender("male");
     Race("human");
-    SetUpPersonaOfLevel("fisher", 3);
+    SetUpPersonaOfLevel("fisherman", 3);
     addTrait("/lib/instances/traits/personality/patient.c");
     addConversation(
         "/areas/northern-road/ethyl-corridor/arthellyn-southern-headlands/characters/"
