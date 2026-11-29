@@ -27,6 +27,7 @@ protected void Setup()
     addSpecification("research cost", 1);
     addSpecification("spell point cost", 45);
 
+    addSpecification("damage type", "neutral");
     addSpecification("siphon hit points", ({ ([
             "probability": 80,
             "base damage": 15,

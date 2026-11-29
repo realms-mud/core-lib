@@ -5,11 +5,6 @@
 inherit "/lib/modules/research/researchTree.c";
 
 /////////////////////////////////////////////////////////////////////////////
-private void FirstLevel()
-{
-    addResearchElement("/guilds/league-of-assassins/master-assassin-path/root.c");
-}
-
 /////////////////////////////////////////////////////////////////////////////
 private void FortyFifthLevel()
 {
@@ -227,9 +222,9 @@ protected void Setup()
         "and the comprehensive passive improvements that define "
         "a League master operative.");
     Source("League of Assassins");
+    addResearchElement(
+        "/guilds/league-of-assassins/master-assassin-path/root.c");
     TreeRoot("/guilds/league-of-assassins/master-assassin-path/root.c");
-
-    FirstLevel();
     FortyFifthLevel();
     FortySeventhLevel();
     FortyNinthLevel();

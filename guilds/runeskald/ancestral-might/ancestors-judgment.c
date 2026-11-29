@@ -28,6 +28,7 @@ protected void Setup()
     addSpecification("spell point cost", 30);
     addSpecification("stamina point cost", 10);
 
+    addSpecification("damage type", "magical");
     addSpecification("damage hit points", ({
         ([
             "probability": 70,

@@ -13,6 +13,4 @@ protected void Setup()
     addSpecification("research type", "tree root");
     addSpecification("scope", "self");
     addSpecification("effect", "enchantment");
-    addPrerequisite("level",
-        (["type": "level", "guild": "Wrathguard", "value": 1]));
 }

@@ -5,11 +5,6 @@
 inherit "/lib/modules/research/researchTree.c";
 
 /////////////////////////////////////////////////////////////////////////////
-private void FirstLevel()
-{
-    addResearchElement("/guilds/league-of-assassins/shadow-lord-path/root.c");
-}
-
 /////////////////////////////////////////////////////////////////////////////
 private void SixtyFifthLevel()
 {
@@ -222,9 +217,8 @@ protected void Setup()
         "passive improvements, and persistent debuff capabilities "
         "available to the League's elite operatives.");
     Source("League of Assassins");
+    addResearchElement("/guilds/league-of-assassins/shadow-lord-path/root.c");
     TreeRoot("/guilds/league-of-assassins/shadow-lord-path/root.c");
-
-    FirstLevel();
     SixtyFifthLevel();
     SixtySeventhLevel();
     SixtyNinthLevel();

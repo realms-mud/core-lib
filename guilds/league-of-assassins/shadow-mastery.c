@@ -5,12 +5,6 @@
 inherit "/lib/modules/research/researchTree.c";
 
 /////////////////////////////////////////////////////////////////////////////
-private void FirstLevel()
-{
-    addResearchElement(
-        "/guilds/league-of-assassins/shadow-mastery/root.c");
-}
-
 /////////////////////////////////////////////////////////////////////////////
 private void ThirdLevel()
 {
@@ -333,9 +327,8 @@ protected void Setup()
         "that harness darkness as both sanctuary and weapon, making "
         "the assassin a creature of the night in the truest sense.");
     Source("League of Assassins");
+    addResearchElement("/guilds/league-of-assassins/shadow-mastery/root.c");
     TreeRoot("/guilds/league-of-assassins/shadow-mastery/root.c");
-
-    FirstLevel();
     ThirdLevel();
     FifthLevel();
     SeventhLevel();

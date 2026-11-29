@@ -14,12 +14,6 @@ protected void Setup()
         "study of chemistry and herbalism, the assassin learns to "
         "identify, prepare, and apply toxic substances with precision.");
 
-    addPrerequisite("level",
-        (["type": "level",
-            "guild": "League of Assassins",
-            "value": 1
-        ]));
-
     addSpecification("research type", "tree root");
     addSpecification("scope", "self");
 

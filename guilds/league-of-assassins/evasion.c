@@ -5,11 +5,6 @@
 inherit "/lib/modules/research/researchTree.c";
 
 /////////////////////////////////////////////////////////////////////////////
-private void FirstLevel()
-{
-    addResearchElement("/guilds/league-of-assassins/evasion/root.c");
-}
-
 /////////////////////////////////////////////////////////////////////////////
 private void ThirdLevel()
 {
@@ -285,9 +280,8 @@ protected void Setup()
         "mastering the doctrine that the best defense is never "
         "being where the blow lands.");
     Source("League of Assassins");
+    addResearchElement("/guilds/league-of-assassins/evasion/root.c");
     TreeRoot("/guilds/league-of-assassins/evasion/root.c");
-
-    FirstLevel();
     ThirdLevel();
     FifthLevel();
     SeventhLevel();

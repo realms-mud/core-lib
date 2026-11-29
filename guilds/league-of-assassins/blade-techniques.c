@@ -5,12 +5,6 @@
 inherit "/lib/modules/research/researchTree.c";
 
 /////////////////////////////////////////////////////////////////////////////
-private void FirstLevel()
-{
-    addResearchElement(
-        "/guilds/league-of-assassins/blade-techniques/root.c");
-}
-
 /////////////////////////////////////////////////////////////////////////////
 private void ThirdLevel()
 {
@@ -423,9 +417,8 @@ protected void Setup()
         "focusing on the dagger and short sword as instruments of "
         "precise and lethal combat.");
     Source("League of Assassins");
+    addResearchElement("/guilds/league-of-assassins/blade-techniques/root.c");
     TreeRoot("/guilds/league-of-assassins/blade-techniques/root.c");
-
-    FirstLevel();
     ThirdLevel();
     FifthLevel();
     SeventhLevel();

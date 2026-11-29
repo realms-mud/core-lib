@@ -5,12 +5,6 @@
 inherit "/lib/modules/research/researchTree.c";
 
 /////////////////////////////////////////////////////////////////////////////
-private void FirstLevel()
-{
-    addResearchElement(
-        "/guilds/league-of-assassins/poison-craft/root.c");
-}
-
 /////////////////////////////////////////////////////////////////////////////
 private void ThirdLevel()
 {
@@ -338,9 +332,8 @@ protected void Setup()
         "mastering the preparation and application of toxins, venoms, "
         "and blights to incapacitate and destroy enemies.");
     Source("League of Assassins");
+    addResearchElement("/guilds/league-of-assassins/poison-craft/root.c");
     TreeRoot("/guilds/league-of-assassins/poison-craft/root.c");
-
-    FirstLevel();
     ThirdLevel();
     FifthLevel();
     SeventhLevel();

@@ -5,12 +5,6 @@
 inherit "/lib/modules/research/researchTree.c";
 
 /////////////////////////////////////////////////////////////////////////////
-private void FirstLevel()
-{
-    addResearchElement(
-        "/guilds/league-of-assassins/deception-techniques/root.c");
-}
-
 /////////////////////////////////////////////////////////////////////////////
 private void ThirdLevel()
 {
@@ -351,9 +345,9 @@ protected void Setup()
         "manipulation that allow the assassin to control how they are "
         "perceived - and to exploit that perception ruthlessly.");
     Source("League of Assassins");
+    addResearchElement(
+        "/guilds/league-of-assassins/deception-techniques/root.c");
     TreeRoot("/guilds/league-of-assassins/deception-techniques/root.c");
-
-    FirstLevel();
     ThirdLevel();
     FifthLevel();
     SeventhLevel();

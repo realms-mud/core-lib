@@ -30,6 +30,7 @@ protected void Setup()
     addSpecification("spell point cost", 10);
     addSpecification("stamina point cost", 5);
 
+    addSpecification("damage type", "energy");
     addSpecification("damage hit points", ({
         ([
             "probability": 75,

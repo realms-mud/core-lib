@@ -5,11 +5,6 @@
 inherit "/lib/modules/research/researchTree.c";
 
 /////////////////////////////////////////////////////////////////////////////
-private void FirstLevel()
-{
-    addResearchElement("/guilds/league-of-assassins/assassin-path/root.c");
-}
-
 /////////////////////////////////////////////////////////////////////////////
 private void TwentyFifthLevel()
 {
@@ -222,9 +217,8 @@ protected void Setup()
         "strikes, and the disciplined mastery that separates a "
         "League assassin from any common killer.");
     Source("League of Assassins");
+    addResearchElement("/guilds/league-of-assassins/assassin-path/root.c");
     TreeRoot("/guilds/league-of-assassins/assassin-path/root.c");
-
-    FirstLevel();
     TwentyFifthLevel();
     TwentySeventhLevel();
     TwentyNinthLevel();

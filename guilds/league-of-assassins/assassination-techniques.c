@@ -5,12 +5,6 @@
 inherit "/lib/modules/research/researchTree.c";
 
 /////////////////////////////////////////////////////////////////////////////
-private void FirstLevel()
-{
-    addResearchElement(
-        "/guilds/league-of-assassins/assassination-techniques/root.c");
-}
-
 /////////////////////////////////////////////////////////////////////////////
 private void ThirdLevel()
 {
@@ -396,9 +390,9 @@ protected void Setup()
         "timing, and the disciplined psychology of the professional "
         "who has made an art of ending lives.");
     Source("League of Assassins");
+    addResearchElement(
+        "/guilds/league-of-assassins/assassination-techniques/root.c");
     TreeRoot("/guilds/league-of-assassins/assassination-techniques/root.c");
-
-    FirstLevel();
     ThirdLevel();
     FifthLevel();
     SeventhLevel();
