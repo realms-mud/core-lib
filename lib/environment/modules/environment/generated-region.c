@@ -102,6 +102,15 @@ public nomask varargs object addGeneratedRegion(string direction, string type,
         ret->setRegionName(name ? name : 
             sprintf("%s-%s", identifiedBy(), direction));
 
+        object parentRegion = function_exists("getRegion", this_object()) ?
+            call_other(this_object(), "getRegion") : 0;
+        if (objectp(parentRegion) &&
+            function_exists("weatherZoneId", parentRegion) &&
+            parentRegion->weatherZoneId())
+        {
+            ret->setWeatherZone(parentRegion->weatherZoneId());
+        }
+
         ret->setRegionType(type);
 
         ret->createRegion(ret->getEnterFromDirection(direction),

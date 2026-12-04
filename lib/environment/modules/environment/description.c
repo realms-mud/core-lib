@@ -195,14 +195,15 @@ protected nomask string displayMap(string description, string *map,
 /////////////////////////////////////////////////////////////////////////////
 private nomask string displayLongDetails(string description, string *map,
     int illuminationLevel, int descriptionWidth,
-    string colorConfiguration)
+    string colorConfiguration, mapping weatherContext)
 {
     string ret = description;
 
-    ret += getElementDescriptions("feature", illuminationLevel) +
-        getElementDescriptions("item", illuminationLevel) +
-        getElementDescriptions("building", illuminationLevel) +
-        getElementDescriptions("door", illuminationLevel);
+    ret += getElementDescriptions("feature", illuminationLevel,
+        weatherContext) +
+        getElementDescriptions("item", illuminationLevel, weatherContext) +
+        getElementDescriptions("building", illuminationLevel, weatherContext) +
+        getElementDescriptions("door", illuminationLevel, weatherContext);
 
     if (member(environmentalElements["description"], currentState()))
     {
@@ -289,6 +290,14 @@ public varargs string long(string item, object viewer)
     string *map = 0;
 
     string colorConfiguration = "none";
+    object weatherService = getService("weather");
+    mapping weatherContext = weatherService ?
+        weatherService->weatherNowForEnvironment(this_object()) : 0;
+    if (mappingp(weatherContext))
+    {
+        weatherContext["sense"] = "summary";
+        weatherContext["reactionBudget"] = ([ "remaining": 2 ]);
+    }
 
     if (!viewer)
     {
@@ -322,12 +331,22 @@ public varargs string long(string item, object viewer)
     if (ret)
     {
         ret = displayLongDetails(ret, map, illuminationLevel,
-            descriptionWidth, colorConfiguration);
+            descriptionWidth, colorConfiguration, weatherContext);
     }
     else
     {
         raise_error("ERROR in environment.c: Either a valid terrain or "
             "interior must be set.\n");
+    }
+
+    if (weatherService)
+    {
+        string weatherDescription =
+            weatherService->weatherSummary(weatherContext);
+        if (weatherDescription != "")
+        {
+            ret += " " + weatherDescription;
+        }
     }
 
     string result = ret + (isOutside ?
@@ -342,7 +361,7 @@ public varargs string long(string item, object viewer)
     if (objectp(viewer))
     {
         pushRegionSnapshotForViewer(viewer);
-        pushRoomSnapshot(viewer);
+        pushRoomSnapshot(viewer, weatherContext);
     }
 
     return result;

@@ -9,6 +9,7 @@ public void Setup()
     setRegionName("southern headland cove");
     setRegionType("cave");
     setRegionLevel(6);
+    setWeatherZone("eledhel-headlands");
     setDimensions(5, 5);
     setEntryCoordinate(0, 2,
         "/areas/eledhel/south-coast-two/cove-cave/0x2.c", "west",

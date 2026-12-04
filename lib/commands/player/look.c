@@ -83,7 +83,23 @@ public nomask int execute(string command, object initiator)
 
             if (target)
             {
-                string longDesc = target->long(brief);
+                object room = environment(initiator);
+                string targetString = getTargetString(initiator, command);
+                string longDesc = "";
+
+                if (room && function_exists(
+                    "inspectEnvironmentalElement", room) &&
+                    (member(inherit_list(target),
+                        "/lib/environment/environmentalElement.c") > -1) &&
+                    room->isEnvironmentalElement(targetString))
+                {
+                    longDesc = room->inspectEnvironmentalElement(
+                        targetString, initiator, brief);
+                }
+                else
+                {
+                    longDesc = target->long(brief);
+                }
                 if (longDesc && (longDesc != ""))
                 {
                     tell_object(initiator, longDesc);

@@ -10,6 +10,7 @@ protected string RegionName = 0;
 protected string RegionType = 0;
 protected string EnterFrom = 0;
 protected string EntryPoint = 0;
+protected string WeatherZoneId = 0;
 protected int RegionLevel = 0;
 
 protected mapping grid = ([ ]);
@@ -30,6 +31,28 @@ protected mapping oppositeDirection = ([
 ]);
 
 protected object RegionService = getService("region");
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void setWeatherZone(string zoneId)
+{
+    object weather = getService("weather");
+
+    if (weather && weather->isValidZone(zoneId))
+    {
+        WeatherZoneId = zoneId;
+    }
+    else
+    {
+        raise_error(sprintf("Region: '%s' is not a configured weather zone.\n",
+            zoneId));
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask string weatherZoneId()
+{
+    return WeatherZoneId;
+}
 
 /////////////////////////////////////////////////////////////////////////////
 protected nomask varargs string getDirectionOfEntry(string enterFrom)

@@ -24,10 +24,22 @@ public void testAddFeature(string feature, string location)
     addFeature(feature, location);
 }
 
+public void testAddFeatureWithWeatherExposure(string feature, mixed location,
+    string exposure)
+{
+    addFeatureWithWeatherExposure(feature, location, exposure);
+}
+
 /////////////////////////////////////////////////////////////////////////////
 public void testAddItem(string feature, string location)
 {
     addItem(feature, location);
+}
+
+public void testAddItemWithWeatherExposure(string item, mixed location,
+    string exposure)
+{
+    addItemWithWeatherExposure(item, location, exposure);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -86,6 +98,12 @@ public void testSetTerrain(string terrain)
 public void testSetInterior(string terrain)
 {
     setInterior(terrain);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public void testSetWeatherExposure(string exposure)
+{
+    setWeatherExposure(exposure);
 }
 
 /////////////////////////////////////////////////////////////////////////////

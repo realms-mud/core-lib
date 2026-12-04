@@ -8,6 +8,7 @@ inherit "/lib/environment/features/baseFeature.c";
 public void Setup()
 {
     Name("oak stand");
+    setWeatherProfile("deciduous-canopy");
     addAdjectives(({ "majestic", "towering", "ancient", "broad", "sprawling" }));
 
     // Time of Day Descriptions
@@ -46,8 +47,8 @@ public void Setup()
 
     // Season Descriptions
     addSeasonDescription("winter", ({
-        "with branches layered in snow",
-        "encased in a delicate film of frost",
+        "with bare branches silhouetted against the winter sky",
+        "with rough bark visible along the winter branches",
         "standing bare and silent through the cold"
         }));
     addSeasonDescription("spring", ({

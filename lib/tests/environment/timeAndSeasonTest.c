@@ -51,10 +51,26 @@ void AdvancingTimePastEndOfDayIncrementsDayAndRollsTime()
     Service.timeOfDay("night");
     ExpectEq(92, Service.currentDay());
 
-    Service.advanceTime(60);
-    ExpectEq(0, Service.currentTime());
+    Service.advanceTime(75);
+    ExpectEq(15, Service.currentTime());
     ExpectEq("midnight", Service.timeOfDay());
     ExpectEq(93, Service.currentDay());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void AdvancingTimePreservesRemainderAcrossMultipleDays()
+{
+    Service.advanceTime((2 * 1440) + 60);
+    ExpectEq(720, Service.currentTime());
+    ExpectEq(94, Service.currentDay());
+    ExpectEq(1, Service.currentYear());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void WorldMinuteUsesCalendarAndTime()
+{
+    ExpectEq((1 * 365 * 1440) + (92 * 1440) + 660,
+        Service.worldMinute());
 }
 
 /////////////////////////////////////////////////////////////////////////////

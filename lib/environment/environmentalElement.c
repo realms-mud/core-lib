@@ -113,7 +113,7 @@ private nomask string translateStringToLanguage(string text, string language)
 
 /////////////////////////////////////////////////////////////////////////////
 public nomask varargs string description(string state, int illuminationLevel,
-    object environment)
+    object environment, mapping weatherContext)
 {
     string ret = 0;
 
@@ -125,7 +125,8 @@ public nomask varargs string description(string state, int illuminationLevel,
     if (isSourceOfLight(state, environment) && canActivateLightSource(state) &&
         lightSourceIsActive(state, environment))
     {
-        ret = getSourceOfLightTemplate(state, illuminationLevel, environment);
+        ret = getSourceOfLightTemplate(state, illuminationLevel, environment,
+            weatherContext);
     }
     else
     {
@@ -135,19 +136,20 @@ public nomask varargs string description(string state, int illuminationLevel,
         if (harvestedDescriptions)
         {
             ret = parseTemplate(harvestedDescriptions,
-                descriptionData[state], illuminationLevel);
+                descriptionData[state], illuminationLevel, weatherContext);
         }
         else if (member(descriptionData, state) && member(descriptionData[state],
             templateKey))
         {
             ret = parseTemplate(descriptionData[state][templateKey],
-                descriptionData[state], illuminationLevel);
+                descriptionData[state], illuminationLevel, weatherContext);
         }
         else if (member(descriptionData, "default") &&
             member(descriptionData["default"], templateKey))
         {
             ret = parseTemplate(descriptionData["default"][templateKey],
-                descriptionData["default"], illuminationLevel);
+                descriptionData["default"], illuminationLevel,
+                weatherContext);
         }
     }
 
@@ -160,10 +162,12 @@ public nomask varargs string description(string state, int illuminationLevel,
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public nomask string long(int brief)
+public nomask varargs string long(int brief, object room,
+    mapping weatherContext)
 {
     string ret = 0;
     string state = currentState();
+    int illuminationLevel = objectp(room) ? room->isIlluminated() : 10;
 
     string introText = isLegacy ? "" : "You see ";
     if (!elementIsAvailable(this_player()))
@@ -175,14 +179,16 @@ public nomask string long(int brief)
     {
         ret = introText +
             parseTemplate(descriptionData[state]["item template"],
-                descriptionData[state], 10) + ".\n";
+                descriptionData[state], illuminationLevel,
+                weatherContext) + ".\n";
     }
     else if (member(descriptionData, "default") && 
         member(descriptionData["default"], "item template"))
     {
         ret = introText +
             parseTemplate(descriptionData["default"]["item template"],
-                descriptionData["default"], 10) + ".\n";
+                descriptionData["default"], illuminationLevel,
+                weatherContext) + ".\n";
     }
 
     if (!ret)

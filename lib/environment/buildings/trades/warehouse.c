@@ -8,6 +8,7 @@ inherit "/lib/environment/buildings/baseBuilding.c";
 public void Setup()
 {
     Name("warehouse");
+    setWeatherProfile("exposed-roof");
     setFloorPlanType("trade");
 
     addAdjectives(({
@@ -73,7 +74,7 @@ public void Setup()
         }));
 
     addSeasonDescription("winter", ({
-        " with fires burning in the hearth and the warehouse warm and bright",
+        " with goods stored to supply the town through the cold months",
         " as workers move goods to supply the town through the cold months"
         }));
 

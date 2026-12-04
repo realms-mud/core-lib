@@ -8,6 +8,7 @@ inherit "/lib/tests/framework/testFixture.c";
 object Player;
 object Environment;
 object Service;
+object Region;
 
 string *Slots = ({ "Primary Weapon", "Equipped Offhand", "Worn Armor", "Worn Helmet",
     "Worn Gloves", "Worn Boots", "Worn Cloak", "Worn Amulet", "Worn Belt",
@@ -100,6 +101,10 @@ void CleanUp()
 {
     load_object("/lib/tests/support/environment/fakeFeature.c")->
         currentState("default");
+    if (Region)
+    {
+        destruct(Region);
+    }
     destruct(Player);
     destruct(Environment);
     destruct(Service);
@@ -335,6 +340,26 @@ void CanLookAtEnvironmentElements()
     ExpectTrue(Player.executeCommand("look at oak"));
     ExpectSubStringMatch("many majestic oaks with branches laden with acorns",
         Player.caughtMessage());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void LookAtWindowUsesRoomWeatherWithoutChangingItsBlueprint()
+{
+    Region = clone_object("/lib/tests/support/environment/regionHelper.c");
+    Region.setWeatherZone("eledhel-headlands");
+    Environment.setRegion(Region);
+    Environment.testAddItemWithWeatherExposure(
+        "/lib/environment/items/lighting/window.c", "north", "window");
+
+    ExpectTrue(Player.executeCommand("look at window"));
+    string message = Player.caughtMessage();
+    ExpectTrue(strstr(message, "The glass looks out") > -1,
+    "targeted inspection describes this window's view");
+
+    string blueprintDescription =
+        load_object("/lib/environment/items/lighting/window.c")->long(0);
+    ExpectEq(-1, strstr(blueprintDescription, "beyond the room"),
+        "weather observations are not stored on the shared blueprint");
 }
 
 /////////////////////////////////////////////////////////////////////////////

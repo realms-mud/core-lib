@@ -8,6 +8,7 @@ inherit "/lib/environment/items/baseItem.c";
 public void Setup()
 {
     Name("window");
+    setWeatherProfile("glass-pane");
 
     addItemTemplate(
         "The window is set into a thick stone wall, its glass panes slightly "
@@ -33,8 +34,7 @@ public void Setup()
         "through the air"
     );
     addDescriptionTemplate(
-        "sunlight streams through the window, casting bright patterns on the "
-        "floor and walls"
+        "the window admits light from the world beyond the glass"
     );
     useExteriorLighting();
 }

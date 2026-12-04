@@ -92,8 +92,8 @@ public nomask nomask int canActivateLightSource(string state)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-protected nomask string getSourceOfLightTemplate(string state,
-    int illuminationLevel, object environment)
+protected nomask varargs string getSourceOfLightTemplate(string state,
+    int illuminationLevel, object environment, mapping weatherContext)
 {
     string descriptionTemplate = 
         descriptionData[state][getTemplateKey(illuminationLevel)];
@@ -106,7 +106,7 @@ protected nomask string getSourceOfLightTemplate(string state,
     }
     return canActivateLightSource(state) ?
         parseTemplate(descriptionTemplate,
-            descriptionData[state], illuminationLevel) : 0;
+            descriptionData[state], illuminationLevel, weatherContext) : 0;
 }
 
 /////////////////////////////////////////////////////////////////////////////

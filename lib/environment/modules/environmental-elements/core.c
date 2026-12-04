@@ -7,6 +7,7 @@ protected string elementName = 0;
 protected string displayName = 0;
 protected string State = "default";
 protected int suppressAction = 0;
+protected string WeatherProfile;
 
 /////////////////////////////////////////////////////////////////////////////
 public nomask varargs string currentState(string newState)
@@ -16,6 +17,27 @@ public nomask varargs string currentState(string newState)
         State = newState;
     }
     return State;
+}
+
+protected nomask void setWeatherProfile(string profile)
+{
+    object weather = getService("weather");
+
+    if (weather && weather->isValidProfile(profile))
+    {
+        WeatherProfile = profile;
+    }
+    else
+    {
+        raise_error(sprintf("Environmental element %s in state %s has an "
+            "invalid weather profile '%s'.\n", program_name(this_object()),
+            currentState(), profile));
+    }
+}
+
+public nomask string weatherProfile()
+{
+    return WeatherProfile;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -130,7 +152,7 @@ protected string getDescriptionFromSet()
 
 /////////////////////////////////////////////////////////////////////////////
 protected nomask varargs string parseTemplate(string template, mapping data,
-    int illuminationLevel)
+    int illuminationLevel, mapping weatherContext)
 {
     string ret = parseSeasonDescription(template, data, illuminationLevel);
     ret = parseTimeOfDayDetails(ret, data);
@@ -151,5 +173,17 @@ protected nomask varargs string parseTemplate(string template, mapping data,
     }
 
     ret = parseAdjectives(ret, data, illuminationLevel);
+
+    if (mappingp(weatherContext) && weatherProfile())
+    {
+        string sense = member(weatherContext, "sense") ?
+            weatherContext["sense"] : "summary";
+        string response = getService("weather")->elementWeatherResponse(
+            weatherProfile(), weatherContext, sense);
+        if (response != "")
+        {
+            ret += " " + response;
+        }
+    }
     return ret;
 }

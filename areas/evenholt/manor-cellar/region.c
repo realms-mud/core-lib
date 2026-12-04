@@ -8,6 +8,7 @@ public void Setup()
 {
     setRegionName("Evenholt Manor cellar");
     setRegionType("stone keep");
+    setWeatherZone("evenholt-inland");
     setDimensions(5, 5);
     setEntryCoordinate(0, 0,
         "/areas/evenholt/manor-cellar/0x0.c", "up",

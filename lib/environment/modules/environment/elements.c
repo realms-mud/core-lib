@@ -14,7 +14,7 @@ public void Setup()
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask mapping getLocation(mixed location)
+private nomask mapping getLocation(mixed location, string exposure)
 {
     mapping elementLocation = 0;
     if (stringp(location))
@@ -24,6 +24,21 @@ private nomask mapping getLocation(mixed location)
     else if (getService("environment")->isValidLocation(location))
     {
         elementLocation = location;
+    }
+
+    if (exposure)
+    {
+        if (member(({ "open", "sheltered", "window", "sealed",
+            "overhead-cover", "windward", "leeward" }), exposure) < 0)
+        {
+            raise_error(sprintf("ERROR in environment.c: '%s' is not a valid "
+                "weather exposure.\n", exposure));
+        }
+        else if (elementLocation)
+        {
+            elementLocation = elementLocation + ([]);
+            elementLocation["weather exposure"] = exposure;
+        }
     }
 
     if (location && !elementLocation)
@@ -54,7 +69,8 @@ private nomask void setUpAliases(string element, string type)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-protected nomask varargs int addEnvironmentalElement(string element, string type, mixed location)
+protected nomask varargs int addEnvironmentalElement(string element,
+    string type, mixed location, string exposure)
 {
     int ret = 1;
     int isFilePath = stringp(element) && sizeof(element) &&
@@ -105,7 +121,7 @@ protected nomask varargs int addEnvironmentalElement(string element, string type
 
         environmentalElements[type][element] =
             m_indices(mkmapping(environmentalElements[type][element] +
-                ({ getLocation(location) }) - ({ 0 })));
+                ({ getLocation(location, exposure) }) - ({ 0 })));
         setUpAliases(element, type);
     }
     return ret;
@@ -154,9 +170,31 @@ protected nomask varargs void addFeature(string feature, mixed location)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+protected nomask varargs void addFeatureWithWeatherExposure(string feature,
+    mixed location, string exposure)
+{
+    if (!addEnvironmentalElement(feature, "feature", location, exposure))
+    {
+        raise_error(sprintf("ERROR in environment.c: '%s' is not a "
+            "valid feature.\n", feature));
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
 protected nomask varargs void addItem(string item, mixed location)
 {
     if (!addEnvironmentalElement(item, "item", location))
+    {
+        raise_error(sprintf("ERROR in environment.c: '%s' is not a "
+            "valid item.\n", item));
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+protected nomask varargs void addItemWithWeatherExposure(string item,
+    mixed location, string exposure)
+{
+    if (!addEnvironmentalElement(item, "item", location, exposure))
     {
         raise_error(sprintf("ERROR in environment.c: '%s' is not a "
             "valid item.\n", item));
@@ -239,6 +277,71 @@ public nomask object getEnvironmentalElement(string item)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask string inspectEnvironmentalElement(string item, object viewer,
+    int brief)
+{
+    string ret = "";
+    object element = getEnvironmentalElement(item);
+    object weatherService = getService("weather");
+
+    if (element)
+    {
+        mapping weatherContext = weatherService ?
+            weatherService->weatherNowForEnvironment(this_object()) : 0;
+        if (mappingp(weatherContext))
+        {
+            weatherContext["sense"] = "inspection";
+        }
+
+        string exposure = 0;
+        int ambiguousExposure = 0;
+        string elementName = element->Name();
+
+        foreach(string type in ({ "feature", "item", "building", "door" }))
+        {
+            if (member(environmentalElements[type], elementName))
+            {
+                foreach(mapping location in
+                    environmentalElements[type][elementName])
+                {
+                    string placementExposure =
+                        member(location, "weather exposure") ?
+                        location["weather exposure"] : weatherExposure();
+
+                    if (!exposure)
+                    {
+                        exposure = placementExposure;
+                    }
+                    else if (exposure != placementExposure)
+                    {
+                        ambiguousExposure = 1;
+                    }
+                }
+            }
+        }
+
+        if (!exposure)
+        {
+            exposure = weatherExposure();
+        }
+
+        if (weatherContext && weatherContext["available"] &&
+            element->weatherProfile() && !ambiguousExposure)
+        {
+            weatherContext["exposure"] = exposure;
+            weatherContext["visible"] = exposure == "open" ||
+                exposure == "window";
+            ret = element->long(brief, this_object(), weatherContext);
+        }
+        else
+        {
+            ret = element->long(brief);
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private string getlocationText()
 {
     return environmentalElements["location text"][
@@ -246,7 +349,8 @@ private string getlocationText()
 }
 
 /////////////////////////////////////////////////////////////////////////////
-protected string getElementDescriptions(string type, int illuminationLevel)
+protected string getElementDescriptions(string type, int illuminationLevel,
+    mapping weatherContext)
 {
     string ret = "";
 
@@ -257,36 +361,83 @@ protected string getElementDescriptions(string type, int illuminationLevel)
             m_indices(environmentalElements[type]), (: $1 > $2 :));
         foreach(string element in elements)
         {
-            string directions = "";
-
-            if (sizeof(environmentalElements[type][element]))
-            {
-                string *locations = ({});
-                foreach(mapping location in environmentalElements[type][element])
-                {
-                    locations += ({ location["description"] });
-                }
-                directions = " to the " + 
-                    implode(sort_array(locations,
-                        (: $1 > $2 :)), ", ");
-                directions = regreplace(directions, ",([^,]+)$", " and\\1");
-            }
-
             object elementObj = 
                 getService("environment")->environmentalObject(element,
                     type);
             if (elementObj && 
                 (!this_player() || elementObj->elementIsAvailable(this_player())))
             {
-                string elementDescription =
-                    elementObj->description(currentState(), illuminationLevel,
-                        this_object());
+                mapping placementGroups = ([]);
+                mapping *placements = environmentalElements[type][element];
+                int useWeatherProfiles = elementObj->weatherProfile() &&
+                    mappingp(weatherContext) && weatherContext["available"];
 
-                if (elementDescription && (elementDescription != ""))
+                if (useWeatherProfiles && sizeof(placements))
                 {
-                    ret += directions +
-                        (elementObj->displayActionText() ? getlocationText() : " ") +
-                        elementDescription + ".";
+                    foreach(mapping placement in placements)
+                    {
+                        string exposure =
+                            member(placement, "weather exposure") ?
+                            placement["weather exposure"] : weatherExposure();
+                        if (!member(placementGroups, exposure))
+                        {
+                            placementGroups[exposure] = ({});
+                        }
+                        placementGroups[exposure] += ({ placement });
+                    }
+                }
+                else
+                {
+                    string exposure = useWeatherProfiles ?
+                        weatherContext["exposure"] : "";
+                    placementGroups[exposure] = placements;
+                }
+
+                string *exposures = sort_array(m_indices(placementGroups),
+                    (: $1 < $2 :));
+                foreach(string exposure in exposures)
+                {
+                    string directions = "";
+                    mapping *group = placementGroups[exposure];
+
+                    if (sizeof(group))
+                    {
+                        string *locations = ({});
+                        foreach(mapping location in group)
+                        {
+                            locations += ({ location["description"] });
+                        }
+                        directions = " to the " +
+                            implode(sort_array(locations,
+                                (: $1 > $2 :)), ", ");
+                        directions = regreplace(directions,
+                            ",([^,]+)$", " and\\1");
+                    }
+
+                    mapping elementWeather = weatherContext;
+                    if (useWeatherProfiles)
+                    {
+                        elementWeather = weatherContext + ([]);
+                        elementWeather["sense"] = "summary";
+                        elementWeather["exposure"] =
+                            exposure != "" ? exposure :
+                            weatherContext["exposure"];
+                        elementWeather["visible"] =
+                            member(({ "open", "window" }),
+                                elementWeather["exposure"]) > -1;
+                    }
+
+                    string elementDescription =
+                        elementObj->description(currentState(),
+                            illuminationLevel, this_object(), elementWeather);
+
+                    if (elementDescription && (elementDescription != ""))
+                    {
+                        ret += directions +
+                            (elementObj->displayActionText() ?
+                                getlocationText() : " ") +
+                            elementDescription + ".";
+                    }
                 }
             }
         }

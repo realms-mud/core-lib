@@ -197,11 +197,12 @@ private nomask varargs mapping *snapshotRoomContents(object viewer)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public nomask varargs mapping buildRoomSnapshot(object viewer)
+public nomask varargs mapping buildRoomSnapshot(object viewer,
+    mapping weatherContext)
 {
     object region = getRegion();
 
-    return ([
+    mapping ret = ([
         "coordinate": getCoordinates(),
         "region": objectp(region) ? region->regionName() : 0,
         "terrain": snapshotElementsOfType("terrain"),
@@ -211,6 +212,40 @@ public nomask varargs mapping buildRoomSnapshot(object viewer)
         "exits": exits(),
         "contents": snapshotRoomContents(viewer),
     ]);
+
+    object weatherService = getService("weather");
+    mapping weather = mappingp(weatherContext) ? weatherContext :
+        (weatherService ?
+            weatherService->weatherNowForEnvironment(this_object()) : 0);
+    if (mappingp(weather) && weather["available"])
+    {
+        mapping weatherSnapshot = ([
+            "version": 1,
+            "available": 1,
+            "visible": weather["visible"]
+        ]);
+        if (weather["visible"])
+        {
+            foreach(string field in ({
+                "worldMinute", "validFrom", "validUntil", "temperature",
+                "temperatureUnit", "humidity", "cloudCover",
+                "precipitationType", "precipitationIntensity", "windFrom",
+                "windSpeed", "windGust", "windUnit", "visibility",
+                "thunder", "hail", "surfaceSnow", "surfaceIce",
+                "surfaceWetness", "systemId", "systemFamily", "advisory",
+                "sunny"
+            }))
+            {
+                if (member(weather, field))
+                {
+                    weatherSnapshot[field] = weather[field];
+                }
+            }
+        }
+        ret["weather"] = weatherSnapshot;
+    }
+
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -228,10 +263,12 @@ public nomask int pushRegionSnapshot(object viewer)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public nomask int pushRoomSnapshot(object viewer)
+public nomask varargs int pushRoomSnapshot(object viewer,
+    mapping weatherContext)
 {
     int ret = 0;
-    mapping snapshot = viewerHasGmcp(viewer) ? buildRoomSnapshot(viewer) : 0;
+    mapping snapshot = viewerHasGmcp(viewer) ?
+        buildRoomSnapshot(viewer, weatherContext) : 0;
 
     if (mappingp(snapshot))
     {

@@ -6,6 +6,9 @@ inherit "/lib/tests/framework/testFixture.c";
 
 object Environment;
 object Service;
+object WeatherService;
+object Region;
+object ShelteredEnvironment;
 
 /////////////////////////////////////////////////////////////////////////////
 void Setup()
@@ -20,6 +23,18 @@ void Setup()
 /////////////////////////////////////////////////////////////////////////////
 void CleanUp()
 {
+    if (WeatherService)
+    {
+        WeatherService.setSeed(12051);
+    }
+    if (Region)
+    {
+        destruct(Region);
+    }
+    if (ShelteredEnvironment)
+    {
+        destruct(ShelteredEnvironment);
+    }
     destruct(Environment);
     destruct(Service);
 }
@@ -36,6 +51,65 @@ void DefaultDescriptionDisplaysCorrectlyForTerrain()
 
     ExpectSubStringMatch("a deciduous forest. To the south is a dark and foreboding cave largely obscured by foliage.*To the east, north and west is a stand of majestic oak trees with branches laden with acorns.*To the north is a sign.",
         regreplace(Environment.long(), "\n", " ", 1));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void WeatherRenderingSeparatesShelterAndDoesNotMutateSharedScenery()
+{
+    WeatherService = getService("weather");
+    WeatherService.setSeed(73);
+
+    Region = clone_object("/lib/tests/support/environment/regionHelper.c");
+    Region.setWeatherZone("eledhel-headlands");
+    Environment.setRegion(Region);
+    Environment.testSetTerrain("/lib/tests/support/environment/fakeTerrain.c");
+    Environment.testAddFeatureWithWeatherExposure(
+        "/lib/environment/features/paths/road.c", "north", "open");
+
+    ShelteredEnvironment =
+        clone_object("/lib/tests/support/environment/testEnvironment.c");
+    ShelteredEnvironment.setRegion(Region);
+    ShelteredEnvironment.testSetTerrain(
+        "/lib/tests/support/environment/fakeTerrain.c");
+    ShelteredEnvironment.testSetWeatherExposure("sheltered");
+    ShelteredEnvironment.testAddFeature(
+        "/lib/environment/features/paths/road.c", "north");
+
+    int foundRain = 0;
+    for (int day = 0; day < 365 && !foundRain; day++)
+    {
+        Service.setYear(1);
+        Service.setDay(day);
+        Service.timeOfDay("noon");
+        mapping sample = WeatherService.weatherForEnvironment(Environment,
+            Service.worldMinute());
+        sample["visible"] = 1;
+        sample["exposure"] = "open";
+        foundRain = WeatherService.elementWeatherResponse("crowned-road",
+            sample, "inspection") ==
+            "Rainwater runs along the road's drainage channels";
+    }
+
+    ExpectTrue(foundRain, "seeded pilot weather includes a rain fixture");
+    if (foundRain)
+    {
+        string openBefore = Environment.long();
+        string sheltered = ShelteredEnvironment.long();
+        string openAfter = Environment.long();
+        string rainResponse =
+            "Rainwater runs along the road's drainage channels";
+
+        ExpectTrue(strstr(openBefore, rainResponse) > -1,
+            "exposed scenery responds to the shared rain sample");
+        ExpectTrue(strstr(openAfter, rainResponse) > -1,
+            "weather response remains stable after another room is rendered");
+        ExpectEq(-1, strstr(sheltered, rainResponse),
+            "sheltered scenery does not report direct rainfall");
+        string blueprintDescription =
+            load_object("/lib/environment/features/paths/road.c")->long(0);
+        ExpectEq(-1, strstr(blueprintDescription, rainResponse),
+            "weather observations are not stored on the shared blueprint");
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////

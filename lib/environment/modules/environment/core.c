@@ -25,10 +25,12 @@ protected mapping exits = ([]);
 protected mapping instances = ([]);
 
 protected string uniqueIdentifier = 0;
+private string WeatherExposure;
 
 /////////////////////////////////////////////////////////////////////////////
 protected nomask void resetEnvironmentData()
 {
+    WeatherExposure = 0;
     environmentalElements = ([
         "terrain":([]),
         "interior" : ([]),
@@ -47,6 +49,35 @@ protected nomask void resetEnvironmentData()
     aliasesToElements = ([]);
     exits = ([]);
     instances = ([]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+protected nomask void setWeatherExposure(string exposure)
+{
+    if (member(({ "open", "sheltered", "window", "sealed" }),
+        exposure) > -1)
+    {
+        WeatherExposure = exposure;
+    }
+    else
+    {
+        raise_error(sprintf("Environment: '%s' is not a valid weather "
+            "exposure.\n", exposure));
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask string weatherExposure()
+{
+    string ret = WeatherExposure;
+
+    if (!ret)
+    {
+        ret = member(environmentalElements["item"], "window") ? "window" :
+            (sizeof(environmentalElements["terrain"]) ? "open" :
+                "sheltered");
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////

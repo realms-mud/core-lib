@@ -9,6 +9,7 @@ public void Setup()
     setRegionName("River Celebuin and the gorge");
     setRegionType("forest");
     setRegionLevel(11);
+    setWeatherZone("evenholt-inland");
     setDimensions(25, 10);
     setSettlementChance(-1);
     setEntryCoordinate(0, 4,

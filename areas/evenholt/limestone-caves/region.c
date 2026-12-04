@@ -9,6 +9,7 @@ public void Setup()
     setRegionName("Evenholt limestone caves");
     setRegionType("cave");
     setRegionLevel(8);
+    setWeatherZone("evenholt-inland");
     setDimensions(5, 5);
     setEntryCoordinate(0, 0,
         "/areas/evenholt/limestone-caves/0x0.c", "up",

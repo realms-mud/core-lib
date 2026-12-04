@@ -21,6 +21,7 @@ void TirwenRoadRoomsAreIndividuallyAuthored()
     ExpectEq(25, region->xDimension());
     ExpectEq(3, region->regionLevel());
     ExpectEq(5, region->yDimension());
+    ExpectEq("tirwen-orchards", region->weatherZoneId());
 
     for (int x = 0; x < 25; x++)
     {

@@ -308,6 +308,15 @@ public nomask int currentYear()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask int worldMinute()
+{
+    return (currentYear * 365 * 1440) + (currentDayOfYear * 1440) +
+        currentTime;
+}
+
+private nomask void calculateTimeOfDay();
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask void calculateSeason()
 {
     switch (currentDayOfYear)
@@ -466,6 +475,9 @@ public nomask string timeOfDayMessage(string colorConfiguration)
 /////////////////////////////////////////////////////////////////////////////
 public nomask varargs void advanceTime(int amount)
 {
+    int previousDay = currentDayOfYear;
+    int previousYear = currentYear;
+
     if (!amount)
     {
         currentTime++;
@@ -477,16 +489,24 @@ public nomask varargs void advanceTime(int amount)
 
     if (currentTime >= 1440)
     {
-        currentDayOfYear++;
-        currentTime = 0;
-        currentTimeOfDay = "midnight";
-        calculateSeason();
+        int elapsedDays = currentTime / 1440;
+        currentTime %= 1440;
+        currentDayOfYear += elapsedDays;
+
+        while (currentDayOfYear >= 365)
+        {
+            currentDayOfYear -= 365;
+            currentYear++;
+        }
     }
-    else if(currentTime >= timesOfDay[currentTimeOfDay][currentSeason])
+
+    if (currentDayOfYear != previousDay || currentYear != previousYear)
     {
-        currentTimeOfDay = timesOfDay[currentTimeOfDay]["next"];
+        calculateSeason();
         saveEnvironmentalData();
     }
+
+    calculateTimeOfDay();
 
     if (!amount)
     {

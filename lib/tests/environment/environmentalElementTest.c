@@ -79,6 +79,57 @@ void WinterAfternoonDescriptionShowsCorrectTimeOfDayAndSeason()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void OakWinterDescriptionOnlyReportsSnowWhenWeatherShowsSnowCover()
+{
+    object oak = clone_object("/lib/environment/features/trees/oak-stand.c");
+    Service.season("winter");
+
+    mapping weather = ([
+        "available": 1,
+        "visible": 1,
+        "exposure": "open",
+        "sense": "summary",
+        "precipitationType": "none",
+        "surfaceSnow": 0
+    ]);
+
+    string dryDescription = oak->description("default",
+        Service.ambientLight(), 0, weather);
+    ExpectEq(-1, strstr(dryDescription, "snow"),
+        "dry winter trees do not claim to be covered in snow");
+
+    weather["surfaceSnow"] = 4;
+    string snowyDescription = oak->description("default",
+        Service.ambientLight(), 0, weather);
+    ExpectTrue(strstr(snowyDescription, "Snow remains caught") > -1,
+        "retained surface snow is described on the canopy");
+
+    destruct(oak);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void WindowDescriptionDoesNotAssumeDirectSunlight()
+{
+    object window = clone_object(
+        "/lib/environment/items/lighting/window.c");
+    mapping weather = ([
+        "available": 1,
+        "visible": 1,
+        "exposure": "window",
+        "sense": "summary",
+        "precipitationType": "none",
+        "cloudCover": 95,
+        "visibility": 10
+    ]);
+
+    string description = window->description("default", 10, 0, weather);
+    ExpectEq(-1, strstr(description, "sunlight"),
+        "the window template does not assert direct sunlight");
+
+    destruct(window);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void SpringEveningDescriptionShowsCorrectTimeOfDayAndSeason()
 {
     Service.timeOfDay("evening");

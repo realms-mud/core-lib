@@ -8,6 +8,7 @@ inherit "/lib/environment/features/baseFeature.c";
 public void Setup()
 {
     Name("road");
+    setWeatherProfile("crowned-road");
     addAdjectives(({ "broad", "well-travelled", "major", "established", "important",
         "strategic", "long-distance", "commercial", "engineered", "substantial" }));
 
@@ -22,7 +23,7 @@ public void Setup()
 
     addTimeOfDayDescription("morning", ({
         " refreshed with first traffic patterns",
-        " drying from crowned center outward",
+        " showing the subtle rise of its crowned center",
         " apparent in substantial accommodating width",
         " evident in deliberate landscape course",
         " visible in maintenance features"
@@ -88,8 +89,8 @@ public void Setup()
     addSeasonDescription("winter", ({
         " revealing precise crown grading",
         " particularly valuable in winter width",
-        " creating distinctive snow patterns",
-        " preventing dangerous ice formation",
+        " showing seasonal wear along the margins",
+        " showing careful grading for runoff",
         " demonstrating substantial construction wisdom"
         }));
 

@@ -53,6 +53,60 @@ void RoomSnapshotIncludesTerrainFeaturesAndItems()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void RoomSnapshotIncludesVersionedVisibleWeather()
+{
+    object region = clone_object("/lib/tests/support/environment/regionHelper.c");
+    region.setWeatherZone("eledhel-headlands");
+    Environment.setRegion(region);
+    Environment.testSetTerrain("/lib/tests/support/environment/fakeTerrain.c");
+
+    mapping snapshot = Environment.buildRoomSnapshot(Player);
+
+    ExpectTrue(mappingp(snapshot["weather"]),
+    "configured rooms include a weather snapshot");
+    ExpectEq(1, snapshot["weather"]["version"],
+    "weather snapshot has a schema version");
+    ExpectTrue(snapshot["weather"]["visible"],
+    "open terrain exposes the weather snapshot");
+    ExpectTrue(member(snapshot["weather"], "precipitationType"),
+    "visible weather contains atmospheric fields");
+
+    destruct(region);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RoomSnapshotOmitsAtmosphericDetailsWhenSealed()
+{
+    object region = clone_object("/lib/tests/support/environment/regionHelper.c");
+    region.setWeatherZone("eledhel-headlands");
+    Environment.setRegion(region);
+    Environment.testSetInterior("/lib/tests/support/environment/fakeInterior.c");
+    Environment.testSetWeatherExposure("sealed");
+
+    mapping snapshot = Environment.buildRoomSnapshot(Player);
+
+    ExpectTrue(mappingp(snapshot["weather"]),
+    "configured sealed rooms expose weather availability");
+    ExpectFalse(snapshot["weather"]["visible"],
+    "sealed rooms have no view of the weather");
+    ExpectFalse(member(snapshot["weather"], "precipitationType"),
+    "sealed rooms do not disclose atmospheric conditions");
+
+    destruct(region);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RoomSnapshotOmitsWeatherForUnconfiguredAreas()
+{
+    Environment.testSetTerrain("/lib/tests/support/environment/fakeTerrain.c");
+
+    mapping snapshot = Environment.buildRoomSnapshot(Player);
+
+    ExpectFalse(member(snapshot, "weather"),
+    "unconfigured rooms retain the legacy snapshot shape");
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void RoomSnapshotResolvesElementLocationToCoordinates()
 {
     Environment.testSetTerrain("/lib/tests/support/environment/fakeTerrain.c");

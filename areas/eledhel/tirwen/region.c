@@ -9,6 +9,7 @@ public void Setup()
     setRegionName("Tirwen's orchard farms");
     setRegionType("rural");
     setRegionLevel(3);
+    setWeatherZone("tirwen-orchards");
     setDimensions(7, 5);
     setSettlementChance(-1);
     setEntryCoordinate(3, 1,

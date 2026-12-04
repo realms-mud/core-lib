@@ -9,6 +9,7 @@ public void Setup()
     setRegionName("southern drove country");
     setRegionType("hilly rural");
     setRegionLevel(5);
+    setWeatherZone("eledhel-headlands");
     setDimensions(25, 10);
     setEntryCoordinate(12, 0,
         "/areas/eledhel/south-coast-one/12x0.c", "north",
