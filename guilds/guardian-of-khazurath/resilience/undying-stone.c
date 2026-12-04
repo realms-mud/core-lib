@@ -23,7 +23,7 @@ protected void Setup()
     addSpecification("scope", "self");
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
-    addSpecification("bonus heal hit points", 5);
-    addSpecification("bonus heal spell points", 3);
-    addSpecification("bonus hit points", 50);
+    addSpecification("bonus heal hit points", 3);
+    addSpecification("bonus heal spell points", 2);
+    addSpecification("bonus hit points", 25);
 }

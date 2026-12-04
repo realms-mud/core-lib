@@ -22,8 +22,8 @@ protected void Setup()
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
     addSpecification("scope", "self");
-    addSpecification("bonus dodge", 8);
-    addSpecification("bonus defense", 8);
+    addSpecification("bonus dodge", 4);
+    addSpecification("bonus defense", 4);
     addSpecification("bonus dexterity", 3);
     addSpecification("bonus perception", 4);
     addSpecification("bonus move silently", 5);

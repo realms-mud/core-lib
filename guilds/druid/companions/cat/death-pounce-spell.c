@@ -20,32 +20,33 @@ protected void Setup()
             "range": 12
     ]) }));
     addSpecification("modifiers", ({
-    ([
+        ([
         "type": "skill",
         "name": "anatomy and physiology",
         "formula": "additive",
         "rate": 1.05
     ]),
-    ([
+        ([
         "type": "skill",
         "name": "perception",
-        "formula": "additive",
-        "rate": 1.10
+        "formula": "logarithmic",
+        "rate": 1.05
     ]),
-    ([
+        ([
         "type": "attribute",
         "name": "dexterity",
-        "formula": "logarithmic",
+        "formula": "additive",
         "base value": 1,
-        "rate": 1.35
+        "rate": 0.10
     ]),
-    ([
+        ([
         "type": "attribute",
         "name": "strength",
-        "formula": "logarithmic",
+        "formula": "additive",
         "base value": 1,
-        "rate": 1.15
-    ]) }));
+        "rate": 0.10
+    ])
+    }));
     addSpecification("cooldown", 16);
     addSpecification("command template", "deathpounce ##Target##");
     addSpecification("use ability message", "##InitiatorName## ##Infinitive::launch## from the shadows in a blur of muscle and claw, ##Infinitive::slam## into ##TargetName## with lethal force and ##Infinitive::rake## viciously.");

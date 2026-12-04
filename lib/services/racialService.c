@@ -124,6 +124,12 @@ public nomask int DefenseBonus(string race)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask int SoakBonus(string race)
+{
+    return lookUpBonus(race, "soak");
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask int DamageBonus(string race)
 {
     return lookUpBonus(race, "damage");

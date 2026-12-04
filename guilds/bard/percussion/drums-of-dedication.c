@@ -32,7 +32,7 @@ protected void Setup()
     addPrerequisite("/guilds/bard/percussion/root.c",
         (["type": "research"]));
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/bard/percussion/keeping-time.c",
@@ -84,21 +84,21 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "instrument: percussion",
-            "formula": "additive",
-            "rate": 0.05
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
             "name": "dancing",
             "formula": "additive",
             "rate": 0.05
-        ]), 
+        ]),
         ([
             "type": "attribute",
             "name": "charisma",
             "formula": "additive",
             "rate": 0.05
-        ]), 
+        ])
     }));
 
     addSpecification("scope", "area");

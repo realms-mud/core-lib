@@ -35,8 +35,8 @@ protected void Setup()
     ]));
 
     addSpecification("duration", 300);
-    addSpecification("bonus defense", 4);
-    addSpecification("bonus soak", 2);
+    addSpecification("bonus defense", 2);
+    addSpecification("bonus soak", 1);
 
     addSpecification("cooldown", 120);
     addSpecification("command template", "rite of warding");

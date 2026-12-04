@@ -39,7 +39,7 @@ protected void Setup()
     }));
     addSpecification("damage type", "good");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/children-of-ilyrth/offense/holy-deluge.c",
@@ -89,20 +89,20 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.20
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",
             "name": "elemental water",
             "formula": "logarithmic",
-            "rate": 1.10
+            "rate": 1.05
         ]),
         ([
             "type": "level",
             "name": "Children of Ilyrth",
-            "formula": "logarithmic",
-            "rate": 1.05
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "attribute",
@@ -115,7 +115,7 @@ protected void Setup()
             "name": "intelligence",
             "formula": "additive",
             "rate": 0.025
-        ])
+        ]),
     }));
 
     addSpecification("cooldown", 12);

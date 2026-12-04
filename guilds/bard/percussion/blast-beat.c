@@ -33,7 +33,7 @@ protected void Setup()
     addPrerequisite("/guilds/bard/percussion/counterspell-knell.c",
         (["type": "research"]));
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/bard/percussion/beat-of-baxeros.c",
@@ -77,33 +77,33 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "instrument: percussion",
-            "formula": "additive",
-            "rate": 0.05
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
             "name": "dancing",
             "formula": "additive",
             "rate": 0.05
-        ]), 
+        ]),
         ([
             "type": "attribute",
             "name": "charisma",
             "formula": "additive",
             "rate": 0.05
-        ]), 
+        ]),
         ([
             "type": "attribute",
             "name": "dexterity",
             "formula": "additive",
             "rate": 0.05
-        ]), 
+        ]),
         ([
             "type": "attribute",
             "name": "strength",
             "formula": "additive",
             "rate": 0.05
-        ]), 
+        ])
     }));
 
     addSpecification("scope", "self");

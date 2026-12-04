@@ -28,8 +28,8 @@ protected void Setup()
     addSpecification("spell point cost", 110);
     addSpecification("stamina point cost", 55);
     addSpecification("cooldown", 60);
-    addSpecification("bonus attack", 14);
-    addSpecification("bonus damage", 8);
+    addSpecification("bonus attack", 5);
+    addSpecification("bonus damage", 4);
 
     addSpecification("command template", "arcane fury");
     addSpecification("use ability activate message", "##InitiatorName## "

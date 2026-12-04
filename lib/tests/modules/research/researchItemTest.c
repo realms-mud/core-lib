@@ -48,6 +48,17 @@ void CannotSetInvalidType()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void CannotSetNonStringType()
+{
+    string err = catch (ResearchItem.addSpecification("type",
+        ([ "prerequisite": (["type": "research"]) ])); nolog);
+    string expectedError = "*ERROR - researchItem: The value of 'type' must be one of: active, passive, sustained, ritual, or knowledge.\n";
+
+    ExpectEq(expectedError, err,
+        "The correct exception is thrown when setting a non-string type");
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void CannotSetInvalidScope()
 {
     string err = catch (ResearchItem.addSpecification("scope", "weasel"); nolog);
@@ -238,6 +249,8 @@ void CanSetPrerequisites()
     ExpectTrue(ResearchItem.addSpecification("prerequisites", prereqs), "set the prereqs");
     ExpectEq("([ fetch a pencil: ([ type: quest, ]), guild: ([ type: guild, value: ({ test, }), ]), race: ([ type: race, value: ({ elf, half elf, high elf, }), ]), ])",
         ResearchItem.query("prerequisites"));
+    ExpectEq(0, ResearchItem.query("type"),
+        "setting prerequisites does not overwrite the research type");
 }
 
 /////////////////////////////////////////////////////////////////////////////

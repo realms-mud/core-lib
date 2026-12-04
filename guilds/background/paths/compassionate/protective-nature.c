@@ -38,6 +38,12 @@ protected void Setup()
             "name": "wisdom",
             "formula": "additive",
             "rate": 0.10
+        ]),
+        ([
+            "type": "skill",
+            "name": "parry",
+            "formula": "logarithmic",
+            "rate": 1.05
         ])
     }));
 

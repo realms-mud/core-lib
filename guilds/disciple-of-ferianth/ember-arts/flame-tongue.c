@@ -34,7 +34,7 @@ protected void Setup()
     addSpecification("bonus fire enchantment", 5);
     addSpecification("duration", 240);
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/disciple-of-ferianth/ember-arts/enhanced-ember-potency.c",
@@ -54,20 +54,20 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "elemental fire",
-            "formula": "additive",
-            "rate": 0.15
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.20
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "level",
             "name": "Disciple of Ferianth",
-            "formula": "logarithmic",
-            "rate": 1.10
+            "formula": "additive",
+            "rate": 0.10
         ])
     }));
 

@@ -15,7 +15,6 @@ protected void Setup()
     addSpecification("research cost", 1);
     addSpecification("bonus attack", 2);
     addSpecification("bonus damage", 1);
-    addSpecification("bonus weapon attack", 1);
 
     addPrerequisite("/guilds/background/paths/martial/armor-training.c",
         (["type": "research"]));

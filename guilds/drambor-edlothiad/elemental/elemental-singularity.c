@@ -41,8 +41,8 @@ protected void Setup()
     addSpecification("bonus electricity enchantment", 8);
     addSpecification("bonus energy enchantment", 8);
     addSpecification("bonus magical enchantment", 8);
-    addSpecification("bonus damage", 12);
-    addSpecification("bonus attack", 10);
+    addSpecification("bonus damage", 6);
+    addSpecification("bonus attack", 5);
 
     addSpecification("command template", "elemental singularity");
     addSpecification("use ability activate message", "All elemental forces "

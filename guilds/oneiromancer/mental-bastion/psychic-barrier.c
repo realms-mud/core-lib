@@ -37,7 +37,7 @@ protected void Setup()
     addSpecification("bonus resist magical", 10);
     addSpecification("duration", 60);
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/oneiromancer/mental-bastion/fortified-mind.c",
@@ -57,15 +57,15 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "mind",
-            "formula": "additive",
-            "rate": 0.10
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "level",
             "name": "oneiromancer",
-            "formula": "logarithmic",
-            "rate": 1.05
-        ]),
+            "formula": "additive",
+            "rate": 0.10
+        ])
     }));
 
     addSpecification("cooldown", 120);

@@ -328,6 +328,31 @@ void ApplyModifiersCorrectlyAppliesWeaponDamage()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void ApplyModifiersCorrectlyAppliesOffhandDamage()
+{
+    object weapon =
+        clone_object("/lib/instances/items/weapons/swords/wakisashi.c");
+    weapon.set("name", "wakisashi");
+    weapon.set("material", "obsynite");
+    weapon.set("enchantments", (["magical":3, "fire":5, "acid":5]));
+    move_object(weapon, User);
+
+    mapping modifier = ([
+        "type": "offhand damage",
+        "name": "wakisashi",
+        "types": ({ "short sword" }),
+        "formula": "additive",
+        "base value": 10.0,
+        "rate": 1.0
+    ]);
+
+    ExpectEq(0, EffectModifier.testApplyModifiers(0, User, ({ modifier })));
+    ExpectTrue(weapon.equip("wakisashi offhand"));
+    ExpectTrue(EffectModifier.testApplyModifiers(0, User, ({ modifier })) > 0,
+        "offhand modifier uses damage from the equipped offhand weapon");
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void ApplyModifiersCorrectlyAppliesDeferredAttack()
 {
     

@@ -29,35 +29,35 @@ protected void Setup()
     addSpecification("spell point cost", 45);
     addSpecification("stamina point cost", 30);
     addSpecification("cooldown", 180);
-    addSpecification("bonus attack", 6);
-    addSpecification("bonus damage", 6);
+    addSpecification("bonus attack", 2);
+    addSpecification("bonus damage", 2);
     addSpecification("bonus strength", 3);
     addSpecification("modifiers", ({
-    ([
+        ([
         "type": "skill",
         "name": "nature",
         "formula": "additive",
         "rate": 0.1
     ]),
-    ([
+        ([
         "type": "skill",
         "name": "unarmed",
-        "formula": "additive",
-        "rate": 0.15
-    ]),
-    ([
-        "type": "level",
-        "name": "druid",
         "formula": "logarithmic",
         "rate": 1.05
     ]),
-    ([
+        ([
+        "type": "level",
+        "name": "druid",
+        "formula": "additive",
+        "rate": 0.10
+    ]),
+        ([
         "type": "attribute",
         "name": "strength",
-        "formula": "logarithmic",
-        "rate": 1.15
+        "formula": "additive",
+        "rate": 0.10
     ]),
-    ([
+        ([
         "type": "attribute",
         "name": "constitution",
         "formula": "additive",

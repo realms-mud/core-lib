@@ -118,8 +118,8 @@ protected void Setup()
         ([
             "type":"skill",
             "name":"bow",
-            "formula":"additive",
-            "rate":0.15
+            "formula":"logarithmic",
+            "rate":1.05
         ]),
         ([
             "type":"attribute",
@@ -133,6 +133,6 @@ protected void Setup()
             "types":({ "bow" }),
             "formula":"additive",
             "rate":0.5
-        ])
+        ]),
     }));
 }

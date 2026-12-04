@@ -23,7 +23,7 @@ protected void Setup()
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
     addSpecification("affected research", ([
-        "Constructed Pyromancer Spells": 20,
+        "Constructed Pyromancer Spells": 30,
     ]));
     addSpecification("affected research type", "percentage");
 }

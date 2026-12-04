@@ -86,8 +86,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "axe",
-            "formula": "additive",
-            "rate": 0.07
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "attribute",

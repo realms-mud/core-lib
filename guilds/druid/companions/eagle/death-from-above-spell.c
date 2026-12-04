@@ -20,32 +20,33 @@ protected void Setup()
             "range": 12
     ]) }));
     addSpecification("modifiers", ({
-    ([
+        ([
         "type": "skill",
         "name": "anatomy and physiology",
         "formula": "additive",
         "rate": 1.05
     ]),
-    ([
+        ([
         "type": "skill",
         "name": "perception",
-        "formula": "additive",
-        "rate": 1.10
+        "formula": "logarithmic",
+        "rate": 1.05
     ]),
-    ([
+        ([
         "type": "attribute",
         "name": "dexterity",
-        "formula": "logarithmic",
+        "formula": "additive",
         "base value": 1,
-        "rate": 1.30
+        "rate": 0.10
     ]),
-    ([
+        ([
         "type": "attribute",
         "name": "strength",
-        "formula": "logarithmic",
+        "formula": "additive",
         "base value": 1,
-        "rate": 1.20
-    ]) }));
+        "rate": 0.10
+    ])
+    }));
     addSpecification("cooldown", 18);
     addSpecification("command template", "deathfromabove ##Target##");
     addSpecification("use ability message", "##InitiatorName## ##Infinitive::ascend## with blinding speed before ##Infinitive::fold## ##InitiatorPossessive## wings and ##Infinitive::plunge## down onto ##TargetName## like a feathered thunderbolt, talons first.");

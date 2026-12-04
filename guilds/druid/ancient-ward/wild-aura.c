@@ -29,32 +29,32 @@ protected void Setup()
     addSpecification("spell point cost", 35);
     addSpecification("cooldown", 90);
     addSpecification("duration", 150);
-    addSpecification("bonus defense", 7);
-    addSpecification("bonus dodge", 4);
+    addSpecification("bonus defense", 4);
+    addSpecification("bonus dodge", 2);
     addSpecification("modifiers", ({
-    ([
+        ([
         "type": "skill",
         "name": "nature",
-        "formula": "additive",
-        "rate": 0.1
-    ]),
-    ([
-        "type": "skill",
-        "name": "spellcraft",
-        "formula": "logarithmic",
-        "rate": 1.25
-    ]),
-    ([
-        "type": "level",
-        "name": "druid",
         "formula": "logarithmic",
         "rate": 1.05
     ]),
-    ([
+        ([
+        "type": "skill",
+        "name": "spellcraft",
+        "formula": "additive",
+        "rate": 0.10
+    ]),
+        ([
+        "type": "level",
+        "name": "druid",
+        "formula": "additive",
+        "rate": 0.10
+    ]),
+        ([
         "type": "attribute",
         "name": "wisdom",
-        "formula": "logarithmic",
-        "rate": 1.15
+        "formula": "additive",
+        "rate": 0.10
     ]),
     }));
     addSpecification("command template", "wild aura");

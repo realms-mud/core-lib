@@ -15,6 +15,7 @@ private mapping functionsToBonuses = ([
     "DefendAttackBonus": "bonus defend attack",
     "AttackBonus": "bonus attack",
     "DefenseBonus": "bonus defense",
+    "SoakBonus": "bonus soak",
     "DamageBonus": "bonus damage",
     "BonusHealHitPoints": "bonus heal hit points",
     "BonusHealSpellPoints": "bonus heal spell points",

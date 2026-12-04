@@ -91,7 +91,7 @@ protected void Setup()
         }),
     ]));
 
-    addSpecification("cooldown", 60);
+    addSpecification("cooldown", 56);
     addSpecification("cooldown modifiers", ([
         "/guilds/geomancer/construct/efficient-casting.c": 10,
         "/guilds/geomancer/construct/improved-efficiency.c": 10,

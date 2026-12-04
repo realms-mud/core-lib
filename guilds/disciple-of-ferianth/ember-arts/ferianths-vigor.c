@@ -35,7 +35,7 @@ protected void Setup()
     addSpecification("bonus constitution", 2);
     addSpecification("duration", 300);
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/disciple-of-ferianth/ember-arts/divine-ember-potency.c",
@@ -47,20 +47,20 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "elemental fire",
-            "formula": "additive",
-            "rate": 0.15
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.20
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "level",
             "name": "Disciple of Ferianth",
-            "formula": "logarithmic",
-            "rate": 1.12
+            "formula": "additive",
+            "rate": 0.10
         ])
     }));
 

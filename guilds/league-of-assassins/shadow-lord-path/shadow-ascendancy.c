@@ -28,8 +28,8 @@ protected void Setup()
         "shadow ascendancy.");
     addSpecification("bonus attack", 12);
     addSpecification("bonus damage", 12);
-    addSpecification("bonus dodge", 10);
-    addSpecification("bonus defense", 8);
+    addSpecification("bonus dodge", 5);
+    addSpecification("bonus defense", 4);
     addSpecification("bonus dagger", 6);
     addSpecification("bonus short sword", 6);
     addSpecification("per hit landed cost", (["stamina points": 4]));

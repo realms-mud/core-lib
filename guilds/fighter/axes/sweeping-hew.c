@@ -53,7 +53,7 @@ protected void Setup()
 
     addSpecification("damage type", "slash");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/fighter/axes/strike-the-blood.c",
@@ -151,9 +151,9 @@ protected void Setup()
         ([
             "type": "skill",
             "name" : "axe",
-            "formula" : "additive",
-            "rate" : 0.5
-        ]), 
+            "formula" : "logarithmic",
+            "rate" : 1.05
+        ]),
         ([
             "type": "skill",
             "name": "anatomy and physiology",

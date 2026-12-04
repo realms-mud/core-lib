@@ -35,49 +35,49 @@ protected void Setup()
     addSpecification("bonus water attack", 10);
     addSpecification("duration", 2);
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "skill",
             "name": "elemental water",
-            "formula": "additive",
-            "rate": 0.10
-        ]),
-        ([
-            "type": "level",
-            "name": "aquamancer",
             "formula": "logarithmic",
             "rate": 1.05
         ]),
         ([
+            "type": "level",
+            "name": "aquamancer",
+            "formula": "additive",
+            "rate": 0.10
+        ]),
+        ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.25
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",
             "name": "magical essence",
-            "formula": "logarithmic",
-            "rate": 1.25
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "attribute",
             "name": "intelligence",
             "formula": "additive",
             "rate": 0.05
-        ]), 
+        ]),
         ([
             "type": "attribute",
             "name": "dexterity",
             "formula": "additive",
             "rate": 0.025
-        ]), 
+        ]),
         ([
             "type": "attribute",
             "name": "wisdom",
             "formula": "additive",
             "rate": 0.025
-        ]), 
+        ]),
     }));
 
     addSpecification("cooldown", 30);

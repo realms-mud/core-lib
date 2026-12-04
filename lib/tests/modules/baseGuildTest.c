@@ -349,6 +349,111 @@ void AttackCriteriaWithLevelAndRankAppliedCorrectly()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void OutlierCombatAttackProgressionUsesTargetedCadence()
+{
+    object fighter = clone_object("/guilds/fighter/fighter.c");
+    object ranger = clone_object("/guilds/ranger/ranger.c");
+    object rogue = clone_object("/guilds/rogue/rogue.c");
+    object drambor = clone_object(
+        "/guilds/drambor-edlothiad/drambor-edlothiad.c");
+    object guardian = clone_object(
+        "/guilds/guardian-of-khazurath/guardian-of-khazurath.c");
+    object scion = clone_object("/guilds/scion/scionOfDhuras.c");
+    object aegis = clone_object("/guilds/aegis-guard/aegis-guard.c");
+    object monk = clone_object("/guilds/monk/monk.c");
+
+    object *reducedCadenceGuilds = ({ ranger, drambor });
+    foreach (object guild in reducedCadenceGuilds)
+    {
+        ExpectEq(0, sizeof(guild.getExtraAttacks(20, "")),
+            "level 20 reduced cadence");
+        ExpectEq(0, sizeof(guild.getExtraAttacks(50, "")),
+            "level 50 reduced cadence");
+        ExpectEq(1, sizeof(guild.getExtraAttacks(70, "")),
+            "level 70 reduced cadence");
+    }
+
+    object *standardCadenceGuilds = ({ rogue, guardian });
+    foreach (object guild in standardCadenceGuilds)
+    {
+        ExpectEq(1, sizeof(guild.getExtraAttacks(20, "")),
+            "level 20 standard cadence");
+        ExpectEq(3, sizeof(guild.getExtraAttacks(50, "")),
+            "level 50 standard cadence");
+        ExpectEq(4, sizeof(guild.getExtraAttacks(70, "")),
+            "level 70 standard cadence");
+    }
+
+    ExpectEq(1, sizeof(fighter.getExtraAttacks(20, "")),
+        "Fighter level 20 cadence");
+    ExpectEq(3, sizeof(fighter.getExtraAttacks(50, "")),
+        "Fighter level 50 cadence");
+    ExpectEq(4, sizeof(fighter.getExtraAttacks(70, "")),
+        "Fighter level 70 cadence");
+
+    object *acceleratedCadenceGuilds = ({ scion, aegis, monk });
+    foreach (object guild in acceleratedCadenceGuilds)
+    {
+        ExpectEq(2, sizeof(guild.getExtraAttacks(20, "")),
+            "level 20 accelerated cadence");
+        ExpectEq(5, sizeof(guild.getExtraAttacks(50, "")),
+            "level 50 accelerated cadence");
+        ExpectEq(7, sizeof(guild.getExtraAttacks(70, "")),
+            "level 70 accelerated cadence");
+    }
+
+    destruct(fighter);
+    destruct(ranger);
+    destruct(rogue);
+    destruct(drambor);
+    destruct(guardian);
+    destruct(scion);
+    destruct(aegis);
+    destruct(monk);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FighterWeaponSkillBonusesScaleWithGuildLevel()
+{
+    object fighter = clone_object("/guilds/fighter/fighter.c");
+
+    ExpectEq(10, fighter.queryBonus("bonus long sword", 20, ""),
+        "level 20 long sword bonus");
+    ExpectEq(25, fighter.queryBonus("bonus long sword", 50, ""),
+        "level 50 long sword bonus");
+    ExpectEq(35, fighter.queryBonus("bonus long sword", 70, ""),
+        "level 70 long sword bonus");
+    ExpectEq(40, fighter.queryBonus("bonus damage", 20, ""),
+        "level 20 damage bonus");
+    ExpectEq(100, fighter.queryBonus("bonus damage", 50, ""),
+        "level 50 damage bonus");
+    ExpectEq(140, fighter.queryBonus("bonus damage", 70, ""),
+        "level 70 damage bonus");
+    ExpectEq(8, fighter.queryBonus("bonus defense", 20, ""),
+        "level 20 defense bonus");
+    ExpectEq(20, fighter.queryBonus("bonus defense", 50, ""),
+        "level 50 defense bonus");
+    ExpectEq(28, fighter.queryBonus("bonus defense", 70, ""),
+        "level 70 defense bonus");
+    ExpectEq(10, fighter.queryBonus("bonus attack", 20, ""),
+        "level 20 attack bonus");
+    ExpectEq(25, fighter.queryBonus("bonus attack", 50, ""),
+        "level 50 attack bonus");
+    ExpectEq(35, fighter.queryBonus("bonus attack", 70, ""),
+        "level 70 attack bonus");
+    ExpectEq(25, fighter.queryBonus("bonus axe", 50, ""),
+        "level 50 axe bonus");
+    ExpectEq(25, fighter.queryBonus("bonus pole arm", 50, ""),
+        "level 50 pole arm bonus");
+    ExpectEq(25, fighter.queryBonus("bonus dodge", 50, ""),
+        "level 50 dodge bonus");
+    ExpectEq(25, fighter.queryBonus("bonus parry", 50, ""),
+        "level 50 parry bonus");
+
+    destruct(fighter);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void RecurringAttributePointsCriteriaAppliedCorrectly()
 {
     mapping criteria = ([

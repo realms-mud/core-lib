@@ -13,9 +13,4 @@ protected void Setup()
         "foundational knowledge of runeskaldic craft: how to carve, "
         "charge, and bind power into rune-stones.");
     addSpecification("research type", "tree root");
-
-    addPrerequisite("gem crafting",
-        (["type": "skill", "value": 1]));
-    addPrerequisite("local history",
-        (["type": "skill", "value": 1]));
 }

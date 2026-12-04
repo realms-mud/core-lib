@@ -27,16 +27,16 @@ protected void Setup()
     addSpecification("use ability message",
         "##InitiatorName## ##Infinitive::break## into rapid, "
         "spinning evasive motion.");
-    addSpecification("bonus dodge", 20);
-    addSpecification("bonus defense", 15);
+    addSpecification("bonus dodge", 5);
+    addSpecification("bonus defense", 4);
     addSpecification("bonus dexterity", 3);
     addSpecification("duration", 18);
     addSpecification("modifiers", ({
         ([
             "type": "skill",
             "name": "dodge",
-            "formula": "additive",
-            "rate": 0.40
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -61,6 +61,6 @@ protected void Setup()
             "name": "League of Assassins",
             "formula": "additive",
             "rate": 0.60
-        ]),
+        ])
     }));
 }

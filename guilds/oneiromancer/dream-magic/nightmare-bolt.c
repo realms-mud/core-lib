@@ -31,24 +31,24 @@ protected void Setup()
 
     addSpecification("damage hit points", ({ ([
             "probability": 70,
-            "base damage": 25,
-            "range": 35
+            "base damage": 63,
+            "range": 88
         ]),
         ([
             "probability": 30,
-            "base damage": 40,
-            "range": 50
+            "base damage": 100,
+            "range": 125
         ])
     }));
 
     addSpecification("damage type", "psionic");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "skill",
             "name": "mind",
-            "formula": "additive",
-            "rate": 0.20
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -67,7 +67,7 @@ protected void Setup()
             "name": "wisdom",
             "formula": "additive",
             "rate": 0.20
-        ]),
+        ])
     }));
 
     addSpecification("cooldown", 10);

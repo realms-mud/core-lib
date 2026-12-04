@@ -32,7 +32,7 @@ protected void Setup()
     addPrerequisite("/guilds/bard/lyrics/lay-of-landros.c",
         (["type": "research"]));
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/bard/lyrics/a-rhyme-of-the-deep.c",
@@ -84,28 +84,28 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "singing",
-            "formula": "additive",
+            "formula": "logarithmic",
             "base value": 10,
-            "rate": 0.05
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
             "name": "dancing",
             "formula": "additive",
             "rate": 0.05
-        ]), 
+        ]),
         ([
             "type": "skill",
             "name": "spellcraft",
             "formula": "additive",
             "rate": 0.05
-        ]), 
+        ]),
         ([
             "type": "attribute",
             "name": "charisma",
             "formula": "additive",
             "rate": 0.05
-        ]), 
+        ])
     }));
 
     addSpecification("scope", "area");

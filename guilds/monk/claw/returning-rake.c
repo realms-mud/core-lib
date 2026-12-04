@@ -70,8 +70,8 @@ protected void Setup()
         ([
             "type":"skill",
             "name":"dagger",
-            "formula":"additive",
-            "rate":0.15
+            "formula":"logarithmic",
+            "rate":1.05
         ]),
         ([
             "type":"attribute",
@@ -133,6 +133,6 @@ protected void Setup()
             "formula":"additive",
             "base value":1,
             "rate":2.0
-        ])
+        ]),
     }));
 }

@@ -30,12 +30,12 @@ protected void Setup()
     addSpecification("bonus shield", 5);
     addSpecification("bonus defense", 10);
     addSpecification("bonus armor class", 5);
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "skill",
             "name" : "shield",
-            "formula" : "additive",
-            "rate" : 1.25
+            "formula" : "logarithmic",
+            "rate" : 1.05
         ])
     }));
 

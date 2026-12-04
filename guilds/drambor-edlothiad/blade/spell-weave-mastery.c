@@ -26,11 +26,11 @@ protected void Setup()
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
     addSpecification("affected research", ([
-        "Mana Strike": 35,
-        "Arcane Slash": 35,
-        "Runic Blade": 35,
-        "Spellstorm Strike": 35,
-        "Arcane Annihilation": 35,
+        "Mana Strike": 25,
+        "Arcane Slash": 25,
+        "Runic Blade": 25,
+        "Spellstorm Strike": 25,
+        "Arcane Annihilation": 25,
     ]));
     addSpecification("affected research type", "percentage");
 }

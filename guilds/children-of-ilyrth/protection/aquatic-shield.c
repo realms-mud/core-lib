@@ -26,7 +26,7 @@ protected void Setup()
     addSpecification("bonus defense", 3);
     addSpecification("bonus soak", 3);
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/children-of-ilyrth/protection/waters-ward.c",
@@ -70,21 +70,21 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "elemental water",
-            "formula": "additive",
-            "rate": 0.10
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.25
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "level",
             "name": "Children of Ilyrth",
-            "formula": "logarithmic",
-            "rate": 1.05
-        ])
+            "formula": "additive",
+            "rate": 0.10
+        ]),
     }));
 
     addSpecification("cooldown", 30);

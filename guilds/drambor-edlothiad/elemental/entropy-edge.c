@@ -35,7 +35,7 @@ protected void Setup()
     addSpecification("cooldown", 90);
     addSpecification("bonus acid enchantment", 15);
     addSpecification("bonus acid attack", 15);
-    addSpecification("bonus damage", 8);
+    addSpecification("bonus damage", 6);
 
     addSpecification("command template", "entropy edge");
     addSpecification("use ability activate message",

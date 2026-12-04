@@ -700,6 +700,41 @@ void DamageReflectionIsTriggered()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void DamageReflectionUsesFixedInputDamageBeforeMitigation()
+{
+    getService("environment");
+
+    ToggleCallOutBypass();
+    Target.setMaxHitPoints(880);
+    Target.hitPoints(Target.maxHitPoints());
+    int targetHP = Target.hitPoints();
+
+    Attacker.hitPoints(Attacker.maxHitPoints());
+    int attackerHP = Attacker.hitPoints();
+    Target.registerAttacker(Attacker);
+
+    object handler = clone_object("/lib/tests/support/events/mockEventSubscriber");
+    ExpectTrue(Attacker.registerEvent(handler), "event handler registered");
+
+    object modifier = clone_object("/lib/items/modifierObject");
+    modifier.set("fully qualified name", "blah");
+    modifier.set("damage reflection", 15);
+    ExpectEq(1, modifier.set("registration list", ({ Target })),
+        "registration list can be set");
+
+    string err = catch (Target.hit(500, "fire", Attacker); nolog);
+
+    ExpectEq("*event handler: onHit called, data: fire 75, caller: " +
+        "/lib/tests/support/services/combatWithMockServices.c", err,
+        "reflection is calculated from the fixed input damage");
+    ExpectEq(496, targetHP - Target.hitPoints(),
+        "the target loses the mitigated fire damage");
+    ExpectTrue(Attacker.hitPoints() < attackerHP,
+        "the reflected damage is applied to the attacker");
+    ToggleCallOutBypass();
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void SlowDoesNotAttackEveryRound()
 {
     getService("environment");
@@ -916,12 +951,16 @@ void DamageResistanceReducesDamageTaken()
     Target.hitPoints(Target.maxHitPoints());
     ExpectEq(1000, Target.hitPoints());
     ExpectEq(496, Target.hit(500, "fire"));
+    ExpectEq(504, Target.hitPoints(),
+        "fixed fire damage reduces hit points by the mitigated amount");
 
     Target.hitPoints(Target.maxHitPoints());
     ExpectEq(1000, Target.hitPoints());
     Target.addTrait("/lib/tests/support/traits/testTrait.c");
 
     ExpectEq(445, Target.hit(500, "fire"));
+    ExpectEq(555, Target.hitPoints(),
+        "trait resistance is reflected in the hit point delta");
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -941,6 +980,8 @@ void DamageResistanceWithTraitAndEquipmentReducesDamageTaken()
     weapon.equip("sword");
 
     ExpectEq(440, Target.hit(500, "fire"));
+    ExpectEq(560, Target.hitPoints(),
+        "equipment resistance is reflected in the hit point delta");
 }
 
 /////////////////////////////////////////////////////////////////////////////

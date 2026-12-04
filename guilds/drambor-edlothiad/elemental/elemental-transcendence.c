@@ -33,7 +33,7 @@ protected void Setup()
     addSpecification("research cost", 1);
     addSpecification("bonus spellcraft", 10);
     addSpecification("bonus magical essence", 10);
-    addSpecification("bonus attack", 8);
+    addSpecification("bonus attack", 5);
     addSpecification("bonus damage", 5);
     addSpecification("bonus spell points", 50);
 }

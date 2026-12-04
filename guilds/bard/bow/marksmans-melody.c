@@ -24,7 +24,7 @@ protected void Setup()
     addPrerequisite("/guilds/bard/bow/root.c",
         (["type": "research"]));
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "weapon damage",
             "name" : "bow",
@@ -36,8 +36,8 @@ protected void Setup()
             "type": "skill",
             "name": "bow",
             "formula": "logarithmic",
-            "rate": 1.25
-        ]), 
+            "rate": 1.05
+        ]),
         ([
             "type": "skill",
             "name": "anatomy and physiology",
@@ -67,7 +67,7 @@ protected void Setup()
             "name": "wisdom",
             "formula": "additive",
             "rate": 0.25
-        ]),
+        ])
     }));
 
     addSpecification("scope", "self");

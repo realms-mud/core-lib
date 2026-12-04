@@ -42,7 +42,7 @@ protected void Setup()
 
     addSpecification("damage type", "bludgeon");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/fighter/shields/improvised-attack.c",
@@ -133,8 +133,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "shield",
-            "formula": "additive",
-            "rate": 0.20
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",

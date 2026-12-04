@@ -36,7 +36,7 @@ protected void Setup()
 
     addSpecification("bonus fire enchantment", 15);
     addSpecification("bonus fire attack", 15);
-    addSpecification("bonus damage", 8);
+    addSpecification("bonus damage", 6);
 
     addSpecification("command template", "pyroclasm edge");
     addSpecification("use ability activate message",

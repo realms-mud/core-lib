@@ -23,15 +23,15 @@ protected void Setup()
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
     addSpecification("affected research", ([
-        "Thorn Whip": 25,
-        "Stone Fist": 25,
-        "Wildfire": 25,
-        "Eruption": 25,
-        "Magma Surge": 25,
-        "Scorched Earth": 25,
-        "Earthen Grasp": 25,
-        "Conflagration": 25,
-        "Earthquake": 25,
-        "Volcanic Fury": 25,
+        "Thorn Whip": 15,
+        "Stone Fist": 15,
+        "Wildfire": 15,
+        "Eruption": 15,
+        "Magma Surge": 15,
+        "Scorched Earth": 15,
+        "Earthen Grasp": 15,
+        "Conflagration": 15,
+        "Earthquake": 15,
+        "Volcanic Fury": 15,
     ]));
 }

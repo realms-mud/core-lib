@@ -27,13 +27,13 @@ protected void Setup()
     addSpecification("damage hit points", ({
         ([
             "probability": 90,
-            "base damage": 12,
-            "range": 18
+            "base damage": 30,
+            "range": 45
         ]),
         ([
             "probability": 10,
-            "base damage": 24,
-            "range": 36
+            "base damage": 60,
+            "range": 90
         ]),
     }));
     addSpecification("damage type", "magical");
@@ -87,8 +87,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "body",
-            "formula": "additive",
-            "rate": 0.15
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -125,7 +125,7 @@ protected void Setup()
             "name": "Disciple of Argloth",
             "formula": "additive",
             "rate": 0.50
-        ]),
+        ])
     }));
 
     addSpecification("cooldown", 25);

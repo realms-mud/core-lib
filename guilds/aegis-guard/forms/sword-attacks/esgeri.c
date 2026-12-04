@@ -45,7 +45,7 @@ protected void Setup()
     }));
     addSpecification("damage type", "slash");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/aegis-guard/forms/sword-attacks/diyacuth.c",
@@ -65,10 +65,10 @@ protected void Setup()
         ([
             "type": "highest skill",
             "name" : "sword skills",
-            "skills": ({ "dagger", "short sword", "long sword", 
+            "skills": ({ "dagger", "short sword", "long sword",
                 "hand and a half sword", "two-handed sword" }),
-            "formula" : "additive",
-            "rate" : 0.5
+            "formula" : "logarithmic",
+            "rate" : 1.05
         ]),
         ([
             "type": "skill",
@@ -93,7 +93,7 @@ protected void Setup()
             "name": "strength",
             "formula": "additive",
             "rate": 0.5
-        ]), 
+        ]),
         ([
             "type": "attribute",
             "name": "dexterity",
@@ -105,7 +105,7 @@ protected void Setup()
             "name": "wisdom",
             "formula": "additive",
             "rate": 0.5
-        ]),
+        ])
     }));
 
     addSpecification("cooldown", 6);

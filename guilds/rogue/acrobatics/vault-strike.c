@@ -114,8 +114,8 @@ protected void Setup()
         ([
             "type": "level",
             "name": "rogue",
-            "formula": "logarithmic",
-            "rate": 1.05
+            "formula": "additive",
+            "rate": 0.10
         ])
     }));
 }

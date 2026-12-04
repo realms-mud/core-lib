@@ -25,5 +25,5 @@ protected void Setup()
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
     addSpecification("bonus bow", 6);
-    addSpecification("bonus attack", 7);
+    addSpecification("bonus attack", 4);
 }

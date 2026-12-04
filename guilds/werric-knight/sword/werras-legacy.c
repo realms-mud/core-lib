@@ -29,7 +29,7 @@ protected void Setup()
     addSpecification("bonus two-handed sword", 8);
     addSpecification("bonus short sword", 8);
     addSpecification("bonus attack", 8);
-    addSpecification("bonus damage", 8);
+    addSpecification("bonus damage", 10);
     addSpecification("bonus defense", 6);
     addSpecification("bonus parry", 6);
     addSpecification("bonus dodge", 4);

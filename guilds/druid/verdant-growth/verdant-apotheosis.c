@@ -29,6 +29,6 @@ protected void Setup()
     addSpecification("bonus constitution", 3);
     addSpecification("bonus wisdom", 3);
     addSpecification("bonus strength", 2);
-    addSpecification("bonus hit points", 150);
+    addSpecification("bonus hit points", 75);
     addSpecification("bonus spell points", 125);
 }

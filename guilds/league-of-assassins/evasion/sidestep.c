@@ -26,15 +26,15 @@ protected void Setup()
     addSpecification("use ability message",
         "##InitiatorName## ##Infinitive::sidestep## "
         "an incoming blow with fluid grace.");
-    addSpecification("bonus dodge", 8);
-    addSpecification("bonus defense", 5);
+    addSpecification("bonus dodge", 4);
+    addSpecification("bonus defense", 3);
     addSpecification("duration", 10);
     addSpecification("modifiers", ({
         ([
             "type": "skill",
             "name": "dodge",
-            "formula": "additive",
-            "rate": 0.20
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -59,6 +59,6 @@ protected void Setup()
             "name": "wisdom",
             "formula": "additive",
             "rate": 0.10
-        ]),
+        ])
     }));
 }

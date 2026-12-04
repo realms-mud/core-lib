@@ -27,6 +27,6 @@ protected void Setup()
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
     addSpecification("bonus constitution", 2);
-    addSpecification("bonus hit points", 100);
+    addSpecification("bonus hit points", 50);
     addSpecification("bonus heal hit points rate", 3);
 }

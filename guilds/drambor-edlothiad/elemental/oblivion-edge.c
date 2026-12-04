@@ -36,7 +36,7 @@ protected void Setup()
     addSpecification("cooldown", 90);
     addSpecification("bonus shadow enchantment", 15);
     addSpecification("bonus shadow attack", 15);
-    addSpecification("bonus damage", 8);
+    addSpecification("bonus damage", 6);
 
     addSpecification("command template", "oblivion edge");
     addSpecification("use ability activate message",

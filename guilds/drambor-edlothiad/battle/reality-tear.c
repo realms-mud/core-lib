@@ -27,13 +27,13 @@ protected void Setup()
     addSpecification("damage hit points", ({
         ([
             "probability": 80,
-            "base damage": 150,
-            "range": 90
+            "base damage": 105,
+            "range": 63
         ]),
         ([
             "probability": 20,
-            "base damage": 250,
-            "range": 150
+            "base damage": 175,
+            "range": 105
         ])
     }));
 
@@ -46,7 +46,7 @@ protected void Setup()
             "name": "Combat Casting",
             "formula": "multiplicative",
             "base value": 1,
-            "rate": 1.25
+            "rate": 1.15
         ]),
         ([
             "type": "research",
@@ -54,7 +54,7 @@ protected void Setup()
             "name": "Spell Focus",
             "formula": "multiplicative",
             "base value": 1,
-            "rate": 1.25
+            "rate": 1.15
         ]),
         ([
             "type": "research",
@@ -62,7 +62,7 @@ protected void Setup()
             "name": "Mana Efficiency",
             "formula": "multiplicative",
             "base value": 1,
-            "rate": 1.25
+            "rate": 1.15
         ]),
         ([
             "type": "research",
@@ -70,7 +70,7 @@ protected void Setup()
             "name": "Spell Penetration",
             "formula": "multiplicative",
             "base value": 1,
-            "rate": 1.25
+            "rate": 1.15
         ]),
         ([
             "type": "research",
@@ -78,7 +78,7 @@ protected void Setup()
             "name": "Spell Penetration Mastery",
             "formula": "multiplicative",
             "base value": 1,
-            "rate": 1.25
+            "rate": 1.15
         ]),
         ([
             "type": "research",
@@ -86,7 +86,7 @@ protected void Setup()
             "name": "Spell Penetration Supremacy",
             "formula": "multiplicative",
             "base value": 1,
-            "rate": 1.25
+            "rate": 1.15
         ]),
         ([
             "type": "research",
@@ -94,7 +94,7 @@ protected void Setup()
             "name": "Arcane Might",
             "formula": "multiplicative",
             "base value": 1,
-            "rate": 1.25
+            "rate": 1.15
         ]),
         ([
             "type": "research",
@@ -102,7 +102,7 @@ protected void Setup()
             "name": "Devastating Focus",
             "formula": "multiplicative",
             "base value": 1,
-            "rate": 1.25
+            "rate": 1.15
         ]),
         ([
             "type": "research",
@@ -110,7 +110,7 @@ protected void Setup()
             "name": "Battle Mastery",
             "formula": "multiplicative",
             "base value": 1,
-            "rate": 1.25
+            "rate": 1.15
         ]),
         ([
             "type": "research",
@@ -118,7 +118,7 @@ protected void Setup()
             "name": "Overwhelming Force",
             "formula": "multiplicative",
             "base value": 1,
-            "rate": 1.25
+            "rate": 1.15
         ]),
         ([
             "type": "research",
@@ -126,7 +126,7 @@ protected void Setup()
             "name": "Supreme Battle Mastery",
             "formula": "multiplicative",
             "base value": 1,
-            "rate": 1.25
+            "rate": 1.15
         ]),
         ([
             "type": "research",
@@ -134,7 +134,7 @@ protected void Setup()
             "name": "Supreme Devastation",
             "formula": "multiplicative",
             "base value": 1,
-            "rate": 1.25
+            "rate": 1.15
         ]),
         ([
             "type": "research",
@@ -142,7 +142,7 @@ protected void Setup()
             "name": "Transcendent Power",
             "formula": "multiplicative",
             "base value": 1,
-            "rate": 1.25
+            "rate": 1.15
         ]),
         ([
             "type": "research",
@@ -150,25 +150,25 @@ protected void Setup()
             "name": "Elven Devastation",
             "formula": "multiplicative",
             "base value": 1,
-            "rate": 1.25
+            "rate": 1.15
         ]),
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.25
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",
             "name": "magical essence",
-            "formula": "logarithmic",
-            "rate": 1.25
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",
             "name": "elemental air",
-            "formula": "additive",
-            "rate": 0.10
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -179,8 +179,8 @@ protected void Setup()
         ([
             "type": "level",
             "name": "Drambor Edlothiad",
-            "formula": "logarithmic",
-            "rate": 1.05
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "attribute",
@@ -193,7 +193,7 @@ protected void Setup()
             "name": "wisdom",
             "formula": "additive",
             "rate": 0.025
-        ])
+        ]),
     }));
 
     addSpecification("spell point cost", 180);

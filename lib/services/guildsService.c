@@ -245,6 +245,12 @@ public nomask int DefenseBonus(string guild, int level, string rank)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask int SoakBonus(string guild, int level, string rank)
+{
+    return lookUpBonus(guild, "bonus soak", level, rank);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask int DamageBonus(string guild, int level, string rank)
 {
     return lookUpBonus(guild, "bonus damage", level, rank);

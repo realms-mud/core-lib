@@ -1015,6 +1015,8 @@ public nomask int researchCommand(string command)
 
         if(researchObj)
         {
+            string commandTemplate =
+                researchObj->query("command template");
             if ((researchObj->query("scope") == "targeted") &&
                 researchObj->query("command combinations") &&
                 !sizeof(regexp(({ command }), "at [A-Za-z]+")))
@@ -1022,12 +1024,12 @@ public nomask int researchCommand(string command)
                 tempCommand += " at " + this_object()->Name();
             }
             else if ((researchObj->query("scope") == "targeted") &&
+                stringp(commandTemplate) &&
                 !researchObj->getTarget(this_object(), command))
             {
-                tempCommand +=
-                    regreplace(researchObj->query("command template"),
-                        command + " [[]*([a-z]+) ##Target##.*",
-                        " \\1 " + this_object()->Name(), 1);
+                tempCommand += regreplace(commandTemplate,
+                    command + " [[]*([a-z]+) ##Target##.*",
+                    " \\1 " + this_object()->Name(), 1);
             }
 
             if(researchObj->canExecuteCommand(tempCommand))

@@ -27,16 +27,16 @@ protected void Setup()
     addSpecification("use ability message",
         "##InitiatorName## ##Infinitive::flow## into motion, "
         "becoming difficult to fix in space.");
-    addSpecification("bonus dodge", 18);
-    addSpecification("bonus defense", 12);
+    addSpecification("bonus dodge", 5);
+    addSpecification("bonus defense", 3);
     addSpecification("bonus move silently", 8);
     addSpecification("duration", 15);
     addSpecification("modifiers", ({
         ([
             "type": "skill",
             "name": "dodge",
-            "formula": "additive",
-            "rate": 0.35
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -61,6 +61,6 @@ protected void Setup()
             "name": "League of Assassins",
             "formula": "additive",
             "rate": 0.50
-        ]),
+        ])
     }));
 }

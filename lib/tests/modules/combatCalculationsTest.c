@@ -710,13 +710,13 @@ void CalculateSoakDamageCorrectlyAppliesServiceBonuses()
     ExpectEq(4, Attacker.calculateSoakDamage("physical"), "initial case");
 
     Attacker.ToggleMockGuilds();
-    ExpectEq(9, Attacker.calculateSoakDamage("physical"), "guild modifier is active");
+    ExpectEq(14, Attacker.calculateSoakDamage("physical"), "guild modifier is active");
     Attacker.ToggleMockResearch();
-    ExpectEq(13, Attacker.calculateSoakDamage("physical"), "research modifier is active");
+    ExpectEq(20, Attacker.calculateSoakDamage("physical"), "research modifier is active");
     Attacker.ToggleMockTrait();
-    ExpectEq(15, Attacker.calculateSoakDamage("physical"), "trait modifier is active");
+    ExpectEq(24, Attacker.calculateSoakDamage("physical"), "trait modifier is active");
     Attacker.ToggleMockBackground();
-    ExpectEq(17, Attacker.calculateSoakDamage("physical"), "background modifier is active");
+    ExpectEq(28, Attacker.calculateSoakDamage("physical"), "background modifier is active");
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -823,6 +823,7 @@ void CalculateSoakDamageCorrectlyAppliesForInventory()
     object modifier = clone_object("/lib/items/modifierObject");
     modifier.set("fully qualified name", "blah");
     modifier.set("bonus defense", 2);
+    modifier.set("bonus soak", 3);
     modifier.set("bonus constitution", 2);
     modifier.set("bonus strength", 2);
 
@@ -840,7 +841,7 @@ void CalculateSoakDamageCorrectlyAppliesForInventory()
     ExpectEq(15, Attacker.calculateSoakDamage("physical"), "weapon equipped");
 
     ExpectEq(1, modifier.set("registration list", ({ Attacker })), "registration list can be set");
-    ExpectEq(19, Attacker.calculateSoakDamage("physical"), "modifier registered");
+    ExpectEq(22, Attacker.calculateSoakDamage("physical"), "modifier registered");
 }
 
 /////////////////////////////////////////////////////////////////////////////

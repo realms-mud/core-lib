@@ -23,10 +23,10 @@ protected void Setup()
     addSpecification("scope", "self");
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
-    addSpecification("bonus defense", 12);
-    addSpecification("bonus soak", 10);
-    addSpecification("bonus parry", 9);
-    addSpecification("bonus armor class", 8);
-    addSpecification("bonus hit points", 60);
+    addSpecification("bonus defense", 3);
+    addSpecification("bonus soak", 2);
+    addSpecification("bonus parry", 2);
+    addSpecification("bonus armor class", 2);
+    addSpecification("bonus hit points", 30);
     addSpecification("bonus constitution", 3);
 }

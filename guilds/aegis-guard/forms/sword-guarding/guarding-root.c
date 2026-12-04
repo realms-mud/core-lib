@@ -18,4 +18,5 @@ protected void Setup()
     addSpecification("scope", "self");
     addSpecification("research type", "tree root");
     addSpecification("bonus parry", 1);
+    addSpecification("bonus shield", 1);
 }

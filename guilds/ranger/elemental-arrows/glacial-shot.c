@@ -41,7 +41,7 @@ protected void Setup()
 
     addSpecification("damage type", "cold");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item":
@@ -89,13 +89,13 @@ protected void Setup()
             "type": "skill",
             "name": "bow",
             "formula": "logarithmic",
-            "rate": 1.15
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
             "name": "elemental water",
-            "formula": "logarithmic",
-            "rate": 1.25
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",

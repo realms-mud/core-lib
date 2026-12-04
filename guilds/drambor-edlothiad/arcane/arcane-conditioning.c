@@ -24,6 +24,6 @@ protected void Setup()
     addSpecification("scope", "self");
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
-    addSpecification("bonus hit points", 25);
+    addSpecification("bonus hit points", 50);
     addSpecification("bonus stamina points", 20);
 }

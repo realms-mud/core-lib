@@ -20,32 +20,33 @@ protected void Setup()
             "range": 10
     ]) }));
     addSpecification("modifiers", ({
-    ([
+        ([
         "type": "skill",
         "name": "anatomy and physiology",
         "formula": "additive",
         "rate": 1.05
     ]),
-    ([
+        ([
         "type": "skill",
         "name": "perception",
-        "formula": "additive",
-        "rate": 1.10
+        "formula": "logarithmic",
+        "rate": 1.05
     ]),
-    ([
+        ([
         "type": "attribute",
         "name": "dexterity",
-        "formula": "logarithmic",
+        "formula": "additive",
         "base value": 1,
-        "rate": 1.35
+        "rate": 0.10
     ]),
-    ([
+        ([
         "type": "attribute",
         "name": "strength",
-        "formula": "logarithmic",
+        "formula": "additive",
         "base value": 1,
-        "rate": 1.15
-    ]) }));
+        "rate": 0.10
+    ])
+    }));
     addSpecification("cooldown", 14);
     addSpecification("command template", "stalkstrike ##Target##");
     addSpecification("use ability message", "##InitiatorName## ##Infinitive::drop## into a low stalk, ##Infinitive::circle## ##TargetName## with predatory patience, then ##Infinitive::explode## forward in a precise, devastating strike.");

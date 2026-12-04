@@ -50,8 +50,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "additive",
-            "rate": 0.12
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "research",

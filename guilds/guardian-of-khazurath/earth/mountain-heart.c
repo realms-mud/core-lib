@@ -29,36 +29,36 @@ protected void Setup()
     addSpecification("research cost", 1);
     addSpecification("spell point cost", 225);
 
-    addSpecification("bonus soak", 8);
-    addSpecification("bonus constitution", 4);
-    addSpecification("bonus hit points", 50);
-    addSpecification("bonus defense", 7);
+    addSpecification("bonus soak", 3);
+    addSpecification("bonus constitution", 2);
+    addSpecification("bonus hit points", 20);
+    addSpecification("bonus defense", 3);
     addSpecification("duration", 300);
 
     addSpecification("modifiers", ({
         ([
             "type": "skill",
             "name": "elemental earth",
-            "formula": "additive",
-            "rate": 0.10
-        ]),
-        ([
-            "type": "level",
-            "name": "Guardian of Khazurath",
             "formula": "logarithmic",
             "rate": 1.05
         ]),
         ([
+            "type": "level",
+            "name": "Guardian of Khazurath",
+            "formula": "additive",
+            "rate": 0.10
+        ]),
+        ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.25
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",
             "name": "magical essence",
-            "formula": "logarithmic",
-            "rate": 1.25
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "attribute",

@@ -24,6 +24,7 @@ protected void Setup()
     addSpecification("scope", "self");
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
-    addSpecification("bonus cold attack", 4);
+    addSpecification("limited by", (["equipment":({"bow"})]));
+    addSpecification("bonus cold enchantment", 4);
     addSpecification("bonus attack", 3);
 }

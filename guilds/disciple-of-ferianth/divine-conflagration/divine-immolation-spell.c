@@ -27,18 +27,18 @@ protected void Setup()
             "range": 150
         ])
     }));
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "skill",
             "name": "elemental fire",
-            "formula": "additive",
-            "rate": 1.20
-        ]), 
+            "formula": "logarithmic",
+            "rate": 1.05
+        ]),
         ([
             "type": "level",
             "name": "Disciple of Ferianth",
-            "formula": "logarithmic",
-            "rate": 1.15
+            "formula": "additive",
+            "rate": 0.10
         ])
     }));
     addSpecification("cooldown", 90);

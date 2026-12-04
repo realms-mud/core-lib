@@ -19,45 +19,46 @@ protected void Setup()
             "base damage": 10,
             "range": 10
     ]) }));
-    addSpecification("modifiers", ({ 
-    ([
+    addSpecification("modifiers", ({
+        ([
         "type": "skill",
         "name": "elemental fire",
-        "formula": "additive",
+        "formula": "logarithmic",
         "rate": 1.05
-    ]), 
-    ([
+    ]),
+        ([
         "type": "skill",
         "name": "spellcraft",
         "formula": "additive",
         "rate": 1.05
-    ]), 
-    ([
+    ]),
+        ([
         "type": "skill",
         "name": "evocation",
         "formula": "additive",
         "rate": 1.05
     ]),
-    ([
+        ([
         "type": "skill",
         "name": "physics",
         "formula": "additive",
         "rate": 1.05
     ]),
-    ([
+        ([
         "type": "skill",
         "name": "magical essence",
-        "formula": "logarithmic",
+        "formula": "additive",
         "base value" : 1,
-        "rate" : 1.05
+        "rate" : 0.10
     ]),
-    ([
+        ([
         "type": "attribute",
         "name": "intelligence",
-        "formula": "logarithmic",
+        "formula": "additive",
         "base value": 1,
-        "rate": 1.2
-    ]) }));
+        "rate": 0.10
+    ])
+    }));
     addSpecification("cooldown", 10);
     addSpecification("command template", "firetouch at ##Target##");
     addSpecification("use ability message", "##InitiatorName## ##Infinitive::raise## "

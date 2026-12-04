@@ -117,8 +117,8 @@ protected void Setup()
         ([
             "type":"skill",
             "name":"staff",
-            "formula":"additive",
-            "rate":0.06
+            "formula":"logarithmic",
+            "rate":1.05
         ]),
         ([
             "type":"attribute",
@@ -133,6 +133,6 @@ protected void Setup()
             "base value":1,
             "formula":"additive",
             "rate":2.0
-        ])
+        ]),
     }));
 }

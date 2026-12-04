@@ -93,8 +93,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "hammer",
-            "formula": "additive",
-            "rate": 0.5
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",

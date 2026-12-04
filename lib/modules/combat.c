@@ -70,7 +70,8 @@ public nomask varargs int spellAction(int delay)
 static nomask string *validCombatModifiers()
 {
     return ({ "armor class", "defense class", "bonus attack", "soak",
-        "encumberance", "skill penalty", "bonus defense", "haste", "slow",
+        "encumberance", "skill penalty", "bonus defense", "bonus soak",
+        "haste", "slow",
         "enfeebled", "fortified", "poison", "paralysis", "disease",
         "bonus spell points", "bonus stamina points", "bonus heal hit points rate", 
         "bonus heal hit points", "bonus heal spell points", "bonus hit points",
@@ -748,7 +749,10 @@ public nomask int calculateSoakDamage(string damageType)
     else
     {
         ret += inventory->inventoryGetDefenseBonus(damageType);
+        ret += inventory->inventoryGetModifier("combatModifiers",
+            "bonus soak");
         ret += calculateServiceBonuses("DefenseBonus");
+        ret += calculateServiceBonuses("SoakBonus");
 
         object attributes = getModule("attributes");
         if (attributes)
@@ -2391,7 +2395,8 @@ static nomask void combatHeartBeat()
             attack(attacker);
         }
     }
-    if (inventory->inventoryGetModifier("combatModifiers", "poison"))
+    if (inventory &&
+        inventory->inventoryGetModifier("combatModifiers", "poison"))
     {
         hit(5, "poison");
     }

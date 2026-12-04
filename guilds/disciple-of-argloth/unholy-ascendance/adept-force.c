@@ -90,8 +90,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "blood",
-            "formula": "additive",
-            "rate": 0.15
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -128,7 +128,7 @@ protected void Setup()
             "name": "Disciple of Argloth",
             "formula": "additive",
             "rate": 0.50
-        ]),
+        ])
     }));
 
     addSpecification("cooldown", 60);

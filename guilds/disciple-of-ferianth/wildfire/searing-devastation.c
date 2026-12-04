@@ -59,7 +59,7 @@ protected void Setup()
     addSpecification("repeated ability message", "Searing flames continue "
         "to devastate ##TargetName##!");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/disciple-of-ferianth/wildfire/wildfire-mastery.c",
@@ -95,8 +95,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "elemental fire",
-            "formula": "additive",
-            "rate": 0.15
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -125,8 +125,8 @@ protected void Setup()
         ([
             "type": "level",
             "name": "Disciple of Ferianth",
-            "formula": "logarithmic",
-            "rate": 1.10
+            "formula": "additive",
+            "rate": 0.10
         ])
     }));
 

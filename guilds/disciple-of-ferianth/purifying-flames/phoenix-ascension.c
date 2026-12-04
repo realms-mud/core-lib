@@ -58,7 +58,7 @@ protected void Setup()
     addSpecification("bonus resist magical", 10);
     addSpecification("duration", 30);
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/disciple-of-ferianth/purifying-flames/divine-healing-potency.c",
@@ -102,8 +102,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "elemental fire",
-            "formula": "additive",
-            "rate": 0.15
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -114,8 +114,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.40
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",
@@ -126,8 +126,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "magical essence",
-            "formula": "logarithmic",
-            "rate": 1.40
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "attribute",
@@ -138,8 +138,8 @@ protected void Setup()
         ([
             "type": "level",
             "name": "Disciple of Ferianth",
-            "formula": "logarithmic",
-            "rate": 1.18
+            "formula": "additive",
+            "rate": 0.10
         ])
     }));
 

@@ -27,5 +27,5 @@ protected void Setup()
     addSpecification("bonus soak", 5);
     addSpecification("bonus constitution", 2);
     addSpecification("bonus wisdom", 2);
-    addSpecification("bonus hit points", 100);
+    addSpecification("bonus hit points", 50);
 }

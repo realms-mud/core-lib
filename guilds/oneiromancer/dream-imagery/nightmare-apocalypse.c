@@ -34,13 +34,13 @@ protected void Setup()
 
     addSpecification("damage hit points", ({ ([
             "probability": 70,
-            "base damage": 150,
-            "range": 300
+            "base damage": 375,
+            "range": 750
         ]),
         ([
             "probability": 30,
-            "base damage": 300,
-            "range": 600
+            "base damage": 750,
+            "range": 1500
         ])
     }));
 
@@ -55,12 +55,12 @@ protected void Setup()
     addSpecification("penalty to defense", 10);
     addSpecification("duration", 45);
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "skill",
             "name": "mind",
             "formula": "logarithmic",
-            "rate": 1.20
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -73,17 +73,17 @@ protected void Setup()
             "name": "intelligence",
             "formula": "additive",
             "rate": 1.0
-        ]), 
+        ]),
         ([
             "type": "attribute",
             "name": "wisdom",
             "formula": "additive",
             "rate": 1.0
-        ]),
+        ])
     }));
 
     addSpecification("spell point cost", 200);
-    addSpecification("cooldown", 300);
+    addSpecification("cooldown", 120);
 
     addSpecification("event handler", "nightmareApocalypseEvent");
     addSpecification("command template", "nightmare apocalypse [at ##Target##]");

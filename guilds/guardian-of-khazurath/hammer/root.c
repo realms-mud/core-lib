@@ -15,12 +15,6 @@ protected void Setup()
 
     addSpecification("limited by", (["equipment": ({ "hammer" })]));
 
-    addPrerequisite("level",
-        (["type": "level",
-            "guild": "Guardian of Khazurath",
-            "value": 1
-        ]));
-
     addSpecification("scope", "self");
     addSpecification("research type", "tree root");
     addSpecification("bonus attack", 1);

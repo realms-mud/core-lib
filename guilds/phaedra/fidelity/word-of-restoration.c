@@ -64,8 +64,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "healing",
-            "formula": "additive",
-            "rate": 0.30
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",

@@ -44,8 +44,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "perception",
-            "formula": "additive",
-            "rate": 0.10
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "attribute",
@@ -58,6 +58,6 @@ protected void Setup()
             "name": "League of Assassins",
             "formula": "additive",
             "rate": 0.25
-        ]),
+        ])
     }));
 }

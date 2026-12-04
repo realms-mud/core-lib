@@ -45,7 +45,7 @@ protected void Setup()
 
     addSpecification("damage type", "psionic");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/oneiromancer/projection-methods/amplified-conduit.c",
@@ -65,8 +65,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "mind",
-            "formula": "additive",
-            "rate": 0.25
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -91,7 +91,7 @@ protected void Setup()
             "name": "wisdom",
             "formula": "additive",
             "rate": 0.50
-        ]),
+        ])
     }));
 
     addSpecification("cooldown", 12);

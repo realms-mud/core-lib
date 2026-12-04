@@ -23,6 +23,6 @@ protected void Setup()
     addSpecification("scope", "self");
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
-    addSpecification("bonus constitution", 4);
-    addSpecification("bonus hit points", 50);
+    addSpecification("bonus constitution", 2);
+    addSpecification("bonus hit points", 25);
 }

@@ -38,12 +38,12 @@ protected void Setup()
 
     addSpecification("damage type", "fire");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "skill",
             "name": "elemental fire",
-            "formula": "additive",
-            "rate": 0.12
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",

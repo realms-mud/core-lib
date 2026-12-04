@@ -115,6 +115,12 @@ void SoakIsAValidBonus()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void SoakFunctionMapsToSoakBonus()
+{
+    ExpectEq("bonus soak", Service.getBonusFromFunction("SoakBonus"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void HitPointsIsAValidBonus()
 {
     ExpectTrue(Service.isValidBonus("hit points"), "hit points is a valid bonus type");

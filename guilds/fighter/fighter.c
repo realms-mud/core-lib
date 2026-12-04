@@ -29,6 +29,52 @@ public void SetupGuild()
         "apply" : "1 every 15 levels"
     ]));
 
+    string *weaponSkills = ({
+        "long sword",
+        "hand and a half sword",
+        "two-handed sword",
+        "dagger",
+        "short sword",
+        "axe",
+        "pole arm",
+        "mace",
+        "hammer",
+        "flail",
+        "staff"
+    });
+    foreach(string skill in weaponSkills)
+    {
+        addCriteria(skill, ([
+            "type": "skill",
+            "apply": "1 every 2 levels"
+        ]));
+    }
+
+    addCriteria("dodge", ([
+        "type": "skill",
+        "apply": "1 every 2 levels"
+    ]));
+
+    addCriteria("parry", ([
+        "type": "skill",
+        "apply": "1 every 2 levels"
+    ]));
+
+    addCriteria("damage", ([
+        "type": "modifier",
+        "apply": "2 every level"
+    ]));
+
+    addCriteria("defense", ([
+        "type": "modifier",
+        "apply": "2 every 5 levels"
+    ]));
+
+    addCriteria("attack", ([
+        "type": "modifier",
+        "apply": "1 every 2 levels"
+    ]));
+
     addCriteria("attribute points", ([
         "type": "attribute points",
         "apply": "1 every 5 levels"

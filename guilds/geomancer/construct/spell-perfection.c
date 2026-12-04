@@ -23,7 +23,7 @@ protected void Setup()
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
     addSpecification("affected research", ([
-        "Constructed Geomancer Spells": 20,
+        "Constructed Geomancer Spells": 30,
     ]));
     addSpecification("affected research type", "percentage");
 }

@@ -35,8 +35,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "hide",
-            "formula": "additive",
-            "rate": 0.22
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",

@@ -54,13 +54,13 @@ protected void Setup()
     addSpecification("damage hit points", ({
         ([
             "probability": 60,
-            "base damage": 120,
-            "range": 200
+            "base damage": 300,
+            "range": 500
         ]),
         ([
             "probability": 40,
-            "base damage": 240,
-            "range": 400
+            "base damage": 600,
+            "range": 1000
         ])
     }));
     addSpecification("damage spell points", ({
@@ -128,8 +128,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "blood",
-            "formula": "additive",
-            "rate": 0.15
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -166,7 +166,7 @@ protected void Setup()
             "name": "Disciple of Argloth",
             "formula": "additive",
             "rate": 0.50
-        ]),
+        ])
     }));
 
     addSpecification("cooldown", 120);

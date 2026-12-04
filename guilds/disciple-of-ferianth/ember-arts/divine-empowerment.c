@@ -37,7 +37,7 @@ protected void Setup()
     addSpecification("apply fortified", 1);
     addSpecification("duration", 300);
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/disciple-of-ferianth/ember-arts/supreme-ember-potency.c",
@@ -49,20 +49,20 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "elemental fire",
-            "formula": "additive",
-            "rate": 0.30
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.35
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "level",
             "name": "Disciple of Ferianth",
-            "formula": "logarithmic",
-            "rate": 1.25
+            "formula": "additive",
+            "rate": 0.10
         ])
     }));
 

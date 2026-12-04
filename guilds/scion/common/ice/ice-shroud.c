@@ -55,6 +55,12 @@ protected void Setup()
             "base value" : 5,
             "rate": 1.0
         ]),
+        ([
+            "type": "skill",
+            "name": WeaponType,
+            "formula": "logarithmic",
+            "rate": 1.05
+        ])
     }));
 
     addSpecification("scope", "self");

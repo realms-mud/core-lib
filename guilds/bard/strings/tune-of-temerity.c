@@ -62,7 +62,7 @@ protected void Setup()
         ]),
     }));
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/bard/strings/vibrato.c",
@@ -118,7 +118,7 @@ protected void Setup()
             "formula": "multiplicative",
             "base value": 1,
             "rate": 1.25
-        ]), 
+        ]),
         ([
             "type": "research",
             "research item": "/guilds/bard/strings/two-handed-tapping.c",
@@ -186,37 +186,37 @@ protected void Setup()
             "name": "spellcraft",
             "formula": "additive",
             "rate": 0.10
-        ]), 
+        ]),
         ([
             "type": "skill",
             "name": "senses",
-            "formula": "additive",
-            "rate": 0.05
-        ]), 
+            "formula": "logarithmic",
+            "rate": 1.05
+        ]),
         ([
             "type": "skill",
             "name": "evocation",
-            "formula": "logarithmic",
-            "rate": 1.25
-        ]), 
+            "formula": "additive",
+            "rate": 0.10
+        ]),
         ([
             "type": "skill",
             "name": "dancing",
             "formula": "additive",
             "rate": 0.05
-        ]), 
+        ]),
         ([
             "type": "attribute",
             "name": "charisma",
             "formula": "additive",
             "rate": 0.05
-        ]), 
+        ]),
         ([
             "type": "attribute",
             "name": "dexterity",
             "formula": "additive",
             "rate": 0.05
-        ]),
+        ])
     }));
 
     addSpecification("damage type", "energy");

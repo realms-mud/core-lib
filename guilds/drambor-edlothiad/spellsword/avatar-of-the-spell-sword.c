@@ -24,8 +24,8 @@ protected void Setup()
     addSpecification("scope", "self");
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
-    addSpecification("bonus attack", 12);
-    addSpecification("bonus damage", 12);
+    addSpecification("bonus attack", 6);
+    addSpecification("bonus damage", 6);
     addSpecification("bonus defense", 8);
     addSpecification("bonus spellcraft", 15);
     addSpecification("bonus spell points", 100);

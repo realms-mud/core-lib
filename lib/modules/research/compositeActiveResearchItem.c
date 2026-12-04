@@ -278,7 +278,8 @@ public nomask int executeCompositeResearch(object owner)
         object researchItem = load_object(nextItem["research"]);
         if (researchItem)
         {
-            ret = researchItem->execute(program_name(this_object()), owner);
+            string compositePath = program_name(this_object());
+            ret = researchItem->execute(compositePath, owner);
             if (ret)
             {
                 string message = 

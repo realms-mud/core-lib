@@ -68,7 +68,15 @@ public void SetupGuild()
 
     addCriteria("weapon attack", ([
         "type": "attack",
-        "apply" : "1 every 15 levels"
+        "apply" : "1 every 10 levels"
+    ]));
+    addCriteria("damage", ([
+        "type": "modifier",
+        "apply" : "1 every level"
+    ]));
+    addCriteria("attack", ([
+        "type": "modifier",
+        "apply" : "1 every 2 levels"
     ]));
     addCriteria("attribute points", ([
         "type": "attribute points",

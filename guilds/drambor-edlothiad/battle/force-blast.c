@@ -75,20 +75,20 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.25
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",
             "name": "magical essence",
-            "formula": "logarithmic",
-            "rate": 1.25
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",
             "name": "elemental air",
-            "formula": "additive",
-            "rate": 0.10
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -99,8 +99,8 @@ protected void Setup()
         ([
             "type": "level",
             "name": "Drambor Edlothiad",
-            "formula": "logarithmic",
-            "rate": 1.05
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "attribute",
@@ -113,7 +113,7 @@ protected void Setup()
             "name": "wisdom",
             "formula": "additive",
             "rate": 0.025
-        ])
+        ]),
     }));
 
     addSpecification("spell point cost", 40);

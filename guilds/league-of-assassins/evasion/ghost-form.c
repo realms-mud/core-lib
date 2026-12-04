@@ -31,8 +31,8 @@ protected void Setup()
         "full presence.");
     addSpecification("bonus move silently", 18);
     addSpecification("bonus hide", 14);
-    addSpecification("bonus dodge", 12);
-    addSpecification("bonus defense", 10);
+    addSpecification("bonus dodge", 6);
+    addSpecification("bonus defense", 5);
     addSpecification("per hit received cost", (["stamina points": 4]));
     addSpecification("per hit received multiplier", 1.2);
 }

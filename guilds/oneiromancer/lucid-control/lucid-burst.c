@@ -46,7 +46,7 @@ protected void Setup()
 
     addSpecification("damage type", "psionic");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/oneiromancer/lucid-control/enhanced-clarity.c",
@@ -66,27 +66,27 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "mind",
-            "formula": "additive",
-            "rate": 0.10
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.15
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "level",
             "name": "oneiromancer",
-            "formula": "logarithmic",
-            "rate": 1.05
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "attribute",
             "name": "intelligence",
             "formula": "additive",
             "rate": 0.05
-        ]),
+        ])
     }));
 
     addSpecification("cooldown", 20);

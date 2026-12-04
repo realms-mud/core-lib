@@ -25,12 +25,12 @@ protected void Setup()
     addPrerequisite("/guilds/fighter/shields/root.c",
         (["type": "research"]));
 
-    addSpecification("modifiers", ({ 
-         ([
+    addSpecification("modifiers", ({
+        ([
             "type": "skill",
             "name" : "shield",
-            "formula" : "additive",
-            "rate" : 0.25
+            "formula" : "logarithmic",
+            "rate" : 1.05
         ]),
         ([
             "type": "skill",

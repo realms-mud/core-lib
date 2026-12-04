@@ -33,7 +33,7 @@ protected void Setup()
     addSpecification("spell point cost", 80);
     addSpecification("stamina point cost", 40);
     addSpecification("cooldown", 75);
-    addSpecification("bonus attack", 8);
+    addSpecification("bonus attack", 5);
     addSpecification("bonus defense", 8);
     addSpecification("bonus parry", 5);
     addSpecification("bonus damage", 3);

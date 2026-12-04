@@ -32,7 +32,7 @@ protected void Setup()
     addSpecification("bonus resist physical", 5);
     addSpecification("bonus resist magical", 5);
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/children-of-ilyrth/protection/divine-bulwark.c",
@@ -60,21 +60,21 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "elemental water",
-            "formula": "additive",
-            "rate": 0.15
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.30
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "level",
             "name": "Children of Ilyrth",
-            "formula": "logarithmic",
-            "rate": 1.15
-        ])
+            "formula": "additive",
+            "rate": 0.10
+        ]),
     }));
 
     addSpecification("cooldown", 180);

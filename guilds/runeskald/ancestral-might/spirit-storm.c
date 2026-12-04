@@ -53,8 +53,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "additive",
-            "rate": 0.08
+            "formula": "logarithmic",
+            "rate": 1.05
         ])
     }));
     addSpecification("consumables", (["basic ward rune": 1]));

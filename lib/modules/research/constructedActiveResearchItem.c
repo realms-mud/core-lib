@@ -281,7 +281,12 @@ protected nomask object *getConstructedDetails(string unparsedCommand,
 
     if (constructedDetails && sizeof(constructedDetails))
     {
-        ret += ({ load_object(constructedDetails["type"]) });
+        object constructedType = load_object(constructedDetails["type"]);
+        if (constructedType &&
+            program_name(constructedType) != program_name(this_object()))
+        {
+            ret += ({ constructedType });
+        }
 
         foreach(mapping element in constructedDetails["elements"])
         {
@@ -422,7 +427,10 @@ protected int blockSpecificationApplication(string command, object owner,
     {
         foreach(object item in components)
         {
-            ret &&= item->canApplySpecification(command, owner, target, 1);
+            if (item != this_object())
+            {
+                ret &&= item->canApplySpecification(command, owner, target, 1);
+            }
         }
     }
     return !ret;

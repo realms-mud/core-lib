@@ -34,7 +34,7 @@ protected void Setup()
     addSpecification("stamina point cost", 40);
     addSpecification("cooldown", 150);
     addSpecification("duration", 105);
-    addSpecification("bonus attack", 8);
+    addSpecification("bonus attack", 5);
     addSpecification("bonus magical attack", 10);
     addSpecification("bonus damage", 5);
 
@@ -54,16 +54,16 @@ protected void Setup()
             "rate": 1.25]),
         (["type": "skill",
             "name": "long sword",
-            "formula": "additive",
-            "rate": 0.10]),
+            "formula": "logarithmic",
+            "rate": 1.05]),
         (["type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.50]),
+            "formula": "additive",
+            "rate": 0.10]),
         (["type": "level",
             "name": "Drambor Edlothiad",
-            "formula": "logarithmic",
-            "rate": 1.15]),
+            "formula": "additive",
+            "rate": 0.10]),
         (["type": "attribute",
             "name": "intelligence",
             "formula": "additive",

@@ -73,7 +73,7 @@ protected void Setup()
 
     addSpecification("damage type", "fire");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/therianthrope/chimera/burning-blood.c",
@@ -171,8 +171,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "body",
-            "formula": "additive",
-            "rate": 0.10
+            "formula": "logarithmic",
+            "rate": 1.05
         ])
     }));
 

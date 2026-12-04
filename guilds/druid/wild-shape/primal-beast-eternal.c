@@ -29,8 +29,8 @@ protected void Setup()
     addSpecification("bonus strength", 3);
     addSpecification("bonus constitution", 3);
     addSpecification("bonus dexterity", 3);
-    addSpecification("bonus attack", 6);
-    addSpecification("bonus damage", 5);
-    addSpecification("bonus dodge", 5);
-    addSpecification("bonus hit points", 150);
+    addSpecification("bonus attack", 3);
+    addSpecification("bonus damage", 3);
+    addSpecification("bonus dodge", 3);
+    addSpecification("bonus hit points", 75);
 }

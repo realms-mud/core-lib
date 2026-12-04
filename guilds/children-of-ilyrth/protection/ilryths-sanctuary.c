@@ -34,7 +34,7 @@ protected void Setup()
     addSpecification("bonus resist magical", 15);
     addSpecification("apply damage reflection", 20);
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/children-of-ilyrth/protection/avatar-of-protection.c",
@@ -54,8 +54,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "elemental water",
-            "formula": "additive",
-            "rate": 0.20
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -66,15 +66,15 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.40
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "level",
             "name": "Children of Ilyrth",
-            "formula": "logarithmic",
-            "rate": 1.20
-        ])
+            "formula": "additive",
+            "rate": 0.10
+        ]),
     }));
 
     addSpecification("cooldown", 300);

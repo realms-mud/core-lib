@@ -47,7 +47,7 @@ protected void Setup()
     addSpecification("penalty to defense", 2);
     addSpecification("duration", 30);
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/disciple-of-ferianth/inferno/fire-mastery.c",
@@ -75,8 +75,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "elemental fire",
-            "formula": "additive",
-            "rate": 0.20
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",

@@ -27,7 +27,8 @@ protected void Setup()
     addSpecification("scope", "self");
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
-    addSpecification("bonus defense", 2);
+    addSpecification("bonus defense", 3);
     addSpecification("bonus parry", 2);
+    addSpecification("bonus shield", 1);
     addSpecification("equivalence", "the plow");
 }

@@ -20,12 +20,12 @@ protected void Setup()
     addSpecification("damage type", "fire");
 
     addSpecification("affected research", ([
-        "Constructed Spell Multiplier": 8,
+        "Constructed Spell Multiplier": 38,
     ]));
     addSpecification("affected research type", "percentage");
 
-    addSpecification("additional cooldown", 3);
-    addSpecification("additional spell point cost", 6);
+    addSpecification("additional cooldown", 2);
+    addSpecification("additional spell point cost", 4);
 
     addSpecification("combination descriptor", "burning flame");
 }

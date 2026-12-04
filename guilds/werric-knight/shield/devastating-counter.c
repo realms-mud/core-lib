@@ -53,8 +53,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "shield",
-            "formula": "additive",
-            "rate":0.50
+            "formula": "logarithmic",
+            "rate":1.05
         ]),
         ([
             "type": "skill",

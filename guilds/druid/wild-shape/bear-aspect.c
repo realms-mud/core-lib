@@ -34,31 +34,31 @@ protected void Setup()
     addSpecification("bonus strength", 2);
     addSpecification("bonus soak", 2);
     addSpecification("modifiers", ({
-    ([
+        ([
         "type": "skill",
         "name": "nature",
         "formula": "additive",
         "rate": 0.1
     ]),
-    ([
+        ([
         "type": "skill",
         "name": "unarmed",
-        "formula": "additive",
-        "rate": 0.15
-    ]),
-    ([
-        "type": "level",
-        "name": "druid",
         "formula": "logarithmic",
         "rate": 1.05
     ]),
-    ([
+        ([
+        "type": "level",
+        "name": "druid",
+        "formula": "additive",
+        "rate": 0.10
+    ]),
+        ([
         "type": "attribute",
         "name": "strength",
-        "formula": "logarithmic",
-        "rate": 1.15
+        "formula": "additive",
+        "rate": 0.10
     ]),
-    ([
+        ([
         "type": "attribute",
         "name": "constitution",
         "formula": "additive",

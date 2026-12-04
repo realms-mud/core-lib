@@ -33,6 +33,14 @@ void AutomaticRegistrationInitializesTheGuildOnlyOnce()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void SoakBonusReturnsGuildProgression()
+{
+    ExpectTrue(Service.registerGuild(GuildPath));
+    ExpectEq(2, Service.SoakBonus(GuildName, 1, "default"));
+    ExpectEq(40, Service.SoakBonus(GuildName, 20, "default"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void RegisteringAnExistingGuildDoesNotRepeatItsSetup()
 {
     ExpectTrue(Service.registerGuild(GuildPath));

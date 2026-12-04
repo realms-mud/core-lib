@@ -59,7 +59,7 @@ protected void Setup()
     }));
     addSpecification("damage type", "electricity");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/aegis-guard/forms/sword-elemental/angol-anwar.c",
@@ -112,13 +112,13 @@ protected void Setup()
             "type": "skill",
             "name": "elemental air",
             "formula": "logarithmic",
-            "rate": 1.10
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.05
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",
@@ -131,13 +131,13 @@ protected void Setup()
             "name": "evocation",
             "formula": "additive",
             "rate": 0.10
-        ]), 
+        ]),
         ([
             "type": "attribute",
             "name": "charisma",
             "formula": "additive",
             "rate": 0.25
-        ]), 
+        ]),
         ([
             "type": "attribute",
             "name": "intelligence",
@@ -149,7 +149,7 @@ protected void Setup()
             "name": "wisdom",
             "formula": "additive",
             "rate": 0.5
-        ]),
+        ])
     }));
 
     addSpecification("spell point cost", 300);

@@ -26,8 +26,8 @@ protected void Setup()
     addSpecification("use ability deactivate message",
         "##InitiatorName## ##Infinitive::relax## out of the "
         "predatory stance.");
-    addSpecification("bonus dodge", 8);
-    addSpecification("bonus defense", 6);
+    addSpecification("bonus dodge", 4);
+    addSpecification("bonus defense", 3);
     addSpecification("bonus move silently", 6);
     addSpecification("bonus hide", 5);
     addSpecification("per hit received cost", (["stamina points": 3]));

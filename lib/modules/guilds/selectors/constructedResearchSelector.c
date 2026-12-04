@@ -111,7 +111,16 @@ public nomask void onSelectorCompleted(object caller)
         setUpUserForSelection();
         tell_object(User, displayMessage());
     }
-    caller->cleanUp();
+    call_out("cleanUpSelector", 0, caller);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void cleanUpSelector(object selector)
+{
+    if (objectp(selector))
+    {
+        selector->cleanUp();
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////

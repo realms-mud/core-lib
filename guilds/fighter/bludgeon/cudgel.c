@@ -43,7 +43,7 @@ protected void Setup()
 
     addSpecification("damage type", "bludgeon");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/fighter/bludgeon/under-striking.c",
@@ -142,9 +142,9 @@ protected void Setup()
             "type": "highest skill",
             "name" : "blunt skills",
             "skills": ({ "mace", "hammer", "flail", "staff" }),
-            "formula" : "additive",
-            "rate" : 0.5
-        ]), 
+            "formula" : "logarithmic",
+            "rate" : 1.05
+        ]),
         ([
             "type": "skill",
             "name": "anatomy and physiology",

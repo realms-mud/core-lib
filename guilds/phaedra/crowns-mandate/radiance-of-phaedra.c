@@ -78,8 +78,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "evocation",
-            "formula": "additive",
-            "rate": 0.25
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",

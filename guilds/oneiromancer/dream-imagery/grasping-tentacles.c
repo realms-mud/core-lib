@@ -43,12 +43,12 @@ protected void Setup()
 
     addSpecification("damage type", "physical");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "skill",
             "name": "mind",
             "formula": "logarithmic",
-            "rate": 1.10
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -61,13 +61,13 @@ protected void Setup()
             "name": "intelligence",
             "formula": "additive",
             "rate": 0.5
-        ]), 
+        ]),
         ([
             "type": "attribute",
             "name": "wisdom",
             "formula": "additive",
             "rate": 0.25
-        ]),
+        ])
     }));
 
     addSpecification("spell point cost", 12);

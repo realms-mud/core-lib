@@ -17,8 +17,8 @@ protected void Setup()
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
     addSpecification("effect", "combat");
-    addSpecification("spell point cost", 18);
-    addSpecification("cooldown", 9);
+    addSpecification("spell point cost", 12);
+    addSpecification("cooldown", 1);
     addSpecification("command template", "arcane burst [at ##Target##]");
     addSpecification("event handler", "arcaneBurstEvent");
     addSpecification("use ability message",
@@ -29,7 +29,7 @@ protected void Setup()
         "You must wait before releasing another arcane burst.");
     addSpecification("damage type", "magical");
     addSpecification("damage hit points", ({
-        (["probability": 100, "base damage": 18, "range": 12])
+        (["probability": 100, "base damage": 45, "range": 30])
     }));
     addSpecification("modifiers", ({
         ([
@@ -41,8 +41,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "evocation",
-            "formula": "additive",
-            "rate": 0.2
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "attribute",

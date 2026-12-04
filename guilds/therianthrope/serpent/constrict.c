@@ -58,7 +58,7 @@ protected void Setup()
 
     addSpecification("damage type", "bludgeon");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/therianthrope/serpent/serpentine-fury.c",
@@ -132,8 +132,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "body",
-            "formula": "additive",
-            "rate": 0.10
+            "formula": "logarithmic",
+            "rate": 1.05
         ])
     }));
 

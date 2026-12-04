@@ -42,8 +42,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "dagger",
-            "formula": "additive",
-            "rate": 0.25
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "weapon damage",
@@ -69,6 +69,6 @@ protected void Setup()
             "name": "League of Assassins",
             "formula": "additive",
             "rate": 0.50
-        ]),
+        ])
     }));
 }

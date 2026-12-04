@@ -74,8 +74,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "tactics",
-            "formula": "additive",
-            "rate":0.10
+            "formula": "logarithmic",
+            "rate":1.05
         ]),
         ([
             "type": "skill",

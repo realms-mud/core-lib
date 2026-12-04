@@ -28,5 +28,7 @@ protected void Setup()
     addSpecification("research cost", 1);
     addSpecification("bonus defense", 1);
     addSpecification("bonus parry", 2);
+    addSpecification("bonus shield", 1);
+    addSpecification("bonus soak", 1);
     addSpecification("equivalence", "the ox");
 }

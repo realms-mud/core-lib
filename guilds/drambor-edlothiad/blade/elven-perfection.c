@@ -31,6 +31,6 @@ protected void Setup()
     addSpecification("research cost", 1);
     addSpecification("bonus long sword", 10);
     addSpecification("bonus spellcraft", 8);
-    addSpecification("bonus attack", 8);
+    addSpecification("bonus attack", 5);
     addSpecification("bonus defense", 6);
 }

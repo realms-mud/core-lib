@@ -29,6 +29,6 @@ protected void Setup()
         "hand and a half sword", "two-handed sword", "short sword",
         "dagger" }) ]));
 
-    addSpecification("bonus damage", 12);
+    addSpecification("bonus damage", 5);
     addSpecification("bonus energy attack", 10);
 }

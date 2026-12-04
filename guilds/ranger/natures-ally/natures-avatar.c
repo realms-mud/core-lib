@@ -27,8 +27,8 @@ protected void Setup()
     addSpecification("cooldown", 10);
     addSpecification("stamina point cost", 100);
     addSpecification("command template", "natures avatar");
-    addSpecification("bonus attack", 9);
-    addSpecification("bonus damage", 8);
+    addSpecification("bonus attack", 6);
+    addSpecification("bonus damage", 6);
 
     addSpecification("use ability message",
         "##InitiatorName## ##Infinitive::becomes## "

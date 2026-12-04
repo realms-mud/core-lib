@@ -26,17 +26,17 @@ protected void Setup()
     addSpecification("scope", "area");
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
-    addSpecification("spell point cost", 500);
+    addSpecification("spell point cost", 450);
 
     addSpecification("damage hit points", ({ ([
             "probability": 80,
-            "base damage": 350,
-            "range": 700
+            "base damage": 525,
+            "range": 1050
         ]),
         ([
             "probability": 20,
-            "base damage": 700,
-            "range": 1400
+            "base damage": 1050,
+            "range": 2100
         ])
     }));
     addSpecification("damage type", "earth");
@@ -92,26 +92,26 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "elemental earth",
-            "formula": "additive",
-            "rate": 0.10
-        ]),
-        ([
-            "type": "level",
-            "name": "geomancer",
             "formula": "logarithmic",
             "rate": 1.05
         ]),
         ([
+            "type": "level",
+            "name": "geomancer",
+            "formula": "additive",
+            "rate": 0.10
+        ]),
+        ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.25
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",
             "name": "magical essence",
-            "formula": "logarithmic",
-            "rate": 1.25
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "attribute",

@@ -25,7 +25,7 @@ protected void Setup()
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
     addSpecification("affected research", ([
-        "Constructed Aquamancer Spells": 20,
+        "Constructed Aquamancer Spells": 30,
     ]));
     addSpecification("affected research type", "percentage");
 }

@@ -28,7 +28,7 @@ protected void Setup()
     addSpecification("spell point cost", 140);
     addSpecification("stamina point cost", 70);
     addSpecification("cooldown", 60);
-    addSpecification("bonus attack", 18);
+    addSpecification("bonus attack", 6);
     addSpecification("bonus dodge", 12);
 
     addSpecification("command template", "storm dancer");

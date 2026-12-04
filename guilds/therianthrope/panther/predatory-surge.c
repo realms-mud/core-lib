@@ -49,7 +49,7 @@ protected void Setup()
     addSpecification("bonus damage", 2);
     addSpecification("duration", 30);
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/therianthrope/panther/predatory-grace.c",
@@ -93,8 +93,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "body",
-            "formula": "additive",
-            "rate": 0.10
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "attribute",

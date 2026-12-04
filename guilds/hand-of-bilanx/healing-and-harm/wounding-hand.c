@@ -25,13 +25,13 @@ protected void Setup()
 
     addSpecification("damage hit points", ({ ([
             "probability": 80,
-            "base damage": 10,
-            "range": 10
+            "base damage": 25,
+            "range": 25
         ]),
         ([
             "probability": 20,
-            "base damage": 20,
-            "range": 10
+            "base damage": 50,
+            "range": 25
         ])
     }));
     addSpecification("damage type", "neutral");
@@ -86,22 +86,22 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "insight",
-            "formula": "additive",
-            "rate": 0.08
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
+            "formula": "additive",
             "base value": 1,
-            "rate": 1.05
+            "rate": 0.10
         ]),
         ([
             "type": "skill",
             "name": "magical essence",
-            "formula": "logarithmic",
+            "formula": "additive",
             "base value": 1,
-            "rate": 1.05
+            "rate": 0.10
         ]),
         ([
             "type": "attribute",
@@ -112,9 +112,9 @@ protected void Setup()
         ([
             "type": "level",
             "name": "Hand of Bilanx",
-            "formula": "logarithmic",
+            "formula": "additive",
             "base value": 1,
-            "rate": 1.05
+            "rate": 0.10
         ])
     }));
 

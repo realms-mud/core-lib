@@ -91,7 +91,7 @@ protected void Setup()
         }),
     ]));
 
-    addSpecification("cooldown", 60);
+    addSpecification("cooldown", 56);
     addSpecification("cooldown modifiers", ([
         "/guilds/pyromancer/construct/efficient-casting.c": 10,
         "/guilds/pyromancer/construct/improved-efficiency.c": 10,

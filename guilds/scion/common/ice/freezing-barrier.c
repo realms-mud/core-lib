@@ -33,7 +33,7 @@ protected void Setup()
             "value": 13
         ]));
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": sprintf("/guilds/scion/paths/%s/ice/frost-barrier.c", WeaponType),
@@ -67,27 +67,27 @@ protected void Setup()
         ([
             "type": "skill",
             "name" : "elemental water",
-            "formula" : "additive",
-            "rate" : 0.10
+            "formula" : "logarithmic",
+            "rate" : 1.05
         ]),
         ([
             "type": "skill",
             "name" : "spellcraft",
-            "formula" : "logarithmic",
-            "rate" : 1.10
+            "formula" : "additive",
+            "rate" : 0.10
         ]),
         ([
             "type": "level",
             "name" : "Scion of Dhuras",
-            "formula" : "logarithmic",
-            "rate" : 1.10
+            "formula" : "additive",
+            "rate" : 0.10
         ]),
         ([
             "type": "attribute",
             "name" : "intelligence",
             "formula" : "additive",
             "rate" : 0.05
-        ]) 
+        ]),
     }));
 
     addSpecification("scope", "targeted");

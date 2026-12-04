@@ -35,8 +35,8 @@ protected void Setup()
     ]));
 
     addSpecification("duration", 400);
-    addSpecification("bonus dodge", 8);
-    addSpecification("bonus parry", 5);
+    addSpecification("bonus dodge", 4);
+    addSpecification("bonus parry", 3);
     addSpecification("bonus dexterity", 2);
 
     addSpecification("cooldown", 180);

@@ -75,8 +75,8 @@ protected void Setup()
             "type": "highest skill",
             "name": "sword skills",
             "skills":({"dagger", "short sword", "long sword", "hand and a half sword", "two-handed sword"}),
-            "formula": "additive",
-            "rate":0.5
+            "formula": "logarithmic",
+            "rate":1.05
         ]),
         ([
             "type": "skill",

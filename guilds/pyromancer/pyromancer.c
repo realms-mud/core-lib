@@ -13,13 +13,13 @@ public void SetupGuild()
 
     addCriteria("hit points", ([
         "type": "modifier",
-        "apply": "3 every level",
+        "apply" : "4 every level",
         "begin at level" : 1
     ]));
 
     addCriteria("spell points", ([
         "type": "modifier",
-        "apply": "5 every level",
+        "apply" : "6 every level",
         "begin at level" : 1
     ]));
 
@@ -27,6 +27,11 @@ public void SetupGuild()
         "type": "modifier",
         "apply": "3 every level",
         "begin at level" : 1
+    ]));
+
+    addCriteria("defense", ([
+        "type": "modifier",
+        "apply": "5 every 5 levels"
     ]));
 
     addCriteria("attribute points", ([

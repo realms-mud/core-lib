@@ -103,8 +103,8 @@ protected void Setup()
                 "dagger",
                 "short sword"
             }),
-            "formula": "additive",
-            "rate": 0.5
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",

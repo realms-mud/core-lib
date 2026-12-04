@@ -24,6 +24,7 @@ protected void Setup()
     addSpecification("scope", "self");
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
-    addSpecification("bonus acid attack", 3);
+    addSpecification("limited by", (["equipment":({"bow"})]));
+    addSpecification("bonus acid enchantment", 3);
     addSpecification("bonus elemental earth", 3);
 }

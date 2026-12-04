@@ -75,8 +75,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "perception",
-            "formula": "additive",
-            "rate": 0.10
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -123,8 +123,8 @@ protected void Setup()
         ([
             "type": "level",
             "name": "rogue",
-            "formula": "logarithmic",
-            "rate": 1.05
+            "formula": "additive",
+            "rate": 0.10
         ])
     }));
 }

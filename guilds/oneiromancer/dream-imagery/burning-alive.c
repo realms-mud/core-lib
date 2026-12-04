@@ -44,12 +44,12 @@ protected void Setup()
 
     addSpecification("damage type", "fire");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "skill",
             "name": "mind",
-            "formula": "logarithmic",
-            "rate": 1.10
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",
@@ -60,21 +60,21 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "elemental fire",
-            "formula": "additive",
-            "rate": 0.05
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "attribute",
             "name": "intelligence",
             "formula": "additive",
             "rate": 0.5
-        ]), 
+        ]),
         ([
             "type": "attribute",
             "name": "wisdom",
             "formula": "additive",
             "rate": 0.25
-        ]),
+        ])
     }));
 
     addSpecification("spell point cost", 18);

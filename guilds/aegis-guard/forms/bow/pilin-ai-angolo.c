@@ -41,7 +41,7 @@ protected void Setup()
 
     addSpecification("damage type", "magical");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/aegis-guard/forms/bow/pilin-anwar.c",
@@ -107,15 +107,14 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "bow",
-            "formula": "additive",
-            "rate": 0.15
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
-
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.10
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",
@@ -128,7 +127,7 @@ protected void Setup()
             "name": "evocation",
             "formula": "additive",
             "rate": 0.05
-        ]), 
+        ]),
         ([
             "type": "skill",
             "name": "anatomy and physiology",
@@ -146,7 +145,7 @@ protected void Setup()
             "name": "wisdom",
             "formula": "additive",
             "rate": 0.25
-        ]),
+        ])
     }));
 
     addSpecification("consumables", (["arrow":1]));

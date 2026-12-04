@@ -40,7 +40,7 @@ protected void Setup()
     }));
     addSpecification("damage type", "fire");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/pyromancer/flame/pyrostatics.c",
@@ -67,33 +67,33 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "elemental fire",
-            "formula": "additive",
-            "rate": 0.10
-        ]),
-        ([
-            "type": "level",
-            "name": "pyromancer",
             "formula": "logarithmic",
             "rate": 1.05
         ]),
         ([
+            "type": "level",
+            "name": "pyromancer",
+            "formula": "additive",
+            "rate": 0.10
+        ]),
+        ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.25
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",
             "name": "magical essence",
-            "formula": "logarithmic",
-            "rate": 1.25
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "attribute",
             "name": "intelligence",
             "formula": "additive",
             "rate": 0.05
-        ]), 
+        ])
     }));
 
     addSpecification("cooldown", 10);

@@ -108,8 +108,8 @@ protected void Setup()
         ([
             "type":"skill",
             "name":"bow",
-            "formula":"additive",
-            "rate":0.15
+            "formula":"logarithmic",
+            "rate":1.05
         ]),
         ([
             "type":"attribute",
@@ -131,7 +131,7 @@ protected void Setup()
             "formula":"additive",
             "base value":1,
             "rate":3.0
-        ])
+        ]),
     }));
 
     addSpecification("stamina point cost modifiers", ([

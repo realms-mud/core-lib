@@ -18,6 +18,11 @@ public void SetupGuild()
         "apply":"6 every level",
         "begin at level":1
     ]));
+    addCriteria("soak", ([
+        "type":"modifier",
+        "apply":"2 every level",
+        "begin at level":1
+    ]));
     addCriteria("skill points", ([
         "type":"skill points",
         "apply":"5 every level"

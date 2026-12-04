@@ -37,8 +37,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "dagger",
-            "formula": "additive",
-            "rate": 0.24
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",

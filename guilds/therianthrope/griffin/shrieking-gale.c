@@ -72,7 +72,7 @@ protected void Setup()
 
     addSpecification("damage type", "sonic");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/therianthrope/griffin/raptor-fury.c",
@@ -146,8 +146,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "body",
-            "formula": "additive",
-            "rate": 0.10
+            "formula": "logarithmic",
+            "rate": 1.05
         ])
     }));
 

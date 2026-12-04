@@ -20,32 +20,33 @@ protected void Setup()
             "range": 14
     ]) }));
     addSpecification("modifiers", ({
-    ([
+        ([
         "type": "skill",
         "name": "anatomy and physiology",
         "formula": "additive",
         "rate": 1.05
     ]),
-    ([
+        ([
         "type": "skill",
         "name": "perception",
-        "formula": "additive",
-        "rate": 1.10
+        "formula": "logarithmic",
+        "rate": 1.05
     ]),
-    ([
+        ([
         "type": "attribute",
         "name": "dexterity",
-        "formula": "logarithmic",
+        "formula": "additive",
         "base value": 1,
-        "rate": 1.35
+        "rate": 0.10
     ]),
-    ([
+        ([
         "type": "attribute",
         "name": "strength",
-        "formula": "logarithmic",
+        "formula": "additive",
         "base value": 1,
-        "rate": 1.15
-    ]) }));
+        "rate": 0.10
+    ])
+    }));
     addSpecification("cooldown", 20);
     addSpecification("command template", "eviscerate ##Target##");
     addSpecification("use ability message", "##InitiatorName## ##Infinitive::dart## inside ##TargetName##'s guard and ##Infinitive::deliver## a rapid series of raking slashes designed to tear through armor and flesh alike.");

@@ -31,5 +31,5 @@ protected void Setup()
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
     addSpecification("bonus stamina points", 30);
-    addSpecification("bonus hit points", 30);
+    addSpecification("bonus hit points", 55);
 }

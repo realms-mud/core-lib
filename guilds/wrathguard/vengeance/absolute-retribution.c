@@ -61,8 +61,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.25
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",
@@ -73,8 +73,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "hand and a half sword",
-            "formula": "additive",
-            "rate": 0.25
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",

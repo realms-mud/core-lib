@@ -40,14 +40,14 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "theology",
-            "formula": "additive",
-            "rate": 0.25
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.15
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",

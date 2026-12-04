@@ -39,6 +39,12 @@ protected void Setup()
             "base value": 3,
             "rate": 1.0
         ]),
+        ([
+            "type": "skill",
+            "name": "theology",
+            "formula": "logarithmic",
+            "rate": 1.05
+        ])
     }));
 
     addSpecification("scope", "self");

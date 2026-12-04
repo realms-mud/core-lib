@@ -38,12 +38,12 @@ protected void Setup()
 
     addSpecification("damage type", "psionic");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "skill",
             "name": "mind",
-            "formula": "additive",
-            "rate": 0.15
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -56,7 +56,7 @@ protected void Setup()
             "name": "intelligence",
             "formula": "additive",
             "rate": 0.50
-        ]),
+        ])
     }));
 
     addSpecification("cooldown", 8);

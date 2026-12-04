@@ -28,8 +28,8 @@ protected void Setup()
     addSpecification("spell point cost", 180);
     addSpecification("stamina point cost", 90);
     addSpecification("cooldown", 60);
-    addSpecification("bonus attack", 22);
-    addSpecification("bonus damage", 15);
+    addSpecification("bonus attack", 5);
+    addSpecification("bonus damage", 4);
 
     addSpecification("command template", "avatar of war");
     addSpecification("use ability activate message", "##InitiatorName## "

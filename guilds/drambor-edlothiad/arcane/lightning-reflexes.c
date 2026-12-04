@@ -28,7 +28,7 @@ protected void Setup()
     addSpecification("spell point cost", 85);
     addSpecification("stamina point cost", 45);
     addSpecification("cooldown", 60);
-    addSpecification("bonus attack", 10);
+    addSpecification("bonus attack", 6);
     addSpecification("bonus defense", 8);
 
     addSpecification("command template", "lightning reflexes");

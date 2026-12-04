@@ -27,7 +27,7 @@ protected void Setup()
     addSpecification("cooldown", 10);
     addSpecification("stamina point cost", 75);
     addSpecification("command template", "leviathans power");
-    addSpecification("bonus damage", 8);
+    addSpecification("bonus damage", 6);
     addSpecification("bonus attack", 6);
 
     addSpecification("use ability message",

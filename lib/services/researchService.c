@@ -113,7 +113,7 @@ private nomask string getFullyQualifiedPath(string item)
     {
         item = "/" + item;
     }
-    return item ? regreplace(item, " ", "_", 1) : 0;
+    return stringp(item) && item ? regreplace(item, " ", "_", 1) : 0;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -634,6 +634,12 @@ public nomask int AttackBonus(string researchItem)
 public nomask int DefenseBonus(string researchItem)
 {
     return lookUpBonus(researchItem, "bonus defense");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int SoakBonus(string researchItem)
+{
+    return lookUpBonus(researchItem, "bonus soak");
 }
 
 /////////////////////////////////////////////////////////////////////////////

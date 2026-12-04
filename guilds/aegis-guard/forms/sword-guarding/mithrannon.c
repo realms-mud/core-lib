@@ -38,6 +38,8 @@ protected void Setup()
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
     addSpecification("bonus attack", 1);
-    addSpecification("bonus defense", 3);
+    addSpecification("bonus defense", 4);
     addSpecification("bonus parry", 2);
+    addSpecification("bonus shield", 1);
+    addSpecification("bonus soak", 1);
 }

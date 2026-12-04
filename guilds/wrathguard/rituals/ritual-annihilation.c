@@ -28,8 +28,8 @@ protected void Setup()
     addSpecification("modifiers", ({
         (["type": "skill", "name": "spellcraft", "formula": "additive",
             "rate": 0.45]),
-        (["type": "skill", "name": "theology", "formula": "additive",
-            "rate": 0.45]),
+        (["type": "skill", "name": "theology", "formula": "logarithmic",
+            "rate": 1.05]),
         (["type": "skill", "name": "evocation", "formula": "additive",
             "rate": 0.35]),
         (["type": "attribute", "name": "wisdom", "formula": "additive",

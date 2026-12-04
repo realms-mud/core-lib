@@ -114,7 +114,11 @@ public void SetupGuild()
 
         addCriteria("hit points", ([
             "type":"modifier",
-            "apply":"4 every level"
+            "apply":"10 every level"
+        ]));
+        addCriteria("defense", ([
+            "type":"modifier",
+            "apply":"10 every 5 levels"
         ]));
         addCriteria("spell points", ([
             "type":"modifier",
@@ -126,7 +130,15 @@ public void SetupGuild()
         ]));
         addCriteria("weapon attack", ([
             "type":"attack",
-            "apply":"1 every 15 levels"
+            "apply":"1 every 10 levels"
+        ]));
+        addCriteria("damage", ([
+            "type":"modifier",
+            "apply":"2 every level"
+        ]));
+        addCriteria("attack", ([
+            "type":"modifier",
+            "apply":"1 every 2 levels"
         ]));
         addCriteria("attribute points", ([
             "type":"attribute points",

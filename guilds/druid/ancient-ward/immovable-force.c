@@ -26,9 +26,9 @@ protected void Setup()
     addSpecification("scope", "self");
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
-    addSpecification("bonus defense", 8);
-    addSpecification("bonus soak", 7);
-    addSpecification("bonus constitution", 3);
+    addSpecification("bonus defense", 4);
+    addSpecification("bonus soak", 4);
+    addSpecification("bonus constitution", 2);
     addSpecification("bonus wisdom", 2);
-    addSpecification("bonus hit points", 100);
+    addSpecification("bonus hit points", 50);
 }

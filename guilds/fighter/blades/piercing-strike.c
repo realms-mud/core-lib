@@ -55,7 +55,7 @@ protected void Setup()
 
     addSpecification("damage type", "thrust");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/fighter/blades/under-cutting.c",
@@ -154,11 +154,11 @@ protected void Setup()
         ([
             "type": "highest skill",
             "name" : "sword skills",
-            "skills": ({ "long sword", "hand and a half sword", 
+            "skills": ({ "long sword", "hand and a half sword",
                 "two-handed sword", "dagger", "short sword" }),
-            "formula" : "additive",
-            "rate" : 0.5
-        ]), 
+                "formula" : "logarithmic",
+                "rate" : 1.05
+        ]),
         ([
             "type": "skill",
             "name": "anatomy and physiology",

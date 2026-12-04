@@ -31,7 +31,7 @@ protected void Setup()
         ])
     }));
     addSpecification("modifiers", ({
-    ([
+        ([
         "type": "research",
         "research item": "/guilds/druid/natures-wrath/wild-affinity.c",
         "name": "wild-affinity",
@@ -74,35 +74,36 @@ protected void Setup()
         ([
         "type": "skill",
         "name": "nature",
-        "formula": "additive",
-        "rate": 0.15
-    ]),
-    ([
-        "type": "skill",
-        "name": "spellcraft",
-        "formula": "logarithmic",
-        "rate": 1.25
-    ]),
-    ([
-        "type": "level",
-        "name": "druid",
         "formula": "logarithmic",
         "rate": 1.05
     ]),
-    ([
+        ([
+        "type": "skill",
+        "name": "spellcraft",
+        "formula": "additive",
+        "rate": 0.10
+    ]),
+        ([
+        "type": "level",
+        "name": "druid",
+        "formula": "additive",
+        "rate": 0.10
+    ]),
+        ([
         "type": "attribute",
         "name": "wisdom",
-        "formula": "logarithmic",
+        "formula": "additive",
         "base value": 1,
-        "rate": 1.15
+        "rate": 0.10
     ]),
-    ([
+        ([
         "type": "attribute",
         "name": "intelligence",
-        "formula": "logarithmic",
+        "formula": "additive",
         "base value": 1,
-        "rate": 1.10
-    ]) }));
+        "rate": 0.10
+    ]),
+    }));
     addSpecification("cooldown", 8);
     addSpecification("command template", "thornwhip ##Target##");
     addSpecification("use ability message", "##InitiatorName## ##Infinitive::gesture## sharply and a whip of thorned vines ##Infinitive::lash## out at ##TargetName##.");

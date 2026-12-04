@@ -40,7 +40,7 @@ protected void Setup()
     }));
     addSpecification("damage type", "water");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/children-of-ilyrth/offense/tidal-surge.c",
@@ -92,26 +92,26 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "elemental water",
+            "formula": "logarithmic",
+            "rate": 1.05
+        ]),
+        ([
+            "type": "skill",
+            "name": "spellcraft",
             "formula": "additive",
             "rate": 0.10
         ]),
         ([
             "type": "skill",
-            "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.15
-        ]),
-        ([
-            "type": "skill",
             "name": "magical essence",
-            "formula": "logarithmic",
-            "rate": 1.15
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "level",
             "name": "Children of Ilyrth",
-            "formula": "logarithmic",
-            "rate": 1.05
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "attribute",
@@ -124,7 +124,7 @@ protected void Setup()
             "name": "intelligence",
             "formula": "additive",
             "rate": 0.025
-        ])
+        ]),
     }));
 
     addSpecification("cooldown", 6);

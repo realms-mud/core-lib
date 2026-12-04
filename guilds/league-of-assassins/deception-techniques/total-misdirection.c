@@ -42,8 +42,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "bluff",
-            "formula": "additive",
-            "rate": 0.30
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "attribute",

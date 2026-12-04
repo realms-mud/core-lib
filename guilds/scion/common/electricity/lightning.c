@@ -59,7 +59,7 @@ protected void Setup()
 
     addSpecification("damage type", "electricity");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": sprintf("/guilds/scion/paths/%s/electricity/static-charge.c", WeaponType),
@@ -148,26 +148,26 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "elemental air",
-            "formula": "additive",
-            "rate": 0.10
-        ]),
-        ([
-            "type": "level",
-            "name": "Scion of Dhuras",
             "formula": "logarithmic",
             "rate": 1.05
         ]),
         ([
+            "type": "level",
+            "name": "Scion of Dhuras",
+            "formula": "additive",
+            "rate": 0.10
+        ]),
+        ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.25
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",
             "name": "magical essence",
-            "formula": "logarithmic",
-            "rate": 1.25
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",
@@ -192,19 +192,19 @@ protected void Setup()
             "name": "intelligence",
             "formula": "additive",
             "rate": 0.05
-        ]), 
+        ]),
         ([
             "type": "attribute",
             "name": "dexterity",
             "formula": "additive",
             "rate": 0.025
-        ]), 
+        ]),
         ([
             "type": "attribute",
             "name": "wisdom",
             "formula": "additive",
             "rate": 0.025
-        ]), 
+        ]),
     }));
 
     addSpecification("cooldown", 60);

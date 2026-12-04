@@ -22,13 +22,13 @@ protected void Setup()
     addSpecification("bonus strength", 1);
     addSpecification("bonus constitution", 1);
     addSpecification("bonus soak", 2);
-    addSpecification("bonus damage", 2);
+    addSpecification("bonus damage", 5);
     addSpecification("penalty to dexterity", 2);
     addSpecification("penalty to charisma", 2);
     addSpecification("remove weapon attacks", 1);
-    addSpecification("bonus claw attack", 12);
-    addSpecification("bonus claw attack", 12);
-    addSpecification("bonus teeth attack", 15);
+    addSpecification("bonus claw attack", 18);
+    addSpecification("bonus claw attack", 18);
+    addSpecification("bonus teeth attack", 21);
 
     addSpecification("trait",
         "/guilds/therianthrope/bear/bear-form-active.c");

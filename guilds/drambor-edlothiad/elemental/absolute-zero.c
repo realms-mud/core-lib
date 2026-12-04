@@ -35,7 +35,7 @@ protected void Setup()
     addSpecification("cooldown", 90);
     addSpecification("bonus cold enchantment", 15);
     addSpecification("bonus cold attack", 15);
-    addSpecification("bonus damage", 8);
+    addSpecification("bonus damage", 6);
 
     addSpecification("command template", "absolute zero");
     addSpecification("use ability activate message",

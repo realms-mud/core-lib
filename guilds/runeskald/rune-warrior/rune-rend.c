@@ -93,8 +93,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "two-handed sword",
-            "formula": "additive",
-            "rate": 0.06
+            "formula": "logarithmic",
+            "rate": 1.05
         ])
     }));
     addSpecification("consumables", (["basic blade rune": 1]));

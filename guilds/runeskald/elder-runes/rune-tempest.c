@@ -109,8 +109,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "additive",
-            "rate": 0.13
+            "formula": "logarithmic",
+            "rate": 1.05
         ])
     }));
     addSpecification("consumables", (["ancient power rune": 1]));

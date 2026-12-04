@@ -34,7 +34,7 @@ protected void Setup()
         ])
     }));
     addSpecification("modifiers", ({
-    ([
+        ([
         "type": "research",
         "research item": "/guilds/druid/primal-storm/storm-affinity.c",
         "name": "storm-affinity",
@@ -93,35 +93,36 @@ protected void Setup()
         ([
         "type": "skill",
         "name": "nature",
-        "formula": "additive",
-        "rate": 0.15
-    ]),
-    ([
-        "type": "skill",
-        "name": "spellcraft",
-        "formula": "logarithmic",
-        "rate": 1.25
-    ]),
-    ([
-        "type": "level",
-        "name": "druid",
         "formula": "logarithmic",
         "rate": 1.05
     ]),
-    ([
+        ([
+        "type": "skill",
+        "name": "spellcraft",
+        "formula": "additive",
+        "rate": 0.10
+    ]),
+        ([
+        "type": "level",
+        "name": "druid",
+        "formula": "additive",
+        "rate": 0.10
+    ]),
+        ([
         "type": "attribute",
         "name": "wisdom",
-        "formula": "logarithmic",
+        "formula": "additive",
         "base value": 1,
-        "rate": 1.15
+        "rate": 0.10
     ]),
-    ([
+        ([
         "type": "attribute",
         "name": "intelligence",
-        "formula": "logarithmic",
+        "formula": "additive",
         "base value": 1,
-        "rate": 1.10
-    ]) }));
+        "rate": 0.10
+    ]),
+    }));
     addSpecification("cooldown", 26);
     addSpecification("command template", "frozenstorm ##Target##");
     addSpecification("use ability message", "##InitiatorName## ##Infinitive::throw## ##InitiatorPossessive## arms wide and a storm of razor ice and killing wind ##Infinitive::surge## around ##TargetName##.");

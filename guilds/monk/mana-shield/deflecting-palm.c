@@ -74,8 +74,8 @@ protected void Setup()
         ([
             "type":"skill",
             "name":"unarmed",
-            "formula":"additive",
-            "rate":0.1
+            "formula":"logarithmic",
+            "rate":1.05
         ]),
         ([
             "type":"skill",
@@ -130,6 +130,6 @@ protected void Setup()
             "base value":1,
             "formula":"additive",
             "rate":2.0
-        ])
+        ]),
     }));
 }

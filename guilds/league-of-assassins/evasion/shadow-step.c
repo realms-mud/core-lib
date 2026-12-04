@@ -26,16 +26,16 @@ protected void Setup()
     addSpecification("use ability message",
         "##InitiatorName## ##Infinitive::blur## into motion, "
         "seeming to vanish and reappear.");
-    addSpecification("bonus dodge", 12);
-    addSpecification("bonus defense", 8);
+    addSpecification("bonus dodge", 6);
+    addSpecification("bonus defense", 4);
     addSpecification("bonus move silently", 6);
     addSpecification("duration", 12);
     addSpecification("modifiers", ({
         ([
             "type": "skill",
             "name": "dodge",
-            "formula": "additive",
-            "rate": 0.30
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -60,6 +60,6 @@ protected void Setup()
             "name": "League of Assassins",
             "formula": "additive",
             "rate": 0.40
-        ]),
+        ])
     }));
 }

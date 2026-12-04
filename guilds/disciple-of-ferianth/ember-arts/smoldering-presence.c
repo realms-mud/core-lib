@@ -40,6 +40,12 @@ protected void Setup()
             "formula": "multiplicative",
             "base value": 1,
             "rate": 1.15
+        ]),
+        ([
+            "type": "skill",
+            "name": "elemental fire",
+            "formula": "logarithmic",
+            "rate": 1.05
         ])
     }));
 

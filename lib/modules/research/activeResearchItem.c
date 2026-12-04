@@ -388,6 +388,7 @@ public nomask int execute(string command, object initiator)
 
     string compositeResearch = member(specificationData, "composite research") ?
         specificationData["composite research"] : 0;
+    int compositeExecution = compositeResearch == command;
 
     if(initiator && objectp(initiator) && 
         (canExecuteCommand(command) || (compositeResearch == command)) &&
@@ -422,7 +423,8 @@ public nomask int execute(string command, object initiator)
                     specificationData["name"] : "that skill"), initiator);
             ret = 0;
         }
-        if(ret && ((costs["hit point cost"] > initiator->hitPoints()) ||
+        if(ret && !compositeExecution &&
+            ((costs["hit point cost"] > initiator->hitPoints()) ||
             (costs["spell point cost"] > initiator->spellPoints()) ||
             (costs["stamina point cost"] > initiator->staminaPoints())))
         {
@@ -474,15 +476,15 @@ public nomask int execute(string command, object initiator)
                         command, initiator, researchName);
                 }
 
-                if(costs["hit point cost"])
+                if (!compositeExecution && costs["hit point cost"])
                 {
                     initiator->hitPoints(-costs["hit point cost"]);
                 }
-                if(costs["spell point cost"])
+                if (!compositeExecution && costs["spell point cost"])
                 {
                     initiator->spellPoints(-costs["spell point cost"]);
                 }
-                if(costs["stamina point cost"])
+                if (!compositeExecution && costs["stamina point cost"])
                 {
                     initiator->staminaPoints(-costs["stamina point cost"]);
                 }

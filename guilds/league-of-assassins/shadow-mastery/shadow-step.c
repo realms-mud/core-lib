@@ -33,8 +33,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "move silently",
-            "formula": "additive",
-            "rate": 0.20
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",

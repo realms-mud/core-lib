@@ -26,16 +26,16 @@ protected void Setup()
     addSpecification("use ability message",
         "##InitiatorName## ##Infinitive::tuck## and roll "
         "smoothly away from the attack.");
-    addSpecification("bonus dodge", 10);
-    addSpecification("bonus defense", 6);
+    addSpecification("bonus dodge", 5);
+    addSpecification("bonus defense", 3);
     addSpecification("bonus move silently", 4);
     addSpecification("duration", 8);
     addSpecification("modifiers", ({
         ([
             "type": "skill",
             "name": "dodge",
-            "formula": "additive",
-            "rate": 0.25
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -60,6 +60,6 @@ protected void Setup()
             "name": "League of Assassins",
             "formula": "additive",
             "rate": 0.35
-        ]),
+        ])
     }));
 }

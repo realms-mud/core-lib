@@ -22,9 +22,9 @@ protected void Setup()
     addSpecification("scope", "self");
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
-    addSpecification("bonus soak", 8);
-    addSpecification("bonus armor class", 10);
-    addSpecification("bonus defense class", 8);
+    addSpecification("bonus soak", 12);
+    addSpecification("bonus armor class", 14);
+    addSpecification("bonus defense class", 12);
     addSpecification("bonus resist magical", 10);
     addSpecification("bonus resist undead", 8);
     addSpecification("bonus hit points", 80);

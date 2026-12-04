@@ -27,51 +27,52 @@ protected void Setup()
             "range": 100
         ])
     }));
-    addSpecification("modifiers", ({ 
-    ([
+    addSpecification("modifiers", ({
+        ([
         "type": "skill",
         "name": "elemental fire",
-        "formula": "additive",
-        "rate": 1.10
-    ]), 
-    ([
+        "formula": "logarithmic",
+        "rate": 1.05
+    ]),
+        ([
         "type": "skill",
         "name": "spellcraft",
         "formula": "additive",
         "rate": 1.05
-    ]), 
-    ([
+    ]),
+        ([
         "type": "skill",
         "name": "evocation",
         "formula": "additive",
         "rate": 1.10
     ]),
-    ([
+        ([
         "type": "skill",
         "name": "physics",
         "formula": "additive",
         "rate": 1.05
     ]),
-    ([
+        ([
         "type": "skill",
         "name": "magical essence",
-        "formula": "logarithmic",
+        "formula": "additive",
         "base value" : 1,
-        "rate" : 1.05
+        "rate" : 0.10
     ]),
-    ([
+        ([
         "type": "level",
         "name" : "Scion of Dhuras",
-        "formula" : "logarithmic",
-        "rate" : 1.05
+        "formula" : "additive",
+        "rate" : 0.10
     ]),
-    ([
+        ([
         "type": "attribute",
         "name": "intelligence",
-        "formula": "logarithmic",
+        "formula": "additive",
         "base value": 1,
-        "rate": 1.2
-    ]) }));
+        "rate": 0.10
+    ])
+    }));
     addSpecification("cooldown", 45);
     addSpecification("command template", "firebolt at ##Target##");
     addSpecification("use ability message", "An intense spear-shaped bolt of fire "

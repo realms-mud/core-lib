@@ -69,6 +69,13 @@ protected void Setup()
         ([
             "type": "attribute",
             "name": "charisma", "formula": "additive", "rate": 0.25
+        ]),
+        ([
+            "type": "highest skill",
+            "name": "weapon skills",
+            "skills": ({"long sword", "hand and a half sword"}),
+            "formula": "logarithmic",
+            "rate": 1.05
         ])
     }));
 }

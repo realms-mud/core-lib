@@ -16,9 +16,62 @@ public void SetupGuild()
         "League of Assassins", "phaedra", "ranger", "rogue", "Werric Knight",
         "Wrathguard", "necromancer", "Hand of Bilanx" }));
 
+    addRank("stone guard", ([
+        "name": "stone guard",
+        "title": "the Guardian of Khazurath",
+        "pretitle": "Stone Guard",
+        "next rank": "keeper",
+        "delay for next promotion": 1200
+    ]));
+
+    addRank("keeper", ([
+        "name": "keeper",
+        "title": "the Guardian of Khazurath",
+        "pretitle": "Keeper",
+        "previous rank": "stone guard",
+        "next rank": "mountain lord",
+        "delay for next promotion": 3600
+    ]));
+
+    addRank("mountain lord", ([
+        "name": "mountain lord",
+        "title": "the Guardian of Khazurath",
+        "pretitle": "Mountain Lord",
+        "previous rank": "keeper",
+        "next rank": "warden of khazurath",
+        "delay for next promotion": 7200
+    ]));
+
+    addRank("warden of khazurath", ([
+        "name": "warden of khazurath",
+        "title": "the Guardian of Khazurath",
+        "pretitle": "Warden of Khazurath",
+        "previous rank": "mountain lord"
+    ]));
+
+    setDefaultRank("stone guard");
+
+    addRankPrerequisite("keeper", ([
+        "level": (["type": "level",
+            "guild": "Guardian of Khazurath",
+            "value": 15])
+    ]));
+
+    addRankPrerequisite("mountain lord", ([
+        "level": (["type": "level",
+            "guild": "Guardian of Khazurath",
+            "value": 30])
+    ]));
+
+    addRankPrerequisite("warden of khazurath", ([
+        "level": (["type": "level",
+            "guild": "Guardian of Khazurath",
+            "value": 50])
+    ]));
+
     addCriteria("hit points", ([
         "type": "modifier",
-        "apply" : "6 every level",
+        "apply" : "3 every level",
         "begin at level" : 1
     ]));
     addCriteria("spell points", ([
@@ -34,7 +87,7 @@ public void SetupGuild()
 
     addCriteria("weapon attack", ([
         "type": "attack",
-        "apply" : "1 every 8 levels"
+        "apply" : "1 every 30 levels"
     ]));
 
     addCriteria("attribute points", ([
@@ -62,14 +115,59 @@ public void SetupGuild()
         "apply" : "2 every 5 levels"
     ]));
 
-    //addResearchTree("/guilds/guardian-of-khazurath/axe-mastery.c");
-    //addResearchTree("/guilds/guardian-of-khazurath/stone-defense.c");
-    //addResearchTree("/guilds/guardian-of-khazurath/dwarven-resilience.c");
-    //addResearchTree("/guilds/guardian-of-khazurath/mountain-strength.c");
-    //addResearchTree("/guilds/guardian-of-khazurath/keeper-of-khazurath.c");
-    //addResearchTree("/guilds/guardian-of-khazurath/unbreakable.c");
-    //addResearchTree("/guilds/guardian-of-khazurath/earth-magic.c");
-    //addResearchTree("/guilds/guardian-of-khazurath/ancient-oaths.c");
+    addCriteria("axe mastery", ([
+        "type": "research tree",
+        "apply": "at level 1",
+        "research tree": "/guilds/guardian-of-khazurath/axe-mastery.c"
+    ]));
+
+    addCriteria("hammer mastery", ([
+        "type": "research tree",
+        "apply": "at level 1",
+        "research tree": "/guilds/guardian-of-khazurath/hammer-mastery.c"
+    ]));
+
+    addCriteria("stone defense", ([
+        "type": "research tree",
+        "apply": "at level 1",
+        "research tree": "/guilds/guardian-of-khazurath/stone-defense.c"
+    ]));
+
+    addCriteria("dwarven resilience", ([
+        "type": "research tree",
+        "apply": "at level 1",
+        "research tree": "/guilds/guardian-of-khazurath/dwarven-resilience.c"
+    ]));
+
+    addCriteria("mountain strength", ([
+        "type": "research tree",
+        "apply": "at level 1",
+        "research tree": "/guilds/guardian-of-khazurath/mountain-strength.c"
+    ]));
+
+    addCriteria("keeper of khazurath", ([
+        "type": "research tree",
+        "apply": "at level 1",
+        "research tree": "/guilds/guardian-of-khazurath/keeper-of-khazurath.c"
+    ]));
+
+    addCriteria("unbreakable", ([
+        "type": "research tree",
+        "apply": "at level 1",
+        "research tree": "/guilds/guardian-of-khazurath/unbreakable.c"
+    ]));
+
+    addCriteria("earth magic", ([
+        "type": "research tree",
+        "apply": "at level 1",
+        "research tree": "/guilds/guardian-of-khazurath/earth-magic.c"
+    ]));
+
+    addCriteria("ancient oaths", ([
+        "type": "research tree",
+        "apply": "at level 1",
+        "research tree": "/guilds/guardian-of-khazurath/ancient-oaths.c"
+    ]));
 
     //addRank("stone guard", ([
     //    "title" : "Stone Guard",

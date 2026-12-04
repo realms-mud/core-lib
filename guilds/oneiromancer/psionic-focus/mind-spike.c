@@ -43,7 +43,7 @@ protected void Setup()
 
     addSpecification("damage type", "psionic");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/oneiromancer/psionic-focus/focused-intent.c",
@@ -64,13 +64,13 @@ protected void Setup()
             "type": "skill",
             "name": "mind",
             "formula": "logarithmic",
-            "rate": 1.10
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.05
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",
@@ -83,13 +83,13 @@ protected void Setup()
             "name": "intelligence",
             "formula": "additive",
             "rate": 0.5
-        ]), 
+        ]),
         ([
             "type": "attribute",
             "name": "wisdom",
             "formula": "additive",
             "rate": 0.5
-        ]),
+        ])
     }));
 
     addSpecification("spell point cost", 15);

@@ -27,7 +27,7 @@ protected void Setup()
     addPrerequisite("/guilds/fighter/techniques/press-attack.c",
         (["type": "research"]));
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "weapon damage",
             "name" : "weapons",
@@ -40,12 +40,12 @@ protected void Setup()
         ([
             "type": "highest skill",
             "name": "weapon skills",
-            "skills": ({ "long sword", "hand and a half sword", 
-                "two-handed sword", "axe", "dagger", "short sword", 
+            "skills": ({ "long sword", "hand and a half sword",
+                "two-handed sword", "axe", "dagger", "short sword",
                 "hammer", "mace", "flail", "staff", "pole arm" }),
             "formula" : "logarithmic",
-            "rate" : 1.25
-        ]), 
+            "rate" : 1.05
+        ]),
         ([
             "type": "skill",
             "name": "anatomy and physiology",

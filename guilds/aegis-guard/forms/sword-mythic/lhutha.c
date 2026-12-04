@@ -47,7 +47,7 @@ protected void Setup()
 
     addSpecification("damage type", "energy");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/aegis-guard/forms/sword-mythic/delu-anwar.c",
@@ -100,13 +100,13 @@ protected void Setup()
             "type": "skill",
             "name": "evocation",
             "formula": "logarithmic",
-            "rate": 1.10
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.10
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",
@@ -119,25 +119,25 @@ protected void Setup()
             "name": "transformation",
             "formula": "additive",
             "rate": 0.10
-        ]), 
+        ]),
         ([
             "type": "skill",
             "name": "manipulation",
-            "formula": "logarithmic",
-            "rate": 1.025
-        ]), 
+            "formula": "additive",
+            "rate": 0.10
+        ]),
         ([
             "type": "skill",
             "name": "destruction",
-            "formula": "logarithmic",
-            "rate": 1.025
-        ]), 
+            "formula": "additive",
+            "rate": 0.10
+        ]),
         ([
             "type": "attribute",
             "name": "constitution",
             "formula": "additive",
             "rate": 0.25
-        ]), 
+        ]),
         ([
             "type": "attribute",
             "name": "intelligence",
@@ -149,7 +149,7 @@ protected void Setup()
             "name": "wisdom",
             "formula": "additive",
             "rate": 0.5
-        ]),
+        ])
     }));
 
     addSpecification("spell point cost", 250);

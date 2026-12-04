@@ -50,12 +50,12 @@ protected void Setup()
     addSpecification("penalty to parry", 5);
     addSpecification("duration", 25);
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "skill",
             "name": "mind",
             "formula": "logarithmic",
-            "rate": 1.10
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -68,13 +68,13 @@ protected void Setup()
             "name": "intelligence",
             "formula": "additive",
             "rate": 0.5
-        ]), 
+        ]),
         ([
             "type": "attribute",
             "name": "wisdom",
             "formula": "additive",
             "rate": 0.5
-        ]),
+        ])
     }));
 
     addSpecification("spell point cost", 60);

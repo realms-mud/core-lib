@@ -460,6 +460,12 @@ public nomask int DefenseBonus(string trait)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask int SoakBonus(string trait)
+{
+    return lookUpBonus(trait, "bonus soak");
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask int DamageBonus(string trait)
 {
     return lookUpBonus(trait, "bonus damage");

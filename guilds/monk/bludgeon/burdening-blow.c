@@ -119,14 +119,14 @@ protected void Setup()
         ([
             "type":"skill",
             "name":"hammer",
-            "formula":"additive",
-            "rate":0.05
+            "formula":"logarithmic",
+            "rate":1.05
         ]),
         ([
             "type":"attribute",
             "name":"constitution",
             "formula":"additive",
             "rate":0.15
-        ])
+        ]),
     }));
 }

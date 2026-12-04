@@ -23,15 +23,15 @@ protected void Setup()
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
     addSpecification("affected research", ([
-        "Destructive Bolt": 25,
-        "Ruinous Lash": 25,
-        "Entropic Pulse": 25,
-        "Chaos Burst": 25,
-        "Disintegrate": 25,
-        "Entropy Wave": 25,
-        "Ruinous Storm": 25,
-        "Obliteration": 25,
-        "Total Destruction": 25,
+        "Destructive Bolt": 40,
+        "Ruinous Lash": 40,
+        "Entropic Pulse": 40,
+        "Chaos Burst": 40,
+        "Disintegrate": 40,
+        "Entropy Wave": 40,
+        "Ruinous Storm": 40,
+        "Obliteration": 40,
+        "Total Destruction": 40,
     ]));
     addSpecification("affected research type", "percentage");
 }

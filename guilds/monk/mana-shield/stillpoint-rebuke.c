@@ -85,8 +85,8 @@ protected void Setup()
         ([
             "type":"skill",
             "name":"spirit",
-            "formula":"additive",
-            "rate":0.08
+            "formula":"logarithmic",
+            "rate":1.05
         ]),
         ([
             "type":"skill",
@@ -135,7 +135,7 @@ protected void Setup()
             "base value":1,
             "formula":"additive",
             "rate":1.0
-        ])
+        ]),
     }));
 
     addSpecification("spell point cost modifiers", ([

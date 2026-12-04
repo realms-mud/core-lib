@@ -109,20 +109,20 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.25
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",
             "name": "magical essence",
-            "formula": "logarithmic",
-            "rate": 1.25
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",
             "name": "spirit",
-            "formula": "additive",
-            "rate": 0.10
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -139,8 +139,8 @@ protected void Setup()
         ([
             "type": "level",
             "name": "necromancer",
-            "formula": "logarithmic",
-            "rate": 1.05
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "attribute",
@@ -159,7 +159,7 @@ protected void Setup()
             "name": "dexterity",
             "formula": "additive",
             "rate": 0.025
-        ]),
+        ])
     }));
 
     addSpecification("spell point cost", 70);

@@ -13,7 +13,7 @@ protected void Setup()
         "knowledge of constructing spells that can provide "
         "complex effects.");
 
-    addSpecification("spell point cost", 30);
+    addSpecification("spell point cost", 15);
     addSpecification("spell point cost modifiers", ([
         "/guilds/cryomancer/construct/efficient-casting.c": 10,
         "/guilds/cryomancer/construct/improved-efficiency.c": 10,
@@ -99,7 +99,7 @@ protected void Setup()
         }),
     ]));
 
-    addSpecification("cooldown", 60);
+    addSpecification("cooldown", 56);
     addSpecification("cooldown modifiers", ([
         "/guilds/cryomancer/construct/efficient-casting.c": 10,
         "/guilds/cryomancer/construct/improved-efficiency.c": 10,

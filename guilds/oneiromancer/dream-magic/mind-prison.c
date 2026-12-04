@@ -46,7 +46,7 @@ protected void Setup()
     addSpecification("apply slow", 1);
     addSpecification("duration", 45);
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/oneiromancer/dream-magic/dream-mastery.c",
@@ -74,14 +74,14 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "mind",
-            "formula": "additive",
-            "rate": 0.25
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.25
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "attribute",
@@ -94,7 +94,7 @@ protected void Setup()
             "name": "wisdom",
             "formula": "additive",
             "rate": 0.30
-        ]),
+        ])
     }));
 
     addSpecification("cooldown", 90);

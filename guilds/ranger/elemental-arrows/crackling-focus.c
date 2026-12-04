@@ -24,6 +24,7 @@ protected void Setup()
     addSpecification("scope", "self");
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
-    addSpecification("bonus electricity attack", 3);
+    addSpecification("limited by", (["equipment":({"bow"})]));
+    addSpecification("bonus electricity enchantment", 3);
     addSpecification("bonus elemental air", 3);
 }

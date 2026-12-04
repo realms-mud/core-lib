@@ -41,7 +41,7 @@ protected void Setup()
 
     addSpecification("damage type", "earth");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/aegis-guard/forms/bow/pilin-anwar.c",
@@ -107,20 +107,20 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "bow",
-            "formula": "additive",
-            "rate": 0.15
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
             "name": "elemental earth",
-            "formula": "logarithmic",
-            "rate": 1.10
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.05
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",
@@ -133,7 +133,7 @@ protected void Setup()
             "name": "evocation",
             "formula": "additive",
             "rate": 0.05
-        ]), 
+        ]),
         ([
             "type": "skill",
             "name": "anatomy and physiology",

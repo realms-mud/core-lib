@@ -124,8 +124,8 @@ protected void Setup()
         ([
             "type":"skill",
             "name":"mace",
-            "formula":"additive",
-            "rate":0.03
-        ])
+            "formula":"logarithmic",
+            "rate":1.05
+        ]),
     }));
 }

@@ -14,7 +14,4 @@ protected void Setup()
         "rune-stones into equipment and the channelling of rune energy "
         "as offensive power.");
     addSpecification("research type", "tree root");
-
-    addPrerequisite("gem crafting",
-        (["type": "skill", "value": 1]));
 }

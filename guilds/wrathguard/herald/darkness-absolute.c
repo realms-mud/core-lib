@@ -49,8 +49,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "destruction",
-            "formula": "additive",
-            "rate": 0.35
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -67,8 +67,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.20
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "skill",

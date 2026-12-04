@@ -99,8 +99,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "chemistry",
-            "formula": "additive",
-            "rate": 0.3
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",

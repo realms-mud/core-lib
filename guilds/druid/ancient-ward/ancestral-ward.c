@@ -33,30 +33,30 @@ protected void Setup()
     addSpecification("bonus soak", 5);
     addSpecification("bonus parry", 4);
     addSpecification("modifiers", ({
-    ([
+        ([
         "type": "skill",
         "name": "nature",
-        "formula": "additive",
-        "rate": 0.1
-    ]),
-    ([
-        "type": "skill",
-        "name": "spellcraft",
-        "formula": "logarithmic",
-        "rate": 1.25
-    ]),
-    ([
-        "type": "level",
-        "name": "druid",
         "formula": "logarithmic",
         "rate": 1.05
     ]),
-    ([
+        ([
+        "type": "skill",
+        "name": "spellcraft",
+        "formula": "additive",
+        "rate": 0.10
+    ]),
+        ([
+        "type": "level",
+        "name": "druid",
+        "formula": "additive",
+        "rate": 0.10
+    ]),
+        ([
         "type": "attribute",
         "name": "wisdom",
-        "formula": "logarithmic",
-        "rate": 1.15
-    ]),
+        "formula": "additive",
+        "rate": 0.10
+    ])
     }));
     addSpecification("command template", "ancestral ward");
     addSpecification("use ability message", "##InitiatorName## ##Infinitive::call## upon the spirit-druids of old and a nimbus of ancient power ##Infinitive::surround## ##InitiatorObjective##.");

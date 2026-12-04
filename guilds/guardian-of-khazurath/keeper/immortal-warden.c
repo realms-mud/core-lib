@@ -25,6 +25,6 @@ protected void Setup()
     addSpecification("research cost", 1);
     addSpecification("bonus attack", 5);
     addSpecification("bonus damage", 4);
-    addSpecification("bonus defense", 4);
-    addSpecification("bonus hit points", 30);
+    addSpecification("bonus defense", 2);
+    addSpecification("bonus hit points", 15);
 }

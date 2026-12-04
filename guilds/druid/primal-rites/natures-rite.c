@@ -54,7 +54,7 @@ protected void Setup()
     }));
 
     addSpecification("modifiers", ({
-    ([
+        ([
         "type": "research",
         "research item": "/guilds/druid/primal-rites/ritual-attunement.c",
         "name": "ritual-attunement",
@@ -94,11 +94,11 @@ protected void Setup()
         "base value": 1,
         "rate": 1.25
     ]),
-            ([
+        ([
             "type": "skill",
             "name": "nature",
-            "formula": "additive",
-            "rate": 0.20
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -109,8 +109,8 @@ protected void Setup()
         ([
             "type": "attribute",
             "name": "wisdom",
-            "formula": "logarithmic",
-            "rate": 1.15
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "attribute",
@@ -121,9 +121,9 @@ protected void Setup()
         ([
             "type": "level",
             "name": "druid",
-            "formula": "logarithmic",
-            "rate": 1.05
-        ])
+            "formula": "additive",
+            "rate": 0.10
+        ]),
     }));
     addSpecification("cooldown", 90);
     addSpecification("command template",

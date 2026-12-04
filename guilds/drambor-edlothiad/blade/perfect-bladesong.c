@@ -34,10 +34,10 @@ protected void Setup()
     addSpecification("spell point cost", 120);
     addSpecification("stamina point cost", 60);
     addSpecification("cooldown", 90);
-    addSpecification("bonus attack", 12);
+    addSpecification("bonus attack", 6);
     addSpecification("bonus defense", 12);
     addSpecification("bonus parry", 8);
-    addSpecification("bonus damage", 6);
+    addSpecification("bonus damage", 3);
     addSpecification("bonus dodge", 4);
 
     addSpecification("command template", "perfect bladesong");

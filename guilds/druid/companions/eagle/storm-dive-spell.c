@@ -20,32 +20,33 @@ protected void Setup()
             "range": 18
     ]) }));
     addSpecification("modifiers", ({
-    ([
+        ([
         "type": "skill",
         "name": "anatomy and physiology",
         "formula": "additive",
         "rate": 1.05
     ]),
-    ([
+        ([
         "type": "skill",
         "name": "perception",
-        "formula": "additive",
-        "rate": 1.10
+        "formula": "logarithmic",
+        "rate": 1.05
     ]),
-    ([
+        ([
         "type": "attribute",
         "name": "dexterity",
-        "formula": "logarithmic",
+        "formula": "additive",
         "base value": 1,
-        "rate": 1.30
+        "rate": 0.10
     ]),
-    ([
+        ([
         "type": "attribute",
         "name": "strength",
-        "formula": "logarithmic",
+        "formula": "additive",
         "base value": 1,
-        "rate": 1.20
-    ]) }));
+        "rate": 0.10
+    ])
+    }));
     addSpecification("cooldown", 26);
     addSpecification("command template", "stormdive ##Target##");
     addSpecification("use ability message", "##InitiatorName## ##Infinitive::become## one with the storm, ##Infinitive::crash## down on ##TargetName## with the combined force of wind, speed, and primal fury - a strike that echoes like a thunderclap.");

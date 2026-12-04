@@ -75,8 +75,8 @@ protected void Setup()
             "type":"highest skill",
             "name":"bludgeon skills",
             "skills":({ "staff", "mace", "hammer" }),
-            "formula":"additive",
-            "rate":0.15
+            "formula":"logarithmic",
+            "rate":1.05
         ]),
         ([
             "type":"skill",
@@ -130,6 +130,6 @@ protected void Setup()
             "base value":1,
             "formula":"additive",
             "rate":2.0
-        ])
+        ]),
     }));
 }

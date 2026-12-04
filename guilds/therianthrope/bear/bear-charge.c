@@ -47,19 +47,19 @@ protected void Setup()
     addSpecification("damage hit points", ({ 
         ([
             "probability": 80,
-            "base damage": 40,
-            "range": 80
+            "base damage": 60,
+            "range": 100
         ]),
         ([
             "probability": 20,
-            "base damage": 80,
-            "range": 120
+            "base damage": 120,
+            "range": 180
         ])
     }));
 
     addSpecification("damage type", "bludgeon");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/therianthrope/bear/ursine-fury.c",
@@ -109,8 +109,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "body",
-            "formula": "additive",
-            "rate": 0.10
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "attribute",

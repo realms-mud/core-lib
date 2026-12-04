@@ -29,13 +29,13 @@ protected void Setup()
 
     addSpecification("damage hit points", ({ ([
             "probability": 80,
-            "base damage": 175,
-            "range": 320
+            "base damage": 260,
+            "range": 480
         ]),
         ([
             "probability": 20,
-            "base damage": 350,
-            "range": 640
+            "base damage": 525,
+            "range": 960
         ])
     }));
 
@@ -53,26 +53,26 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
-            "rate": 1.25
-        ]),
-        ([
-            "type": "skill",
-            "name": "magical essence",
-            "formula": "logarithmic",
-            "rate": 1.25
-        ]),
-        ([
-            "type": "skill",
-            "name": "spirit",
             "formula": "additive",
             "rate": 0.10
         ]),
         ([
-            "type": "level",
-            "name": "necromancer",
+            "type": "skill",
+            "name": "magical essence",
+            "formula": "additive",
+            "rate": 0.10
+        ]),
+        ([
+            "type": "skill",
+            "name": "spirit",
             "formula": "logarithmic",
             "rate": 1.05
+        ]),
+        ([
+            "type": "level",
+            "name": "necromancer",
+            "formula": "additive",
+            "rate": 0.10
         ]),
         ([
             "type": "attribute",
@@ -85,7 +85,7 @@ protected void Setup()
             "name": "wisdom",
             "formula": "additive",
             "rate": 0.025
-        ]),
+        ])
     }));
 
     addSpecification("spell point cost", 250);

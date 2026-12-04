@@ -41,7 +41,7 @@ protected void Setup()
 
     addSpecification("damage type", "physical");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item":
@@ -80,7 +80,7 @@ protected void Setup()
             "type": "skill",
             "name": "bow",
             "formula": "logarithmic",
-            "rate": 1.25
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -105,7 +105,7 @@ protected void Setup()
             "name": "wisdom",
             "formula": "additive",
             "rate": 0.20
-        ]),
+        ])
     }));
 
     addSpecification("consumables", (["arrow": 1]));

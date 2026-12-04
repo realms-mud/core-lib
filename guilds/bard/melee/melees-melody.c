@@ -45,7 +45,7 @@ protected void Setup()
 
     addSpecification("damage type", "sonic");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/bard/melee/melee-march.c",
@@ -114,12 +114,12 @@ protected void Setup()
         ([
             "type": "highest skill",
             "name" : "weapon skills",
-            "skills": ({ "long sword", "hand and a half sword", 
-                "two-handed sword", "axe", "dagger", "short sword", 
+            "skills": ({ "long sword", "hand and a half sword",
+                "two-handed sword", "axe", "dagger", "short sword",
                 "hammer", "mace", "flail", "staff", "pole arm" }),
-            "formula" : "additive",
-            "rate" : 0.5
-        ]), 
+            "formula" : "logarithmic",
+            "rate" : 1.05
+        ]),
         ([
             "type": "skill",
             "name": "anatomy and physiology",
@@ -149,7 +149,7 @@ protected void Setup()
             "name": "wisdom",
             "formula": "additive",
             "rate": 0.25
-        ]),
+        ])
     }));
 
     addSpecification("spell point cost", 15);

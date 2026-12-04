@@ -59,7 +59,7 @@ protected void Setup()
     addSpecification("repeated ability message", "The burning brand continues "
         "to sear ##TargetName##!");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/disciple-of-ferianth/wildfire/wildfire-mastery.c",
@@ -87,8 +87,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "elemental fire",
-            "formula": "additive",
-            "rate": 0.10
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -117,8 +117,8 @@ protected void Setup()
         ([
             "type": "level",
             "name": "Disciple of Ferianth",
-            "formula": "logarithmic",
-            "rate": 1.05
+            "formula": "additive",
+            "rate": 0.10
         ])
     }));
 

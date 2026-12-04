@@ -101,8 +101,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "hammer",
-            "formula": "additive",
-            "rate": 0.07
+            "formula": "logarithmic",
+            "rate": 1.05
         ])
     }));
     addSpecification("consumables", (["elder blade rune": 1]));

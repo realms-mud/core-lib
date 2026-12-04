@@ -14,9 +14,10 @@ private nosave string ResearchItemLocation = "/lib/modules/research";
 /////////////////////////////////////////////////////////////////////////////
 protected nomask int checkValidType(string typeToCheck)
 {
-    int ret = 1;
+    int ret = 0;
     if(typeToCheck && stringp(typeToCheck))
     {
+        ret = 1;
         switch(typeToCheck)
         {
             case "active":
@@ -136,6 +137,7 @@ protected int addSpecification(string type, mixed value)
                         }
                     }
                 }
+                break;
             }
             case "type":
             {

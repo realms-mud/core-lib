@@ -41,7 +41,7 @@ protected void Setup()
 
     addSpecification("damage type", "physical");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item": "/guilds/aegis-guard/forms/bow/bregol-pilin.c",
@@ -116,8 +116,8 @@ protected void Setup()
             "type": "skill",
             "name": "bow",
             "formula": "logarithmic",
-            "rate": 1.25
-        ]), 
+            "rate": 1.05
+        ]),
         ([
             "type": "skill",
             "name": "anatomy and physiology",
@@ -147,7 +147,7 @@ protected void Setup()
             "name": "wisdom",
             "formula": "additive",
             "rate": 0.25
-        ]),
+        ])
     }));
 
     addSpecification("consumables", (["arrow": 1]));

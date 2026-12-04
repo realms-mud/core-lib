@@ -19,12 +19,12 @@ protected void Setup()
     addSpecification("damage type", "cold");
 
     addSpecification("affected research", ([
-        "Constructed Spell Multiplier": 5,
+        "Constructed Spell Multiplier": 35,
     ]));
     addSpecification("affected research type", "percentage");
 
-    addSpecification("additional cooldown", 2);
-    addSpecification("additional spell point cost", 5);
+    addSpecification("additional cooldown", 1);
+    addSpecification("additional spell point cost", 3);
 
     addSpecification("combination descriptor", "frost");
 }

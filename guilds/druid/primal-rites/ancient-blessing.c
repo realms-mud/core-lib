@@ -36,7 +36,7 @@ protected void Setup()
     ]));
 
     addSpecification("duration", 500);
-    addSpecification("bonus defense", 10);
+    addSpecification("bonus defense", 5);
     addSpecification("bonus attack", 6);
     addSpecification("bonus constitution", 2);
     addSpecification("bonus wisdom", 2);

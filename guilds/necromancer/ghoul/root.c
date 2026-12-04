@@ -20,7 +20,7 @@ protected void Setup()
     addSpecification("number to summon", 1);
     addSpecification("maximum that can be summoned", 3);
     addSpecification("persona", "ghoul");
-    addSpecification("persona level", 4);
+    addSpecification("persona level", 5);
 
     addSpecification("consumables", (["graveyard dirt": 1]));
 
@@ -245,7 +245,7 @@ protected void Setup()
         }),
     ]));
 
-    addSpecification("scope", "area");
+    addSpecification("scope", "self");
     addSpecification("research type", "tree root");
 
     addSpecification("spell point cost", 60);

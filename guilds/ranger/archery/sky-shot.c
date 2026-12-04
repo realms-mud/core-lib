@@ -29,19 +29,19 @@ protected void Setup()
 
     addSpecification("damage hit points", ({ ([
             "probability": 80,
-            "base damage": 120,
-            "range": 240
+            "base damage": 84,
+            "range": 168
         ]),
         ([
             "probability": 20,
-            "base damage": 250,
-            "range": 500
+            "base damage": 175,
+            "range": 350
         ])
     }));
 
     addSpecification("damage type", "physical");
 
-    addSpecification("modifiers", ({ 
+    addSpecification("modifiers", ({
         ([
             "type": "research",
             "research item":
@@ -49,7 +49,7 @@ protected void Setup()
             "name": "steady-shot-knowledge",
             "formula": "multiplicative",
             "base value": 1,
-            "rate": 1.25
+            "rate": 1.15
         ]),
         ([
             "type": "research",
@@ -58,7 +58,7 @@ protected void Setup()
             "name": "quick-shot-knowledge",
             "formula": "multiplicative",
             "base value": 1,
-            "rate": 1.25
+            "rate": 1.15
         ]),
         ([
             "type": "research",
@@ -67,7 +67,7 @@ protected void Setup()
             "name": "piercing-knowledge",
             "formula": "multiplicative",
             "base value": 1,
-            "rate": 1.25
+            "rate": 1.15
         ]),
         ([
             "type": "research",
@@ -76,7 +76,7 @@ protected void Setup()
             "name": "lethal-focus",
             "formula": "multiplicative",
             "base value": 1,
-            "rate": 1.25
+            "rate": 1.15
         ]),
         ([
             "type": "research",
@@ -85,7 +85,7 @@ protected void Setup()
             "name": "arcing-mastery",
             "formula": "multiplicative",
             "base value": 1,
-            "rate": 1.25
+            "rate": 1.15
         ]),
         ([
             "type": "weapon damage",
@@ -98,7 +98,7 @@ protected void Setup()
             "type": "skill",
             "name": "bow",
             "formula": "logarithmic",
-            "rate": 1.25
+            "rate": 1.05
         ]),
         ([
             "type": "skill",

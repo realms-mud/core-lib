@@ -27,6 +27,13 @@ void ResearchObjectReturnsNullIfNotResearchItem()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void NonStringResearchPathsAreRejected()
+{
+    ExpectFalse(Service.validResearch(47));
+    ExpectFalse(Service.researchFileExists(47));
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void ResearchObjectReturnsObjectIfValid()
 {
     ExpectTrue(Service.researchObject("/lib/modules/research/activeResearchItem.c"));

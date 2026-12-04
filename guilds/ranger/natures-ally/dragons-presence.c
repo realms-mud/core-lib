@@ -27,8 +27,8 @@ protected void Setup()
     addSpecification("cooldown", 10);
     addSpecification("stamina point cost", 60);
     addSpecification("command template", "dragons presence");
-    addSpecification("bonus attack", 6);
-    addSpecification("bonus damage", 5);
+    addSpecification("bonus attack", 4);
+    addSpecification("bonus damage", 4);
 
     addSpecification("use ability message",
         "##InitiatorName## ##Infinitive::channels## "

@@ -27,8 +27,8 @@ protected void Setup()
     addSpecification("cooldown", 10);
     addSpecification("stamina point cost", 70);
     addSpecification("command template", "griffons valor");
-    addSpecification("bonus attack", 8);
-    addSpecification("bonus damage", 6);
+    addSpecification("bonus attack", 6);
+    addSpecification("bonus damage", 4);
 
     addSpecification("use ability message",
         "##InitiatorName## ##Infinitive::channels## "

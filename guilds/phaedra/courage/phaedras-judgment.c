@@ -63,8 +63,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "long sword",
-            "formula": "additive",
-            "rate": 0.18
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",

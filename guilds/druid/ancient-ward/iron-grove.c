@@ -29,33 +29,33 @@ protected void Setup()
     addSpecification("spell point cost", 50);
     addSpecification("cooldown", 120);
     addSpecification("duration", 200);
-    addSpecification("bonus defense", 10);
-    addSpecification("bonus soak", 6);
-    addSpecification("bonus constitution", 2);
+    addSpecification("bonus defense", 5);
+    addSpecification("bonus soak", 3);
+    addSpecification("bonus constitution", 1);
     addSpecification("modifiers", ({
-    ([
+        ([
         "type": "skill",
         "name": "nature",
-        "formula": "additive",
-        "rate": 0.1
-    ]),
-    ([
-        "type": "skill",
-        "name": "spellcraft",
-        "formula": "logarithmic",
-        "rate": 1.25
-    ]),
-    ([
-        "type": "level",
-        "name": "druid",
         "formula": "logarithmic",
         "rate": 1.05
     ]),
-    ([
+        ([
+        "type": "skill",
+        "name": "spellcraft",
+        "formula": "additive",
+        "rate": 0.10
+    ]),
+        ([
+        "type": "level",
+        "name": "druid",
+        "formula": "additive",
+        "rate": 0.10
+    ]),
+        ([
         "type": "attribute",
         "name": "wisdom",
-        "formula": "logarithmic",
-        "rate": 1.15
+        "formula": "additive",
+        "rate": 0.10
     ]),
     }));
     addSpecification("command template", "iron grove");

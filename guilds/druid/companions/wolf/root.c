@@ -315,7 +315,7 @@ protected void Setup()
         }),
     ]));
 
-    addSpecification("scope", "area");
+    addSpecification("scope", "self");
     addSpecification("research type", "tree root");
 
     addSpecification("spell point cost", 75);

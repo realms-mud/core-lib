@@ -119,14 +119,14 @@ protected void Setup()
         ([
             "type":"skill",
             "name":"staff",
-            "formula":"additive",
-            "rate":0.04
+            "formula":"logarithmic",
+            "rate":1.05
         ]),
         ([
             "type":"attribute",
             "name":"constitution",
             "formula":"additive",
             "rate":0.1
-        ])
+        ]),
     }));
 }

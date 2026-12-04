@@ -62,8 +62,8 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "philosophy",
-            "formula": "additive",
-            "rate": 0.08
+            "formula": "logarithmic",
+            "rate": 1.05
         ]),
         ([
             "type": "skill",
@@ -74,16 +74,16 @@ protected void Setup()
         ([
             "type": "skill",
             "name": "spellcraft",
-            "formula": "logarithmic",
+            "formula": "additive",
             "base value": 1,
-            "rate": 1.05
+            "rate": 0.10
         ]),
         ([
             "type": "skill",
             "name": "magical essence",
-            "formula": "logarithmic",
+            "formula": "additive",
             "base value": 1,
-            "rate": 1.05
+            "rate": 0.10
         ]),
         ([
             "type": "attribute",
@@ -94,9 +94,9 @@ protected void Setup()
         ([
             "type": "level",
             "name": "Hand of Bilanx",
-            "formula": "logarithmic",
+            "formula": "additive",
             "base value": 1,
-            "rate": 1.05
+            "rate": 0.10
         ])
     }));
 
