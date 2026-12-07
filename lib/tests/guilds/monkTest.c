@@ -72,10 +72,10 @@ void MonkPreloadsBeforeWorldContentToPreserveExistingExclusions()
 void RepeatedSetupDoesNotDuplicateMonkBonuses()
 {
     Guild.SetupGuild();
-    ExpectEq(10, Guild.queryBonus("bonus hit points", 1, "initiate"));
+    ExpectEq(4, Guild.queryBonus("bonus hit points", 1, "initiate"));
     ExpectEq(3, Guild.queryBonus("bonus spell points", 1, "initiate"));
     ExpectEq(3, Guild.queryBonus("bonus stamina points", 1, "initiate"));
-    ExpectEq(50, Guild.queryBonus("bonus hit points", 5, "student"));
+    ExpectEq(20, Guild.queryBonus("bonus hit points", 5, "student"));
     ExpectEq(10, Guild.queryBonus("bonus defense", 5, "student"));
 }
 
@@ -88,7 +88,7 @@ void JoiningAppliesInitialAwardsAndOpensAllElevenTrees()
     ExpectTrue(User.joinGuild("monk"));
     ExpectEq(1, User.guildLevel("monk"));
     ExpectEq("initiate", User.guildRank("monk"));
-    ExpectEq(hp + 10, User.maxHitPoints());
+    ExpectEq(hp + 4, User.maxHitPoints());
     ExpectEq(sp + 3, User.maxSpellPoints());
     ExpectEq(stamina + 3, User.maxStaminaPoints());
     ExpectEq(5, User.AvailableSkillPoints());

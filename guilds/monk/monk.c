@@ -114,7 +114,7 @@ public void SetupGuild()
 
         addCriteria("hit points", ([
             "type":"modifier",
-            "apply":"10 every level"
+            "apply":"4 every level"
         ]));
         addCriteria("defense", ([
             "type":"modifier",

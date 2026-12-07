@@ -231,8 +231,8 @@ void WardReservesStaminaAndAbsorbsOnlyPostMitigationDamage()
     PrepareDisciple(1);
     ExpectTrue(User.learnResearchFrom(Ren, Ward));
     mapping damage = ([
-        "physical":User.hit(30, "physical", Target),
-        "fire":User.hit(30, "fire", Target)
+        "physical":User.hit(60, "physical", Target),
+        "fire":User.hit(60, "fire", Target)
     ]);
     User.hitPoints(10000);
     int health = User.hitPoints();
@@ -248,7 +248,7 @@ void WardReservesStaminaAndAbsorbsOnlyPostMitigationDamage()
     foreach (string type in ({ "physical", "fire" }))
     {
         ExpectTrue(damage[type] > 0);
-        ExpectEq(0, User.hit(30, type, Target));
+        ExpectEq(0, User.hit(60, type, Target));
         mana -= damage[type];
         ExpectEq(mana, User.spellPoints());
         ExpectEq(health, User.hitPoints());
@@ -260,23 +260,23 @@ void DepletedWardSpillsToHpAndResumesWhenManaRecovers()
 {
     PrepareDisciple(1);
     ExpectTrue(User.learnResearchFrom(Ren, Ward));
-    int damage = User.hit(30, "physical", Target);
+    int damage = User.hit(60, "physical", Target);
     ExpectTrue(damage > 10);
     User.hitPoints(10000);
     int health = User.hitPoints();
     ExpectTrue(User.executeCommand(WardCommand));
     User.spellPoints(-User.spellPoints());
     User.spellPoints(5);
-    ExpectEq(damage - 5, User.hit(30, "physical", Target));
+    ExpectEq(damage - 5, User.hit(60, "physical", Target));
     health -= damage - 5;
     ExpectEq(health, User.hitPoints());
     ExpectEq(0, User.spellPoints());
     ExpectTrue(User.sustainedResearchIsActive(Ward));
-    ExpectEq(damage, User.hit(30, "physical", Target));
+    ExpectEq(damage, User.hit(60, "physical", Target));
     health -= damage;
     ExpectEq(health, User.hitPoints());
     User.spellPoints(10);
-    ExpectEq(damage - 10, User.hit(30, "physical", Target));
+    ExpectEq(damage - 10, User.hit(60, "physical", Target));
     ExpectEq(health - damage + 10, User.hitPoints());
     ExpectEq(0, User.spellPoints());
     ExpectTrue(User.sustainedResearchIsActive(Ward));
@@ -290,7 +290,7 @@ void TurningWardOffImmediatelyRemovesProtectionWithoutManaRefund()
 {
     PrepareDisciple(1);
     ExpectTrue(User.learnResearchFrom(Ren, Ward));
-    int damage = User.hit(30, "physical", Target);
+    int damage = User.hit(60, "physical", Target);
     User.hitPoints(10000);
     int health = User.hitPoints();
     int maximum = User.maxStaminaPoints();
@@ -303,7 +303,7 @@ void TurningWardOffImmediatelyRemovesProtectionWithoutManaRefund()
     ExpectFalse(User.hasTraitOfRoot("mana shield"));
     ExpectEq(maximum, User.maxStaminaPoints());
     ExpectEq(mana, User.spellPoints());
-    ExpectEq(damage, User.hit(30, "physical", Target));
+    ExpectEq(damage, User.hit(60, "physical", Target));
     ExpectEq(health - damage, User.hitPoints());
     ExpectEq(mana, User.spellPoints());
     ExpectFalse(User.executeCommand(WardCommand));
@@ -331,20 +331,20 @@ void OtherManaShieldSourcesDoNotMultiplyOrGetRemovedWithTheWard()
     string other = "/lib/tests/support/traits/testManaShieldTrait.c";
     PrepareDisciple(1);
     ExpectTrue(User.learnResearchFrom(Ren, Ward));
-    int damage = User.hit(30, "physical", Target);
+    int damage = User.hit(60, "physical", Target);
     User.hitPoints(10000);
     int health = User.hitPoints();
     int mana = User.spellPoints();
     ExpectTrue(User.addTrait(other));
     ExpectTrue(User.executeCommand(WardCommand));
-    ExpectEq(0, User.hit(30, "physical", Target));
+    ExpectEq(0, User.hit(60, "physical", Target));
     ExpectEq(mana - damage, User.spellPoints());
     ExpectEq(health, User.hitPoints());
     ExpectTrue(User.executeCommand(WardCommand));
     ExpectFalse(User.isTraitOf(WardTrait));
     ExpectTrue(User.isTraitOf(other));
     ExpectTrue(User.hasTraitOfRoot("mana shield"));
-    ExpectEq(0, User.hit(30, "physical", Target));
+    ExpectEq(0, User.hit(60, "physical", Target));
     ExpectEq(mana - 2 * damage, User.spellPoints());
     ExpectEq(health, User.hitPoints());
 }
@@ -355,7 +355,7 @@ void OffenseAndDefenseConsumeTheSamePoolWithoutExtraUpkeep()
     PrepareDisciple(1);
     ExpectTrue(User.learnResearchFrom(Ren, Pulse));
     ExpectTrue(User.learnResearchFrom(Ren, Ward));
-    int damage = User.hit(30, "physical", Target);
+    int damage = User.hit(60, "physical", Target);
     User.hitPoints(10000);
     ExpectTrue(User.executeCommand(WardCommand));
     ClearRecovery();
@@ -364,7 +364,7 @@ void OffenseAndDefenseConsumeTheSamePoolWithoutExtraUpkeep()
     int health = User.hitPoints();
     ExpectTrue(User.executeCommand(PulseCommand));
     ExpectEq(54, User.spellPoints());
-    ExpectEq(0, User.hit(30, "physical", Target));
+    ExpectEq(0, User.hit(60, "physical", Target));
     ExpectEq(54 - damage, User.spellPoints());
     ExpectEq(health, User.hitPoints());
     ClearRecovery();

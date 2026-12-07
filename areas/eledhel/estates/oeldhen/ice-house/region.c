@@ -8,8 +8,9 @@ public void Setup()
 {
     setWeatherLocation("estate-oeldhen", "temperate", 1535, 360, 225, 0);
     setRegionName("Oeldhen Ice House");
-    setRegionType("stone interior");
+    setRegionType("rural");
     setRegionLevel(1);
+    asManualRegion();
     setDimensions(3, 1);
     setEntryCoordinate(0, 0,
         "/areas/eledhel/estates/oeldhen/ice-house/0x0.c", "south",

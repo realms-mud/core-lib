@@ -232,7 +232,7 @@ void SharedHallIsReachableAndContainsAllTeachers()
     ExpectTrue(command("exit", User));
     ExpectTrue(command("learn initiate's discipline from lian", User));
     ExpectTrue(User.isResearched(Intro));
-    ExpectTrue(command("out", User));
+    ExpectTrue(command("southwest", User));
     ExpectEq(street, environment(User));
     set_this_player(previousPlayer);
 }

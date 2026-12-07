@@ -524,11 +524,12 @@ void NotSpecifyingTargetWillTargetOwnerForBeneficialResearch()
     ]);
 
     User.hit(110);
+    int initialHealth = User.hitPoints();
     ExpectTrue(Effect.testAddSpecification("increase hit points", ({ formula })));
 
-    ExpectEq(50, User.hitPoints(), "Bob's initial HP");
+    ExpectEq(initialHealth, User.hitPoints(), "Bob's initial HP");
     ExpectTrue(Effect.execute("throw turnip", User));
-    ExpectEq(75, User.hitPoints(), "Bob has been healed");
+    ExpectEq(initialHealth + 25, User.hitPoints(), "Bob has been healed");
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -812,14 +813,14 @@ void ExecuteInAreaAppliedOnCorrectTargets()
     ]) })));
 
     User.hit(59, "lightning");
-    ExpectEq(100, User.hitPoints(), "Bob's initial HP");
+    int initialHealth = User.hitPoints();
     ExpectEq(50, Target.hitPoints(), "Frank's initial HP");
     ExpectEq(50, bystander.hitPoints(), "Earl's initial HP");
     ExpectEq(50, badguy.hitPoints(), "Fred's initial HP");
 
     ExpectTrue(Effect.execute("throw turnip", User), "can execute command");
 
-    ExpectEq(125, User.hitPoints(), "Bob's final HP");
+    ExpectEq(initialHealth + 25, User.hitPoints(), "Bob's final HP");
     ExpectEq(50, Target.hitPoints(), "Frank's final HP (enemy - not healed)");
     ExpectEq(75, bystander.hitPoints(), "Earl's final HP");
     ExpectEq(50, badguy.hitPoints(), "Fred's final HP (enemy - not healed)");

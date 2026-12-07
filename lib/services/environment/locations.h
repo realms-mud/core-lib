@@ -96,6 +96,15 @@ private mapping defaultLocations = ([
         "y-rotation": 0,
         "z-rotation": 0
     ]),
+    "center":([
+        "description": "center",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "x-rotation": 0,
+        "y-rotation": 0,
+        "z-rotation": 0
+    ]),
     "none":([
         "description": "",
         "x": 0,

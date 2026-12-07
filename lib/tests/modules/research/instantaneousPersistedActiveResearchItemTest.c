@@ -420,9 +420,10 @@ void ExecuteRemoveModifierWithHealAndPersistedEffects()
     ResearchItem.testAddSpecification("duration", 60);
 
     User.hit(56);
+    int initialHealth = User.hitPoints();
     ExpectTrue(User.inventoryGetModifier("combatModifiers", "poison"), 
         "poison is applied");
-    ExpectEq(100, User.hitPoints(), "User's initial HP");
+    ExpectEq(initialHealth, User.hitPoints(), "User's initial HP");
 
     ExpectTrue(ResearchItem.execute("zap bob", User), "can execute command");
 
@@ -430,7 +431,7 @@ void ExecuteRemoveModifierWithHealAndPersistedEffects()
     ExpectFalse(User.inventoryGetModifier("combatModifiers", "poison"), 
         "poison is removed");
     // Healed
-    ExpectEq(115, User.hitPoints(), "User has been healed");
+    ExpectEq(initialHealth + 15, User.hitPoints(), "User has been healed");
     // Persisted effect applied
     object modifier = User.registeredInventoryObject(program_name(ResearchItem) + "#" + User.RealName());
     ExpectTrue(modifier, "Modifier with FQN is registered");

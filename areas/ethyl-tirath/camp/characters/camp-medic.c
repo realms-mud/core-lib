@@ -11,7 +11,7 @@ protected void Setup()
         "even stacks.");
     Gender("female");
     Race("human");
-    SetUpPersonaOfLevel("healer", 5);
+    SetUpPersonaOfLevel("cleric of ilyrth", 5);
     addConversation(
         "/areas/ethyl-tirath/camp/characters/camp-medicConversation.c");
 }

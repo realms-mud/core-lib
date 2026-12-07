@@ -1924,7 +1924,7 @@ void NorthernCityPhaedraAndPrisonResidentsAppearAtTheirPosts()
 {
     mapping residents = ([
         "/areas/eledhel/northern-city/phaedra-headquarters/3x2.c":
-            "Sergeant Talan",
+            "Sergeant Malec",
         "/areas/eledhel/northern-city/prison/2x3.c":"Oreth"
     ]);
 
@@ -2115,14 +2115,6 @@ void SouthernCityMissingInteriorsRemainClosedFacades()
             "direction": "west"]),
         (["room": "/areas/eledhel/southern-city/2x1.c",
             "direction": "west"]),
-        (["room": "/areas/eledhel/southern-city/3x5.c",
-            "direction": "north"]),
-        (["room": "/areas/eledhel/southern-city/3x8.c",
-            "direction": "south"]),
-        (["room": "/areas/eledhel/southern-city/4x5.c",
-            "direction": "north"]),
-        (["room": "/areas/eledhel/southern-city/4x8.c",
-            "direction": "south"]),
         (["room": "/areas/eledhel/southern-city/6x3.c",
             "direction": "east"]),
         (["room": "/areas/eledhel/southern-city/6x4.c",

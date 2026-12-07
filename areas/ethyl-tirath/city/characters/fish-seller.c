@@ -11,7 +11,7 @@ protected void Setup()
         "lined with clean reeds.");
     Gender("female");
     Race("human");
-    SetUpPersonaOfLevel("merchant", 4);
+    SetUpPersonaOfLevel("grocer", 4);
     addConversation(
         "/areas/ethyl-tirath/city/characters/fish-sellerConversation.c");
 }

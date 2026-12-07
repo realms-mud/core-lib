@@ -10,6 +10,7 @@ public void Setup()
     setRegionName("Willowweir Press Cellar");
     setRegionType("rural");
     setRegionLevel(2);
+    asManualRegion();
     setDimensions(3, 2);
 
     setEntryCoordinate(1, 0,

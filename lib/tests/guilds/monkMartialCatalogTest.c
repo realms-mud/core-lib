@@ -1153,7 +1153,7 @@ void ShortBladeRecenteringHealsWithoutWeaponScaling()
         EquipWeapon("implement" + discipline,
             discipline == "kama" ? "kama" : "tiger claws", 0);
         User.hitPoints(10000);
-        ExpectTrue(User.hit(40, "physical", foe) > 0);
+        ExpectTrue(User.hit(250, "physical", foe) > 0);
         int health = User.hitPoints();
         int stamina = User.staminaPoints();
         int spellPoints = User.spellPoints();

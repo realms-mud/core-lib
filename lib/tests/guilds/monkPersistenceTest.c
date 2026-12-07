@@ -245,9 +245,10 @@ void CombatPracticeThresholdSurvivesRestoreAndUnlocksTheTaughtFollowUp()
 /////////////////////////////////////////////////////////////////////////////
 void PrepareRecognizedDisciple(object lian)
 {
-    ExpectTrue(Player.joinGuild("monk"));
+    ExpectTrue(Player.joinGuild("monk"), "Join Monk before bludgeon setup");
     ExpectTrue(Player.learnResearchFrom(lian,
-        "/guilds/monk/discipline/initiates-discipline.c"));
+        "/guilds/monk/discipline/initiates-discipline.c"),
+        "Learn Initiate's Discipline");
     int advancing = 1;
     while (advancing && Player.guildLevel("monk") < 10)
     {
@@ -256,12 +257,15 @@ void PrepareRecognizedDisciple(object lian)
     }
     ExpectEq(10, Player.guildLevel("monk"));
     ExpectTrue(Player.initiateResearch(
-        "/guilds/monk/discipline/disciplined-breath.c"));
-    ExpectTrue(Player.advanceRank("monk"));
+        "/guilds/monk/discipline/disciplined-breath.c"),
+        "Learn Disciplined Breath");
+    ExpectTrue(Player.advanceRank("monk"), "Advance to student rank");
     ExpectTrue(Player.learnResearchFrom(lian,
-        "/guilds/monk/discipline/steady-practice.c"));
+        "/guilds/monk/discipline/steady-practice.c"),
+        "Learn Steady Practice");
     ExpectTrue(Player.learnResearchFrom(lian,
-        "/guilds/monk/discipline/teachers-recognition.c"));
+        "/guilds/monk/discipline/teachers-recognition.c"),
+        "Learn Teacher's Recognition");
     while (advancing && Player.guildLevel("monk") < 20)
     {
         Player.addExperience(Player.experienceToNextLevel("monk"), "monk");
@@ -269,8 +273,9 @@ void PrepareRecognizedDisciple(object lian)
     }
     ExpectEq(20, Player.guildLevel("monk"));
     ExpectTrue(Player.initiateResearch(
-        "/guilds/monk/discipline/students-awareness.c"));
-    ExpectTrue(Player.advanceRank("monk"));
+        "/guilds/monk/discipline/students-awareness.c"),
+        "Learn Student's Awareness");
+    ExpectTrue(Player.advanceRank("monk"), "Advance to disciple rank");
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -997,14 +1002,15 @@ void BludgeonLessonsAndPracticeSurviveRestoreAcrossWeaponFamilies()
     move_object(mace, Player);
     PrepareRecognizedDisciple(lian);
     int parry = Player.researchBonusTo("parry");
-    ExpectTrue(Player.learnResearchFrom(ren, impact));
-    ExpectTrue(Player.learnResearchFrom(ren, guard));
-    ExpectTrue(mace.equip("mace"));
+    ExpectTrue(Player.learnResearchFrom(ren, impact), "Learn measured impact");
+    ExpectTrue(Player.learnResearchFrom(ren, guard), "Learn settled guard");
+    ExpectTrue(mace.equip("mace"), "Equip mace");
     ExpectEq(parry + 1, Player.researchBonusTo("parry"));
     Player.staminaPoints(10000);
-    ExpectTrue(foe.registerAttacker(Player));
-    ExpectTrue(Player.registerAttacker(foe));
-    ExpectTrue(Player.researchCommand("kata measured impact at opponent"));
+    ExpectTrue(foe.registerAttacker(Player), "Register player as attacker");
+    ExpectTrue(Player.registerAttacker(foe), "Register opponent as attacker");
+    ExpectTrue(Player.researchCommand("kata measured impact at opponent"),
+        "Use measured impact with mace");
     ExpectEq(1, Player.countObservations(criteria));
     Player.stopFight(foe);
     foe.stopFight(Player);
@@ -1012,7 +1018,7 @@ void BludgeonLessonsAndPracticeSurviveRestoreAcrossWeaponFamilies()
     {
         Player.heart_beat();
     }
-    ExpectTrue(mace.unequip("mace"));
+    ExpectTrue(mace.unequip("mace"), "Unequip mace");
     move_object(mace, room);
     int points = Player.researchPoints();
     Player.save();
@@ -1022,11 +1028,12 @@ void BludgeonLessonsAndPracticeSurviveRestoreAcrossWeaponFamilies()
     move_object(Player, room);
     move_object(staff, Player);
     move_object(other, Player);
-    ExpectTrue(Player.isResearched(impact));
-    ExpectTrue(Player.isResearched(guard));
-    ExpectTrue(Player.isResearched("/guilds/monk/bludgeon/root.c"));
+    ExpectTrue(Player.isResearched(impact), "Impact research persisted");
+    ExpectTrue(Player.isResearched(guard), "Guard research persisted");
+    ExpectTrue(Player.isResearched("/guilds/monk/bludgeon/root.c"),
+        "Bludgeon tree root persisted");
     ExpectTrue(member(Player.availableResearchTrees(),
-        "/guilds/monk/bludgeon.c") >= 0);
+        "/guilds/monk/bludgeon.c") >= 0, "Bludgeon tree remains available");
     ExpectEq(points, Player.researchPoints());
     ExpectEq(1, Player.countObservations(criteria));
     ExpectEq(parry, Player.researchBonusTo("parry"));
@@ -1034,20 +1041,23 @@ void BludgeonLessonsAndPracticeSurviveRestoreAcrossWeaponFamilies()
     ExpectFalse(Player.learnResearchFrom(ren, impact));
     ExpectFalse(Player.learnResearchFrom(ren, guard));
     ExpectEq(points, Player.researchPoints());
-    ExpectTrue(other.equip("other"));
+    ExpectTrue(other.equip("other"), "Equip incompatible katana");
     ExpectFalse(Player.researchCommand("kata measured impact at opponent"));
     ExpectEq(parry, Player.researchBonusTo("parry"));
-    ExpectTrue(other.unequip("other"));
-    ExpectTrue(staff.equip("staff"));
+    ExpectTrue(other.unequip("other"), "Unequip incompatible katana");
+    ExpectTrue(staff.equip("staff"), "Equip staff");
     ExpectEq(parry + 1, Player.researchBonusTo("parry"));
     Player.staminaPoints(10000);
-    ExpectTrue(foe.registerAttacker(Player));
-    ExpectTrue(Player.registerAttacker(foe));
-    ExpectTrue(Player.researchCommand("kata measured impact at opponent"));
+    ExpectTrue(foe.registerAttacker(Player), "Re-register player as attacker");
+    ExpectTrue(Player.registerAttacker(foe), "Re-register opponent as attacker");
+    ExpectTrue(Player.researchCommand("kata measured impact at opponent"),
+        "Use measured impact with staff");
     ExpectEq(2, Player.countObservations(criteria));
     ExpectEq(1, Player.countObservations(([
         "type":"combat.kata", "research":impact, "weapon":"staff"
     ])));
+    Player.stopFight(foe);
+    foe.stopFight(Player);
     destruct(other);
     destruct(staff);
     destruct(mace);
@@ -1078,7 +1088,7 @@ void ChiAndActiveWardSurviveRestoreWithoutDuplicatedReservations()
     ExpectTrue(Player.learnResearchFrom(ren, ward));
     Player.hitPoints(10000);
     Player.spellPoints(10000);
-    int damage = Player.hit(20, "physical", foe);
+    int damage = Player.hit(60, "physical", foe);
     ExpectTrue(damage > 0);
     Player.hitPoints(10000);
     ExpectTrue(Player.researchCommand("chi focused pulse at opponent"));
@@ -1126,7 +1136,7 @@ void ChiAndActiveWardSurviveRestoreWithoutDuplicatedReservations()
     ExpectFalse(Player.learnResearchFrom(ren, ward));
     ExpectEq(points, Player.researchPoints());
     int health = Player.hitPoints();
-    ExpectEq(0, Player.hit(20, "physical", foe));
+    ExpectEq(0, Player.hit(60, "physical", foe));
     ExpectEq(health, Player.hitPoints());
     ExpectEq(37 - damage, Player.spellPoints());
     ExpectTrue(Player.researchCommand("mana shield"));

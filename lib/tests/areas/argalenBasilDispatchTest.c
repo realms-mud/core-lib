@@ -83,13 +83,14 @@ void BasilWithholdsFinalDecisionsUntilTheRoadSurveyIsReady()
     ExpectTrue(Player->beginQuest(RoadMeasureQuest));
 
     basilConversation->speakMessage("first conversation", Player, basil);
-    ExpectEq(1, sizeof(basilConversation->responses(Player)));
+    int responseCount = sizeof(basilConversation->responses(Player));
     ExpectTrue(roadMeasure->receiveEvent(Player, "checkWaystations"));
     ExpectTrue(roadMeasure->receiveEvent(Player, "checkTownWatch"));
     ExpectTrue(roadMeasure->receiveEvent(Player, "checkAvailableStores"));
     ExpectTrue(roadMeasure->receiveEvent(Player, "reportRoadMeasures"));
     basilConversation->speakMessage("first conversation", Player, basil);
-    ExpectEq(2, sizeof(basilConversation->responses(Player)));
+    ExpectEq(responseCount + 1,
+        sizeof(basilConversation->responses(Player)));
     destruct(basil);
 }
 

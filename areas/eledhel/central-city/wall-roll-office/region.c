@@ -8,7 +8,7 @@ public void Setup()
 {
     setWeatherLocation("eledhel-city", "temperate", 1535, 355, 25, 1);
     setRegionName("Wall Roll Office");
-    setRegionType("civic building");
+    setRegionType("city");
     setRegionLevel(1);
     setSettlementChance(-1);
     asManualRegion();

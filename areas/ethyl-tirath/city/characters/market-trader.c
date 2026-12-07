@@ -11,7 +11,7 @@ protected void Setup()
         "calls out the day's fair weights.");
     Gender("male");
     Race("human");
-    SetUpPersonaOfLevel("merchant", 5);
+    SetUpPersonaOfLevel("grocer", 5);
     addConversation(
         "/areas/ethyl-tirath/city/characters/market-traderConversation.c");
 }

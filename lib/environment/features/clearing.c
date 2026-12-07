@@ -7,7 +7,7 @@ inherit "/lib/environment/features/baseFeature.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
-    Name("barrow");
+    Name("clearing");
 
     addDescriptionTemplate("a clearing");
 }

@@ -6,7 +6,8 @@ inherit "/lib/environment/items/baseItem.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
-    Name("toll ledger");
+    Name("Minlach toll ledger");
+    addAlias("toll ledger");
     addAlias("road ledger");
     addAlias("toll book");
     addDescriptionTemplate("a public ledger open on a stone shelf");

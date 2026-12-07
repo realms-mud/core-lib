@@ -601,7 +601,7 @@ void RecenteringHealsWithResourceCostsButNoArrowOrWeaponDamage()
     EquipWeapon("long bow");
     RecoverAction();
     Arrows.set("quantity", 0);
-    ExpectTrue(User.hit(40, "physical", Target) > 0);
+    ExpectTrue(User.hit(250, "physical", Target) > 0);
     int health = User.hitPoints();
     int stamina = User.staminaPoints();
     int spellPoints = User.spellPoints();

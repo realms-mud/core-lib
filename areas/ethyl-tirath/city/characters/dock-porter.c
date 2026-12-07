@@ -11,7 +11,7 @@ protected void Setup()
         "the knots on a load of barrels.");
     Gender("male");
     Race("human");
-    SetUpPersonaOfLevel("merchant", 4);
+    SetUpPersonaOfLevel("grocer", 4);
     addConversation(
         "/areas/ethyl-tirath/city/characters/dock-porterConversation.c");
 }
