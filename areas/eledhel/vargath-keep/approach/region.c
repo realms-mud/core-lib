@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("vargath-approach", "temperate", 1430, 175, 360, 0);
     setRegionName("Vargath's northwest approach");
     setRegionType("forest");
     setRegionLevel(8);

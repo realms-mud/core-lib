@@ -6,6 +6,8 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("upper-northern-outpost", "temperate",
+        1425, 175, 350, 0);
     asManualRegion();
     setRegionName("Phaedra Frontier Outpost");
     setRegionType("rural");

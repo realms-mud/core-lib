@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("estate-celedrath", "temperate", 1540, 430, 95, 1);
     setRegionName("Celedrath Manor Interior");
     setRegionType("stone keep");
     setRegionLevel(2);

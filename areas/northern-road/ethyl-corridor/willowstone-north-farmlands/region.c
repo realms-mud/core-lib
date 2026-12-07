@@ -6,6 +6,8 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("willowstone-farmlands", "temperate",
+        1470, 255, 90, 0);
     setRegionName("Willowstone North Farmlands");
     setRegionType("rural");
     setRegionLevel(3);

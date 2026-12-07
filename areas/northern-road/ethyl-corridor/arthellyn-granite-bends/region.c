@@ -6,6 +6,8 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("arthellyn-granite-bends", "temperate",
+        1450, 170, 700, 0);
     setRegionName("Arthellyn Granite Bends");
     setRegionType("rural");
     setRegionLevel(5);

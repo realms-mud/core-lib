@@ -5,6 +5,7 @@ inherit "/lib/environment/region.c";
 
 public void Setup()
 {
+    setWeatherLocation("hrondil-grounds", "temperate", 1495, 305, 200, 0);
     setRegionName("Hrondil Keep");
     setRegionType("keep");
     setRegionLevel(5);

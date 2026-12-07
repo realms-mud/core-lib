@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("estate-gundil", "temperate", 1535, 335, 260, 0);
     setRegionName("Gundil Cliff Keep Grounds");
     setRegionType("rural");
     setRegionLevel(3);

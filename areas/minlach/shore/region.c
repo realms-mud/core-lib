@@ -7,6 +7,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("minlach-shore", "temperate", 1501, 232, 10, 1);
     setRegionName("Minlach Headland and Cove");
     setRegionType("forest");
     setRegionLevel(3);

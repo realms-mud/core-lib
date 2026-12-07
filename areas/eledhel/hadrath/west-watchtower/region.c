@@ -5,6 +5,8 @@ inherit "/lib/environment/region.c";
 
 public void Setup()
 {
+    setWeatherLocation("hadrath-west-watchtower", "temperate",
+        1515, 410, 380, 0);
     setRegionName("West Watchtower");
     setRegionType("rural");
     setRegionLevel(5);

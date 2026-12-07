@@ -6,6 +6,8 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("upper-northern-windward", "temperate",
+        1440, 200, 200, 0);
     asManualRegion();
     setRegionName("Windward Inn");
     setRegionType("rural");

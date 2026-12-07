@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("arthellyn-coast", "temperate", 1495, 190, 150, 1);
     setRegionName("Arthellyn Cliff Residence");
     setRegionType("keep");
     setRegionLevel(8);

@@ -5,6 +5,8 @@ inherit "/lib/environment/region.c";
 
 public void Setup()
 {
+    setWeatherLocation("eledhel-south-route-03", "temperate",
+        1530, 370, 110, 0);
     setRegionName("Rhaedhen's southern approach");
     setRegionType("rural");
     setRegionLevel(2);

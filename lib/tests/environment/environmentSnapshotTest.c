@@ -56,7 +56,8 @@ void RoomSnapshotIncludesTerrainFeaturesAndItems()
 void RoomSnapshotIncludesVersionedVisibleWeather()
 {
     object region = clone_object("/lib/tests/support/environment/regionHelper.c");
-    region.setWeatherZone("eledhel-headlands");
+    region.setWeatherLocation("eledhel-headlands", "temperate", 1525, 490,
+        300, 1);
     Environment.setRegion(region);
     Environment.testSetTerrain("/lib/tests/support/environment/fakeTerrain.c");
 
@@ -78,7 +79,8 @@ void RoomSnapshotIncludesVersionedVisibleWeather()
 void RoomSnapshotOmitsAtmosphericDetailsWhenSealed()
 {
     object region = clone_object("/lib/tests/support/environment/regionHelper.c");
-    region.setWeatherZone("eledhel-headlands");
+    region.setWeatherLocation("eledhel-headlands", "temperate", 1525, 490,
+        300, 1);
     Environment.setRegion(region);
     Environment.testSetInterior("/lib/tests/support/environment/fakeInterior.c");
     Environment.testSetWeatherExposure("sealed");
@@ -96,14 +98,30 @@ void RoomSnapshotOmitsAtmosphericDetailsWhenSealed()
 }
 
 /////////////////////////////////////////////////////////////////////////////
-void RoomSnapshotOmitsWeatherForUnconfiguredAreas()
+void RoomSnapshotOmitsWeatherForUnmappedRegions()
+{
+    object region = clone_object(
+        "/lib/tests/support/environment/regionHelper.c");
+    Environment.setRegion(region);
+    Environment.testSetTerrain("/lib/tests/support/environment/fakeTerrain.c");
+
+    mapping snapshot = Environment.buildRoomSnapshot(Player);
+
+        ExpectFalse(member(snapshot, "weather"),
+            "unmapped regions do not receive invented default weather");
+
+    destruct(region);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RoomSnapshotOmitsWeatherWhenRoomHasNoRegion()
 {
     Environment.testSetTerrain("/lib/tests/support/environment/fakeTerrain.c");
 
     mapping snapshot = Environment.buildRoomSnapshot(Player);
 
     ExpectFalse(member(snapshot, "weather"),
-    "unconfigured rooms retain the legacy snapshot shape");
+        "rooms without a region retain the legacy snapshot shape");
 }
 
 /////////////////////////////////////////////////////////////////////////////

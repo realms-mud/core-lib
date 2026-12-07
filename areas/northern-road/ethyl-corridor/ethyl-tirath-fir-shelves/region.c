@@ -6,6 +6,8 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("ethyl-tirath-fir-shelves", "temperate",
+        1475, 95, 450, 0);
     setRegionName("Ethyl Tirath Fir Shelves");
     setRegionType("rural");
     setRegionLevel(7);

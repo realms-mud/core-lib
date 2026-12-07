@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("aelthir-crossroads", "temperate", 1490, 215, 100, 0);
     setRegionName("Aelthir Crossroads");
     setRegionType("rural");
     setRegionLevel(5);

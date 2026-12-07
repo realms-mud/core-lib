@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("west-deep-wilds-two", "temperate", 1495, 350, 460, 0);
     setRegionName("The Quiet Divide");
     setRegionType("forest");
     setRegionLevel(10);

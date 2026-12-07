@@ -6,6 +6,8 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("arthellyn-sentinel-pass", "temperate",
+        1445, 160, 750, 0);
     setRegionName("Arthellyn Sentinel Pass");
     setRegionType("rural");
     setRegionLevel(6);

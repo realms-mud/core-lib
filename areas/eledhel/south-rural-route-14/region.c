@@ -5,6 +5,8 @@ inherit "/lib/environment/region.c";
 
 public void Setup()
 {
+    setWeatherLocation("eledhel-south-route-14", "temperate",
+        1540, 440, 60, 0);
     setRegionName("Rhuendhen causeway road");
     setRegionType("rural");
     setRegionLevel(5);

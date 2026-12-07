@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("estate-eolach", "temperate", 1505, 320, 185, 0);
     setRegionName("Eolach Farm and Ridge Approach");
     setRegionType("rural");
     setRegionLevel(4);

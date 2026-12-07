@@ -6,6 +6,8 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("ethyl-tirath-snowline", "temperate",
+        1450, 70, 900, 0);
     setRegionName("Ethyl Tirath Snowline");
     setRegionType("rural");
     setRegionLevel(10);

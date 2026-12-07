@@ -7,6 +7,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("tol-dhurath-uplands", "temperate", 1495, 275, 400, 0);
     setRegionName("Tol-Dhurath Temple, Main Level");
     setRegionType("tol-dhurath");
     setDimensions(20, 10);

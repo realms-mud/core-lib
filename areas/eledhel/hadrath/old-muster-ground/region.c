@@ -5,6 +5,8 @@ inherit "/lib/environment/region.c";
 
 public void Setup()
 {
+    setWeatherLocation("hadrath-muster-ground", "temperate",
+        1530, 425, 155, 0);
     setRegionName("Old Muster Ground");
     setRegionType("rural");
     setRegionLevel(5);

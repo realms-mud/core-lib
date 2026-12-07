@@ -5,6 +5,7 @@ inherit "/lib/environment/region.c";
 
 public void Setup()
 {
+    setWeatherLocation("hadrath-tally-hall", "temperate", 1535, 420, 160, 0);
     setRegionName("Hadrath Tally Hall");
     setRegionType("keep");
     setRegionLevel(4);

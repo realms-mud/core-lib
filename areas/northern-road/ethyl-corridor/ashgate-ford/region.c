@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("ashgate-ford", "temperate", 1475, 245, 80, 0);
     setRegionName("Ashgate Ford");
     setRegionType("rural");
     setRegionLevel(5);

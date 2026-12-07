@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("estate-oeldhen", "temperate", 1535, 360, 225, 0);
     setRegionName("Oeldhen Ice House");
     setRegionType("stone interior");
     setRegionLevel(1);

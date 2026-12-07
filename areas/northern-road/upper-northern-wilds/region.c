@@ -6,6 +6,8 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("upper-northern-wilds", "temperate",
+        1420, 160, 500, 0);
     setRegionName("Upper Northern Wilds");
     setRegionType("rural");
     setRegionLevel(7);

@@ -5,6 +5,8 @@ inherit "/lib/environment/region.c";
 
 public void Setup()
 {
+    setWeatherLocation("linwaeth-outcast-camp", "temperate",
+        1538, 455, 150, 0);
     setRegionName("The Outcast Camp");
     setRegionType("forest");
     setRegionLevel(2);

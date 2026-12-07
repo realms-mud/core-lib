@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("arthellyn-foothills", "temperate", 1465, 185, 300, 0);
     setRegionName("Arthellyn Snowmelt Foothills");
     setRegionType("rural");
     setRegionLevel(7);

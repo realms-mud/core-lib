@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("argalen-coast", "temperate", 1515, 320, 40, 1);
     setRegionName("Argalen Patrol Coast");
     setRegionType("rocky shoreline");
     setRegionLevel(2);

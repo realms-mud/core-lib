@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("linwaeth-coast", "temperate", 1540, 460, 50, 1);
     setRegionName("Linwaeth and the southern road");
     setRegionType("city");
     setRegionLevel(4);

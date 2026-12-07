@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("anor-coast", "temperate", 1505, 525, 80, 1);
     setRegionName("Anor, east-coast harbor town");
     setRegionType("city");
     setRegionLevel(7);

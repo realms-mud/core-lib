@@ -5,6 +5,7 @@ inherit "/lib/environment/region.c";
 
 public void Setup()
 {
+    setWeatherLocation("hadrath-millward", "temperate", 1535, 420, 130, 0);
     setRegionName("Millward Mill");
     setRegionType("rural");
     setRegionLevel(3);

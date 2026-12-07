@@ -8,7 +8,7 @@ public void Setup()
     setRegionName("Linwaeth southern approach");
     setRegionType("rural");
     setRegionLevel(5);
-    setWeatherZone("eledhel-headlands");
+    setWeatherLocation("linwaeth-coast", "temperate", 1540, 460, 50, 1);
     setDimensions(25, 5);
     setEntryCoordinate(0, 2,
         "/areas/eledhel/south-rural-route-17/0x2.c", "west",

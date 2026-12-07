@@ -5,6 +5,7 @@ inherit "/lib/environment/region.c";
 
 public void Setup()
 {
+    setWeatherLocation("north-gate", "temperate", 1532, 352, 60, 0);
     setRegionName("Eledhel North Gate, Market Gardens, and Erator Road");
     setRegionType("rural");
     setRegionLevel(2);

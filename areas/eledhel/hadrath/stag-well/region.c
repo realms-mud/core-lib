@@ -5,6 +5,7 @@ inherit "/lib/environment/region.c";
 
 public void Setup()
 {
+    setWeatherLocation("hadrath-stag-well", "temperate", 1538, 422, 190, 0);
     setRegionName("Stag's Well");
     setRegionType("rural");
     setRegionLevel(2);

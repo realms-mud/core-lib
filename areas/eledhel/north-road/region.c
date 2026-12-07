@@ -7,6 +7,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("eledhel-north-road", "temperate", 1532, 315, 180, 0);
     setRegionName("Northern road from Eledhel");
     setRegionType("forest");
     setRegionLevel(8);

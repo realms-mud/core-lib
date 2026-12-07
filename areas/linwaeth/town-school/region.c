@@ -5,6 +5,7 @@ inherit "/lib/environment/region.c";
 
 public void Setup()
 {
+    setWeatherLocation("linwaeth-inland", "temperate", 1535, 460, 80, 0);
     setRegionName("The Town School");
     setRegionType("brick building");
     setRegionLevel(1);

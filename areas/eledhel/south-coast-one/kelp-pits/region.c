@@ -5,6 +5,7 @@ inherit "/lib/environment/region.c";
 
 public void Setup()
 {
+    setWeatherLocation("linwaeth-coast", "temperate", 1540, 460, 50, 1);
     setRegionName("The Kelp Pits");
     setRegionType("rocky shoreline");
     setRegionLevel(1);

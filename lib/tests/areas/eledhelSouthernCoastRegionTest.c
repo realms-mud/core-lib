@@ -25,7 +25,7 @@ void SouthernCoastWeatherZonesAreMapped()
     object cove = load_object(
         "/areas/eledhel/south-coast-two/cove-cave/region.c");
 
-    ExpectEq("eledhel-headlands", drove->weatherZoneId());
+    ExpectEq("linwaeth-coast", drove->weatherZoneId());
     ExpectEq("eledhel-headlands", headlands->weatherZoneId());
     ExpectEq("eledhel-headlands", cove->weatherZoneId());
 }

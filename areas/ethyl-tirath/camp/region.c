@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("ethyl-tirath-camp", "temperate", 1490, 135, 130, 0);
     setRegionName("Ethyl-Tirath Aegis Encampment");
     setRegionType("rural");
     setRegionLevel(1);

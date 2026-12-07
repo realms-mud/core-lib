@@ -7,6 +7,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("argalen-keep", "temperate", 1515, 325, 150, 1);
     setRegionName("Argalen Keep Interior");
     setRegionType("stone keep");
     setDimensions(10, 8);

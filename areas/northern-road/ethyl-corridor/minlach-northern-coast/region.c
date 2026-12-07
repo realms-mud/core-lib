@@ -6,6 +6,8 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("minlach-northern-coast", "temperate",
+        1500, 205, 10, 1);
     setRegionName("Minlach Northern Coast");
     setRegionType("rural");
     setRegionLevel(4);

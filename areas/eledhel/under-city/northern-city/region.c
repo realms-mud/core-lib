@@ -6,6 +6,8 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("eledhel-northern-city", "temperate",
+        1534, 350, 25, 1);
     setRegionName("The Northern Underways of Eledhel");
     setRegionType("cave");
     asManualRegion();

@@ -5,6 +5,7 @@ inherit "/lib/environment/region.c";
 
 public void Setup()
 {
+    setWeatherLocation("north-gate-lead-cut", "temperate", 1480, 205, 350, 0);
     asManualRegion();
     setRegionName("The Lead Cut");
     setRegionType("cave");

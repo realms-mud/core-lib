@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("tol-dhurath-uplands", "temperate", 1495, 275, 400, 0);
     setRegionName("Northern Trail from Tol-Dhurath to Hrondil");
     setRegionType("forest");
     setRegionLevel(5);

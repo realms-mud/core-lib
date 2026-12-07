@@ -11,6 +11,7 @@ protected string RegionType = 0;
 protected string EnterFrom = 0;
 protected string EntryPoint = 0;
 protected string WeatherZoneId = 0;
+protected mapping WeatherZoneData = 0;
 protected int RegionLevel = 0;
 
 protected mapping grid = ([ ]);
@@ -36,15 +37,53 @@ protected object RegionService = getService("region");
 public nomask void setWeatherZone(string zoneId)
 {
     object weather = getService("weather");
+    mapping metadata = 0;
+    if (objectp(weather) && function_exists("zoneMetadata", weather))
+    {
+        metadata = weather->zoneMetadata(zoneId);
+    }
 
-    if (weather && weather->isValidZone(zoneId))
+    if (mappingp(metadata))
     {
         WeatherZoneId = zoneId;
+        WeatherZoneData = metadata + ([]);
+        weather->registerRegion(this_object());
     }
     else
     {
-        raise_error(sprintf("Region: '%s' is not a configured weather zone.\n",
+        raise_error(sprintf("Region: '%s' has no registered weather data.\n",
             zoneId));
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void setWeatherLocation(string zoneId, string climate,
+    int x, int y, int elevation, int coastal)
+{
+    object weather = getService("weather");
+    mapping metadata = ([
+        "climate": climate,
+        "x": x,
+        "y": y,
+        "elevation": elevation,
+        "coastal": coastal
+    ]);
+
+    if (!objectp(weather) || !function_exists("registerRegion", weather) ||
+        !function_exists("isValidClimate", weather))
+    {
+        raise_error("Region: Weather service is unavailable.\n");
+    }
+    else if (!weather->isValidClimate(climate))
+    {
+        raise_error(sprintf("Region: '%s' is not a supported climate.\n",
+            climate));
+    }
+    else
+    {
+        WeatherZoneId = zoneId;
+        WeatherZoneData = metadata;
+        weather->registerRegion(this_object());
     }
 }
 
@@ -52,6 +91,12 @@ public nomask void setWeatherZone(string zoneId)
 public nomask string weatherZoneId()
 {
     return WeatherZoneId;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping weatherZoneMetadata()
+{
+    return mappingp(WeatherZoneData) ? WeatherZoneData + ([]) : 0;
 }
 
 /////////////////////////////////////////////////////////////////////////////

@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("hrondil-approaches", "temperate", 1495, 300, 200, 0);
     setRegionName("The Tor Road");
     setRegionType("rural");
     setRegionLevel(5);

@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("estate-hador", "temperate", 1520, 370, 135, 0);
     setRegionName("Hador Manor Interior");
     setRegionType("wooden keep");
     setRegionLevel(2);

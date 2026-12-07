@@ -7,6 +7,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("minlach-surrounding", "temperate", 1490, 230, 150, 0);
     setRegionName("Minlach Commons and Old Workings");
     setRegionType("forest");
     setRegionLevel(3);

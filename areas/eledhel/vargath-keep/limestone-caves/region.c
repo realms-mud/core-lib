@@ -6,6 +6,8 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("vargath-limestone-caves", "temperate",
+        1425, 175, 450, 0);
     setRegionName("Vargath's limestone approach");
     setRegionType("cave");
     setRegionLevel(15);

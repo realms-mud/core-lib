@@ -60,11 +60,14 @@ void WeatherRenderingSeparatesShelterAndDoesNotMutateSharedScenery()
     WeatherService.setSeed(73);
 
     Region = clone_object("/lib/tests/support/environment/regionHelper.c");
-    Region.setWeatherZone("eledhel-headlands");
+    Region.setWeatherLocation("eledhel-headlands", "temperate", 1525, 490,
+        300, 1);
     Environment.setRegion(Region);
     Environment.testSetTerrain("/lib/tests/support/environment/fakeTerrain.c");
     Environment.testAddFeatureWithWeatherExposure(
         "/lib/environment/features/paths/road.c", "north", "open");
+    Environment.testAddFeatureWithWeatherExposure(
+        "/lib/environment/features/paths/road.c", "south", "sheltered");
 
     ShelteredEnvironment =
         clone_object("/lib/tests/support/environment/testEnvironment.c");
@@ -76,6 +79,8 @@ void WeatherRenderingSeparatesShelterAndDoesNotMutateSharedScenery()
         "/lib/environment/features/paths/road.c", "north");
 
     int foundRain = 0;
+    int selectedMinute = 0;
+    string selectedSummary = "";
     for (int day = 0; day < 365 && !foundRain; day++)
     {
         Service.setYear(1);
@@ -83,11 +88,13 @@ void WeatherRenderingSeparatesShelterAndDoesNotMutateSharedScenery()
         Service.timeOfDay("noon");
         mapping sample = WeatherService.weatherForEnvironment(Environment,
             Service.worldMinute());
-        sample["visible"] = 1;
-        sample["exposure"] = "open";
-        foundRain = WeatherService.elementWeatherResponse("crowned-road",
-            sample, "inspection") ==
-            "Rainwater runs along the road's drainage channels";
+        selectedSummary = WeatherService.weatherSummary(sample);
+        foundRain = sample["precipitationType"] == "rain" &&
+            selectedSummary != "";
+        if (foundRain)
+        {
+            selectedMinute = Service.worldMinute();
+        }
     }
 
     ExpectTrue(foundRain, "seeded pilot weather includes a rain fixture");
@@ -96,18 +103,25 @@ void WeatherRenderingSeparatesShelterAndDoesNotMutateSharedScenery()
         string openBefore = Environment.long();
         string sheltered = ShelteredEnvironment.long();
         string openAfter = Environment.long();
-        string rainResponse =
-            "Rainwater runs along the road's drainage channels";
+        openBefore = regreplace(openBefore, "\n", " ", 1);
+        sheltered = regreplace(sheltered, "\n", " ", 1);
+        openAfter = regreplace(openAfter, "\n", " ", 1);
 
-        ExpectTrue(strstr(openBefore, rainResponse) > -1,
-            "exposed scenery responds to the shared rain sample");
-        ExpectTrue(strstr(openAfter, rainResponse) > -1,
-            "weather response remains stable after another room is rendered");
-        ExpectEq(-1, strstr(sheltered, rainResponse),
-            "sheltered scenery does not report direct rainfall");
+        ExpectTrue(strstr(openBefore, selectedSummary) > -1,
+            "exposed room renders the shared rain observation");
+        ExpectEq(selectedMinute, Service.worldMinute(),
+            "room rendering does not advance the weather clock");
+        ExpectTrue(strstr(openAfter, selectedSummary) > -1,
+            "another room render does not change the weather observation");
+        ExpectEq(-1, strstr(sheltered, selectedSummary),
+            "sheltered room omits visible atmospheric details");
+        ExpectTrue(strstr(openBefore, "north") > -1 &&
+            strstr(openBefore, "south") > -1,
+            "placements of the same blueprint retain both directions");
+
         string blueprintDescription =
             load_object("/lib/environment/features/paths/road.c")->long(0);
-        ExpectEq(-1, strstr(blueprintDescription, rainResponse),
+        ExpectEq(-1, strstr(blueprintDescription, selectedSummary),
             "weather observations are not stored on the shared blueprint");
     }
 }

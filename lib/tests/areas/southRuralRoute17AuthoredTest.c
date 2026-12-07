@@ -49,7 +49,7 @@ void SouthRuralRoute17RoomsAreHandAuthoredAndMapAligned()
 
     ExpectEq(25, region->xDimension());
     ExpectEq(5, region->yDimension());
-    ExpectEq("eledhel-headlands", region->weatherZoneId());
+    ExpectEq("linwaeth-coast", region->weatherZoneId());
     ExpectEq(22, sizeof(roomPaths));
 
     for (int x = 0; x < sizeof(roomPaths); x++)

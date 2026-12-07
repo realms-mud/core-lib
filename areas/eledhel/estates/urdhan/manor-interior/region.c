@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("estate-urdhan", "temperate", 1520, 360, 145, 0);
     setRegionName("Urdhan Manor Interior");
     setRegionType("wooden keep");
     setRegionLevel(2);

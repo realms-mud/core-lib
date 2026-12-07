@@ -5,6 +5,7 @@ inherit "/lib/environment/region.c";
 
 public void Setup()
 {
+    setWeatherLocation("estate-belathon", "temperate", 1510, 315, 105, 1);
     setRegionName("Belathon Keep");
     setRegionType("keep");
     setRegionLevel(3);

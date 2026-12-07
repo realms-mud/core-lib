@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("estate-endur", "temperate", 1515, 370, 125, 0);
     setRegionName("Endur Manor Interior");
     setRegionType("wooden keep");
     setRegionLevel(2);

@@ -5,6 +5,8 @@ inherit "/lib/environment/region.c";
 
 public void Setup()
 {
+    setWeatherLocation("eledhel-south-route-08", "temperate",
+        1530, 390, 90, 0);
     setRegionName("Hadrath patrol road");
     setRegionType("rural");
     setRegionLevel(4);

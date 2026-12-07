@@ -5,6 +5,7 @@ inherit "/lib/environment/region.c";
 
 public void Setup()
 {
+    setWeatherLocation("minlach-tidal-marsh", "temperate", 1490, 245, 0, 1);
     setRegionName("Minlach Tidal Marsh");
     setRegionType("rural");
     setRegionLevel(4);

@@ -5,6 +5,8 @@ inherit "/lib/environment/region.c";
 
 public void Setup()
 {
+    setWeatherLocation("eledhel-south-route-04", "temperate",
+        1522, 372, 105, 0);
     setRegionName("Tirwen pasture road");
     setRegionType("rural");
     setRegionLevel(3);

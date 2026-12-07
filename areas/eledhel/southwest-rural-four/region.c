@@ -6,6 +6,8 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("eledhel-southwest-four", "temperate",
+        1512, 375, 220, 0);
     setRegionName("southern drove road and crossings");
     setRegionType("hilly rural");
     setRegionLevel(3);

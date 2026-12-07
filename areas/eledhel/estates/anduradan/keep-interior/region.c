@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("estate-anduradan", "temperate", 1515, 330, 120, 0);
     setRegionName("Anduradan Manor Interior");
     setRegionType("keep");
     setRegionLevel(3);

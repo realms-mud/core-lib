@@ -6,6 +6,8 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("minlach-arthellyn-coves", "temperate",
+        1498, 210, 15, 1);
     setRegionName("Minlach-Arthellyn Coves");
     setRegionType("rural");
     setRegionLevel(5);

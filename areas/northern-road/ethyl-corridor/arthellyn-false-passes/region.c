@@ -6,6 +6,8 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("arthellyn-false-passes", "temperate",
+        1455, 175, 500, 0);
     setRegionName("Arthellyn False Passes");
     setRegionType("rural");
     setRegionLevel(9);

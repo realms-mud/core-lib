@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("eledhel-city", "temperate", 1535, 355, 25, 1);
     setRegionName("Eledhel Palace");
     setRegionType("palace");
     setRegionLevel(1);

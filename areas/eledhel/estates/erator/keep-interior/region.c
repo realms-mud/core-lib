@@ -5,6 +5,7 @@ inherit "/lib/environment/region.c";
 
 public void Setup()
 {
+    setWeatherLocation("estate-erator", "temperate", 1530, 345, 220, 0);
     setRegionName("Erator Keep Interior");
     setRegionType("keep");
     setRegionLevel(2);

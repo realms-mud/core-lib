@@ -7,6 +7,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("tol-dhurath-forest", "temperate", 1490, 270, 300, 0);
     setRegionName("Tol-Dhurath Forest 4");
     setRegionType("forest");
     setRegionLevel(6);

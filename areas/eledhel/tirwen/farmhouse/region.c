@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("tirwen-orchards", "temperate", 1515, 370, 100, 0);
     setRegionName("Tirwen farmhouse");
     setRegionType("rural");
     setRegionLevel(3);

@@ -5,6 +5,7 @@ inherit "/lib/environment/region.c";
 
 public void Setup()
 {
+    setWeatherLocation("hadrath-grounds", "temperate", 1535, 425, 170, 0);
     setRegionName("House Hadrath Keep");
     setRegionType("stone keep");
     setRegionLevel(4);

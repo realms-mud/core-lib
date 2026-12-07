@@ -7,6 +7,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("argalen-surrounding", "temperate", 1508, 330, 160, 0);
     setRegionName("Argalen Keep and Surroundings");
     setRegionType("forest");
     setDimensions(25, 10);

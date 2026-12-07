@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("hrondil-village", "temperate", 1493, 305, 150, 0);
     setRegionName("Hrondil Village");
     setRegionType("rural");
     setRegionLevel(3);

@@ -6,6 +6,8 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("upper-northern-barrow-ridge", "temperate",
+        1390, 130, 700, 0);
     asManualRegion();
     setRegionName("Barrow Ridge");
     setRegionType("rural");

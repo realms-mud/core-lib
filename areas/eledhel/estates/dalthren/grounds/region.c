@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("estate-dalthren", "temperate", 1510, 325, 155, 0);
     setRegionName("Dalthren Orchard and Manor Grounds");
     setRegionType("rural");
     setRegionLevel(3);

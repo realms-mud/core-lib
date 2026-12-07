@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("vargath-keep", "temperate", 1435, 185, 430, 0);
     setRegionName("Vargath's Keep");
     setRegionType("stone keep");
     setRegionLevel(8);

@@ -7,6 +7,8 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("eledhel-southwest-one", "temperate",
+        1525, 365, 280, 0);
     setRegionName("southwest-rural-one");
     setRegionType("hilly rural");
     setRegionLevel(2);

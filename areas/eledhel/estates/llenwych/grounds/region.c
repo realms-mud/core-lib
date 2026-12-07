@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("estate-llenwych", "temperate", 1535, 370, 165, 1);
     setRegionName("House Llenwych Manor");
     setRegionType("rural");
     setRegionLevel(2);

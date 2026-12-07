@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("dhorlen", "temperate", 1535, 410, 115, 0);
     setRegionName("Dhorlen water mill");
     setRegionType("rural");
     setRegionLevel(3);

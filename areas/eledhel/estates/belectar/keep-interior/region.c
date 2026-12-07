@@ -5,6 +5,7 @@ inherit "/lib/environment/region.c";
 
 public void Setup()
 {
+    setWeatherLocation("estate-belectar", "temperate", 1530, 330, 135, 0);
     setRegionName("Belectar Keep Interior");
     setRegionType("keep");
     setRegionLevel(3);

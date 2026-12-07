@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("ethyl-tirath-city", "temperate", 1480, 125, 50, 1);
     setRegionName("Ethyl-Tirath");
     setRegionType("city");
     setRegionLevel(1);

@@ -8,6 +8,23 @@ private mapping profileSurfaceCache = ([]);
 private string *profileSurfaceCacheOrder = ({});
 private int seed = 12051;
 
+private mapping regionCache = ([]);
+private string *climateTypes = ({ "temperate", "tropical", "arid",
+    "continental", "polar", "highland" });
+
+private int *temperateCoastalNormals = ({ 23, 24, 32, 43, 53, 62, 68,
+    67, 60, 50, 40, 29 });
+private int *temperateInlandNormals = ({ 18, 20, 30, 42, 54, 63, 68,
+    67, 59, 47, 36, 24 });
+private int *temperateNorthernCoastalNormals = ({ 17, 18, 27, 39, 50,
+    59, 65, 64, 57, 47, 37, 25 });
+private int *temperateNorthernInlandNormals = ({ 12, 15, 25, 38, 51,
+    61, 66, 64, 55, 42, 30, 18 });
+private int *temperateSouthernCoastalNormals = ({ 27, 28, 36, 47, 58,
+    67, 73, 72, 65, 55, 45, 33 });
+private int *temperateSouthernInlandNormals = ({ 21, 23, 34, 47, 60,
+    69, 74, 72, 63, 50, 38, 26 });
+
 private int samplesPerHour = 4;
 private int cacheLimit = 2000;
 private int daysPerYear = 365;
@@ -21,17 +38,21 @@ private int *defaultMoistureNormals = ({ 58, 56, 55, 55, 58, 60, 62, 64,
     63, 61, 59, 58 });
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask int isValidClimate(string climate)
+{
+    return stringp(climate) && member(climateTypes, climate) > -1;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask int validZoneData(mapping data)
 {
     int ret = mappingp(data) && member(data, "x") && intp(data["x"]) &&
         member(data, "y") && intp(data["y"]) &&
         member(data, "elevation") && intp(data["elevation"]) &&
         member(data, "coastal") && intp(data["coastal"]) &&
-        member(data, "climate") && stringp(data["climate"]) &&
+        member(data, "climate") && isValidClimate(data["climate"]) &&
         member(data, "normals") && pointerp(data["normals"]) &&
-        sizeof(data["normals"]) == 12 &&
-        member(({ "temperate", "tropical", "arid", "continental",
-            "polar", "highland" }), data["climate"]) > -1;
+        sizeof(data["normals"]) == 12;
 
     if (ret)
     {
@@ -132,6 +153,84 @@ public nomask int registerZone(string zoneId, mapping data)
 public nomask string *zoneIds()
 {
     return sort_array(m_indices(zones), (: $1 < $2 :)) + ({});
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask mapping normalizedRegionData(mapping data)
+{
+    mapping ret = data + ([]);
+    if (!member(ret, "normals"))
+    {
+        if (ret["climate"] != "temperate")
+        {
+            raise_error("weatherService: Non-temperate regions must provide "
+                "monthly normals.\n");
+        }
+
+        int latitudeBand = ret["y"] < 250 ? -1 :
+            (ret["y"] > 420 ? 1 : 0);
+        if (latitudeBand < 0)
+        {
+            ret["normals"] = ret["coastal"] ?
+                temperateNorthernCoastalNormals :
+                temperateNorthernInlandNormals;
+        }
+        else if (latitudeBand > 0)
+        {
+            ret["normals"] = ret["coastal"] ?
+                temperateSouthernCoastalNormals :
+                temperateSouthernInlandNormals;
+        }
+        else
+        {
+            ret["normals"] = ret["coastal"] ?
+                temperateCoastalNormals : temperateInlandNormals;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void registerRegion(object region)
+{
+    if (!objectp(region) ||
+        !function_exists("weatherZoneId", region) ||
+        !function_exists("weatherZoneMetadata", region))
+    {
+        raise_error("weatherService: Invalid weather region object.\n");
+    }
+
+    string zoneId = region->weatherZoneId();
+    mapping sourceMetadata = region->weatherZoneMetadata();
+    if (!stringp(zoneId) || !sizeof(zoneId) || !mappingp(sourceMetadata))
+    {
+        raise_error("weatherService: Region weather metadata is missing.\n");
+    }
+
+    mapping metadata = normalizedRegionData(sourceMetadata);
+    registerZone(zoneId, metadata);
+    if (!member(regionCache, zoneId) || !objectp(regionCache[zoneId]))
+    {
+        regionCache[zoneId] = region;
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask mapping zoneData(string zoneId)
+{
+    mapping ret = 0;
+    if (member(regionCache, zoneId) &&
+        objectp(regionCache[zoneId]) &&
+        function_exists("weatherZoneMetadata", regionCache[zoneId]))
+    {
+        ret = normalizedZoneData(normalizedRegionData(
+            regionCache[zoneId]->weatherZoneMetadata()));
+    }
+    else if (member(zones, zoneId))
+    {
+        ret = zones[zoneId] + ([]);
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -278,7 +377,7 @@ private nomask mapping calculateAtmosphere(string zoneId, mapping zone,
     int sampleMinute = interval * (60 / samplesPerHour);
     int day = (sampleMinute / minutesPerDay) % daysPerYear;
     int hour = (sampleMinute % minutesPerDay) / 60;
-    int dailyRange = zone["coastal"] ? 10 : 18;
+    int dailyRange = zone["coastal"] ? 16 : 22;
     int temperature = monthlyNormal(zone, day) +
         dailyTemperatureChange(hour, dailyRange) -
         (zone["elevation"] * 2 / 1000);
@@ -664,17 +763,25 @@ public nomask mapping weatherAt(string zoneId, int worldMinute)
 {
     mapping ret = ([
         "available": 0,
-        "reason": "unknown zone or unsupported world time"
+        "reason": "unsupported world time"
     ]);
 
-    if (isValidZone(zoneId) && intp(worldMinute) && worldMinute >= 0)
+    if (!isValidZone(zoneId))
     {
-        mapping zone = zones[zoneId];
-        ret = atmosphericSample(zoneId, zone, worldMinute);
-        ret += calculateSurface(zoneId, zone, worldMinute);
-        ret["sunny"] = ret["cloudCover"] < 20 &&
-            ((worldMinute % minutesPerDay) / 60) >= 7 &&
-            ((worldMinute % minutesPerDay) / 60) < 19;
+        ret["reason"] = "unknown weather zone";
+    }
+    else if (intp(worldMinute) && worldMinute >= 0)
+    {
+        mapping zone = zoneData(zoneId);
+        if (mappingp(zone))
+        {
+            ret = atmosphericSample(zoneId, zone, worldMinute);
+            ret += calculateSurface(zoneId, zone, worldMinute);
+            ret["surfaceReplayHorizonMinutes"] = 7 * minutesPerDay;
+            ret["sunny"] = ret["cloudCover"] < 20 &&
+                ((worldMinute % minutesPerDay) / 60) >= 7 &&
+                ((worldMinute % minutesPerDay) / 60) < 19;
+        }
     }
     return ret;
 }
@@ -711,11 +818,12 @@ public nomask mapping weatherForEnvironment(object room, int worldMinute)
 public nomask mapping zoneMetadata(string zoneId)
 {
     mapping ret = 0;
-    if (isValidZone(zoneId))
+    mapping zone = zoneData(zoneId);
+    if (mappingp(zone))
     {
-        ret = zones[zoneId] + ([]);
-        ret["normals"] = zones[zoneId]["normals"] + ({});
-        ret["moistureNormals"] = zones[zoneId]["moistureNormals"] + ({});
+        ret = zone + ([]);
+        ret["normals"] = zone["normals"] + ({});
+        ret["moistureNormals"] = zone["moistureNormals"] + ({});
     }
     return ret;
 }
@@ -790,7 +898,7 @@ public nomask string elementWeatherResponse(string profile,
             member(sample, "exposure"))
         {
             mapping surface = surfaceForProfile(sample["zone"],
-                zones[sample["zone"]], sample["worldMinute"], profile,
+                zoneData(sample["zone"]), sample["worldMinute"], profile,
                 sample["exposure"]);
             sample["surfaceSnow"] = surface["surfaceSnow"];
             sample["surfaceWetness"] = surface["surfaceWetness"];
@@ -911,6 +1019,8 @@ public nomask mapping weatherDiagnostics(string zoneId, int worldMinute,
     if (sample["available"])
     {
         ret["sample"] = sample;
+        ret["surfaceReplayHorizonMinutes"] =
+            sample["surfaceReplayHorizonMinutes"];
         ret["systemId"] = sample["systemId"];
         ret["systemFamily"] = sample["systemFamily"];
         ret["frontDistance"] = sample["frontDistance"];
@@ -1002,30 +1112,6 @@ public nomask string weatherReport(object room)
 /////////////////////////////////////////////////////////////////////////////
 public void create()
 {
-    registerZone("eledhel-headlands", ([
-        "climate": "temperate",
-        "x": 1540,
-        "y": 460,
-        "elevation": 200,
-        "coastal": 1,
-        "normals": ({ 39, 41, 46, 53, 61, 67, 72, 70, 63, 54, 46, 40 })
-    ]));
-    registerZone("evenholt-inland", ([
-        "climate": "continental",
-        "x": 1480,
-        "y": 335,
-        "elevation": 500,
-        "coastal": 0,
-        "normals": ({ 34, 37, 43, 52, 62, 69, 75, 73, 64, 52, 42, 35 })
-    ]));
-    registerZone("tirwen-orchards", ([
-        "climate": "temperate",
-        "x": 1530,
-        "y": 370,
-        "elevation": 100,
-        "coastal": 1,
-        "normals": ({ 38, 40, 45, 52, 60, 67, 72, 70, 62, 53, 45, 39 })
-    ]));
     registerZone("synthetic-warm-basin", ([
         "climate": "tropical",
         "x": 1570,

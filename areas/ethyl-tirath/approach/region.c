@@ -6,6 +6,8 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("ethyl-tirath-uplands", "temperate",
+        1482, 130, 150, 0);
     setRegionName("Ethyl-Tirath Vale Approach");
     setRegionType("rural");
     setRegionLevel(1);

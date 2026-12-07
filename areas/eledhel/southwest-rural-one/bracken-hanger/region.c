@@ -6,6 +6,8 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("eledhel-bracken-hanger", "temperate",
+        1510, 370, 330, 0);
     setRegionName("Bracken Hanger");
     setRegionType("forest");
     setRegionLevel(2);

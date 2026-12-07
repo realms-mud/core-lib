@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("willowweir", "temperate", 1470, 265, 70, 0);
     setRegionName("Willowweir");
     setRegionType("rural");
     setRegionLevel(5);

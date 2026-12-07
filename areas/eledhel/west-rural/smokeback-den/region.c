@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("west-smokeback-den", "temperate", 1502, 350, 350, 0);
     setRegionName("Smokeback's limestone den");
     setRegionType("cave");
     setRegionLevel(10);

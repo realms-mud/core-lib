@@ -6,6 +6,8 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("arthellyn-southern-headlands", "temperate",
+        1505, 225, 120, 1);
     setRegionName("Arthellyn Southern Headlands");
     setRegionType("rural");
     setRegionLevel(6);

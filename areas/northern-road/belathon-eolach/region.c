@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("belathon-eolach", "temperate", 1510, 318, 80, 1);
     setRegionName("Northern Belathon and Eolach Road");
     setRegionType("rural");
     setRegionLevel(4);

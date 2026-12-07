@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("estate-kirin", "temperate", 1505, 330, 205, 0);
     setRegionName("Kirin Farm and Manor Grounds");
     setRegionType("rural");
     setRegionLevel(3);

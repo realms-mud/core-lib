@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("rhaedhen", "temperate", 1538, 410, 140, 0);
     setRegionName("Rhaedhen");
     setRegionType("rural");
     setRegionLevel(2);

@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("vargath-canyon", "temperate", 1425, 180, 520, 0);
     setRegionName("Vargath's canyon and ironworks");
     setRegionType("forest");
     setRegionLevel(15);

@@ -9,7 +9,7 @@ public void Setup()
     setRegionName("Evenholt and the western grounds");
     setRegionType("forest");
     setRegionLevel(3);
-    setWeatherZone("evenholt-inland");
+    setWeatherLocation("evenholt-inland", "temperate", 1480, 335, 500, 0);
     setDimensions(25, 10);
     setSettlementChance(-1);
     setEntryCoordinate(0, 4,

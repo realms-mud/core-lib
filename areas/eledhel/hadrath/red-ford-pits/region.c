@@ -5,6 +5,7 @@ inherit "/lib/environment/region.c";
 
 public void Setup()
 {
+    setWeatherLocation("hadrath-red-ford", "temperate", 1528, 430, 110, 0);
     setRegionName("Red Ford Pits");
     setRegionType("rural");
     setRegionLevel(3);

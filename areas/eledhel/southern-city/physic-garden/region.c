@@ -6,6 +6,8 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("eledhel-southern-city", "temperate",
+        1537, 360, 20, 1);
     setRegionName("Southern City Physic Garden");
     setRegionType("city");
     setRegionLevel(1);

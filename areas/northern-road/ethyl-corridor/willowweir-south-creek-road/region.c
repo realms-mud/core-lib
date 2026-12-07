@@ -6,6 +6,8 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("willowweir-south-creek", "temperate",
+        1472, 275, 80, 0);
     setRegionName("Willowweir South Creek Road");
     setRegionType("rural");
     setRegionLevel(3);

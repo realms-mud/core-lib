@@ -10,6 +10,15 @@ void Setup()
 {
     Service = clone_object("/lib/services/weatherService.c");
     Service.setSeed(73);
+
+    foreach(string regionPath in ({
+        "/areas/eledhel/south-coast-two/region.c",
+        "/areas/evenholt/grounds/region.c",
+        "/areas/eledhel/tirwen/region.c"
+    }))
+    {
+        Service.registerRegion(load_object(regionPath));
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -19,12 +28,111 @@ void CleanUp()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////
 void PilotZonesAreRegistered()
 {
     ExpectTrue(Service.isValidZone("eledhel-headlands"));
     ExpectTrue(Service.isValidZone("evenholt-inland"));
     ExpectTrue(Service.isValidZone("tirwen-orchards"));
     ExpectTrue(Service.isValidZone("synthetic-warm-basin"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ClimateNamesUseSupportedRealWorldFamilies()
+{
+    foreach(string climate in ({ "temperate", "tropical", "arid",
+        "continental", "polar", "highland" }))
+    {
+        ExpectTrue(Service.isValidClimate(climate),
+            sprintf("%s is a supported climate", climate));
+    }
+    ExpectFalse(Service.isValidClimate("flumbdrub"));
+
+    object region = clone_object(
+        "/lib/tests/support/environment/regionHelper.c");
+    string err = catch(region->setWeatherLocation("bad-climate",
+        "flumbdrub", 1500, 300, 0, 0); nolog);
+    ExpectTrue(stringp(err) && sizeof(err),
+        "setWeatherLocation rejects an unsupported climate");
+    ExpectFalse(region->weatherZoneId(),
+        "invalid climate metadata is not stored on the region");
+    destruct(region);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RepresentativeRegionsHaveExplicitGeographicWeatherData()
+{
+    string *regionPaths = ({
+        "/areas/anor/region.c",
+        "/areas/eledhel/south-coast-two/region.c",
+        "/areas/evenholt/grounds/region.c",
+        "/areas/eledhel/tirwen/region.c",
+        "/areas/tol-dhurath/temple-interior/region.c"
+    });
+    mapping assignedZones = ([]);
+
+    foreach(string regionPath in regionPaths)
+    {
+        object region = load_object(regionPath);
+        string zoneId = region->weatherZoneId();
+        Service.registerRegion(region);
+        mapping metadata = Service.zoneMetadata(zoneId);
+        ExpectTrue(Service.isValidZone(zoneId),
+            sprintf("%s registers a geographic weather zone",
+                regionPath));
+        ExpectEq("temperate", metadata["climate"]);
+        ExpectTrue(intp(metadata["x"]) && intp(metadata["y"]) &&
+            intp(metadata["elevation"]) && intp(metadata["coastal"]),
+            sprintf("%s declares location and exposure metadata",
+                regionPath));
+        assignedZones[zoneId] = 1;
+    }
+
+    ExpectTrue(sizeof(assignedZones) >= 5,
+        "representative regions have distinct geographic zones");
+    foreach(string zoneId in m_indices(assignedZones))
+    {
+        ExpectEq("temperate", Service.zoneMetadata(zoneId)["climate"],
+            sprintf("authored weather zone %s is temperate", zoneId));
+    }
+
+    mapping coastal = Service.zoneMetadata("eledhel-headlands");
+    mapping inland = Service.zoneMetadata("evenholt-inland");
+    ExpectEq("temperate", coastal["climate"]);
+    ExpectEq("temperate", inland["climate"]);
+    ExpectTrue(coastal["coastal"]);
+    ExpectFalse(inland["coastal"]);
+    ExpectTrue(coastal["x"] != inland["x"] ||
+        coastal["y"] != inland["y"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void AuthoredRegionsReceiveTheirGeographicAssignmentOnLoad()
+{
+    string *regionPaths = ({
+        "/areas/anor/region.c",
+        "/areas/eledhel/estates/aladain/grounds/region.c",
+        "/areas/evenholt/grounds/region.c",
+        "/areas/linwaeth/region.c",
+        "/areas/northern-road/ethyl-corridor/arthellyn-north-pass/region.c",
+        "/areas/tol-dhurath/temple-interior/region.c"
+    });
+    string *zoneIds = ({
+        "anor-coast",
+        "estate-aladain",
+        "evenholt-inland",
+        "linwaeth-coast",
+        "arthellyn-uplands",
+        "tol-dhurath-uplands"
+    });
+
+    for (int i = 0; i < sizeof(regionPaths); i++)
+    {
+        object region = load_object(regionPaths[i]);
+        ExpectEq(zoneIds[i], region->weatherZoneId(),
+            sprintf(            "%s uses its authored geographic assignment",
+                regionPaths[i]));
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -44,6 +152,9 @@ void EvenholtRegionsUseTheInlandWeatherZone()
         ExpectEq("evenholt-inland", region->weatherZoneId(),
             sprintf("%s uses the inland comparison zone", regionPath));
     }
+
+    ExpectEq("temperate",
+        Service.zoneMetadata("evenholt-inland")["climate"]);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -193,9 +304,46 @@ void WeatherQueryIsStableAndDoesNotAdvanceTime()
     ExpectEq("%", first["humidityUnit"]);
     ExpectEq("hPa", first["pressureUnit"]);
     ExpectEq("mph", first["windUnit"]);
+    ExpectEq(15, first["validUntil"] - first["validFrom"]);
+    ExpectEq(7 * 1440, first["surfaceReplayHorizonMinutes"]);
     ExpectTrue(member(first, "frontDistance"));
     ExpectEq(worldMinute, calendar->worldMinute());
     destruct(calendar);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void QueryOrderAndServiceRecreationDoNotChangeWeather()
+{
+    int worldMinute = 1000000;
+    mapping coastFirst = Service.weatherAt("eledhel-headlands", worldMinute);
+    mapping inlandSecond = Service.weatherAt("evenholt-inland",
+        worldMinute);
+
+    Service.setSeed(73);
+    mapping inlandFirst = Service.weatherAt("evenholt-inland", worldMinute);
+    mapping coastSecond = Service.weatherAt("eledhel-headlands",
+        worldMinute);
+
+    object reloaded = clone_object("/lib/services/weatherService.c");
+    reloaded.setSeed(73);
+    reloaded.registerRegion(
+        load_object("/areas/eledhel/south-coast-two/region.c"));
+    reloaded.registerRegion(load_object("/areas/evenholt/grounds/region.c"));
+    mapping coastAfterReload = reloaded.weatherAt("eledhel-headlands",
+        worldMinute);
+    mapping inlandAfterReload = reloaded.weatherAt("evenholt-inland",
+        worldMinute);
+
+    ExpectEq(coastFirst, coastSecond,
+        "zone query order does not change the coastal sample");
+    ExpectEq(inlandSecond, inlandFirst,
+        "zone query order does not change the inland sample");
+    ExpectEq(coastFirst, coastAfterReload,
+        "a fresh service reproduces the coastal sample");
+    ExpectEq(inlandSecond, inlandAfterReload,
+        "a fresh service reproduces the inland sample");
+
+    destruct(reloaded);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -204,7 +352,11 @@ void UnknownZonesAreUnavailableInsteadOfFair()
     mapping sample = Service.weatherAt("unmapped-place", 1000000);
 
     ExpectFalse(sample["available"]);
-    ExpectEq("unknown zone or unsupported world time", sample["reason"]);
+    ExpectEq("unknown weather zone", sample["reason"]);
+
+    sample = Service.weatherAt("eledhel-headlands", -1);
+    ExpectFalse(sample["available"]);
+    ExpectEq("unsupported world time", sample["reason"]);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -335,5 +487,6 @@ void DiagnosticsIncludeZoneMetadataAndElementResponse()
     ExpectEq(12, sizeof(diagnostic["metadata"]["moistureNormals"]));
     ExpectTrue(member(diagnostic, "frontDistance"));
     ExpectTrue(member(diagnostic, "elementResponse"));
+    ExpectEq(7 * 1440, diagnostic["surfaceReplayHorizonMinutes"]);
 }
 

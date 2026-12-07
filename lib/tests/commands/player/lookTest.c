@@ -346,7 +346,8 @@ void CanLookAtEnvironmentElements()
 void LookAtWindowUsesRoomWeatherWithoutChangingItsBlueprint()
 {
     Region = clone_object("/lib/tests/support/environment/regionHelper.c");
-    Region.setWeatherZone("eledhel-headlands");
+    Region.setWeatherLocation("eledhel-headlands", "temperate", 1525, 490,
+        300, 1);
     Environment.setRegion(Region);
     Environment.testAddItemWithWeatherExposure(
         "/lib/environment/items/lighting/window.c", "north", "window");

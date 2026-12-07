@@ -7,6 +7,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("west-wendbridge", "temperate", 1512, 360, 180, 0);
     setRegionName("Wendbridge Crown Waystation");
     setRegionType("wooden building");
     setRegionLevel(3);

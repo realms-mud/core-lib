@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("gundil-coast-village", "temperate", 1540, 337, 50, 1);
     setRegionName("Gundil Sea Village");
     setRegionType("rural");
     setRegionLevel(3);

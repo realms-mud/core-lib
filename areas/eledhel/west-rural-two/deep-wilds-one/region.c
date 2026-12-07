@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("west-deep-wilds-one", "temperate", 1500, 345, 420, 0);
     setRegionName("The Long Sink");
     setRegionType("forest");
     setRegionLevel(9);

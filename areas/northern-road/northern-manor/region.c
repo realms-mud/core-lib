@@ -6,6 +6,7 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("northern-manor", "temperate", 1495, 305, 200, 0);
     setRegionName("Northern Manor Road");
     setRegionType("rural");
     setRegionLevel(3);

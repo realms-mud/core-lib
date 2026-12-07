@@ -6,6 +6,8 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("eledhel-southwest-five", "temperate",
+        1505, 385, 190, 0);
     setRegionName("Llenadur wool commons");
     setRegionType("rural");
     setRegionLevel(4);

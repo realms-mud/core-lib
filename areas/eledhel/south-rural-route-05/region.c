@@ -8,7 +8,7 @@ public void Setup()
     setRegionName("Tirwen's orchard road");
     setRegionType("rural");
     setRegionLevel(3);
-    setWeatherZone("tirwen-orchards");
+    setWeatherLocation("tirwen-orchards", "temperate", 1515, 370, 100, 0);
     setDimensions(25, 5);
     setEntryCoordinate(0, 2,
         "/areas/eledhel/south-rural-route-05/0x2.c", "west",

@@ -6,6 +6,8 @@ inherit "/lib/environment/region.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setWeatherLocation("ethyl-tirath-open-meadows", "temperate",
+        1485, 115, 75, 0);
     setRegionName("Ethyl Tirath Open Meadows");
     setRegionType("rural");
     setRegionLevel(6);
