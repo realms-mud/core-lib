@@ -7,6 +7,12 @@ inherit "/lib/tests/framework/testFixture.c";
 int *MonkPromotionLevels = ({ 10, 20, 30, 40, 55, 70 });
 
 /////////////////////////////////////////////////////////////////////////////
+public void Init()
+{
+    ignoreList += ({ "TeachMonkTrialLesson", "CompleteMonkUpperTrial" });
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void TeachMonkTrialLesson(object student, object *teachers, string path)
 {
     if (!student.isResearched(path))

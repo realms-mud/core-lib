@@ -120,13 +120,15 @@ void ExistingExclusionsWorkInBothJoiningDirections()
     foreach(string path in paths)
     {
         object otherGuild = load_object(path);
-        ExpectTrue(member(otherGuild.prohibitedGuilds(), "monk") >= 0);
-        ExpectFalse(User.joinGuild(otherGuild.guildName()));
+        ExpectTrue(member(otherGuild.prohibitedGuilds(), "monk") >= 0,
+            sprintf("%s excludes monk", otherGuild.guildName()));
+        ExpectFalse(User.joinGuild(otherGuild.guildName()),
+            sprintf("monk cannot join %s", otherGuild.guildName()));
     }
     object other = clone_object("/lib/tests/support/services/mockPlayer.c");
     other.Name("other");
     ExpectTrue(other.joinGuild("rogue"));
-    ExpectFalse(other.joinGuild("monk"));
+    ExpectFalse(other.joinGuild("monk"), "rogue member cannot join monk");
     destruct(other);
 }
 

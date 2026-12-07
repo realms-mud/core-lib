@@ -1054,16 +1054,6 @@ protected nomask int prohibitedGuildCombinations(string *guilds)
     {
         ret = 1;
         ProhibitedGuilds = guilds;
-
-        object guildService = getService("guilds");
-        // Prune invalid guilds
-        foreach(string guild in ProhibitedGuilds)
-        {
-            if(!guildService->guildObject(guild))
-            {
-                ProhibitedGuilds -= ({ guild });
-            }
-        }
     }
     return ret;
 }
@@ -1071,7 +1061,18 @@ protected nomask int prohibitedGuildCombinations(string *guilds)
 /////////////////////////////////////////////////////////////////////////////
 public nomask string *prohibitedGuilds()
 {
-    return ProhibitedGuilds + ({});
+    string *ret = ({});
+    object guildService = getService("guilds");
+
+    foreach(string guild in ProhibitedGuilds)
+    {
+        if(guildService->guildObject(guild))
+        {
+            ret += ({ guild });
+        }
+    }
+
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
