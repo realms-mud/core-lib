@@ -58,8 +58,8 @@ void PalaceResidentsHaveConversations()
         "/areas/eledhel/central-city/palace/5x1.c"
     });
     string *residentNames = ({
-        "Sendral", "Palace guard", "Petitioner", "Court scribe",
-        "Aven", "Tiriel", "Hareth", "Ardenel", "Arueil", "Aredec",
+        "Sendral", "Palace guard", "Petitioner", "Atrin",
+        "Halech", "Timond", "Hareth", "Ardenel", "Arueil", "Aredec",
         "Morwen", "Aldoran"
     });
     string *topics = ({

@@ -100,7 +100,7 @@ void AegisHallAndAcademyAreConnectedAndStaffed()
     move_object(Player, drillFloor);
     foreach (object resident in all_inventory(drillFloor))
     {
-        if (resident != Player && resident->id("Aegis cadet"))
+        if (resident != Player && resident->id("Aelinwen"))
         {
             cadet = resident;
             Spawned += ({ resident });
@@ -197,7 +197,7 @@ void PlazaHasPublicDirectionsAndStaff()
     move_object(Player, plaza);
     foreach (object resident in all_inventory(plaza))
     {
-        if (resident != Player && resident->id("Eledhel crier"))
+        if (resident != Player && resident->id("Oswy Bellam"))
         {
             crier = resident;
             Spawned += ({ resident });
@@ -258,7 +258,7 @@ void OldCityMerchantRowServesResidents()
     move_object(Player, leatherShop);
     foreach (object resident in all_inventory(leatherShop))
     {
-        if (resident != Player && resident->id("Tavren"))
+        if (resident != Player && resident->id("Corlis"))
         {
             leatherworker = resident;
             Spawned += ({ resident });
@@ -451,8 +451,8 @@ void RemainingOldCityStorefrontsAreStockedAndStaffed()
         "/areas/eledhel/central-city/wayfarer-inn/0x0.c"
     });
     string *staffNames = ({
-        "Tirwen", "Myrwen", "Barad", "Nethwen",
-        "Hethor", "Meleth", "Gorwen", "Teren"
+        "Esmer", "Gilda", "Orrick", "Nethwen",
+        "Hethor", "Meleth", "Gorran", "Teren"
     });
     string *staffTopics = ({
         "sword orders", "harnesses", "armor orders", "everyday clothing",
@@ -559,12 +559,12 @@ void ConnectedOldCityStreetsHaveConversationalResidents()
         "/areas/eledhel/central-city/20x2.c"
     });
     string *residentNames = ({
-        "Deren", "Alwen", "Mereth", "Rovan", "Selwen", "Taren",
+        "Deren", "Alwen", "Mereth", "Tam", "Selwen", "Hobb",
         "Yalwen", "Wethen", "Ivran", "Sarneth", "Haeren", "Raeth",
-        "Gwineth", "Haldor", "Faren", "Elmor", "Velwen", "Caranor",
-        "Nethor", "Galeth", "Vardan", "Mineth", "Edreth", "Yeren",
-        "Anwen", "Goven", "Estel", "Rianor", "Melwen", "Edran",
-        "Selenel", "Arthen", "Calen", "Elen", "Hithen", "Thalion",
+        "Gwineth", "Berrec", "Faren", "Elmor", "Rook", "Caranor",
+        "Arlo", "Galeth", "Vardan", "Mineth", "Edreth", "Yeren",
+        "Anwen", "Goven", "Alis Corran", "Rianor", "Melwen", "Coby",
+        "Linnet", "Arthen", "Calen", "Elen", "Hithen", "Bram",
         "Siven", "Belen", "Norwen", "Ryneth", "Keldan"
     });
     string *topics = ({

@@ -510,7 +510,8 @@ private nosave mapping fighterBlueprints = ([
         "aliases": ({ "bard", "skald", "minstrel" }),
         "equipment": ([
             "weapons": ({ "swords", "daggers" }),
-            "armor/clothing": ({ "robes", "leathers" }),
+            "armor/clothing": ({ "robes" }),
+            "armor/light-armor": ({ "soft-leather", "leather-jacket" }),
             "armor/accessories": ({ "boots", "gloves", "ring", "amulet" })
         ]),
         "attacks": ([ "sonic": 15 ]),
@@ -735,7 +736,7 @@ private nosave mapping fighterBlueprints = ([
         "potential traits": ({ }),
         "aliases": ({ "shifter", "beast warrior" }),
         "equipment": ([
-            "armor/clothing": ({ "leathers" }),
+            "armor/light-armor": ({ "soft-leather", "leather-jacket" }),
             "armor/accessories": ({ "amulet", "boots", "gloves" })
         ]),
         "attacks": ([ "physical": 20 ]),

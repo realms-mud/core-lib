@@ -16,7 +16,7 @@ public void Setup()
     addFeature("/lib/environment/features/paths/path.c", "east");
     addItem("/lib/environment/items/objects/milestone.c", "northwest");
 
-    addExit("east", "/areas/eledhel/west-rural/0x0.c");
+    addExit("west", "/areas/eledhel/west-rural/0x0.c");
     addExit("north", "/areas/eledhel/west-rural-two/0x1.c");
     addExit("east", "/areas/eledhel/west-rural-two/1x0.c");
 

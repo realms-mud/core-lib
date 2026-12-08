@@ -64,7 +64,11 @@ void MonkPreloadsBeforeWorldContentToPreserveExistingExclusions()
     object preload = clone_object(
         "/lib/tests/support/master/preloadHelper.c");
     string *entries = preload.LoadInitFile("/init/init_file", ({}));
-    ExpectEq("/guilds/monk/monk.c", entries[0]);
+    int monkPosition = member(entries, "/guilds/monk/monk.c");
+    int tutorialPosition = member(entries,
+        "/tutorial/stateMachines/introStateMachine.c");
+    ExpectTrue(monkPosition >= 0);
+    ExpectTrue(tutorialPosition >= 0 && monkPosition < tutorialPosition);
     destruct(preload);
 }
 

@@ -367,8 +367,19 @@ public nomask object *getRandomEquipment(object persona, int chanceForMagicalIte
                         }
                     }
 
-                    equipment += ({ materialsService->generateRandomItem(
-                        type, subtype, chanceForMagicalItems, listOfPotentialItems) });
+                    object generatedItem =
+                        materialsService->generateRandomItem(type, subtype,
+                            chanceForMagicalItems, listOfPotentialItems);
+                    if (objectp(generatedItem))
+                    {
+                        equipment += ({ generatedItem });
+                    }
+                    else
+                    {
+                        raise_error(sprintf("personaService: Failed to "
+                            "generate '%s/%s' equipment for persona '%s'.\n",
+                            type, subtype, persona->persona()));
+                    }
 
                 }
             }

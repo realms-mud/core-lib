@@ -19,4 +19,6 @@ public void Setup()
     addExit("west", "/areas/eledhel/west-rural/13x5.c");
     addFeature("/lib/environment/features/paths/path.c", "west");
     addExit("north", "/areas/eledhel/west-rural/wendbridge/0x0.c");
+
+    addRandomCreature(({"ruffian","outlaw","coyote","white-tail deer"}));
 }

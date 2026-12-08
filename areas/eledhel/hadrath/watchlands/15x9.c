@@ -14,4 +14,6 @@ public void Setup()
     addExit("west", "/areas/eledhel/hadrath/watchlands/14x9.c");
     addExit("east", "/areas/eledhel/hadrath/watchlands/16x9.c");
     addExit("north", "/areas/eledhel/hadrath/watchlands/15x8.c");
+    setEncounterLevel(4);
+    addRandomCreature(({ "red fox", "white-tail deer", "raccoon" }));
 }

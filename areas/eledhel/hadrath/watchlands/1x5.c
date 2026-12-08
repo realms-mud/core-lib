@@ -16,4 +16,6 @@ public void Setup()
     addExit("east", "/areas/eledhel/hadrath/watchlands/2x5.c");
     addExit("north", "/areas/eledhel/hadrath/watchlands/1x4.c");
     addExit("south", "/areas/eledhel/hadrath/watchlands/1x6.c");
+    setEncounterLevel(4);
+    addRandomCreature(({ "muskrat", "otter" }));
 }

@@ -213,7 +213,8 @@ private nosave mapping divineUserBlueprints = ([
         "aliases": ({ "druid", "nature priest" }),
         "equipment": ([
             "weapons": ({ "staffs", "daggers" }),
-            "armor/clothing": ({ "robes", "leathers" }),
+            "armor/clothing": ({ "robes" }),
+            "armor/light-armor": ({ "soft-leather" }),
             "armor/accessories": ({ "amulet", "ring", "boots", "gloves" })
         ]),
         "attacks": ([ "earth": 20 ]),

@@ -832,7 +832,14 @@ void SouthernBackcountryPoolsHaveBoundedWildlifeAndOutlaws()
                 encounter->isRealizationOfMonster())
             {
                 int level = encounter->effectiveLevel();
-                ExpectTrue(level >= 1 && level <= 5,
+                int minimumLevel = region->regionLevel() - 2;
+                if (minimumLevel < 1)
+                {
+                    minimumLevel = 1;
+                }
+                int maximumLevel = region->regionLevel() + 2;
+                ExpectTrue(level >= minimumLevel &&
+                    level <= maximumLevel,
                     sprintf("%s encounter %s has level %d",
                         regionPaths[index], encounter->Name(), level));
                 count++;
