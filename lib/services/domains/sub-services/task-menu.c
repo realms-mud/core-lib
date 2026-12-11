@@ -34,9 +34,324 @@ private nomask int taskWorkerIsProjectBound(mapping projects,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private void addMiningCompanyWorkOrderOptions(object user, string location,
+    mapping workOrder, mapping state)
+{
+    if (sizeof(workOrder))
+    {
+        object assignedMiner = stringp(
+            workOrder["assigned workers"]["miner"]) ?
+            user->getHenchmanById(
+                workOrder["assigned workers"]["miner"]) : 0;
+        object assignedForeman = stringp(
+            workOrder["assigned workers"]["foreman"]) ?
+            user->getHenchmanById(
+                workOrder["assigned workers"]["foreman"]) : 0;
+        string minerName = objectp(assignedMiner) ?
+            this_object()->getHenchmanDisplayName(assignedMiner) :
+            "unassigned";
+        string foremanName = objectp(assignedForeman) ?
+            this_object()->getHenchmanDisplayName(assignedForeman) :
+            "unassigned";
+
+        state["menu"]["2"] = ([
+            "name": "Review Mining Company Work Order",
+            "type": "status",
+            "description": sprintf("Mining company work order at %s:\n"
+                "  Stock: %d of %d %s\n"
+                "  Ore reserve cycles remaining: %d of %d\n"
+                "  Assigned miner: %s\n"
+                "  Assigned foreman: %s\n",
+                location, workOrder["stock"], workOrder["capacity"],
+                workOrder["product"], workOrder["source remaining"],
+                workOrder["source total"], minerName, foremanName),
+            "canShow": 1
+        ]);
+        state["menu"][to_string(state["next choice"])] = ([
+            "name": "Manage Mining Company Stock and Port Link",
+            "type": "facility stock",
+            "description": "View the mine stock ledger, configure an "
+                "authorized port warehouse, or transfer stock there.\n",
+            "canShow": 1
+        ]);
+        state["next choice"] = state["next choice"] + 1;
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void addResourceSiteWorkOrderOptions(object user, string location,
+    mapping resourceOrders, mapping state)
+{
+    foreach (string siteIdentity, mapping siteOrder in resourceOrders)
+    {
+        string role = siteOrder["worker role"];
+        string workerId = siteOrder["assigned workers"][role];
+        string foremanId = siteOrder["assigned workers"]["foreman"];
+        object assignedWorker = stringp(workerId) ?
+            user->getHenchmanById(workerId) : 0;
+        object assignedForeman = stringp(foremanId) ?
+            user->getHenchmanById(foremanId) : 0;
+        string workerName = objectp(assignedWorker) ?
+            this_object()->getHenchmanDisplayName(assignedWorker) :
+            "unassigned";
+        string foremanName = objectp(assignedForeman) ?
+            this_object()->getHenchmanDisplayName(assignedForeman) :
+            "unassigned";
+
+        state["menu"][to_string(state["next choice"])] = ([
+            "name": sprintf("Review Resource Site: %s",
+                siteOrder["resource name"]),
+            "type": "status",
+            "description": sprintf("Resource site %s at %s:\n"
+                "  Stock: %d of %d %s\n"
+                "  Reserve remaining: %d of %d\n"
+                "  Assigned %s: %s\n"
+                "  Assigned foreman: %s\n",
+                siteOrder["resource name"], location,
+                siteOrder["stock"], siteOrder["capacity"],
+                siteOrder["product"], siteOrder["source remaining"],
+                siteOrder["source total"], role, workerName, foremanName),
+            "canShow": 1
+        ]);
+        state["next choice"] = state["next choice"] + 1;
+        state["menu"][to_string(state["next choice"])] = ([
+            "name": sprintf("Manage %s Site Stock and Port Link",
+                siteOrder["resource name"]),
+            "type": "resource site stock",
+            "site identity": siteIdentity,
+            "description": "View site stock, link an existing port "
+                "warehouse, or transfer this commodity.\n",
+            "canShow": 1
+        ]);
+        state["next choice"] = state["next choice"] + 1;
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void appendWorkerStatus(object worker, mapping duty,
+    int projectBound, mapping state)
+{
+    state["description"] += sprintf("  %s (%s): %s",
+        this_object()->getHenchmanDisplayName(worker), worker->type(),
+        worker->activity());
+    if (mappingp(duty))
+    {
+        state["description"] += sprintf(" - %s: %s",
+            duty["duty"], duty["reference"]);
+    }
+
+    if (projectBound)
+    {
+        state["description"] += " [project-bound; managed by project]";
+    }
+    else if (mappingp(duty))
+    {
+        state["description"] += " [assigned; release available]";
+    }
+    else if (worker->activity() != "idle")
+    {
+        state["description"] += " [busy; unavailable for new duties]";
+    }
+    else
+    {
+        state["description"] += " [available for assignment]";
+    }
+    state["description"] += "\n";
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void addResourceSiteReleaseOptions(object worker, string rosterId,
+    mapping resourceOrders, mapping state)
+{
+    foreach (string siteIdentity, mapping siteOrder in resourceOrders)
+    {
+        string workerRole = siteOrder["worker role"];
+        if (siteOrder["assigned workers"][workerRole] == rosterId ||
+            siteOrder["assigned workers"]["foreman"] == rosterId)
+        {
+            state["menu"][to_string(state["next choice"])] = ([
+                "name": sprintf("Release %s from %s site",
+                    this_object()->getHenchmanDisplayName(worker),
+                    siteOrder["resource name"]),
+                "type": "release resource site",
+                "site identity": siteIdentity,
+                "roster id": rosterId,
+                "duty": "harvest site",
+                "reference": "resource site:" + siteIdentity,
+                "description": sprintf("Release %s from "
+                    "the %s resource site.\n",
+                    this_object()->getHenchmanDisplayName(worker),
+                    siteOrder["resource name"]),
+                "canShow": 1
+            ]);
+            state["next choice"] = state["next choice"] + 1;
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void addDutyReleaseOption(object worker, string rosterId,
+    mapping duty, mapping state)
+{
+    state["menu"][to_string(state["next choice"])] = ([
+        "name": sprintf("Release %s from %s",
+            this_object()->getHenchmanDisplayName(worker), duty["duty"]),
+        "type": "release duty",
+        "roster id": rosterId,
+        "duty": duty["duty"],
+        "reference": duty["reference"],
+        "description": sprintf("Release %s from %s.\n",
+            this_object()->getHenchmanDisplayName(worker), duty["duty"]),
+        "canShow": 1
+    ]);
+    state["next choice"] = state["next choice"] + 1;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void addFacilityWorkAssignmentOption(object worker, string rosterId,
+    string location, mapping workOrder, mapping state)
+{
+    if (sizeof(workOrder) &&
+        member(({ "miner", "foreman" }), worker->type()) >= 0 &&
+        !stringp(workOrder["assigned workers"][worker->type()]) &&
+        workOrder["source remaining"] > 0 &&
+        workOrder["stock"] < workOrder["capacity"])
+    {
+        state["menu"][to_string(state["next choice"])] = ([
+            "name": sprintf("Assign %s to the mining "
+                "company work order",
+                this_object()->getHenchmanDisplayName(worker)),
+            "type": "assign facility work",
+            "roster id": rosterId,
+            "duty": "facility work order",
+            "reference": sprintf("domain facility:%s:"
+                "mining company", location),
+            "description": sprintf("Assign %s as the "
+                "%s for the mining company work order.\n",
+                this_object()->getHenchmanDisplayName(worker),
+                worker->type()),
+            "canShow": 1
+        ]);
+        state["next choice"] = state["next choice"] + 1;
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void addResourceSiteWorkAssignmentOptions(object worker,
+    string rosterId, mapping resourceOrders, mapping state)
+{
+    foreach (string siteIdentity, mapping siteOrder in resourceOrders)
+    {
+        string role = siteOrder["worker role"];
+        string slot = worker->type() == role ? role :
+            (worker->type() == "foreman" ? "foreman" : 0);
+        if (stringp(slot) &&
+            !stringp(siteOrder["assigned workers"][slot]) &&
+            siteOrder["source remaining"] > 0 &&
+            siteOrder["stock"] < siteOrder["capacity"])
+        {
+            state["menu"][to_string(state["next choice"])] = ([
+                "name": sprintf("Assign %s to the %s "
+                    "resource site",
+                    this_object()->getHenchmanDisplayName(worker),
+                    siteOrder["resource name"]),
+                "type": "assign resource site",
+                "site identity": siteIdentity,
+                "roster id": rosterId,
+                "duty": "harvest site",
+                "reference": "resource site:" + siteIdentity,
+                "description": sprintf("Assign %s to the "
+                    "%s resource site.\n",
+                    this_object()->getHenchmanDisplayName(worker),
+                    siteOrder["resource name"]),
+                "canShow": 1
+            ]);
+            state["next choice"] = state["next choice"] + 1;
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void addGeneralDutyAssignmentOption(object worker, string rosterId,
+    string location, mapping state)
+{
+    state["menu"][to_string(state["next choice"])] = ([
+        "name": sprintf("Assign %s to general duties",
+            this_object()->getHenchmanDisplayName(worker)),
+        "type": "assign duty",
+        "roster id": rosterId,
+        "duty": "general duties",
+        "reference": location,
+        "description": sprintf("Assign %s to general "
+            "duties at %s.\n",
+            this_object()->getHenchmanDisplayName(worker), location),
+        "canShow": 1
+    ]);
+    state["next choice"] = state["next choice"] + 1;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void addWorkerTaskOptions(object worker, string rosterId,
+    string location, mapping duty, int projectBound, mapping workOrder,
+    mapping resourceOrders, mapping state)
+{
+    if (!projectBound && mappingp(duty) && duty["duty"] == "harvest site")
+    {
+        addResourceSiteReleaseOptions(worker, rosterId, resourceOrders,
+            state);
+    }
+    else if (!projectBound && mappingp(duty))
+    {
+        addDutyReleaseOption(worker, rosterId, duty, state);
+    }
+    else if (!projectBound && !mappingp(duty) &&
+        worker->activity() == "idle")
+    {
+        addFacilityWorkAssignmentOption(worker, rosterId, location,
+            workOrder, state);
+        addResourceSiteWorkAssignmentOptions(worker, rosterId,
+            resourceOrders, state);
+        addGeneralDutyAssignmentOption(worker, rosterId, location, state);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void addStaffRosterOptions(string location, mapping workers,
+    mapping projects, mapping workOrder,
+    mapping resourceOrders, mapping state)
+{
+    if (mappingp(workers) && sizeof(workers))
+    {
+        foreach (string rosterId in getIndices(workers))
+        {
+            object worker = workers[rosterId];
+            if (objectp(worker))
+            {
+                mapping duty = worker->dutyAssignment();
+                int projectBound = taskWorkerIsProjectBound(projects,
+                    rosterId) || (mappingp(duty) &&
+                    duty["duty"] == "pending project");
+
+                appendWorkerStatus(worker, duty, projectBound, state);
+                addWorkerTaskOptions(worker, rosterId, location, duty,
+                    projectBound, workOrder, resourceOrders, state);
+            }
+        }
+    }
+    else
+    {
+        state["description"] += "  No staff are assigned to this holding.\n";
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask mapping getTaskMenu(object user, string location)
 {
-    mapping ret = ([]);
+    mapping state = ([
+        "menu": ([]),
+        "next choice": 2,
+        "description": ""
+    ]);
     string *holdings = objectp(user) &&
         function_exists("getPlayerHoldingLocations", user) ?
         user->getPlayerHoldingLocations() : ({});
@@ -53,279 +368,24 @@ public nomask mapping getTaskMenu(object user, string location)
         mapping workOrder = user->getDomainFacilityWorkOrder(location);
         mapping resourceOrders =
             user->getDomainResourceSiteWorkOrders(location);
-        string description = sprintf("Staff at %s:\n", location);
-        int nextChoice = sizeof(workOrder) ? 3 : 2;
+        state["description"] = sprintf("Staff at %s:\n", location);
 
         if (sizeof(workOrder))
         {
-            object assignedMiner = stringp(
-                workOrder["assigned workers"]["miner"]) ?
-                user->getHenchmanById(
-                    workOrder["assigned workers"]["miner"]) : 0;
-            object assignedForeman = stringp(
-                workOrder["assigned workers"]["foreman"]) ?
-                user->getHenchmanById(
-                    workOrder["assigned workers"]["foreman"]) : 0;
-            string minerName = objectp(assignedMiner) ?
-                this_object()->getHenchmanDisplayName(assignedMiner) :
-                "unassigned";
-            string foremanName = objectp(assignedForeman) ?
-                this_object()->getHenchmanDisplayName(assignedForeman) :
-                "unassigned";
-
-            ret["2"] = ([
-                "name": "Review Mining Company Work Order",
-                "type": "status",
-                "description": sprintf("Mining company work order at %s:\n"
-                    "  Stock: %d of %d %s\n"
-                    "  Ore reserve cycles remaining: %d of %d\n"
-                    "  Assigned miner: %s\n"
-                    "  Assigned foreman: %s\n",
-                    location, workOrder["stock"], workOrder["capacity"],
-                    workOrder["product"],
-                    workOrder["source remaining"],
-                    workOrder["source total"], minerName, foremanName),
-                "canShow": 1
-            ]);
-            ret[to_string(nextChoice++)] = ([
-                "name": "Manage Mining Company Stock and Port Link",
-                "type": "facility stock",
-                "description": "View the mine stock ledger, configure an "
-                    "authorized port warehouse, or transfer stock there.\n",
-                "canShow": 1
-            ]);
+            state["next choice"] = 3;
         }
-
-        foreach (string siteIdentity, mapping siteOrder in resourceOrders)
-        {
-            string role = siteOrder["worker role"];
-            string workerId =
-                siteOrder["assigned workers"][role];
-            string foremanId =
-                siteOrder["assigned workers"]["foreman"];
-            object assignedWorker = stringp(workerId) ?
-                user->getHenchmanById(workerId) : 0;
-            object assignedForeman = stringp(foremanId) ?
-                user->getHenchmanById(foremanId) : 0;
-            string workerName = objectp(assignedWorker) ?
-                this_object()->getHenchmanDisplayName(assignedWorker) :
-                "unassigned";
-            string foremanName = objectp(assignedForeman) ?
-                this_object()->getHenchmanDisplayName(assignedForeman) :
-                "unassigned";
-            ret[to_string(nextChoice++)] = ([
-                "name": sprintf("Review Resource Site: %s",
-                    siteOrder["resource name"]),
-                "type": "status",
-                "description": sprintf("Resource site %s at %s:\n"
-                    "  Stock: %d of %d %s\n"
-                    "  Reserve remaining: %d of %d\n"
-                    "  Assigned %s: %s\n"
-                    "  Assigned foreman: %s\n",
-                    siteOrder["resource name"], location,
-                    siteOrder["stock"], siteOrder["capacity"],
-                    siteOrder["product"], siteOrder["source remaining"],
-                    siteOrder["source total"], role, workerName,
-                    foremanName),
-                "canShow": 1
-            ]);
-            ret[to_string(nextChoice++)] = ([
-                "name": sprintf("Manage %s Site Stock and Port Link",
-                    siteOrder["resource name"]),
-                "type": "resource site stock",
-                "site identity": siteIdentity,
-                "description": "View site stock, link an existing port "
-                    "warehouse, or transfer this commodity.\n",
-                "canShow": 1
-            ]);
-        }
-
-        if (mappingp(workers) && sizeof(workers))
-        {
-            foreach (string rosterId in getIndices(workers))
-            {
-                object worker = workers[rosterId];
-                if (objectp(worker))
-                {
-                    mapping duty = worker->dutyAssignment();
-                    int projectBound = taskWorkerIsProjectBound(projects,
-                        rosterId) || (mappingp(duty) &&
-                        duty["duty"] == "pending project");
-
-                    description += sprintf("  %s (%s): %s",
-                        this_object()->getHenchmanDisplayName(worker),
-                        worker->type(), worker->activity());
-                    if (mappingp(duty))
-                    {
-                        description += sprintf(" - %s: %s",
-                            duty["duty"], duty["reference"]);
-                    }
-
-                    if (projectBound)
-                    {
-                        description += " [project-bound; managed by project]";
-                    }
-                    else if (mappingp(duty))
-                    {
-                        description += " [assigned; release available]";
-                    }
-                    else if (worker->activity() != "idle")
-                    {
-                        description += " [busy; unavailable for new duties]";
-                    }
-                    else
-                    {
-                        description += " [available for assignment]";
-                    }
-                    description += "\n";
-
-                    if (!projectBound && mappingp(duty) &&
-                        duty["duty"] == "harvest site")
-                    {
-                        foreach (string siteIdentity, mapping siteOrder
-                            in resourceOrders)
-                        {
-                            string workerRole = siteOrder["worker role"];
-                            if (siteOrder["assigned workers"][workerRole] ==
-                                rosterId ||
-                                siteOrder["assigned workers"]["foreman"] ==
-                                rosterId)
-                            {
-                                ret[to_string(nextChoice)] = ([
-                                    "name": sprintf("Release %s from %s site",
-                                        this_object()->getHenchmanDisplayName(
-                                            worker),
-                                        siteOrder["resource name"]),
-                                    "type": "release resource site",
-                                    "site identity": siteIdentity,
-                                    "roster id": rosterId,
-                                    "duty": "harvest site",
-                                    "reference": "resource site:" +
-                                        siteIdentity,
-                                    "description": sprintf("Release %s from "
-                                        "the %s resource site.\n",
-                                        this_object()->getHenchmanDisplayName(
-                                            worker),
-                                        siteOrder["resource name"]),
-                                    "canShow": 1
-                                ]);
-                                nextChoice++;
-                            }
-                        }
-                    }
-                    else if (!projectBound && mappingp(duty))
-                    {
-                        ret[to_string(nextChoice)] = ([
-                            "name": sprintf("Release %s from %s",
-                                this_object()->getHenchmanDisplayName(worker),
-                                duty["duty"]),
-                            "type": "release duty",
-                            "roster id": rosterId,
-                            "duty": duty["duty"],
-                            "reference": duty["reference"],
-                            "description": sprintf("Release %s from %s.\n",
-                                this_object()->getHenchmanDisplayName(worker),
-                                duty["duty"]),
-                            "canShow": 1
-                        ]);
-                        nextChoice++;
-                    }
-                    else if (!projectBound && !mappingp(duty) &&
-                        worker->activity() == "idle")
-                    {
-                        if (sizeof(workOrder) &&
-                            member(({ "miner", "foreman" }),
-                                worker->type()) >= 0 &&
-                            !stringp(workOrder["assigned workers"]
-                                [worker->type()]) &&
-                            workOrder["source remaining"] > 0 &&
-                            workOrder["stock"] < workOrder["capacity"])
-                        {
-                            ret[to_string(nextChoice)] = ([
-                                "name": sprintf("Assign %s to the mining "
-                                    "company work order",
-                                    this_object()->getHenchmanDisplayName(
-                                        worker)),
-                                "type": "assign facility work",
-                                "roster id": rosterId,
-                                "duty": "facility work order",
-                                "reference": sprintf("domain facility:%s:"
-                                    "mining company", location),
-                                "description": sprintf("Assign %s as the "
-                                    "%s for the mining company work order.\n",
-                                    this_object()->getHenchmanDisplayName(
-                                        worker),
-                                    worker->type()),
-                                "canShow": 1
-                            ]);
-                            nextChoice++;
-                        }
-
-                        foreach (string siteIdentity, mapping siteOrder
-                            in resourceOrders)
-                        {
-                            string role = siteOrder["worker role"];
-                            string slot = worker->type() == role ? role :
-                                (worker->type() == "foreman" ?
-                                    "foreman" : 0);
-                            if (stringp(slot) &&
-                                !stringp(siteOrder["assigned workers"][slot]) &&
-                                siteOrder["source remaining"] > 0 &&
-                                siteOrder["stock"] < siteOrder["capacity"])
-                            {
-                                ret[to_string(nextChoice)] = ([
-                                    "name": sprintf("Assign %s to the %s "
-                                        "resource site",
-                                        this_object()->getHenchmanDisplayName(
-                                            worker),
-                                        siteOrder["resource name"]),
-                                    "type": "assign resource site",
-                                    "site identity": siteIdentity,
-                                    "roster id": rosterId,
-                                    "duty": "harvest site",
-                                    "reference": "resource site:" +
-                                        siteIdentity,
-                                    "description": sprintf("Assign %s to the "
-                                        "%s resource site.\n",
-                                        this_object()->getHenchmanDisplayName(
-                                            worker),
-                                        siteOrder["resource name"]),
-                                    "canShow": 1
-                                ]);
-                                nextChoice++;
-                            }
-                        }
-
-                        ret[to_string(nextChoice)] = ([
-                            "name": sprintf("Assign %s to general duties",
-                                this_object()->getHenchmanDisplayName(worker)),
-                            "type": "assign duty",
-                            "roster id": rosterId,
-                            "duty": "general duties",
-                            "reference": location,
-                            "description": sprintf("Assign %s to general "
-                                "duties at %s.\n",
-                                this_object()->getHenchmanDisplayName(worker),
-                                location),
-                            "canShow": 1
-                        ]);
-                        nextChoice++;
-                    }
-                }
-            }
-        }
-        else
-        {
-            description += "  No staff are assigned to this holding.\n";
-        }
-
-        ret["1"] = ([
+        addMiningCompanyWorkOrderOptions(user, location, workOrder, state);
+        addResourceSiteWorkOrderOptions(user, location, resourceOrders,
+            state);
+        addStaffRosterOptions(location, workers, projects, workOrder,
+            resourceOrders, state);
+        state["menu"]["1"] = ([
             "name": "Review Staff Duties",
             "type": "status",
-            "description": description,
+            "description": state["description"],
             "canShow": 1
         ]);
     }
 
-    return ret;
+    return state["menu"];
 }

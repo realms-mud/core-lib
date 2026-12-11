@@ -263,13 +263,11 @@ private nomask mapping accumulateNpcCampaignCasualties(mapping previous,
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask mapping finishNpcEnclaveCampaignRound(mapping roster,
-    mapping campaign, string campaignId, string roundId, mapping orders,
-    mapping outcomes, int objectiveSecured, int remainingEnemyForce,
+private nomask mapping createNpcEnclaveRoundResult(mapping previous,
+    mapping campaign, mapping orders, mapping outcomes,
+    int objectiveSecured, int remainingEnemyForce,
     int roundEnemyCasualties)
 {
-    mapping previous = mappingp(campaign["result"]) ?
-        campaign["result"] : ([]);
     mapping totalCasualties = accumulateNpcCampaignCasualties(previous,
         outcomes["casualties"]);
     string *totalRetreated =
@@ -299,6 +297,22 @@ private nomask mapping finishNpcEnclaveCampaignRound(mapping roster,
         "round": campaign["round"],
         "campaign complete": complete
     ]);
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask mapping finishNpcEnclaveCampaignRound(mapping roster,
+    mapping campaign, string campaignId, string roundId, mapping orders,
+    mapping outcomes, int objectiveSecured, int remainingEnemyForce,
+    int roundEnemyCasualties)
+{
+    mapping previous = mappingp(campaign["result"]) ?
+        campaign["result"] : ([]);
+    int complete = objectiveSecured ||
+        !sizeof(outcomes["next participants"]);
+    mapping ret = createNpcEnclaveRoundResult(previous, campaign, orders,
+        outcomes, objectiveSecured, remainingEnemyForce,
+        roundEnemyCasualties);
     campaign["enemy force"] = remainingEnemyForce;
     campaign["enemy strength"] = max(({ 1, remainingEnemyForce }));
     campaign["last round id"] = roundId;

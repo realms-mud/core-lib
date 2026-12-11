@@ -38,43 +38,39 @@ private nomask int canCreateBuilding(object user, string location,
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask mapping getConstructionOptions(object user, string location,
-    mapping componentData)
+private nomask void addConstructionMaterialOptions(mapping output,
+    mapping construction, mapping componentData)
 {
-    mapping ret = ([]);
-    mapping construction = 
-        CastleComponents[componentData["name"]]["construction"]["materials"] + ([]);
-
     string* sections = getIndices(construction);
-
-    int menuItem = 1;
-    if (sizeof(sections))
+    foreach(string section in sections)
     {
-        foreach(string section in sections)
+        string name = generateTitle(section);
+        if (textWidth(name) > 23)
         {
-            string name = generateTitle(section);
-            if (textWidth(name) > 23)
-            {
-                name = name[0..19] + "...";
-            }
-            ret[to_string(menuItem)] = ([
-                "name": sprintf("%-23s", name),
-                "description": sprintf("This option lets you select the type "
-                    "of %s you will be constructing for your %s\n", 
-                    section, componentData["name"]),
-                "type": section,
-                "canShow": 1,
-                "selected": 1,
-                "details": construction,
-                "previous selections": member(componentData, "selected sections") ?
-                    componentData["selected sections"] : ([ ])
-            ]);
-            menuItem++;
+            name = name[0..19] + "...";
         }
+        output[to_string(sizeof(output) + 1)] = ([
+            "name": sprintf("%-23s", name),
+            "description": sprintf("This option lets you select the type "
+                "of %s you will be constructing for your %s\n",
+                section, componentData["name"]),
+            "type": section,
+            "canShow": 1,
+            "selected": 1,
+            "details": construction,
+            "previous selections": member(componentData,
+                "selected sections") ?
+                componentData["selected sections"] : ([ ])
+        ]);
     }
-    
-    construction = CastleComponents[componentData["name"]] + ([]);
-    ret[to_string(sizeof(ret) + 1)] = ([
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void addConstructionActionOptions(mapping output,
+    object user, string location, mapping componentData)
+{
+    mapping construction = CastleComponents[componentData["name"]] + ([]);
+    output[to_string(sizeof(output) + 1)] = ([
         "name": sprintf("%-23s", "Select Workers"),
         "type": "workers",
         "data": (member(construction["construction"], "workers") ?
@@ -84,7 +80,7 @@ private nomask mapping getConstructionOptions(object user, string location,
         "canShow": 1
     ]);
 
-    ret[to_string(sizeof(ret) + 1)] = ([
+    output[to_string(sizeof(output) + 1)] = ([
         "name": sprintf("%-23s", "Create Building"),
         "type": "create",
         "description": "This option lets you begin work on the building "
@@ -93,14 +89,86 @@ private nomask mapping getConstructionOptions(object user, string location,
         "canShow": 1
     ]);
 
-    ret[to_string(sizeof(ret) + 1)] = ([
+    output[to_string(sizeof(output) + 1)] = ([
         "name":sprintf("%-23s", "Exit Building Menu"),
         "type": "exit",
         "description": "This option lets you exit the building "
             "projects menu.\n",
         "canShow": 1
     ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask mapping getConstructionOptions(object user, string location,
+    mapping componentData)
+{
+    mapping ret = ([]);
+    mapping construction = CastleComponents[
+        componentData["name"]]["construction"]["materials"] + ([]);
+
+    addConstructionMaterialOptions(ret, construction, componentData);
+    addConstructionActionOptions(ret, user, location, componentData);
     return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask string *getComponentFirstSection(object user,
+    mapping playerDomain, string *details)
+{
+    int sectionSize = sizeof(details) + 1;
+    if (sectionSize < 22)
+    {
+        sectionSize = 22;
+    }
+    string *firstSection = playerDomain["layout"][0..sectionSize];
+    int firstSectionSize = sizeof(firstSection);
+
+    int size;
+    string *extraData = ({});
+    for (int i = 0; i < firstSectionSize; i++)
+    {
+        extraData += ({ sprintf("%s%s",
+            sizeof(details) > i ? details[i] : sprintf("%29s", ""),
+            firstSection[i]) });
+        size = i;
+    }
+
+    for (int i = firstSectionSize; i < sizeof(details); i++)
+    {
+        extraData += ({ details[i] });
+    }
+
+    extraData += ({ configuration->decorate(
+            sprintf("%-29s", "Select building options for:"),
+            "heading", "player domains", user->colorConfiguration()) +
+            ((sizeof(playerDomain["layout"]) > (size + 1)) ?
+                playerDomain["layout"][size + 1] : "")
+    });
+    return extraData;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void addComponentLayoutPanels(mapping output,
+    mapping playerDomain, string *firstSection, int firstSectionSize)
+{
+    int count = 1;
+    foreach(string key in getIndices(output))
+    {
+        if (mappingp(output[key]))
+        {
+            output[key]["layout panel"] =
+                (sizeof(playerDomain["layout"]) >
+                    (count + firstSectionSize)) ?
+                playerDomain["layout"][count + firstSectionSize] : "";
+
+            if (firstSection)
+            {
+                output[key]["first section"] = firstSection;
+                firstSection = 0;
+            }
+        }
+        count++;
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -119,60 +187,14 @@ public nomask mapping getBuildComponentMenu(object user, string location,
         stringp(domainType) && sizeof(playerDomain))
     {
         string *details = getComponentInfo(user, componentData);
-
-        int count = 1;
-        int sectionSize = (sizeof(details) + 1);
-        if (sectionSize < 22)
-        {
-            sectionSize = 22;
-        }
-        string *firstSection = playerDomain["layout"][0..sectionSize];
-        int firstSectionSize = sizeof(firstSection);
-
-        int size;
-        string *extraData = ({});
-
-        for (int i = 0; i < firstSectionSize; i++)
-        {
-            extraData += ({ sprintf("%s%s",
-                sizeof(details) > i ? details[i] : sprintf("%29s", ""), firstSection[i]) });
-            size = i;
-        }
-
-        if (sizeof(details) > firstSectionSize)
-        {
-            for (int i = firstSectionSize; i < sizeof(details); i++)
-            {
-                extraData += ({ details[i] });
-            }
-        }
-
-        extraData += ({ configuration->decorate(
-                sprintf("%-29s", "Select building options for:"),
-                "heading", "player domains", user->colorConfiguration()) +
-                ((sizeof(playerDomain["layout"]) > (size + 1)) ? 
-                    playerDomain["layout"][size + 1] : "")
-        });
-        firstSection = extraData;
+        string *firstSection =
+            getComponentFirstSection(user, playerDomain, details);
+        int firstSectionSize = sizeof(playerDomain["layout"][0..
+            (sizeof(details) < 21 ? 22 : sizeof(details) + 1)]);
 
         ret = getConstructionOptions(user, location, componentData);
-        string *entries = getIndices(ret);
-        foreach(string key in entries)
-        {
-            if (mappingp(ret[key]))
-            {
-                ret[key]["layout panel"] = 
-                    (sizeof(playerDomain["layout"]) > (count + firstSectionSize)) ?
-                    playerDomain["layout"][count + firstSectionSize] : "";
-
-                if (firstSection)
-                {
-                    ret[key]["first section"] = firstSection;
-                    firstSection = 0;
-                }
-            }
-            count++;
-        }
+        addComponentLayoutPanels(ret, playerDomain, firstSection,
+            firstSectionSize);
     }
 
     return ret;

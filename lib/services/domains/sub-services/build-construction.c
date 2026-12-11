@@ -2,6 +2,7 @@
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
 virtual inherit "/lib/services/domains/sub-services/core.c";
+virtual inherit "/lib/services/domains/sub-services/project-workers.c";
 #include "/lib/services/materials/materials.h"
 
 private object MaterialsService = getService("materials");

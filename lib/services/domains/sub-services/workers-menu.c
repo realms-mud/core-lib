@@ -26,6 +26,36 @@ private nomask int canSelectWorkers(mapping componentData)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask void addConstructionWorkerOptions(mapping output,
+    mapping construction, mapping componentData)
+{
+    string *workers = sort_array(m_indices(construction["workers"]),
+        (: $1 > $2 :));
+    foreach(string worker in workers)
+    {
+        output[to_string(sizeof(output) + 1)] = ([
+            "name": sprintf("Select %s", pluralizeValue(worker)),
+            "type": worker,
+            "quantity": construction["workers"][worker],
+            "duration": construction["duration"],
+            "description": "This option assigns workers to the task of "
+                "building the selected component.\n",
+            "is disabled": canSelectWorkers(componentData),
+            "canShow": 1
+        ]);
+    }
+
+    output[to_string(sizeof(output) + 1)] = ([
+        "name": "Confirm Selected Workers",
+        "type": "confirm",
+        "description": "This option assigns workers to the task of "
+            "building the selected component.\n",
+        "is disabled": canSelectWorkers(componentData),
+        "canShow": 1
+    ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask mapping getWorkersMenu(object user, string location,
     mapping componentData)
 {
@@ -42,31 +72,8 @@ public nomask mapping getWorkersMenu(object user, string location,
             "canShow": 1
         ]);
 
-        string *workers = sort_array(
-            m_indices(componentData["construction"]["workers"]),
-            (: $1 > $2 :));
-
-        foreach(string worker in workers)
-        {
-            ret[to_string(sizeof(ret) + 1)] = ([
-                "name": sprintf("Select %s", pluralizeValue(worker)),
-                "type": worker,
-                "quantity": componentData["construction"]["workers"][worker],
-                "duration": componentData["construction"]["duration"],
-                "description": "This option assigns workers to the task of "
-                    "building the selected component.\n",
-                "is disabled": canSelectWorkers(componentData),
-                "canShow": 1
-            ]);            
-        }
-        ret[to_string(sizeof(ret) + 1)] = ([
-            "name": "Confirm Selected Workers",
-            "type": "confirm",
-            "description": "This option assigns workers to the task of "
-                "building the selected component.\n",
-            "is disabled": canSelectWorkers(componentData),
-            "canShow": 1
-        ]);
+        addConstructionWorkerOptions(ret, componentData["construction"],
+            componentData);
     }
 
     ret[to_string(sizeof(ret) + 1)] = ([
@@ -102,7 +109,6 @@ public nomask string getWorkersOfType(object user, string type,
     string ret = "\n";
     string colorConfiguration = user->colorConfiguration();
     string charset = user->charsetConfiguration();
-
     if (quantity == sizeof(currentSelections))
     {
         ret += configuration->decorate(
@@ -149,47 +155,44 @@ public nomask string getWorkersOfType(object user, string type,
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public nomask mapping getWorkersByTypeMenu(object user, string location,
-    string type, int confirmDisabled, int duration, int currentCost,
+private nomask void addHenchmenOptions(mapping output, object user,
+    mapping henchmen, string type, string location)
+{
+    string *workers = sort_array(m_indices(henchmen),
+        (: lower_case(this_object()->getHenchmanDisplayName(
+            henchmen[$1])) > lower_case(
+                this_object()->getHenchmanDisplayName(henchmen[$2])) :));
+    foreach (string worker in workers)
+    {
+        string name = this_object()->getHenchmanDisplayName(
+            henchmen[worker]);
+        if (sizeof(name) > 24)
+        {
+            name = name[0..20] + "...";
+        }
+
+        output[to_string(sizeof(output) + 1)] = ([
+            "name": name,
+            "type": worker,
+            "description":
+                format(sprintf("This option assigns %s to the task of "
+                "building the selected component.\nStats:\n", name), 78) +
+                this_object()->getHenchmanDetails(user, henchmen[worker],
+                    type, name, location),
+            "do not format": 1,
+            "is disabled": henchmen[worker]->activity() != "idle",
+            "is remote": (location != henchmen[worker]->location()),
+            "cost": henchmen[worker]->cost(),
+            "data": henchmen[worker],
+            "canShow": 1
+        ]);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void addSelectedTemporaryWorkerOptions(mapping output,
     mapping currentSelections)
 {
-    mapping ret = ([]);
-
-    mapping henchmen = user->getHenchmen(type);
-    if(sizeof(henchmen))
-    {
-        string *workers = sort_array(m_indices(henchmen),
-            (: lower_case(this_object()->getHenchmanDisplayName(
-                henchmen[$1])) > lower_case(
-                    this_object()->getHenchmanDisplayName(henchmen[$2])) :));
-
-        foreach(string worker in workers)
-        {
-            string name = this_object()->getHenchmanDisplayName(
-                henchmen[worker]);
-            if (sizeof(name) > 24)
-            {
-                name = name[0..20] + "...";
-            }
-
-            ret[to_string(sizeof(ret) + 1)] = ([
-                "name": name,
-                "type": worker,
-                "description": 
-                    format(sprintf("This option assigns %s to the task of "
-                    "building the selected component.\nStats:\n", name), 78) +
-                    this_object()->getHenchmanDetails(user, henchmen[worker], type,
-                        name, location),
-                "do not format": 1,
-                "is disabled": henchmen[worker]->activity() != "idle",
-                "is remote": (location != henchmen[worker]->location()),
-                "cost": henchmen[worker]->cost(),
-                "data": henchmen[worker],
-                "canShow": 1
-            ]);            
-        }
-    }
-
     if (mappingp(currentSelections))
     {
         string *selectedWorkers = sort_array(
@@ -202,7 +205,7 @@ public nomask mapping getWorkersByTypeMenu(object user, string location,
             mapping selection = currentSelections[worker];
             if (member(selection, "temporary hire data"))
             {
-                ret[to_string(sizeof(ret) + 1)] = ([
+                output[to_string(sizeof(output) + 1)] = ([
                     "name": selection["worker name"],
                     "type": worker,
                     "description": sprintf("This option removes %s from "
@@ -215,9 +218,14 @@ public nomask mapping getWorkersByTypeMenu(object user, string location,
             }
         }
     }
+}
 
+/////////////////////////////////////////////////////////////////////////////
+private nomask void addWorkerHireOptions(mapping output, object user,
+    int confirmDisabled, int duration, int currentCost)
+{
     int cost = duration * 25;
-    ret[to_string(sizeof(ret) + 1)] = ([
+    output[to_string(sizeof(output) + 1)] = ([
         "name": sprintf("Hire Apprentice ($%d)", cost),
         "type": "hire apprentice",
         "description": "This option hires a low-end contract worker in leiu "
@@ -229,7 +237,7 @@ public nomask mapping getWorkersByTypeMenu(object user, string location,
     ]);
 
     cost = duration * 225;
-    ret[to_string(sizeof(ret) + 1)] = ([
+    output[to_string(sizeof(output) + 1)] = ([
         "name": sprintf("Hire Journeyman ($%d)", cost),
         "type": "hire journeyman",
         "description": "This option hires a contract worker in leiu "
@@ -239,7 +247,7 @@ public nomask mapping getWorkersByTypeMenu(object user, string location,
         "is disabled": user->Money() < (cost + currentCost),
         "canShow": 1
     ]);
-    ret[to_string(sizeof(ret) + 1)] = ([
+    output[to_string(sizeof(output) + 1)] = ([
         "name": "Confirm Selections",
         "type": "confirm",
         "description": "This option assigns workers to the task of "
@@ -248,12 +256,27 @@ public nomask mapping getWorkersByTypeMenu(object user, string location,
         "canShow": 1
     ]);
 
-    ret[to_string(sizeof(ret) + 1)] = ([
+    output[to_string(sizeof(output) + 1)] = ([
         "name": "Exit Building Menu",
         "type": "exit",
         "description": "This option lets you exit the building "
             "projects menu.\n",
         "canShow": 1
     ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getWorkersByTypeMenu(object user, string location,
+    string type, int confirmDisabled, int duration, int currentCost,
+    mapping currentSelections)
+{
+    mapping ret = ([]);
+    mapping henchmen = user->getHenchmen(type);
+    if(sizeof(henchmen))
+    {
+        addHenchmenOptions(ret, user, henchmen, type, location);
+    }
+    addSelectedTemporaryWorkerOptions(ret, currentSelections);
+    addWorkerHireOptions(ret, user, confirmDisabled, duration, currentCost);
     return ret;
 }

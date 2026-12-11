@@ -60,22 +60,3 @@ public object *getAvailablePorts()
     return ret;
 }
 
-/////////////////////////////////////////////////////////////////////////////
-public nomask void create()
-{
-    if (!sizeof(ports))
-    {
-        string *portFiles = get_dir(
-            "/lib/modules/domains/trading/ports/*.c", 0x10) -
-            ({ "/lib/modules/domains/trading/ports/.",
-                "/lib/modules/domains/trading/ports/.." });
-        foreach (string portFile in portFiles)
-        {
-            object port = load_object(portFile);
-            if (objectp(port) && port->isPort())
-            {
-                this_object()->registerPort(port);
-            }
-        }
-    }
-}

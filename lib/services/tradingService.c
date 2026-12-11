@@ -15,3 +15,23 @@ virtual inherit "/lib/services/trading-sub-services/trader-onboarding.c";
 virtual inherit "/lib/services/trading-sub-services/trading-catalog.c";
 virtual inherit "/lib/services/trading-sub-services/port-registry.c";
 virtual inherit "/lib/services/trading-sub-services/contract-offers.c";
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void create()
+{
+    if (!sizeof(this_object()->getAvailablePorts()))
+    {
+        string *portFiles = get_dir(
+            "/lib/modules/domains/trading/ports/*.c", 0x10) -
+            ({ "/lib/modules/domains/trading/ports/.",
+                "/lib/modules/domains/trading/ports/.." });
+        foreach (string portFile in portFiles)
+        {
+            object port = load_object(portFile);
+            if (objectp(port) && port->isPort())
+            {
+                this_object()->registerPort(port);
+            }
+        }
+    }
+}

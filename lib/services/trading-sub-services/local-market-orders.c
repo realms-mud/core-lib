@@ -276,12 +276,13 @@ private mapping settleLocalMarketState(object user, object port,
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private string processLocalMarketFailure(string quoteId, mapping quote,
+private string processLocalMarketFailure(object user, string quoteId,
+    mapping quote,
     mapping *applications,
     int startingCash, int startingExperience, string failure,
     int shouldRollback)
 {
-    if (shouldRollback &&
+    if (stringp(failure) && shouldRollback &&
         !rollbackLocalMarketOrder(user, quoteId, quote, applications,
             startingCash, startingExperience))
     {
@@ -383,8 +384,9 @@ private mapping executeLocalMarketOrder(object user, object port,
             ret["result"] = 1;
         }
     }
-    ret["failure"] = processLocalMarketFailure(quoteId, quote, applications,
-        startingCash, startingExperience, failure, shouldRollback);
+    ret["failure"] = processLocalMarketFailure(user, quoteId, quote,
+        applications, startingCash, startingExperience, failure,
+        shouldRollback);
     return ret;
 }
 

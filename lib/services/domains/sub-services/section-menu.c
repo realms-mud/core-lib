@@ -175,61 +175,61 @@ private nomask mapping getMaterialsOfTypeOnHand(string type, object user,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask mapping getMaterialMenuEntry(object user, string type,
+    string material, mapping materialsOnHand, mapping materialsToBeUsed)
+{
+    int hasMaterials = (member(materialsOnHand, material) &&
+        (materialsOnHand[material] >= materialsToBeUsed[type]));
+
+    object blueprintObj = clone_object("/lib/items/craftingBlueprint.c");
+    if (sizeof(materials) && member(materials, material))
+    {
+        blueprintObj->set("blueprint data", materials[material]);
+        blueprintObj->set("blueprint", material);
+    }
+
+    int prerequisites = blueprintObj->checkPrerequisites(user) &&
+        blueprintObj->checkResearch(user);
+    destruct(blueprintObj);
+
+    string name = capitalize(material);
+    if (sizeof(name) > 20)
+    {
+        name = name[0..16] + "...";
+    }
+    return ([
+        "name": name,
+        "type": material,
+        "description": sprintf("This options selects %s as your %s "
+            "building material.", material, type),
+        "has materials": hasMaterials,
+        "prerequisites met": prerequisites,
+        "canShow": (hasMaterials && prerequisites)
+    ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask mapping getMaterialsOfType(string type, object user, 
     mapping sectionData)
 {
-    mapping ret = ([]);
-
     mapping materialsToBeUsed = materialsNeededForSection(sectionData,
         (member(sectionData, "chosen section") ?
             sectionData["chosen section"] : 0));
-
     mapping materialsOnHand = getMaterialsOfTypeOnHand(type, user, 
         sectionData, materialsToBeUsed);
-
     string *materialsOfType = sort_array(filter(m_indices(materials),
         (: (member($2, materials[$1]["class"]) > -1) :), 
         MaterialsService->getTypes(type, user)),
         (: $1 > $2 :));
+    mapping ret = ([]);
 
     if(sizeof(materialsOfType))
     {
-        int menuItem = 1;
-
-        object materialService = 
-            getService("materials");
-
+        object materialService = getService("materials");
         foreach(string material in materialsOfType)
         {
-            int hasMaterials = (member(materialsOnHand, material) &&
-                (materialsOnHand[material] >= materialsToBeUsed[type]));
-
-            object blueprintObj = clone_object("/lib/items/craftingBlueprint.c");
-            if (sizeof(materials) && member(materials, material))
-            {
-                blueprintObj->set("blueprint data", materials[material]);
-                blueprintObj->set("blueprint", material);
-            }
-
-            int prerequisites = blueprintObj->checkPrerequisites(user) &&
-                blueprintObj->checkResearch(user);
-            destruct(blueprintObj);
-
-            string name = capitalize(material);
-            if (sizeof(name) > 20)
-            {
-                name = name[0..16] + "...";
-            }
-            ret[to_string(menuItem)] = ([
-                "name": name,
-                "type": material,
-                "description": sprintf("This options selects %s as your %s "
-                    "building material.", material, type),
-                "has materials": hasMaterials,
-                "prerequisites met": prerequisites,
-                "canShow": (hasMaterials && prerequisites)
-            ]);
-            menuItem++;
+            ret[to_string(sizeof(ret) + 1)] = getMaterialMenuEntry(user,
+                type, material, materialsOnHand, materialsToBeUsed);
         }
     }
 

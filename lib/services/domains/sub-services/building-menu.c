@@ -96,6 +96,40 @@ private nomask mapping getComponentOptions(string component, mapping playerDomai
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask string *addBuildingMenuEntry(mapping output,
+    string component, int count, int offset, string *firstSection,
+    int showCategories, mapping playerDomain, string location)
+{
+    string key = to_string(count);
+    if(showCategories)
+    {
+        output[key] = getComponentCategory(component, location);
+    }
+    else if (member(playerDomain["components"], component))
+    {
+        output[key] = getComponentClass(component, playerDomain);
+    }
+    else
+    {
+        output[key] = getComponentOptions(component, playerDomain);
+    }
+
+    if (mappingp(output[key]))
+    {
+        output[key]["layout panel"] =
+            (sizeof(playerDomain["layout"]) >= count) ?
+            playerDomain["layout"][count + offset - 1] : "";
+
+        if (firstSection)
+        {
+            output[key]["first section"] = firstSection;
+            firstSection = 0;
+        }
+    }
+    return firstSection;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask mapping getBuildingMenu(object user, string location, 
     string type, string highlightComponent)
 {
@@ -109,7 +143,6 @@ public nomask mapping getBuildingMenu(object user, string location,
     mapping playerDomain = getPlayerDomain(user, location, domainType,
         highlightComponent);
 
-    int count = 1;
     int offset = 0;
     string *firstSection = 0;
 
@@ -121,32 +154,9 @@ public nomask mapping getBuildingMenu(object user, string location,
 
     foreach(string component in components)
     {
-        string key = to_string(count);
-        if(showCategories)
-        {
-            ret[key] = getComponentCategory(component, location);
-        }
-        else if (member(playerDomain["components"], component))
-        {
-            ret[key] = getComponentClass(component, playerDomain);
-        }
-        else
-        {
-            ret[key] = getComponentOptions(component, playerDomain);
-        }
-
-        if (mappingp(ret[key]))
-        {
-            ret[key]["layout panel"] = (sizeof(playerDomain["layout"]) >= count) ?
-                playerDomain["layout"][count + offset - 1] : "";
-
-            if (firstSection)
-            {
-                ret[key]["first section"] = firstSection;
-                firstSection = 0;
-            }
-        }
-        count++;
+        firstSection = addBuildingMenuEntry(ret, component,
+            sizeof(ret) + 1, offset, firstSection, showCategories,
+            playerDomain, location);
     }
     return ret;
 }
