@@ -59,49 +59,92 @@ protected nomask int processSelection(string selection)
     int ret = -1;
     if (User)
     {
-        ret = (Data[selection]["type"] == "exit") || (selection == "abort");
+        object vehicleMgmt = getService("vehicleManagement");
+        string type = member(Data, selection) ?
+            Data[selection]["type"] : "";
+        ret = (type == "exit") || (selection == "abort");
 
-        if (!ret && member(Data[selection], "henchman"))
+        if (!ret && type == "view")
+        {
+            if (objectp(vehicleMgmt))
+            {
+                foreach (string line in vehicleMgmt->getVehicleInfo(
+                    User, Vehicle))
+                {
+                    tell_object(User, line + "\n");
+                }
+            }
+        }
+        else if (!ret && type == "crew_slot")
+        {
+            SlotType = Data[selection]["slot"];
+            setUpUserForSelection();
+        }
+        else if (!ret && type == "back")
+        {
+            SlotType = 0;
+            setUpUserForSelection();
+        }
+        else if (!ret && member(Data[selection], "henchman"))
         {
             string henchmanId = Data[selection]["henchman"];
             string slot = Data[selection]["slot"];
 
             if (Data[selection]["type"] == "assign")
             {
-                Vehicle->assignHenchman(slot, henchmanId);
-                tell_object(User, sprintf("You have assigned %s to the %s position.",
-                    Data[selection]["name"], slot));
+                if (objectp(vehicleMgmt) &&
+                    vehicleMgmt->assignCrewMember(User, Vehicle, slot,
+                        henchmanId, Location))
+                {
+                    tell_object(User, sprintf(
+                        "You have assigned %s to the %s position.",
+                        Data[selection]["name"], slot));
+                    catch(User->notifyCustomEvent(
+                        "onVehicleCrewAssigned"); nolog);
+                }
+                else
+                {
+                    tell_object(User, "That worker is already assigned to "
+                        "another duty.\n");
+                }
+                setUpUserForSelection();
             }
             else if (Data[selection]["type"] == "unassign")
             {
-                Vehicle->unassignHenchman(slot);
-                tell_object(User, sprintf("You have removed %s from the %s position.",
-                    Data[selection]["name"], slot));
+                if (objectp(vehicleMgmt) &&
+                    vehicleMgmt->unassignCrewMember(User, Vehicle, slot,
+                        Location))
+                {
+                    tell_object(User, sprintf(
+                        "You have removed %s from the %s position.",
+                        Data[selection]["name"], slot));
+                }
+                else
+                {
+                    tell_object(User,
+                        "That crew assignment is no longer available.\n");
+                }
+                setUpUserForSelection();
             }
-            ret = 0;
+            ret = -1;
         }
         else if (!ret && Data[selection]["type"] == "hire")
         {
             int cost = Data[selection]["cost"];
-            if (User->getCash() >= cost)
+            string henchmanType = Data[selection]["henchman type"];
+            if (objectp(vehicleMgmt) &&
+                vehicleMgmt->hireCrewMember(User, Location, henchmanType,
+                    cost))
             {
-                User->addCash(-cost);
-                string henchmanType = Data[selection]["henchman type"];
-                User->addHenchman(Location, ([
-                    "type": henchmanType,
-                    "activity": "idle"
-                ]));
-
                 tell_object(User, sprintf("You have hired a %s for %d gold.",
                     henchmanType, cost));
-                ret = 0;
             }
             else
             {
-                tell_object(User, sprintf("You need %d gold to hire this crew member.",
-                    cost));
-                ret = 0;
+                tell_object(User, "This crew member cannot be hired here.");
             }
+            setUpUserForSelection();
+            ret = -1;
         }
     }
     return ret;

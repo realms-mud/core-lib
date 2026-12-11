@@ -188,7 +188,9 @@ private mapping SetupDomain()
 /////////////////////////////////////////////////////////////////////////////
 void Init()
 {
-    ignoreList += ({ "SetupDomain" });
+    ignoreList += ({ "SetupDomain", "makeTradingPlayer",
+        "disposeTradingPlayer", "tradingPlayerData",
+        "emptyTraderPlayerData" });
 
     setRestoreCaller(this_object());
     Database = clone_object("/lib/tests/modules/secure/fakeDatabase.c");
@@ -219,9 +221,140 @@ void CleanUp()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private object makeTradingPlayer()
+{
+    object player = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    player->initializeTrader();
+    if (!getService("trading")->setupStartingChoice(player, 1))
+    {
+        destruct(player);
+        raise_error("Could not initialize trading test player.\n");
+    }
+
+    getService("trading")->setFirmName(player,
+        "Durable Trading Company");
+    player->setCurrentLocation("Eledhel");
+    getService("trading")->depositMoney(player, 100);
+    player->addCash(25);
+    getService("warehouse")->storeInWarehouse(player, "grain", 7,
+        "Eledhel");
+    getService("trading")->addTradingExperience(player, 45);
+
+    object *vehicles = player->getVehicles();
+    object vehicle = vehicles[0];
+    vehicle->setLocation("Eledhel");
+    vehicle->set("components", ([
+        "frame": "basic wagon frame",
+        "cargo1": "wagon cargo bed",
+        "cargo2": "unbuilt cargo"
+    ]));
+    vehicle->setComponentMaterials("cargo1", ([ "wood": "oak" ]));
+    vehicle->addCargo("grain", 3);
+    vehicle->assignHenchman("driver", "worker-roster-7");
+    vehicle->takeDamage(2);
+    player->acceptContract("grain-run", ([
+        "source port": "Eledhel",
+        "destination port": "Hillgarath",
+        "commodity": "grain",
+        "quantity": 3,
+        "reward": 125,
+        "progress": 1
+    ]));
+    player->assignVehicleToTradeRun("grain-run", vehicle);
+
+    return player;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void disposeTradingPlayer(object player)
+{
+    if (objectp(player))
+    {
+        foreach (object vehicle in player->getVehicles())
+        {
+            if (objectp(vehicle))
+            {
+                destruct(vehicle);
+            }
+        }
+        destruct(player);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private mapping tradingPlayerData(object player)
+{
+    mapping data = Database.Gorthaur();
+    data["holdings"] = ([]);
+    data["henchmen"] = ([]);
+    data += player->snapshotTraderForTest();
+    return data;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private mapping emptyTraderPlayerData()
+{
+    mapping data = Database.Gorthaur();
+    data["holdings"] = ([]);
+    data["henchmen"] = ([]);
+    data["trader"] = ([]);
+    return data;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void DatabaseVersionIsCorrect()
 {
     ExpectEq(DatabaseVersion(), DatabaseVersionFromDatabase());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void LongQuestStateHistoryRoundTrips()
+{
+    string questPath = "/lib/tests/support/quests/fakeQuestItem.c";
+    mapping playerData = Database.Gorthaur();
+    string stateHistory = "";
+
+    for (int i = 0; i < 80; i++)
+    {
+        stateHistory += sprintf("completed-domain-step-%d##", i);
+    }
+    playerData["quests"][questPath]["states completed"] = stateHistory;
+
+    DataAccess->savePlayerData(playerData);
+    mapping restored = DataAccess->getPlayerData("gorthaur");
+    ExpectEq(stateHistory,
+        restored["quests"][questPath]["states completed"],
+        "Quest history longer than 256 characters must persist");
+
+    DataAccess->savePlayerData(Database.Gorthaur());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DueWorkOwnerPagingIsBoundedAndOrdered()
+{
+    mixed *batch = getService("dueWork")->getDueWorkBatchForTesting(
+        0, 1000);
+    ExpectTrue(pointerp(batch));
+    ExpectTrue(sizeof(batch) <= 64);
+
+    int lastId = 0;
+    foreach (mapping owner in batch)
+    {
+        ExpectTrue(owner["player id"] > lastId);
+        lastId = owner["player id"];
+    }
+
+    if (sizeof(batch))
+    {
+        mixed *next = getService("dueWork")->getDueWorkBatchForTesting(
+            lastId, 64);
+        foreach (mapping owner in next)
+        {
+            ExpectTrue(owner["player id"] > lastId);
+            lastId = owner["player id"];
+        }
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -246,6 +379,8 @@ void PlayerTypeReturnsPlayerWhenNotInDatabase()
 void GetPlayerDataReturnsDataFromDatabase()
 {
     mapping expected = Database.Gorthaur();
+    expected["holdings"] = ([]);
+    expected["henchmen"] = ([]);
 
     DataAccess.savePlayerData(expected);
     mapping result = DataAccess.getPlayerData("gorthaur");
@@ -260,6 +395,8 @@ void GetPlayerDataReturnsDataFromDatabase()
     m_delete(expected, "experiences");
     m_delete(result, "experiences");
     m_delete(result, "experiences persisted");
+    expected["runtime domain revision"] =
+        result["runtime domain revision"];
 
     ExpectEq(expected, result);
 }
@@ -297,6 +434,8 @@ void GetPlayerDataForGuestReturnsSimpleMap()
 void GetPlayerDataForWizardReturnsDataFromDatabase()
 {
     mapping expected = Database.GetWizardOfLevel("creator");
+    expected["holdings"] = ([]);
+    expected["henchmen"] = ([]);
 
     DataAccess.savePlayerData(expected);
     mapping result = DataAccess.getPlayerData("earl");
@@ -311,6 +450,8 @@ void GetPlayerDataForWizardReturnsDataFromDatabase()
     m_delete(expected, "experiences");
     m_delete(result, "experiences");
     m_delete(result, "experiences persisted");
+    expected["runtime domain revision"] =
+        result["runtime domain revision"];
 
     ExpectEq(expected, result);
 }
@@ -327,6 +468,457 @@ void CanSaveDataMultipleTimes()
 
     result = DataAccess.getPlayerData("gorthaur");
     ExpectEq(120, result["hitPoints"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RuntimeDomainSnapshotsRejectStalePlayerSaves()
+{
+    mapping before = DataAccess.getPlayerData("gorthaur");
+    mapping stale = before + ([]);
+    mapping update = before + ([]);
+    int startingRevision =
+        to_int(before["runtime domain revision"]);
+    int startingHitPoints = to_int(before["hitPoints"]);
+
+    update["hitPoints"] = startingHitPoints + 1;
+    update["holdings"] = ([
+        "revision test holding": ([ "type": "castle" ])
+    ]);
+    DataAccess.savePlayerData(update);
+
+    mapping saved = DataAccess.getPlayerData("gorthaur");
+    ExpectEq(startingRevision + 1,
+        to_int(saved["runtime domain revision"]));
+    ExpectEq(startingHitPoints + 1, to_int(saved["hitPoints"]));
+
+    string error = catch(DataAccess->savePlayerData(stale); nolog);
+    mapping afterStaleSave = DataAccess.getPlayerData("gorthaur");
+    ExpectTrue(stringp(error));
+    ExpectEq(startingHitPoints + 1, to_int(afterStaleSave["hitPoints"]));
+    ExpectEq(startingRevision + 1,
+        to_int(afterStaleSave["runtime domain revision"]));
+
+    afterStaleSave["hitPoints"] = startingHitPoints;
+    afterStaleSave["holdings"] = before["holdings"];
+    DataAccess.savePlayerData(afterStaleSave);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void StalePlayerSaveWithUnchangedDomainSnapshotCanSaveOtherData()
+{
+    mapping before = DataAccess.getPlayerData("gorthaur");
+    mapping stale = before + ([]);
+    mapping update = before + ([]);
+    int startingRevision =
+        to_int(before["runtime domain revision"]);
+    int startingHitPoints = to_int(before["hitPoints"]);
+
+    update["holdings"] = ([
+        "revision test holding": ([ "type": "castle" ])
+    ]);
+    DataAccess.savePlayerData(update);
+    stale["holdings"] = update["holdings"];
+    stale["hitPoints"] = startingHitPoints + 1;
+
+    DataAccess.savePlayerData(stale);
+    mapping saved = DataAccess.getPlayerData("gorthaur");
+    ExpectEq(startingRevision + 1,
+        to_int(saved["runtime domain revision"]));
+    ExpectEq(startingHitPoints + 1, to_int(saved["hitPoints"]));
+
+    saved["hitPoints"] = startingHitPoints;
+    saved["holdings"] = before["holdings"];
+    DataAccess.savePlayerData(saved);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void OfflineDueWorkSnapshotSaveRejectsAStaleRevision()
+{
+    mapping before = DataAccess.getPlayerData("gorthaur");
+    int startingRevision =
+        to_int(before["runtime domain revision"]);
+    mapping stale = before + ([]);
+    stale["runtime domain revision"] = startingRevision + 1;
+
+    ExpectFalse(getService("dueWork")->saveDueWorkSnapshotForTesting(
+        "gorthaur", stale));
+
+    mapping after = DataAccess.getPlayerData("gorthaur");
+    ExpectEq(startingRevision,
+        to_int(after["runtime domain revision"]));
+    ExpectEq(before["trader"], after["trader"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ResourceSiteClaimAndRuntimeSnapshotCommitShareARevision()
+{
+    mapping before = DataAccess.getPlayerData("gorthaur");
+    mapping snapshot = deep_copy(before);
+    mapping secondOwner = deep_copy(DataAccess.getPlayerData("earl"));
+    if (!mappingp(secondOwner["holdings"]))
+    {
+        secondOwner["holdings"] = ([]);
+    }
+    int startingRevision =
+        to_int(snapshot["runtime domain revision"]);
+    string siteIdentity = sprintf(
+        "/areas/runtime-test/region.c|%dx%d|gold-vein|gold-ore",
+        random(25), random(25));
+
+    snapshot["holdings"]["resource site test holding"] = ([
+        "resource site work orders": ([
+            siteIdentity: ([
+                "site identity": siteIdentity,
+                "resource id": "gold-ore",
+                "product":
+                    "/lib/instances/items/materials/metal-ores/gold.c",
+                "stock": 0
+            ])
+        ])
+    ]);
+
+    ExpectTrue(DataAccess.claimResourceSiteAndSaveRuntimeDomainSnapshot(
+        "gorthaur", siteIdentity, "gold-ore",
+        "resource site test holding", snapshot));
+    ExpectEq(startingRevision + 1,
+        snapshot["runtime domain revision"]);
+
+    mapping restored = DataAccess.getPlayerData("gorthaur");
+    ExpectEq(siteIdentity, restored["holdings"]
+        ["resource site test holding"]["resource site work orders"]
+        [siteIdentity]["site identity"]);
+    ExpectEq(startingRevision + 1,
+        restored["runtime domain revision"]);
+
+    secondOwner["holdings"]["resource site test holding"] = ([
+        "resource site work orders": ([
+            siteIdentity: ([
+                "site identity": siteIdentity,
+                "resource id": "gold-ore",
+                "product":
+                    "/lib/instances/items/materials/metal-ores/gold.c",
+                "stock": 0
+            ])
+        ])
+    ]);
+    int secondOwnerRevision =
+        to_int(secondOwner["runtime domain revision"]);
+    ExpectFalse(DataAccess.claimResourceSiteAndSaveRuntimeDomainSnapshot(
+        "earl", siteIdentity, "gold-ore",
+        "resource site test holding", secondOwner),
+        "A different owner cannot claim an existing site identity");
+    mapping secondOwnerAfter = DataAccess.getPlayerData("earl");
+    ExpectEq(secondOwnerRevision,
+        to_int(secondOwnerAfter["runtime domain revision"]));
+
+    snapshot["runtime domain revision"] = startingRevision;
+    ExpectFalse(DataAccess.claimResourceSiteAndSaveRuntimeDomainSnapshot(
+        "gorthaur", siteIdentity, "gold-ore",
+        "resource site test holding", snapshot),
+        "A retry with a stale snapshot revision cannot recommit output");
+
+    before["runtime domain revision"] = startingRevision + 1;
+    DataAccess.savePlayerData(before);
+    mapping restoredOriginal = DataAccess.getPlayerData("gorthaur");
+    ExpectEq(before["holdings"], restoredOriginal["holdings"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void OfflineDueJourneyReadinessPersistsAndCanBeRestored()
+{
+    mapping before = DataAccess.getPlayerData("gorthaur");
+    mapping snapshot = before + ([]);
+    mapping trader = mappingp(before["trader"]) ?
+        before["trader"] + ([]) : ([
+            "record version": 2,
+            "company": ([
+                "firm name": "",
+                "cash": 0,
+                "bank": 0,
+                "debt": 0,
+                "starting choice": 0,
+                "reputation": 0,
+                "license level": 1,
+                "warehouses": ([]),
+                "active contracts": ([]),
+                "hull projects": ([]),
+                "journey": ([])
+            ]),
+            "location": "Eledhel",
+            "experience": 0,
+            "last interest calculation": 0,
+            "last interest calculation year": 1,
+            "vehicles": ({}),
+            "trade runs": ([])
+        ]);
+    mapping company = trader["company"] + ([]);
+    int worldMinute = getService("environment")->worldMinute();
+    string requestId = sprintf("offline-ready-%d", time());
+
+    company["journey"] = ([
+        "request id": requestId,
+        "status": "departed",
+        "origin": "Eledhel",
+        "destination": "Ethyl-Tirath",
+        "route info": ([
+            "type": "maritime",
+            "days": 0,
+            "danger": 0
+        ]),
+        "travel cost": 0,
+        "vehicle id": "vehicle-0",
+        "arrival minute": worldMinute,
+        "event data": ([])
+    ]);
+    trader["company"] = company;
+    snapshot["trader"] = trader;
+
+    mapping processed = getService("dueWork")->
+        processDueWorkSnapshotForTesting(snapshot, worldMinute);
+    ExpectTrue(processed["success"]);
+    ExpectTrue(processed["changed"]);
+    mapping interrupted = processed["data"] + ([]);
+    interrupted["runtime domain revision"]++;
+    ExpectFalse(getService("dueWork")->saveDueWorkSnapshotForTesting(
+        "gorthaur", interrupted));
+    ExpectTrue(getService("dueWork")->saveDueWorkSnapshotForTesting(
+        "gorthaur", processed["data"]));
+
+    mapping persisted = DataAccess.getPlayerData("gorthaur");
+    ExpectEq("ready",
+        persisted["trader"]["company"]["journey"]["status"]);
+    ExpectEq("journey-ready:" + requestId,
+        persisted["trader"]["company"]["journey"]
+            ["arrival ready receipt"]);
+
+    mapping restore = DataAccess.getPlayerData("gorthaur");
+    if (member(before, "trader"))
+    {
+        restore["trader"] = before["trader"];
+    }
+    else
+    {
+        m_delete(restore, "trader");
+    }
+    restore["holdings"] = before["holdings"];
+    restore["henchmen"] = before["henchmen"];
+    DataAccess.savePlayerData(restore);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void OfflineDueHullCompletionPersistsOneDeliveryAndReleasesWorkers()
+{
+    mapping before = DataAccess.getPlayerData("gorthaur");
+    object owner = clone_object("/lib/tests/support/services/mockPlayer.c");
+    owner->Name(sprintf("offlinehull%d%d", time(),
+        random(1000000000)));
+    owner->addPlayerHolding("eledhel trading post");
+    owner->initializeTrader();
+    object worker = owner->addHenchman("eledhel trading post", ([
+        "name": "Persisted Hull Carpenter",
+        "type": "carpenter",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    string requestId = sprintf("persisted-hull-%d", time());
+    string reference = "hull construction:" + requestId;
+    worker->assignDuty("hull construction", reference);
+
+    mapping domains = owner->snapshotDomainsForTest();
+    mapping trader = owner->snapshotTraderForTest();
+    mapping snapshot = before + ([]);
+    snapshot["holdings"] = domains["holdings"];
+    snapshot["henchmen"] = domains["henchmen"];
+    snapshot["trader"] = trader["trader"];
+    snapshot["runtime domain revision"] =
+        before["runtime domain revision"];
+    snapshot["trader"]["company"]["hull projects"][requestId] = ([
+        "request id": requestId,
+        "blueprint": "handcart",
+        "location": "eledhel trading post",
+        "status": "in progress",
+        "construction started": time() - 600,
+        "construction completion": time() - 1,
+        "assignment reference": reference,
+        "assigned workers": ([
+            "carpenter": ({ worker->rosterId() })
+        ])
+    ]);
+
+    mapping processed = getService("dueWork")->
+        processDueWorkSnapshotForTesting(snapshot,
+            getService("environment")->worldMinute());
+    ExpectTrue(processed["success"]);
+    ExpectTrue(getService("dueWork")->saveDueWorkSnapshotForTesting(
+        "gorthaur", processed["data"]));
+
+    mapping persisted = DataAccess.getPlayerData("gorthaur");
+    ExpectEq("complete",
+        persisted["trader"]["company"]["hull projects"][requestId]
+            ["status"]);
+    ExpectEq(1, sizeof(persisted["trader"]["vehicles"]));
+    mapping retry = getService("dueWork")->
+        processDueWorkSnapshotForTesting(persisted,
+            getService("environment")->worldMinute());
+    ExpectFalse(retry["changed"]);
+
+    object recovered = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    recovered->addPlayerHolding("eledhel trading post");
+    recovered->restoreDomainsForTest(persisted);
+    recovered->restoreTraderForTest(([
+        "trader": persisted["trader"]
+    ]));
+    ExpectEq("idle",
+        recovered->getHenchmanById(worker->rosterId())->activity());
+    ExpectEq(1, sizeof(recovered->getVehiclesAtLocation(
+        "eledhel trading post")));
+
+    mapping restore = DataAccess.getPlayerData("gorthaur");
+    restore["holdings"] = before["holdings"];
+    restore["henchmen"] = before["henchmen"];
+    if (member(before, "trader"))
+    {
+        restore["trader"] = before["trader"];
+    }
+    else
+    {
+        m_delete(restore, "trader");
+    }
+    DataAccess.savePlayerData(restore);
+    destruct(recovered);
+    destruct(owner);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FailedDomainSnapshotRollsBackTheCompletePlayerSave()
+{
+    mapping before = DataAccess.getPlayerData("gorthaur");
+    mapping update = before + ([]);
+    object unsupported = clone_object("/lib/items/item.c");
+    update["hitPoints"] = to_int(before["hitPoints"]) + 1;
+    update["holdings"] = ([
+        "argalach castle": ([ "unsupported value": unsupported ])
+    ]);
+
+    string error = catch(DataAccess->savePlayerData(update); nolog);
+    mapping restored = DataAccess.getPlayerData("gorthaur");
+
+    ExpectTrue(stringp(error));
+    ExpectEq(before["hitPoints"], restored["hitPoints"]);
+    ExpectEq(before["holdings"], restored["holdings"]);
+
+    DataAccess.savePlayerData(before);
+    destruct(unsupported);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void PlayerSaveRoundTripsTradingStateAndVehicleAssignments()
+{
+    object player = makeTradingPlayer();
+    mapping playerSnapshot = player->snapshotTraderForTest();
+    mapping expected = playerSnapshot["trader"];
+    DataAccess.savePlayerData(tradingPlayerData(player));
+
+    mapping restoredData = DataAccess.getPlayerData("gorthaur");
+    ExpectEq(expected, restoredData["trader"]);
+
+    object restored = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    restored->restoreTraderForTest(restoredData);
+
+    mapping warehouse = restored->getWarehouse("Eledhel");
+    object *vehicles = restored->getVehicles();
+    ExpectEq("Durable Trading Company", restored->getFirmName());
+    ExpectEq(325, restored->getCash());
+    ExpectEq(100, restored->getBank());
+    ExpectEq(5000, restored->getDebt());
+    ExpectEq("Eledhel", restored->getCurrentLocation());
+    ExpectEq(45, restored->getTradingExperience());
+    ExpectEq(7, warehouse["inventory"]["grain"]);
+    ExpectEq(1, sizeof(vehicles));
+
+    object vehicle = vehicles[0];
+    mapping components = vehicle->getComponents();
+    ExpectEq("Eledhel", vehicle->getLocation());
+    ExpectTrue(vehicle->getCurrentStructure() <
+        vehicle->getMaxStructure());
+    ExpectEq("basic wagon frame", components["frame"]);
+    ExpectEq("wagon cargo bed", components["cargo1"]);
+    ExpectEq("unbuilt cargo", components["cargo2"]);
+    mapping materials = vehicle->getComponentMaterials("cargo1");
+    ExpectEq("oak", materials["wood"]);
+    ExpectEq(3, vehicle->getCargoQuantity("grain"));
+    mapping crew = vehicle->getCrew();
+    ExpectFalse(member(crew, "driver"));
+    ExpectTrue(objectp(restored->getVehicleForTradeRun("grain-run")));
+    mapping contracts = restored->getActiveContracts();
+    ExpectEq(125, contracts["grain-run"]["reward"]);
+
+    disposeTradingPlayer(restored);
+    disposeTradingPlayer(player);
+    DataAccess.savePlayerData(emptyTraderPlayerData());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void EmptyTradingSnapshotClearsPreviouslySavedState()
+{
+    object player = makeTradingPlayer();
+    DataAccess.savePlayerData(tradingPlayerData(player));
+
+    DataAccess.savePlayerData(emptyTraderPlayerData());
+
+    mapping restoredData = DataAccess.getPlayerData("gorthaur");
+    ExpectFalse(member(restoredData, "trader"));
+
+    object restored = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    restored->initializeTrader();
+    restored->addVehicle("wagon", "Eledhel");
+    restored->acceptContract("stale-run", ([ "reward": 50 ]));
+    object staleVehicle = restored->getVehicles()[0];
+    restored->assignVehicleToTradeRun("stale-run", staleVehicle);
+    restored->restoreTraderForTest(restoredData);
+    restored->initializeTrader();
+
+    ExpectEq(0, sizeof(restored->getVehicles()));
+    ExpectEq("", restored->getCurrentLocation());
+    ExpectEq(0, sizeof(restored->getActiveContracts()));
+    ExpectFalse(objectp(restored->getVehicleForTradeRun("stale-run")));
+    ExpectEq("Unnamed Trading Company", restored->getFirmName());
+
+    disposeTradingPlayer(restored);
+    disposeTradingPlayer(player);
+    DataAccess.savePlayerData(emptyTraderPlayerData());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FailedTradingSnapshotRollsBackTheCompletePlayerSave()
+{
+    object player = makeTradingPlayer();
+    mapping baseline = tradingPlayerData(player);
+    DataAccess.savePlayerData(baseline);
+    mapping before = DataAccess.getPlayerData("gorthaur");
+    mapping update = before + ([]);
+    object unsupported = clone_object("/lib/items/item.c");
+    mapping playerSnapshot = player->snapshotTraderForTest();
+    mapping snapshot = playerSnapshot["trader"];
+
+    update["hitPoints"] = to_int(before["hitPoints"]) + 1;
+    snapshot["company"]["active contracts"]["unsupported"] =
+        ([ "value": unsupported ]);
+    update["trader"] = snapshot;
+
+    string error = catch(DataAccess->savePlayerData(update); nolog);
+    mapping restored = DataAccess.getPlayerData("gorthaur");
+    ExpectTrue(stringp(error));
+    ExpectEq(before["hitPoints"], restored["hitPoints"]);
+    ExpectEq(before["trader"], restored["trader"]);
+
+    destruct(unsupported);
+    disposeTradingPlayer(player);
+    DataAccess.savePlayerData(emptyTraderPlayerData());
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -535,6 +1127,23 @@ void UpdatesToHenchmanTraitsSavedCorrectly()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void RemovingFinalHenchmanTraitClearsTheSavedTrait()
+{
+    mapping data = SetupDomain();
+    DataAccess.savePlayerDomains("gorthaur", data);
+
+    data["domains"]["argalach castle"]["keep"]["components"]
+        ["main stone keep"]["henchmen"]["3 - Tantor the Unclean"]["traits"] =
+        ({});
+
+    DataAccess.savePlayerDomains("gorthaur", data);
+    mapping loadedData = DataAccess.getPlayerDomains("gorthaur");
+
+    ExpectEq(({}), loadedData["argalach castle"]["keep"]["components"]
+        ["main stone keep"]["henchmen"]["3 - Tantor the Unclean"]["traits"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void HenchmanResetsLeadingTroopsToIdleWhenIdNotSet()
 {
     mapping data = SetupDomain();
@@ -572,5 +1181,155 @@ void UpdatesToUnitTraitsSavedCorrectly()
 
     ExpectEq(data["domains"]["argalach castle"]["keep"]["components"]["main stone keep"]["units"],
         loadedData["argalach castle"]["keep"]["components"]["main stone keep"]["units"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void EmptyHenchmanRosterRemovesPreviouslySavedWorkers()
+{
+    mapping data = SetupDomain();
+    DataAccess.savePlayerDomains("gorthaur", data);
+
+    data["domains"]["argalach castle"]["keep"]["components"]
+        ["main stone keep"]["henchmen"] = ([]);
+
+    DataAccess.savePlayerDomains("gorthaur", data);
+    mapping loadedData = DataAccess.getPlayerDomains("gorthaur");
+
+    ExpectEq(([]), loadedData["argalach castle"]["keep"]["components"]
+        ["main stone keep"]["henchmen"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void EmptyDomainSnapshotRemovesPreviouslySavedDomains()
+{
+    DataAccess.savePlayerDomains("gorthaur", SetupDomain());
+    DataAccess.savePlayerDomains("gorthaur", ([ "domains": ([]) ]));
+
+    ExpectEq(([]), DataAccess.getPlayerDomains("gorthaur"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RuntimeDomainSnapshotRoundTripsCommittedAndPendingProjectData()
+{
+    mapping snapshot = ([
+        "holdings": ([
+            "argalach castle": ([
+                "type": "stone keep",
+                "upgrades": ([
+                    "keep": ([
+                        "name": "stone keep",
+                        "construction started": 100,
+                        "construction completion": 200,
+                        "selected sections": ([
+                            "stone": ([
+                                "selection": "granite blocks",
+                                "materials": ([ "stone": "granite" ])
+                            ])
+                        ])
+                    ])
+                ]),
+                "pending projects": ([
+                    "north tower": ([
+                        "name": "ballista north tower",
+                        "construction started": 300,
+                        "construction completion": 900,
+                        "assigned workers": ([
+                            "engineer": ([
+                                "Tantor the Unclean": ([
+                                    "worker name": "Tantor the Unclean",
+                                    "temporary hire data": ([
+                                        "type": "engineer",
+                                        "persona": "swordsman",
+                                        "level": 9
+                                    ])
+                                ])
+                            ])
+                        ])
+                    ])
+                ]),
+                "future domain field": ([
+                    "values": ({ "unknown", 17, 2.5 })
+                ])
+            ])
+        ]),
+        "henchmen": ([
+            "argalach castle": ([
+                "Tantor the Unclean": ([
+                    "record version": 1,
+                    "follower data": "npc state string",
+                    "inventory data": ([
+                        "money": 0,
+                        "inventory": ([])
+                    ])
+                ])
+            ])
+        ])
+    ]);
+
+    DataAccess.savePlayerDomains("gorthaur", snapshot);
+    mapping loadedData = DataAccess.getPlayerData("gorthaur");
+
+    ExpectEq(snapshot["holdings"], loadedData["holdings"]);
+    ExpectEq(snapshot["henchmen"], loadedData["henchmen"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RuntimeDomainSnapshotsSupportValuesLargerThanBlobLimit()
+{
+    mapping before = DataAccess.getPlayerData("gorthaur");
+    string chunk = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
+    string *segments = allocate(700);
+
+    for (int index = 0; index < sizeof(segments); index++)
+    {
+        segments[index] = chunk;
+    }
+
+    string largeValue = implode(segments, "");
+    mapping snapshot = ([
+        "holdings": ([
+            "large snapshot test": ([ "payload": largeValue ])
+        ]),
+        "henchmen": ([]),
+        "trader": before["trader"]
+    ]);
+
+    DataAccess.savePlayerDomains("gorthaur", snapshot);
+    mapping loadedData = DataAccess.getPlayerData("gorthaur");
+    string loadedValue =
+        loadedData["holdings"]["large snapshot test"]["payload"];
+
+    ExpectEq(sizeof(largeValue), sizeof(loadedValue));
+    ExpectEq(largeValue, loadedValue);
+
+    DataAccess.savePlayerDomains("gorthaur", ([
+        "holdings": before["holdings"],
+        "henchmen": before["henchmen"],
+        "trader": before["trader"]
+    ]));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void EmptyRuntimeDomainSnapshotRemovesPriorHoldingsAndHenchmen()
+{
+    mapping snapshot = ([
+        "holdings": ([ "argalach castle": ([ "type": "stone keep" ]) ]),
+        "henchmen": ([ "argalach castle": ([ "Tantor": ([
+            "record version": 1,
+            "follower data": "npc state string",
+            "inventory data": ([ "money": 0, "inventory": ([]) ])
+        ]) ]) ])
+    ]);
+
+    DataAccess.savePlayerDomains("gorthaur", snapshot);
+    DataAccess.savePlayerDomains("gorthaur", ([
+        "holdings": ([]),
+        "henchmen": ([])
+    ]));
+    mapping loadedData = DataAccess.getPlayerData("gorthaur");
+
+    ExpectEq(([]), loadedData["holdings"]);
+    ExpectEq(([]), loadedData["henchmen"]);
 }
 

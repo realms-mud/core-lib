@@ -154,41 +154,48 @@ private string *getMaterialInfo()
 /////////////////////////////////////////////////////////////////////////////
 private int canBeginConstruction()
 {
+    int canBegin = 1;
     mapping component =
         getService("vehicle")->queryComponent(ComponentName);
 
-    if (!sizeof(component) || !member(component, "construction"))
+    if (!sizeof(component))
     {
-        return 0;
+        canBegin = 0;
     }
-
-    mapping construction = component["construction"];
-
-    if (member(construction, "materials"))
+    else if (member(component, "construction"))
     {
-        foreach (string section in m_indices(construction["materials"]))
+        mapping construction = component["construction"];
+
+        if (member(construction, "materials"))
         {
-            if (!member(ConstructionData, "selected materials") ||
-                !member(ConstructionData["selected materials"], section))
+            foreach (string section in m_indices(
+                construction["materials"]))
             {
-                return 0;
+                if (!member(ConstructionData, "selected materials") ||
+                    !member(ConstructionData["selected materials"],
+                        section))
+                {
+                    canBegin = 0;
+                }
+            }
+        }
+
+        if (member(construction, "workers"))
+        {
+            foreach (string workerType in
+                m_indices(construction["workers"]))
+            {
+                if (!member(ConstructionData, "assigned workers") ||
+                    !member(ConstructionData["assigned workers"],
+                        workerType))
+                {
+                    canBegin = 0;
+                }
             }
         }
     }
 
-    if (member(construction, "workers"))
-    {
-        foreach (string workerType in m_indices(construction["workers"]))
-        {
-            if (!member(ConstructionData, "assigned workers") ||
-                !member(ConstructionData["assigned workers"], workerType))
-            {
-                return 0;
-            }
-        }
-    }
-
-    return 1;
+    return canBegin;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -253,15 +260,21 @@ protected nomask void setUpUserForSelection()
         }
     }
 
-    Data[to_string(counter++)] = ([
-        "name": sprintf("%-23s", "Select Workers"),
-        "type": "workers",
-        "description": "Assign workers to this construction project.\n",
-        "canShow": 1
-    ]);
+    if (member(component, "construction") &&
+        member(component["construction"], "workers"))
+    {
+        Data[to_string(counter++)] = ([
+            "name": sprintf("%-23s", "Select Workers"),
+            "type": "workers",
+            "description": "Assign workers to this construction project.\n",
+            "canShow": 1
+        ]);
+    }
 
     Data[to_string(counter++)] = ([
-        "name": sprintf("%-23s", "Begin Construction"),
+        "name": sprintf("%-23s",
+            member(component, "construction") ?
+                "Begin Construction" : "Install Component"),
         "type": "construct",
         "is disabled": !canBeginConstruction(),
         "description": "Begin construction of this component.\n",

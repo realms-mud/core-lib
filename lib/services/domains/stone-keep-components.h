@@ -16,7 +16,7 @@ private mapping StoneKeepComponents = ([
             "light infantry": 25,
         ]),
         "henchmen": ([
-            "senechal": 1,
+            "seneschal": 1,
             "advisor": 1
         ]),
         "structure": 250,
@@ -34,7 +34,7 @@ private mapping StoneKeepComponents = ([
             "light infantry": 40,
         ]),
         "henchmen": ([
-            "senechal": 1,
+            "seneschal": 1,
             "advisor": 1,
             "diplomat": 1,
             "soldier": 1
@@ -103,7 +103,7 @@ private mapping StoneKeepComponents = ([
             "light infantry": 25,
         ]),
         "henchmen": ([
-            "senechal": 1,
+            "seneschal": 1,
             "advisor": 1
         ]),
         "building prerequisites": ([
@@ -125,7 +125,7 @@ private mapping StoneKeepComponents = ([
             "light infantry": 40,
         ]),
         "henchmen": ([
-            "senechal": 1,
+            "seneschal": 1,
             "advisor": 1,
             "diplomat": 1,
             "soldier": 1
@@ -194,7 +194,7 @@ private mapping StoneKeepComponents = ([
             "light infantry": 25,
         ]),
         "henchmen": ([
-            "senechal": 1,
+            "seneschal": 1,
             "advisor": 1
         ]),
         "building prerequisites": ([
@@ -216,7 +216,7 @@ private mapping StoneKeepComponents = ([
             "light infantry": 40,
         ]),
         "henchmen": ([
-            "senechal": 1,
+            "seneschal": 1,
             "advisor": 1,
             "diplomat": 1,
             "soldier": 1
@@ -285,7 +285,7 @@ private mapping StoneKeepComponents = ([
             "light infantry": 25,
         ]),
         "henchmen": ([
-            "senechal": 1,
+            "seneschal": 1,
             "advisor": 1
         ]),
         "building prerequisites": ([
@@ -307,7 +307,7 @@ private mapping StoneKeepComponents = ([
             "light infantry": 40,
         ]),
         "henchmen": ([
-            "senechal": 1,
+            "seneschal": 1,
             "advisor": 1,
             "diplomat": 1,
             "soldier": 1

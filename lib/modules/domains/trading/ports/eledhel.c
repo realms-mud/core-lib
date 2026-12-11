@@ -7,12 +7,14 @@ inherit "/lib/modules/domains/trading/tradingPort.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup() 
 {
+    setPortAnchor("/lib/modules/domains/trading/ports/eledhel.c");
+    setTerrain("/lib/environment/terrain/city.c");
     setShortDescription("the trading district of Eledhel");
-    setAdditionalLongDescription("This is the bustling trading district of Eledhel, the capital city. "
-           "Magnificent stone buildings house trading companies, banks, and "
-           "warehouses. The harbor extends to the east, while administrative "
-           "buildings rise to the west. A large board displays current prices "
-           "and trade opportunities.");
+    setAdditionalLongDescription("This is the bustling trading district of "
+        "Eledhel, the capital city. Magnificent stone buildings house trading "
+        "companies, banks, and warehouses. A large board displays current "
+        "prices and trade opportunities. A covered passage leads west back "
+        "into the market.");
     
     // Port configuration
     setPortName("Eledhel");
@@ -29,17 +31,15 @@ public void Setup()
     addImportNeed("textiles", 1.2);      // 20% markup - luxury demand
     
     // Trade routes
+    addTradeRoute("maritime", "Ethyl-Tirath", 6);
     addTradeRoute("maritime", "Orothysse", 3);
     addTradeRoute("overland", "Hillgarath", 5);
     addTradeRoute("overland", "Naecis", 7);
     
     // Items - these will be in the room for players to interact with
-    addItem("/lib/modules/domains/trading/priceBoard.c", "north");
+    addObject("/lib/modules/domains/trading/priceBoard.c");
     
-    // Exits
-    addExit("east", "/lib/modules/domains/trading/ports/eledhel-harbor");
-    addExit("west", "/lib/modules/domains/trading/rooms/eledhel-government");
-    addExit("north", "/lib/modules/domains/trading/rooms/eledhel-merchant-quarter");
+    addExit("west", "/areas/eledhel/southern-city/market/1x0.c");
 
     ::Setup();
 }

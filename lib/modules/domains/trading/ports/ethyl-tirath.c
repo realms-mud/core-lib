@@ -7,6 +7,8 @@ inherit "/lib/modules/domains/trading/tradingPort.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup() 
 {
+    setPortAnchor("/lib/modules/domains/trading/ports/ethyl-tirath.c");
+    setTerrain("/lib/environment/terrain/city.c");
     setShortDescription("the major port of Ethyl-Tirath");
     setAdditionalLongDescription(
         "Ethyl-Tirath is a bustling major port city on the northern coast, serving as a vital hub "
@@ -28,12 +30,17 @@ public void Setup()
     // Import needs (more expensive here)
     addImportNeed("wood", 1.2);          // 20% markup - high demand for shipbuilding
     addImportNeed("weapons", 1.15);      // 15% markup - strategic location
+    configureLocalMarketItemWithBudget(
+        "/lib/instances/items/materials/wood/oak.c", 1.20, 8, 10, 2903,
+        1000000);
 
     // Trade routes
     addTradeRoute("maritime", "Eledhel", 6);
     addTradeRoute("maritime", "Adurin", 2);
     addTradeRoute("maritime", "Minlach", 3);
 
+    addObject("/lib/modules/domains/trading/priceBoard.c");
+    addExit("west", "/areas/ethyl-tirath/city/port-office/0x1.c");
 
     ::Setup();
 }

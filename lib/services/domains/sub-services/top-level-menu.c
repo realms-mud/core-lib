@@ -60,8 +60,8 @@ public nomask mapping getTopLevelDomainMenu(object user)
         ]),
         "6":([
             "name": "Manage Troops",
-            "description" : "This option lets you create and manage "
-                "your troops and their activities.\n",
+            "description": "Inspect your garrison and command a bounded NPC "
+                "campaign with stationed troops.\n",
             "selector": "troops",
             "selector file": sprintf(DomainSelectorBase, "troops"),
             "canShow": user->canApplyResearchBonus(

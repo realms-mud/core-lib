@@ -28,7 +28,16 @@ protected nomask void setUpUserForSelection()
     object Service = getService("domain");
     if (Service)
     {
-        Data = Service->getTroopsMenu(User);
+        Data = Service->getTroopsMenu(User, Location);
+    }
+    if (!mappingp(Data) || !sizeof(Data))
+    {
+        Data = ([]);
+        Description = "No troops are registered to this holding.";
+    }
+    else
+    {
+        Description = "Select a unit to inspect its posting.";
     }
     Data[to_string(sizeof(Data) + 1)] = ([
         "name": "Exit Troop Management Menu",
@@ -36,6 +45,234 @@ protected nomask void setUpUserForSelection()
         "description": "This option lets you exit the troop management menu.\n",
         "canShow": 1
     ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+protected nomask int processSelection(string selection)
+{
+    int ret = 1;
+    object service = getService("domain");
+    mapping holdings = ([]);
+
+    if (User && member(Data, selection))
+    {
+        holdings = User->getDomainHoldingsForService();
+        string type = Data[selection]["type"];
+        string unitId = Data[selection]["unit id"];
+
+        if (type == "unit")
+        {
+            tell_object(User,
+                format(Data[selection]["description"], 78));
+            ret = -1;
+        }
+        else if (type == "provider-warning")
+        {
+            tell_object(User,
+                format(Data[selection]["description"], 78));
+            ret = -1;
+        }
+        else if (type == "muster")
+        {
+            string deploymentId = sprintf("expedition:%s:%s:%d:%d",
+                Location, unitId, time(), random(1000000));
+            if (User->musterDomainUnit(Location, unitId, deploymentId))
+            {
+                tell_object(User, sprintf(
+                    "%s is mustered for an expedition.\n",
+                    Data[selection]["name"]));
+            }
+            else
+            {
+                tell_object(User, "That unit can no longer be mustered.\n");
+            }
+            ret = -1;
+        }
+        else if (type == "campaign")
+        {
+            tell_object(User,
+                format(Data[selection]["description"], 78));
+            ret = -1;
+        }
+        else if (type == "campaign-start")
+        {
+            string campaignId = sprintf("npc:%s:%d:%d", Location,
+                time(), random(1000000000));
+            if (service->startNpcDomainCampaign(
+                User->getDomainUnitRosterForService(Location), campaignId,
+                0, User, Location))
+            {
+                tell_object(User, "NPC campaign started. Commit an order "
+                    "for each mustered unit.\n");
+            }
+            else
+            {
+                tell_object(User, "A campaign cannot start until at least "
+                    "one stationed unit is available.\n");
+            }
+            ret = -1;
+        }
+        else if (type == "campaign-order")
+        {
+            mapping campaign = User->getActiveDomainCampaign(Location);
+            int orderCommitted =
+                mappingp(campaign) &&
+                campaign["target"] == "raider-frontier" ?
+                service->commitPlayerNpcEnclaveCampaignOrder(User,
+                    holdings, Location,
+                    Data[selection]["campaign"], unitId,
+                    Data[selection]["order"],
+                    User->getDomainUnitRosterForService(Location)) :
+                service->commitNpcDomainCampaignOrder(
+                    User->getDomainUnitRosterForService(Location),
+                    Data[selection]["campaign"], unitId,
+                    Data[selection]["order"], User, Location);
+            if (orderCommitted)
+            {
+                tell_object(User, sprintf("%s order committed.\n",
+                    capitalize(Data[selection]["order"])));
+            }
+            else
+            {
+                tell_object(User, "That campaign order is no longer "
+                    "available.\n");
+            }
+            ret = -1;
+        }
+        else if (type == "campaign-enclave-start")
+        {
+            string campaignId = sprintf("enclave:%s:%d:%d",
+                lower_case(User->RealName()), time(), random(1000000000));
+            if (service->startPlayerNpcEnclaveCampaign(User, holdings,
+                Location, unitId, campaignId,
+                User->getDomainUnitRosterForService(Location)))
+            {
+                tell_object(User, sprintf("Campaign started against %s. "
+                    "Commit an order for each mustered unit.\n",
+                    Data[selection]["target name"]));
+            }
+            else
+            {
+                tell_object(User, "That enclave or force is no longer "
+                    "eligible for a campaign.\n");
+            }
+            ret = -1;
+        }
+        else if (type == "campaign-resolve")
+        {
+            mapping campaign = User->getActiveDomainCampaign(Location);
+            mapping result =
+                mappingp(campaign) &&
+                campaign["target"] == "raider-frontier" ?
+                service->resolvePlayerNpcEnclaveCampaign(User, holdings,
+                    Location, Data[selection]["campaign"],
+                    User->getDomainUnitRosterForService(Location)) :
+                service->resolveNpcDomainCampaignRound(
+                    User->getDomainUnitRosterForService(Location),
+                    Data[selection]["campaign"],
+                    Data[selection]["round id"], 0, User, Location);
+            if (mappingp(result))
+            {
+                int enemyCasualties = intp(result["enemy casualties"]) ?
+                    result["enemy casualties"] : 0;
+                int friendlyCasualties =
+                    mappingp(result["casualties"]) ?
+                    sizeof(result["casualties"]) : 0;
+                int retreated = pointerp(result["retreated units"]) ?
+                    sizeof(result["retreated units"]) : 0;
+                tell_object(User, sprintf("Campaign resolved: %s\n"
+                    "Enemy casualties: %d; friendly casualties: %d; "
+                    "withdrawn: %d unit(s).\n", result["objective"],
+                    enemyCasualties, friendlyCasualties, retreated));
+            }
+            else
+            {
+                tell_object(User, "The campaign round is not ready to "
+                    "resolve.\n");
+            }
+            ret = -1;
+        }
+        else if (type == "campaign-domain-start")
+        {
+            string campaignId = sprintf("warfare:%s:%d:%d",
+                lower_case(User->RealName()), time(), random(1000000000));
+            if (service->startPlayerDomainCampaign(User, holdings, Location,
+                Data[selection]["defender holding"], unitId, campaignId,
+                Data[selection]["target edge"]))
+            {
+                tell_object(User, sprintf("Campaign %s created against "
+                    "%s. The selected unit has left its home defense.\n",
+                    campaignId, Data[selection]["defender holding"]));
+            }
+            else
+            {
+                tell_object(User, "That campaign target or force is no "
+                    "longer eligible.\n");
+            }
+            ret = -1;
+        }
+        else if (type == "campaign-domain-resolve")
+        {
+            mapping result = service->resolvePlayerDomainCampaign(User,
+                holdings, Location, Data[selection]["campaign"]);
+            if (mappingp(result))
+            {
+                mapping attackerLosses = result["attacker casualties"];
+                mapping defenderLosses = result["defender casualties"];
+                int attackerCasualties = 0;
+                int defenderCasualties = 0;
+                if (mappingp(attackerLosses))
+                {
+                    foreach (string attackerUnit in m_indices(
+                        attackerLosses))
+                    {
+                        attackerCasualties +=
+                            attackerLosses[attackerUnit];
+                    }
+                }
+                if (mappingp(defenderLosses))
+                {
+                    foreach (string defenderUnit in m_indices(
+                        defenderLosses))
+                    {
+                        defenderCasualties +=
+                            defenderLosses[defenderUnit];
+                    }
+                }
+                tell_object(User, sprintf("%s Attacker casualties: %d; "
+                    "defender casualties: %d; breach: %s.\n",
+                    result["objective"], attackerCasualties,
+                    defenderCasualties, result["breach"] ? "yes" : "no"));
+            }
+            else
+            {
+                tell_object(User, "The campaign outcome could not be "
+                    "applied safely.\n");
+            }
+            ret = -1;
+        }
+        else if (type == "recall")
+        {
+            if (User->recallDomainUnit(Location, unitId,
+                Data[selection]["deployment"]))
+            {
+                tell_object(User, sprintf("%s has returned to its station.\n",
+                    Data[selection]["name"]));
+            }
+            else
+            {
+                tell_object(User, "That unit can no longer be recalled.\n");
+            }
+            ret = -1;
+        }
+
+        if (ret == -1 && type != "unit")
+        {
+            setUpUserForSelection();
+            tell_object(User, displayMessage());
+        }
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////

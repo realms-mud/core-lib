@@ -7,6 +7,7 @@ inherit "/lib/core/baseSelector.c";
 private object SubselectorObj;
 private object Port;
 private string selectedItem;
+private string selectedItemName;
 
 /////////////////////////////////////////////////////////////////////////////
 public nomask void InitializeSelector()
@@ -97,6 +98,7 @@ protected nomask int processSelection(string selection)
         {
             selectedItem = Data[selection]["item path"];
             mapping itemData = Data[selection]["item data"];
+            selectedItemName = itemData["item name"];
             mapping sources = itemData["sources"];
             string *sourceNames = m_indices(sources);
 
@@ -104,13 +106,26 @@ protected nomask int processSelection(string selection)
             foreach (string sourceName in sourceNames)
             {
                 mapping sourceData = sources[sourceName];
-                targets[sourceName] = ([
-                    "object": sourceData["object"],
-                    "maxQuantity": sourceData["quantity"]
-                ]);
+                int maxQuantity = sourceData["quantity"];
+                if (Port->hasLocalMarket())
+                {
+                    int marketCapacity =
+                        Port->getLocalMarketCapacity(selectedItem);
+                    if (maxQuantity > marketCapacity)
+                    {
+                        maxQuantity = marketCapacity;
+                    }
+                }
+                if (maxQuantity > 0)
+                {
+                    targets[sourceName] = ([
+                        "object": sourceData["object"],
+                        "maxQuantity": maxQuantity
+                    ]);
+                }
             }
 
-            if (sizeof(sourceNames))
+            if (sizeof(m_indices(targets)))
             {
                 SubselectorObj = clone_object("/lib/modules/domains/trading/selectors/quantitySelector.c");
                 SubselectorObj->setItem(selectedItem);
@@ -118,7 +133,8 @@ protected nomask int processSelection(string selection)
                 SubselectorObj->setPrice(itemData["price"]);
                 SubselectorObj->setAction("sell");
                 SubselectorObj->setPort(Port);
-                SubselectorObj->setSingleSource(sizeof(sourceNames) == 1);
+                SubselectorObj->setSingleSource(Port->hasLocalMarket() ||
+                    sizeof(sourceNames) == 1);
                 move_object(SubselectorObj, User);
                 SubselectorObj->registerEvent(this_object());
                 SubselectorObj->initiateSelector(User);
@@ -152,11 +168,13 @@ public nomask void onSelectorCompleted(object caller)
     if (User)
     {
         object configuration = getService("configuration");
-        if (caller == SubselectorObj)
+        if (caller == SubselectorObj && objectp(caller) &&
+            function_exists("transactionSucceeded", caller) &&
+            caller->transactionSucceeded())
         {
             tell_object(User, configuration->decorate(
-                sprintf("Sale completed successfully at %s.",
-                    objectp(Port) ? Port->getPortName() : "the selected port"),
+                sprintf("Sold %d units of %s.",
+                    caller->getCompletedQuantity(), selectedItemName),
                 "success", "quests", User->colorConfiguration()));
         }
 

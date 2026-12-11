@@ -54,6 +54,19 @@ public nomask mapping Selections()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask void discardTemporaryHires()
+{
+    foreach (string workerName, mapping selection in Selections)
+    {
+        if (mappingp(selection) && member(selection, "temporary hire data") &&
+            objectp(selection["object"]))
+        {
+            destruct(selection["object"]);
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask void InitializeSelector()
 {
     AllowUndo = 0;
@@ -81,7 +94,8 @@ protected nomask void setUpUserForSelection()
                 QuantityNeeded, Selections);
 
         Data = Service->getWorkersByTypeMenu(User, Location, WorkerType,
-            (QuantityNeeded - sizeof(Selections)) != 0, Duration, CurrentCost);
+            (QuantityNeeded - sizeof(Selections)) != 0, Duration, CurrentCost,
+            Selections);
     }
 }
 
@@ -153,16 +167,33 @@ private nomask void setupHireling(string type, string selection)
     mapping workerData = Service->getRandomHenchman(
         WorkerType, type, Data[selection]["cost"],
         Data[selection]["duration"]);
-    CurrentCost += Data[selection]["cost"];
+    workerData["location"] = Location;
+    object worker = Service->getHenchmanFromData(workerData, User);
 
-    object worker = User->addHenchman(Location, workerData);
+    if (objectp(worker))
+    {
+        string workerName = worker->Name() + " " + worker->Title();
+        mapping benefits = Service->getBenefits(User, worker,
+            WorkerType, Location);
+        string level = Service->getBenefitLevel(worker, WorkerType);
+        destruct(worker);
 
-    Selections[worker->Name() + " " + worker->Title()] = ([
-        "object": worker,
-        "benefits" : Service->getBenefits(User, worker,
-            WorkerType, Location),
-        "level" : Service->getBenefitLevel(worker, WorkerType)
-    ]);
+        string selectionId = sprintf("hire-%d-%d", time(),
+            random(1000000000));
+        while (member(Selections, selectionId))
+        {
+            selectionId = sprintf("hire-%d-%d", time(),
+                random(1000000000));
+        }
+        CurrentCost += Data[selection]["cost"];
+        Selections[selectionId] = ([
+            "temporary hire data": workerData,
+            "cost": Data[selection]["cost"],
+            "worker name": workerName,
+            "benefits" : benefits,
+            "level" : level
+        ]);
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -173,11 +204,12 @@ protected nomask int processSelection(string selection)
     {
         ret = (Data[selection]["type"] == "exit") || (selection == "abort");
 
-        if (ret)
+        if (ret && (selection == "abort"))
         {
+            discardTemporaryHires();
             Selections = ([]);
         }
-        else
+        else if (!ret)
         {
             if (!Data[selection]["is disabled"] &&
                 Data[selection]["type"] == "confirm")
@@ -200,8 +232,12 @@ protected nomask int processSelection(string selection)
                     (QuantityNeeded > sizeof(Selections)))
                 {
                     object worker = Data[selection]["data"];
+                    string workerName =
+                        Service->getHenchmanDisplayName(worker);
                     Selections[Data[selection]["type"]] = ([
                         "object": worker,
+                        "worker id": Data[selection]["type"],
+                        "worker name": workerName,
                         "benefits": Service->getBenefits(User, worker, 
                             WorkerType, Location),
                         "level": Service->getBenefitLevel(worker, WorkerType)
@@ -209,10 +245,12 @@ protected nomask int processSelection(string selection)
                 }
                 else
                 {
-                    if (Data[selection]["cost"])
+                    mapping selectedWorker =
+                        Selections[Data[selection]["type"]];
+                    if (mappingp(selectedWorker) &&
+                        member(selectedWorker, "temporary hire data"))
                     {
-                        CurrentCost -= Data[selection]["cost"];
-                        User->removeHenchman(Location, Data[selection]["name"]);
+                        CurrentCost -= selectedWorker["cost"];
                     }
                     m_delete(Selections, Data[selection]["type"]);
                 }

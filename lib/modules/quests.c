@@ -230,7 +230,8 @@ public nomask int beginQuest(string questItem)
     int ret = 0;
     object questObj = getQuestObject(questItem);
 
-    if(!member(quests, questItem) && questObj && objectp(questObj) && 
+    if(!member(quests, questItem) && questObj &&
+        objectp(questObj) &&
         questObj->canBeginQuest(this_object()))
     {
         ret = 1;

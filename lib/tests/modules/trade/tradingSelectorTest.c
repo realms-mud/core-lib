@@ -280,7 +280,7 @@ void BankruptcyWarningDisplaysWhenBankrupt()
 {
     // Set up bankruptcy: give cash, borrow to create debt, then drain cash
     Player->addCash(1000);
-    Player->borrowMoney(2000);
+    getService("trading")->borrowMoney(Player, 2000);
     // Now cash=3000, debt=2000
     Player->addCash(-3000);
     // Now cash=0, debt=2000, bank=0

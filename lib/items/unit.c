@@ -184,7 +184,14 @@ public nomask int getDefense(object opponent)
 /////////////////////////////////////////////////////////////////////////////
 public nomask object canAttack(string unit)
 {
-    return (present(unit, environment()));
+    object ret = 0;
+    object room = environment();
+
+    if (stringp(unit) && sizeof(unit) && objectp(room))
+    {
+        ret = present(unit, room);
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -384,7 +391,10 @@ public int attackUnit(string target)
     int ret = 0;
 
     object targetObj = canAttack(target);
-    if (targetObj)
+    if (objectp(targetObj) && (targetObj != this_object()) &&
+        (member(inherit_list(targetObj), "/lib/items/unit.c") > -1) &&
+        (query("troop count") > 0) &&
+        (targetObj->query("troop count") > 0))
     {
         int defense = getDefense(targetObj);
         int offense = getSupportBonus(getAttack(targetObj));
@@ -406,15 +416,27 @@ public int attackUnit(string target)
             int targetCarnage = 
                 calculateAttack(targetOffense, defense, targetTroopCount);
 
-            advanceUnitSkills(attackerCarnage, targetCarnage, targetObj);
+            ret = 1;
+            if (attackerCarnage || targetCarnage)
+            {
+                advanceUnitSkills(attackerCarnage, targetCarnage,
+                    targetObj);
 
-            displayCombatMessage(leader, targetLeader, targetObj,
-                attackerCarnage, targetCarnage, troopCount, targetTroopCount);
+                displayCombatMessage(leader, targetLeader, targetObj,
+                    attackerCarnage, targetCarnage, troopCount,
+                    targetTroopCount);
 
-            updateUnitInformation(targetObj, targetTroopCount, attackerCarnage);
-            updateUnitInformation(this_object(), troopCount, targetCarnage);
+                updateUnitInformation(targetObj, targetTroopCount,
+                    attackerCarnage);
+                updateUnitInformation(this_object(), troopCount,
+                    targetCarnage);
+            }
+            else
+            {
+                ret = 0;
+            }
         }
     }
 
-    return 1;
+    return ret;
 }

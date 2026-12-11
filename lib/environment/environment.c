@@ -5,10 +5,10 @@
 virtual inherit "/lib/environment/modules/environment/core.c";
 virtual inherit "/lib/environment/modules/environment/bonuses.c";
 virtual inherit "/lib/environment/modules/environment/description.c";
+virtual inherit "/lib/environment/modules/environment/domain.c";
 virtual inherit "/lib/environment/modules/environment/elements.c";
 virtual inherit "/lib/environment/modules/environment/encounters.c";
 virtual inherit "/lib/environment/modules/environment/exits.c";
-virtual inherit "/lib/environment/modules/environment/generated-region.c";
 virtual inherit "/lib/environment/modules/environment/harvest.c";
 virtual inherit "/lib/environment/modules/environment/legacy.c";
 virtual inherit "/lib/environment/modules/environment/lighting.c";
@@ -149,6 +149,10 @@ public void init()
         if (member(exits, "default") && sizeof(exits["default"]))
         {
             directions += m_indices(exits["default"]);
+        }
+        if (isDomainEnvironment())
+        {
+            directions += ({ "north", "south", "east", "west" });
         }
 
         if (sizeof(directions))

@@ -254,6 +254,81 @@ void InstalledComponentUpdatesSlotDisplay()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void InvalidComponentMaterialDoesNotReplaceInstalledComponent()
+{
+    Wagon->installComponent("cargo1", "wagon cargo bed");
+    mapping before = Wagon->getComponents();
+    object vehicleMgmt = getService("vehicleManagement");
+
+    ExpectFalse(vehicleMgmt->installVehicleComponent(
+        Player, Wagon, "cargo1", "wagon cargo bed",
+        ([ "wood": "not a material" ])));
+    ExpectEq(before["cargo1"], Wagon->getComponents()["cargo1"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void InvalidWorkerInputDoesNotChangeRosterOrVehicle()
+{
+    mapping before = Wagon->getComponents();
+    int initialCash = Player->getCash();
+    int initialWorkers = sizeof(
+        Player->getHenchmenAtLocation("eledhel trading post"));
+    object vehicleMgmt = getService("vehicleManagement");
+
+    ExpectFalse(vehicleMgmt->installVehicleComponent(
+        Player, Wagon, "cargo1", "wagon cargo bed", ([]),
+        ([ "builder": ([ "unavailable worker":
+            ([ "object": Wagon, "level": 1 ]) ]) ])));
+    ExpectEq(initialCash, Player->getCash());
+    ExpectEq(initialWorkers, sizeof(
+        Player->getHenchmenAtLocation("eledhel trading post")));
+    ExpectEq(before["cargo1"], Wagon->getComponents()["cargo1"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void MissingCraftingMaterialsRejectInstallWithoutConsumingInventory()
+{
+    object oak = clone_object(
+        "/lib/instances/items/materials/wood/oak.c");
+    oak->set("quantity", 2);
+    move_object(oak, Player);
+    mapping before = Wagon->getComponents();
+    object vehicleMgmt = getService("vehicleManagement");
+
+    ExpectFalse(vehicleMgmt->installVehicleComponent(
+        Player, Wagon, "cargo1", "wagon cargo bed",
+        ([ "wood": "oak" ])));
+    ExpectEq(2, oak->query("quantity"));
+    ExpectEq(before["cargo1"], Wagon->getComponents()["cargo1"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ValidComponentInstallCommitsAfterPrerequisiteValidation()
+{
+    Player->addSkillPoints(10);
+    ExpectTrue(Player->advanceSkill("carpentry", 1),
+        "The test player must meet the component skill prerequisite");
+    object oak1 = clone_object(
+        "/lib/instances/items/materials/wood/oak.c");
+    oak1->set("quantity", 1);
+    move_object(oak1, Player);
+    object oak2 = clone_object(
+        "/lib/instances/items/materials/wood/oak.c");
+    oak2->set("quantity", 2);
+    move_object(oak2, Player);
+    object vehicleMgmt = getService("vehicleManagement");
+
+    ExpectTrue(vehicleMgmt->installVehicleComponent(
+        Player, Wagon, "cargo1", "wagon cargo bed",
+        ([ "wood": "oak" ])),
+        "A valid cargo component should install");
+    ExpectEq("wagon cargo bed", Wagon->getComponents()["cargo1"]);
+    ExpectEq("oak", Wagon->getComponentMaterials("cargo1")["wood"]);
+    ExpectFalse(oak1);
+    ExpectFalse(oak2);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void RiverCatamaranDisplaysCorrectly()
 {
     object cat = Player->addVehicle("river catamaran", "eledhel");

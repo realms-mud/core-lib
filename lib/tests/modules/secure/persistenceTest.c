@@ -7,11 +7,42 @@ inherit "/lib/tests/framework/testFixture.c";
 #include "/lib/include/inventory.h"
 
 object Player;
+private mapping OriginalGorthaurData;
+
+/////////////////////////////////////////////////////////////////////////////
+private string *henchmanEquipment(object worker)
+{
+    string *ret = ({});
+
+    foreach (object item in all_inventory(worker))
+    {
+        ret += ({ program_name(item) });
+    }
+
+    return sort_array(ret, (: $1 > $2 :));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private string *henchmanEquippedItems(object worker)
+{
+    string *ret = ({});
+
+    foreach (object item in all_inventory(worker))
+    {
+        if (worker->isEquipped(item))
+        {
+            ret += ({ program_name(item) });
+        }
+    }
+
+    return sort_array(ret, (: $1 > $2 :));
+}
 
 /////////////////////////////////////////////////////////////////////////////
 void Init()
 {
     setRestoreCaller(this_object());
+    ignoreList += ({ "henchmanEquipment", "henchmanEquippedItems" });
     object database = clone_object("/lib/tests/modules/secure/fakeDatabase.c");
     database.PrepDatabase();
 
@@ -26,6 +57,7 @@ void Init()
 /////////////////////////////////////////////////////////////////////////////
 void Setup()
 {
+    OriginalGorthaurData = 0;
     Player = clone_object("/lib/realizations/player.c");
 }
 
@@ -48,6 +80,19 @@ void CleanUp()
         Player.save();
     }
     destruct(Player);
+
+    if (mappingp(OriginalGorthaurData))
+    {
+        object dataAccess =
+            clone_object("/lib/modules/secure/dataAccess.c");
+        mapping currentPlayerData =
+            dataAccess->getPlayerData("gorthaur");
+        OriginalGorthaurData["runtime domain revision"] =
+            currentPlayerData["runtime domain revision"];
+        dataAccess.savePlayerData(OriginalGorthaurData);
+        destruct(dataAccess);
+        OriginalGorthaurData = 0;
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -73,6 +118,375 @@ void PlayerMaterialAttributesRestored()
     ExpectEq("This is a long description", Player.description());
     ExpectTrue(Player.creationDate());
     ExpectEq(StartLocation(), Player.savedLocation());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void NormalSaveAndRestoreDoNotMisrouteRuntimeDomainSnapshot()
+{
+    Player.restore("gorthaur");
+    Player.addPlayerHolding("argalach castle");
+    object worker = Player.addHenchman("argalach castle", ([
+        "name": "Tantor the Unclean",
+        "type": "architect",
+        "persona": "mage",
+        "level": 10,
+        "activity": "building"
+    ]));
+    ExpectTrue(objectp(worker));
+    string rosterId = worker->rosterId();
+    int spellcraft = worker->getSkill("spellcraft");
+    string *equipment = henchmanEquipment(worker);
+    string *equippedItems = henchmanEquippedItems(worker);
+    ExpectTrue(sizeof(equippedItems) > 0);
+
+    Player.save();
+
+    object dataAccess = clone_object("/lib/modules/secure/dataAccess.c");
+    mapping savedPlayerData = dataAccess.getPlayerData("gorthaur");
+    ExpectFalse(member(savedPlayerData, "domains"));
+    ExpectEq(Player.getDomainType("argalach castle"),
+        savedPlayerData["holdings"]["argalach castle"]["type"]);
+    ExpectEq(Player.getDomainUpgrades("argalach castle"),
+        savedPlayerData["holdings"]["argalach castle"]["upgrades"]);
+    ExpectEq(1, savedPlayerData["henchmen"]["argalach castle"]
+        [rosterId]["record version"]);
+    ExpectTrue(stringp(savedPlayerData["henchmen"]["argalach castle"]
+        [rosterId]["follower data"]));
+    ExpectTrue(mappingp(savedPlayerData["henchmen"]["argalach castle"]
+        [rosterId]["inventory data"]));
+    ExpectTrue(mappingp(savedPlayerData["henchmen"]["argalach castle"]
+        [rosterId]["inventory data"]["inventory"]));
+
+    destruct(Player);
+    Player = clone_object("/lib/realizations/player.c");
+    Player.restore("gorthaur");
+    ExpectEq("castle", Player.getDomainType("argalach castle"));
+    ExpectEq(savedPlayerData["holdings"]["argalach castle"]["upgrades"],
+        Player.getDomainUpgrades("argalach castle"));
+    object restoredWorker = Player.getHenchman("Tantor the Unclean",
+        "argalach castle");
+    ExpectTrue(objectp(restoredWorker));
+    ExpectEq(rosterId, restoredWorker->rosterId());
+    ExpectEq(spellcraft, restoredWorker->getSkill("spellcraft"));
+    ExpectEq(equipment, henchmanEquipment(restoredWorker));
+    ExpectEq(equippedItems, henchmanEquippedItems(restoredWorker));
+    destruct(dataAccess);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void NormalSaveAndRestorePreservesHenchmanDutyAssignment()
+{
+    object dataAccess = clone_object(
+        "/lib/modules/secure/dataAccess.c");
+    OriginalGorthaurData = dataAccess->getPlayerData("gorthaur");
+    destruct(dataAccess);
+
+    move_object(Player, "/lib/tests/support/environment/fakeEnvironment.c");
+    Player.restore("gorthaur");
+    Player.addPlayerHolding("argalach castle");
+
+    object worker = Player.addHenchman("argalach castle", ([
+        "name": "Mira",
+        "gender": "female",
+        "type": "architect",
+        "persona": "mage",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    string rosterId = worker->rosterId();
+    ExpectTrue(getService("domain")->assignHenchmanToDutyForPlayer(Player,
+        rosterId, "domain duty", "argalach castle"));
+
+    Player.save();
+    destruct(Player);
+    Player = clone_object("/lib/realizations/player.c");
+    move_object(Player, "/lib/tests/support/environment/fakeEnvironment.c");
+    Player.restore("gorthaur");
+
+    object restoredWorker = Player->getHenchmanById(rosterId);
+    ExpectTrue(objectp(restoredWorker));
+    ExpectEq(([
+        "duty": "domain duty",
+        "reference": "argalach castle"
+    ]), restoredWorker->dutyAssignment());
+    ExpectEq("domain duty", restoredWorker->activity());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RuntimeDomainSnapshotPersistsMiningProductionState()
+{
+    object dataAccess = clone_object(
+        "/lib/modules/secure/dataAccess.c");
+    OriginalGorthaurData = dataAccess->getPlayerData("gorthaur");
+    destruct(dataAccess);
+
+    destruct(Player);
+    Player = clone_object("/lib/tests/support/services/mockPlayer.c");
+    move_object(Player, "/lib/tests/support/environment/fakeEnvironment.c");
+    Player.restore("gorthaur");
+    Player.Name("Gorthaur");
+    Player.addPlayerHolding("argalach castle");
+    Player.seedDomainUpgradeForTest("argalach castle", "trading",
+        "mining company");
+    getService("dueWork")->reconcileDomainProductionForPlayer(Player, 0);
+
+    object miner = Player.addHenchman("argalach castle", ([
+        "name": "Mine Mira",
+        "gender": "female",
+        "type": "miner",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    object foreman = Player.addHenchman("argalach castle", ([
+        "name": "Foreman Tomas",
+        "gender": "male",
+        "type": "foreman",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    string minerId = miner->rosterId();
+    object domainService = getService("domain");
+    ExpectTrue(domainService->assignHenchmanToFacilityWorkOrderForPlayer(
+        Player, "argalach castle", minerId));
+    ExpectTrue(domainService->assignHenchmanToFacilityWorkOrderForPlayer(
+        Player, "argalach castle", foreman->rosterId()));
+    ExpectTrue(Player->setDomainFacilityProductionTimeForTest(
+        "argalach castle", time() - 3 * 3600));
+    ExpectEq(3,
+        getService("dueWork")->reconcileDomainProductionForPlayer(Player, 0));
+    string ironOre =
+        "/lib/instances/items/materials/metal-ores/iron.c";
+    Player->initializeTrader();
+    ExpectTrue(getService("warehouse")->storeInWarehouse(Player, ironOre, 1,
+        "Eledhel"),
+        "Create the authorized destination warehouse");
+    ExpectTrue(member(Player->getPlayerHoldingLocations(),
+        "argalach castle") > -1,
+        "The source holding belongs to the player");
+    ExpectTrue(sizeof(Player->getDomainFacilityWorkOrder(
+        "argalach castle")) > 0,
+        "The mining company work order exists");
+    ExpectTrue(getService("warehouse")->hasWarehouseAtLocation(Player,
+        "Eledhel"),
+        "The destination warehouse exists");
+    int hasAnchoredEledhel = 0;
+    foreach (object port in getService("trading")->getAvailablePorts())
+    {
+        hasAnchoredEledhel ||= objectp(port) &&
+            port->getPortName() == "Eledhel" &&
+            sizeof(port->getPortAnchor());
+    }
+    ExpectTrue(hasAnchoredEledhel,
+        "Eledhel is a registered authored port");
+    ExpectTrue(function_exists("savePlayerDomains", Player));
+    ExpectTrue(function_exists("Name", Player));
+    mapping traderState = Player.snapshotTraderForTest();
+    ExpectTrue(mappingp(traderState),
+        "Trader state must serialize at the snapshot boundary");
+    ExpectTrue(domainService->configureDomainFacilityPortForPlayer(Player,
+        "argalach castle", "Eledhel"),
+        "Persist the explicit holding-to-port link");
+    ExpectTrue(domainService->transferDomainFacilityStockToPortForPlayer(
+        Player, "argalach castle", ironOre, 2,
+        "persistence-mine-transfer"),
+        sprintf("Persist both sides of the stock transfer: %s",
+            Player->domainSnapshotSaveFailureForTest()));
+
+    dataAccess = clone_object("/lib/modules/secure/dataAccess.c");
+    mapping savedData = dataAccess->getPlayerData("gorthaur");
+    ExpectTrue(mappingp(savedData["holdings"]),
+        "The owner runtime snapshot must be readable after save");
+    mapping savedHolding = mappingp(savedData["holdings"]) ?
+        savedData["holdings"]["argalach castle"] : 0;
+    ExpectTrue(mappingp(savedHolding),
+        "The completed holding must be present in the saved snapshot");
+    mapping savedWorkOrders = mappingp(savedHolding) ?
+        savedHolding["facility work orders"] : 0;
+    ExpectTrue(mappingp(savedWorkOrders),
+        "The facility work order must be persisted with its holding");
+    mapping savedOrder = mappingp(savedWorkOrders) ?
+        savedWorkOrders["mining company"] : 0;
+    ExpectTrue(mappingp(savedOrder),
+        "The work order must survive a revisioned runtime snapshot save");
+    ExpectEq(4, mappingp(savedOrder) ? savedOrder["stock"] : 0);
+    ExpectEq(9, mappingp(savedOrder) ?
+        savedOrder["source remaining"] : 0);
+    ExpectEq("Eledhel", mappingp(savedOrder) ?
+        savedOrder["port link"] : 0);
+    ExpectTrue(intp(savedData["runtime domain revision"]) &&
+        savedData["runtime domain revision"] > 0,
+        "The handoff persists through the revisioned snapshot boundary");
+    ExpectTrue(mappingp(savedOrder["stock transfer receipts"]) &&
+        member(savedOrder["stock transfer receipts"],
+            "persistence-mine-transfer"));
+    mapping savedTrader = mappingp(savedData["trader"]) ?
+        savedData["trader"] : ([]);
+    mapping company = mappingp(savedTrader["company"]) ?
+        savedTrader["company"] : ([]);
+    mapping warehouses = mappingp(company["warehouses"]) ?
+        company["warehouses"] : ([]);
+    mapping eledhelWarehouse = mappingp(warehouses["Eledhel"]) ?
+        warehouses["Eledhel"] : ([]);
+    mapping warehouseInventory =
+        mappingp(eledhelWarehouse["inventory"]) ?
+        eledhelWarehouse["inventory"] : ([]);
+    ExpectEq(3, warehouseInventory[ironOre],
+        "Mine stock and port warehouse changes share the saved snapshot");
+    destruct(dataAccess);
+
+    destruct(Player);
+    Player = clone_object("/lib/tests/support/services/mockPlayer.c");
+    Player->restoreDomainsForTest(savedData);
+    Player->restoreTraderForTest(savedData);
+    mapping restoredOrder = Player->getDomainFacilityWorkOrder(
+        "argalach castle");
+    ExpectEq(4, mappingp(restoredOrder) ? restoredOrder["stock"] : 0);
+    ExpectEq(9, mappingp(restoredOrder) ?
+        restoredOrder["source remaining"] : 0);
+    object restoredTrader = Player;
+    ExpectEq(3, restoredTrader->getWarehouse("Eledhel")
+        ["inventory"][ironOre]);
+    ExpectTrue(domainService->transferDomainFacilityStockToPortForPlayer(
+        Player, "argalach castle", ironOre, 2,
+        "persistence-mine-transfer"),
+        "The persisted receipt prevents a second delivery after restore");
+    ExpectEq(4, mappingp(restoredOrder) ? restoredOrder["stock"] : 0);
+    ExpectEq(3, Player->getWarehouse("Eledhel")["inventory"][ironOre]);
+    mapping restoredAssignments = mappingp(restoredOrder) ?
+        restoredOrder["assigned workers"] : 0;
+    ExpectTrue(mappingp(restoredAssignments));
+    ExpectEq(minerId, mappingp(restoredAssignments) ?
+        restoredAssignments["miner"] : 0);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void NormalSaveAndRestorePersistsHenchmanTraitRemoval()
+{
+    object dataAccess = clone_object(
+        "/lib/modules/secure/dataAccess.c");
+    OriginalGorthaurData = dataAccess->getPlayerData("gorthaur");
+    destruct(dataAccess);
+
+    move_object(Player, "/lib/tests/support/environment/fakeEnvironment.c");
+    Player.restore("gorthaur");
+    Player.addPlayerHolding("argalach castle");
+
+    string trait = "/lib/instances/traits/domains/"
+        "apprentice-seneschal.c";
+    string *workerTraits;
+    object worker = Player.addHenchman("argalach castle", ([
+        "name": "Mira",
+        "gender": "female",
+        "type": "seneschal",
+        "persona": "mage",
+        "level": 5,
+        "traits": ({ trait }),
+        "activity": "idle"
+    ]));
+    ExpectTrue(objectp(worker));
+    ExpectTrue(member(worker->Traits(), trait) >= 0);
+    string rosterId = worker->rosterId();
+    workerTraits = worker->Traits();
+
+    Player.save();
+    foreach (string workerTrait in workerTraits)
+    {
+        ExpectTrue(worker->removeTrait(workerTrait));
+    }
+    ExpectEq(({}), worker->Traits());
+    Player.save();
+
+    destruct(Player);
+    Player = clone_object("/lib/realizations/player.c");
+    move_object(Player, "/lib/tests/support/environment/fakeEnvironment.c");
+    Player.restore("gorthaur");
+
+    object restoredWorker = Player->getHenchmanById(rosterId);
+    ExpectTrue(objectp(restoredWorker));
+    ExpectEq(({}), restoredWorker->Traits(),
+        "Saving an empty trait list must remove persisted traits");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void NormalPlayerSaveAndRestoreRoundTripsTradingState()
+{
+    object dataAccess = clone_object("/lib/modules/secure/dataAccess.c");
+    OriginalGorthaurData = dataAccess->getPlayerData("gorthaur");
+    destruct(dataAccess);
+
+    Player.restore("gorthaur");
+    Player.initializeTrader();
+    ExpectTrue(getService("trading")->setupStartingChoice(Player, 1));
+    getService("trading")->setFirmName(Player, "Normal Trading Co");
+    Player.setCurrentLocation("Eledhel");
+    getService("trading")->depositMoney(Player, 100);
+    Player.addCash(25);
+    getService("warehouse")->storeInWarehouse(Player, "grain", 7,
+        "Eledhel");
+
+    object *vehicles = Player.getVehicles();
+    ExpectEq(1, sizeof(vehicles),
+        "The starting choice should create the owned vehicle.");
+    object vehicle = sizeof(vehicles) ? vehicles[0] : 0;
+    if (objectp(vehicle))
+    {
+        vehicle->setLocation("Eledhel");
+        vehicle->set("components", ([
+            "frame": "basic wagon frame",
+            "cargo1": "wagon cargo bed",
+            "cargo2": "unbuilt cargo"
+        ]));
+        vehicle->addCargo("grain", 3);
+        vehicle->assignHenchman("driver", "worker-roster-7");
+        vehicle->takeDamage(2);
+    }
+    Player.acceptContract("grain-run", ([ "reward": 125 ]));
+    Player.assignVehicleToTradeRun("grain-run", vehicle);
+
+    Player.save();
+    object savedDataAccess = clone_object(
+        "/lib/modules/secure/dataAccess.c");
+    mapping savedData = savedDataAccess->getPlayerData("gorthaur");
+    destruct(savedDataAccess);
+    mapping savedTrader = mappingp(savedData["trader"]) ?
+        savedData["trader"] : ([]);
+    ExpectTrue(mappingp(savedData["trader"]),
+        "Trading snapshots should be included in normal player saves.");
+    ExpectEq(1, pointerp(savedTrader["vehicles"]) ?
+        sizeof(savedTrader["vehicles"]) : 0,
+        "Normal saves should include the owned vehicle.");
+    Player.restore("gorthaur");
+
+    vehicles = Player.getVehicles();
+    ExpectEq(1, sizeof(vehicles),
+        "Normal restore should reload the owned vehicle.");
+    vehicle = sizeof(vehicles) ? vehicles[0] : 0;
+    mapping warehouse = Player.getWarehouse("Eledhel");
+    mapping contracts = Player.getActiveContracts();
+    mapping components = objectp(vehicle) ?
+        vehicle->getComponents() : ([]);
+    mapping crew = objectp(vehicle) ? vehicle->getCrew() : ([]);
+    ExpectEq("Normal Trading Co", Player.getFirmName());
+    ExpectEq(325, Player.getCash());
+    ExpectEq(100, Player.getBank());
+    ExpectEq(5000, Player.getDebt());
+    ExpectEq("Eledhel", Player.getCurrentLocation());
+    ExpectEq(7, warehouse["inventory"]["grain"]);
+    ExpectEq("unbuilt cargo", components["cargo2"]);
+    ExpectEq(3, objectp(vehicle) ?
+        vehicle->getCargoQuantity("grain") : 0);
+    ExpectFalse(member(crew, "driver"));
+    ExpectTrue(objectp(vehicle) && vehicle->getCurrentStructure() <
+        vehicle->getMaxStructure());
+    ExpectEq(125, contracts["grain-run"]["reward"]);
+    ExpectTrue(objectp(Player.getVehicleForTradeRun("grain-run")));
+
+    foreach (object savedVehicle in vehicles)
+    {
+        destruct(savedVehicle);
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -655,8 +1069,9 @@ void StalePlayerSaveDoesNotDeleteNewObservations()
     Player.save();
 
     stalePlayer.recordObservation(([ "type": "test.append.second" ]));
-    stalePlayer.save();
-    stalePlayer.save();
+    string error = catch(stalePlayer->save(); nolog);
+    ExpectTrue(stringp(error));
+    destruct(stalePlayer);
 
     object dataAccess = clone_object("/lib/modules/secure/dataAccess.c");
     ExpectEq(1, dataAccess.countObservationsByPlayer("gorthaur",

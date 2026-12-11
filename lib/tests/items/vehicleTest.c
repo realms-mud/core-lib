@@ -103,7 +103,15 @@ void TakeDamageReducesCurrentStructure()
 void TakeDamageCannotGoBelowZero()
 {
     int max = Vehicle->getMaxStructure();
-    Vehicle->takeDamage(max + 10);
+    ExpectEq(max, Vehicle->takeDamage(max + 10));
+    ExpectEq(0, Vehicle->getCurrentStructure());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void TakeDamageAtZeroReturnsZeroAppliedDamage()
+{
+    Vehicle->takeDamage(Vehicle->getMaxStructure());
+    ExpectEq(0, Vehicle->takeDamage(10));
     ExpectEq(0, Vehicle->getCurrentStructure());
 }
 
@@ -111,10 +119,26 @@ void TakeDamageCannotGoBelowZero()
 void RepairRestoresCurrentStructureUpToMax()
 {
     int max = Vehicle->getMaxStructure();
-    Vehicle->takeDamage(10);
-    Vehicle->repair(5);
+    ExpectEq(10, Vehicle->takeDamage(10));
+    ExpectEq(5, Vehicle->repair(5));
     ExpectEq(max - 5, Vehicle->getCurrentStructure());
-    Vehicle->repair(1000);
+    ExpectEq(5, Vehicle->repair(1000));
+    ExpectEq(max, Vehicle->getCurrentStructure());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RepairAtMaximumReturnsZeroAppliedRepair()
+{
+    ExpectEq(0, Vehicle->repair(5));
+    ExpectEq(Vehicle->getMaxStructure(), Vehicle->getCurrentStructure());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RepairNearMaximumReturnsOnlyRemainingStructure()
+{
+    int max = Vehicle->getMaxStructure();
+    Vehicle->takeDamage(2);
+    ExpectEq(2, Vehicle->repair(5));
     ExpectEq(max, Vehicle->getCurrentStructure());
 }
 

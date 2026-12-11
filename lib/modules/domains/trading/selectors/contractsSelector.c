@@ -109,7 +109,7 @@ private void acceptContract(mapping contractData)
 {
     object configuration = getService("configuration");
     string contractId = contractData["contract id"];
-    string portName = contractData["destination"];
+    string portName = contractData["source port"];
 
     int accepted = TradingService->acceptContract(User, portName, contractId);
 
@@ -125,6 +125,136 @@ private void acceptContract(mapping contractData)
     {
         tell_object(User, configuration->decorate(
             "Failed to accept the contract.", "failure", "selector", User->colorConfiguration()));
+    }
+}
+
+///////////////////////////////////////////////////////////////////////////////
+private void declineContract(mapping contractData)
+{
+    object configuration = getService("configuration");
+    int declined = TradingService->declineContract(User,
+        contractData["source port"], contractData["contract id"]);
+
+    if (declined)
+    {
+        tell_object(User, configuration->decorate(
+            sprintf("You declined the contract '%s'.",
+                contractData["description"]),
+            "success", "selector", User->colorConfiguration()));
+    }
+    else
+    {
+        tell_object(User, configuration->decorate(
+            "That contract offer is no longer available to decline.",
+            "failure", "selector", User->colorConfiguration()));
+    }
+}
+
+///////////////////////////////////////////////////////////////////////////////
+private void abandonContract(string contractId)
+{
+    object configuration = getService("configuration");
+    mapping contracts = User->getActiveContracts();
+    mapping contract = ([]);
+    string description = "contract";
+    object vehicle = 0;
+    if (mappingp(contracts) && member(contracts, contractId) &&
+        mappingp(contracts[contractId]) &&
+        stringp(contracts[contractId]["description"]))
+    {
+        contract = contracts[contractId] + ([]);
+        description = contract["description"];
+        vehicle = User->getVehicleForTradeRun(contractId);
+    }
+
+    if (TradingService->abandonContract(User, contractId))
+    {
+        if (User->persistTradingState())
+        {
+            tell_object(User, configuration->decorate(
+                sprintf("You abandoned the contract '%s'. Any cargo remains "
+                    "with its vehicle.", description),
+                "success", "selector", User->colorConfiguration()));
+        }
+        else
+        {
+            if (TradingService->restoreAbandonedContract(User, contractId,
+                contract, vehicle))
+            {
+                tell_object(User, sprintf("The contract '%s' could not be "
+                    "saved, so it and its vehicle assignment were restored. "
+                    "Your cargo was not changed.\n", description));
+            }
+            else
+            {
+                tell_object(User, sprintf("The contract '%s' could not be "
+                    "saved or restored. Stay connected and contact an "
+                    "administrator before retrying.\n", description));
+            }
+        }
+    }
+    else
+    {
+        tell_object(User, configuration->decorate(
+            "This contract cannot be abandoned. Contracts with completed "
+            "deliveries must remain active so their progress is preserved.",
+            "failure", "selector", User->colorConfiguration()));
+    }
+}
+
+///////////////////////////////////////////////////////////////////////////////
+private void deliverContract(string contractId)
+{
+    object configuration = getService("configuration");
+    mapping contracts = User->getActiveContracts();
+    int delivered = 0;
+    mapping contract = ([]);
+
+    if (mappingp(contracts) && member(contracts, contractId) &&
+        mappingp(contracts[contractId]) &&
+        function_exists("getCurrentLocation", User))
+    {
+        contract = contracts[contractId] + ([]);
+        string destination = contracts[contractId]["destination"];
+        string location = User->getCurrentLocation();
+
+        if (stringp(destination) && stringp(location) &&
+            lower_case(destination) == lower_case(location))
+        {
+            delivered = TradingService->deliverContractAtDestination(
+                User, contractId, location);
+        }
+    }
+
+    if (delivered > 0)
+    {
+        contracts = User->getActiveContracts();
+        if (member(contracts, contractId) &&
+            mappingp(contracts[contractId]))
+        {
+            contract = contracts[contractId] + ([]);
+            int progress =
+                TradingService->calculateContractProgress(User, contract);
+            tell_object(User, configuration->decorate(
+                sprintf("You deliver %d units. Contract progress: %d%%.",
+                    delivered, progress),
+                "success", "selector", User->colorConfiguration()) + "\n");
+        }
+        else
+        {
+            tell_object(User, configuration->decorate(
+                sprintf("Contract '%s' completed! You earned %d gold.",
+                    contract["description"], to_int(contract["reward"])),
+                "success", "quests", User->colorConfiguration()) + "\n");
+            catch(User->notifyCustomEvent("onContractCompleted"); nolog);
+        }
+    }
+    else if (!delivered)
+    {
+        tell_object(User, configuration->decorate(
+            "No eligible contract cargo could be delivered here. Check "
+            "that the assigned vehicle and goods are at this destination.",
+            "failure", "selector", User->colorConfiguration()) + "\n");
     }
 }
 
@@ -157,6 +287,50 @@ protected nomask void setUpUserForSelection()
             "description" : "Review your currently accepted contracts and their status.",
             "canShow" : 1
         ]);
+
+        string location = function_exists("getCurrentLocation", User) ?
+            User->getCurrentLocation() : 0;
+        foreach (string id, mapping contract in activeContracts)
+        {
+            int delivered = to_int(contract["delivered"]);
+            string description = contract["description"];
+            if (!stringp(description))
+            {
+                description = id;
+            }
+            Data[to_string(counter++)] = ([
+                "name": sprintf("Abandon %s", description),
+                "type": "abandon",
+                "contract id": id,
+                "description": delivered > 0 ?
+                    "This contract has completed deliveries. It cannot "
+                        "be abandoned because the contract record must "
+                        "preserve that progress." :
+                    sprintf("Abandon %s. Any cargo in its assigned "
+                        "vehicle remains untouched.", description),
+                "canShow": delivered == 0
+            ]);
+
+            object vehicle = User->getVehicleForTradeRun(id);
+            if (stringp(location) && sizeof(location) &&
+                stringp(contract["destination"]) &&
+                lower_case(contract["destination"]) ==
+                    lower_case(location) &&
+                objectp(vehicle) &&
+                function_exists("getLocation", vehicle) &&
+                lower_case(vehicle->getLocation()) ==
+                    lower_case(location))
+            {
+                Data[to_string(counter++)] = ([
+                    "name": sprintf("Deliver %s", description),
+                    "type": "deliver",
+                    "contract id": id,
+                    "description": sprintf("Deliver available cargo "
+                        "for %s at %s.", description, location),
+                    "canShow": 1
+                ]);
+            }
+        }
     }
 
     if (!mappingp(contracts) || !sizeof(contracts))
@@ -191,6 +365,7 @@ protected nomask void setUpUserForSelection()
                     "type": "available",
                     "contract id" : id,
                     "contract data" : contract,
+                    "source port" : contract["source port"],
                     "destination" : contract["destination"],
                     "minutes left" : minutesLeft,
                     "description" : sprintf("Contract: %s\n"
@@ -204,6 +379,19 @@ protected nomask void setUpUserForSelection()
                         timeLeftDisplay,
                         contract["item type"],
                         contract["quantity"]),
+                    "canShow": 1
+                ]);
+                Data[to_string(counter++)] = ([
+                    "name": sprintf("Decline: %s",
+                        contract["description"]),
+                    "type": "decline",
+                    "contract id": id,
+                    "contract data": contract,
+                    "source port": contract["source port"],
+                    "description": sprintf("Decline the offer '%s' from "
+                        "%s. It will no longer appear for you on this "
+                        "port's current contract board.",
+                        contract["description"], contract["source port"]),
                     "canShow": 1
                 ]);
             }
@@ -231,9 +419,46 @@ protected nomask int processSelection(string selection)
             displayActiveContracts();
             result = -1;
             break;
+        case "deliver":
+        {
+            string contractId = Data[selection]["contract id"];
+            deliverContract(contractId);
+            mapping activeContracts = User->getActiveContracts();
+            if (!member(activeContracts, contractId))
+            {
+                Data[selection]["canShow"] = 0;
+            }
+            result = -1;
+            break;
+        }
         case "available":
         {
             acceptContract(Data[selection]);
+            result = -1;
+            break;
+        }
+        case "decline":
+        {
+            mapping contractData = Data[selection]["contract data"] + ([]);
+            contractData["contract id"] = Data[selection]["contract id"];
+            contractData["source port"] = Data[selection]["source port"];
+            declineContract(contractData);
+            if (!member(TradingService->queryAvailableContracts(User),
+                Data[selection]["contract id"]))
+            {
+                Data[selection]["canShow"] = 0;
+            }
+            result = -1;
+            break;
+        }
+        case "abandon":
+        {
+            string contractId = Data[selection]["contract id"];
+            abandonContract(contractId);
+            if (!member(User->getActiveContracts(), contractId))
+            {
+                Data[selection]["canShow"] = 0;
+            }
             result = -1;
             break;
         }

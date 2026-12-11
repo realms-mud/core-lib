@@ -1,10 +1,435 @@
 //*****************************************************************************
-// Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD, All rights reserved. See
-//                      the accompanying LICENSE file for details.
+// Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
 
 protected mapping TroopBlueprints = ([
-    "archers": ([
-
+    "knight": ([
+        "name": "knights",
+        "unit type": "ground",
+        "ground attack": 600,
+        "air attack": 0,
+        "defense": 400,
+        "move": 4,
+        "unit morale": 5,
+        "range": 1,
+        "maximum strength": 10
     ]),
+    "man-at-arms": ([
+        "name": "men-at-arms",
+        "unit type": "ground",
+        "ground attack": 450,
+        "air attack": 0,
+        "defense": 350,
+        "move": 3,
+        "unit morale": 4,
+        "range": 1,
+        "maximum strength": 15
+    ]),
+    "spearman": ([
+        "name": "spearmen",
+        "unit type": "ground",
+        "ground attack": 325,
+        "air attack": 0,
+        "defense": 300,
+        "move": 3,
+        "unit morale": 4,
+        "range": 1,
+        "maximum strength": 40
+    ]),
+    "swordsman": ([
+        "name": "swordsmen",
+        "unit type": "ground",
+        "ground attack": 400,
+        "air attack": 0,
+        "defense": 300,
+        "move": 3,
+        "unit morale": 4,
+        "range": 1,
+        "maximum strength": 25
+    ]),
+    "light infantry": ([
+        "name": "light infantry",
+        "unit type": "ground",
+        "ground attack": 250,
+        "air attack": 0,
+        "defense": 200,
+        "move": 3,
+        "unit morale": 3,
+        "range": 1,
+        "maximum strength": 25
+    ]),
+    "archer": ([
+        "name": "archers",
+        "unit type": "ground",
+        "ground attack": 300,
+        "air attack": 100,
+        "defense": 150,
+        "move": 2,
+        "unit morale": 3,
+        "range": 3,
+        "maximum strength": 25
+    ]),
+    "axeman": ([
+        "name": "axemen",
+        "unit type": "ground",
+        "ground attack": 375,
+        "air attack": 0,
+        "defense": 250,
+        "move": 3,
+        "unit morale": 3,
+        "range": 1,
+        "maximum strength": 25
+    ]),
+    "crossbowman": ([
+        "name": "crossbowmen",
+        "unit type": "ground",
+        "ground attack": 350,
+        "air attack": 150,
+        "defense": 150,
+        "move": 2,
+        "unit morale": 3,
+        "range": 4,
+        "maximum strength": 20
+    ]),
+    "cavalry": ([
+        "name": "cavalry",
+        "unit type": "ground",
+        "ground attack": 500,
+        "air attack": 0,
+        "defense": 275,
+        "move": 5,
+        "unit morale": 4,
+        "range": 1,
+        "maximum strength": 15
+    ]),
+    "light cavalry": ([
+        "name": "light cavalry",
+        "unit type": "ground",
+        "ground attack": 425,
+        "air attack": 0,
+        "defense": 225,
+        "move": 6,
+        "unit morale": 3,
+        "range": 1,
+        "maximum strength": 20
+    ]),
+    "heavy cavalry": ([
+        "name": "heavy cavalry",
+        "unit type": "ground",
+        "ground attack": 650,
+        "air attack": 0,
+        "defense": 425,
+        "move": 4,
+        "unit morale": 5,
+        "range": 1,
+        "maximum strength": 10
+    ]),
+    "aegis guard": ([
+        "name": "Aegis Guard",
+        "unit type": "ground",
+        "ground attack": 425,
+        "air attack": 0,
+        "defense": 475,
+        "move": 3,
+        "unit morale": 5,
+        "range": 1,
+        "maximum strength": 20
+    ]),
+    "auxiliary": ([
+        "name": "auxiliaries",
+        "unit type": "ground",
+        "ground attack": 200,
+        "air attack": 0,
+        "defense": 175,
+        "move": 3,
+        "unit morale": 2,
+        "range": 1,
+        "maximum strength": 40
+    ]),
+    "henchman": ([
+        "name": "henchmen",
+        "unit type": "ground",
+        "ground attack": 125,
+        "air attack": 0,
+        "defense": 150,
+        "move": 3,
+        "unit morale": 2,
+        "range": 1,
+        "maximum strength": 25
+    ]),
+    "men-at-arms": ([
+        "name": "men-at-arms",
+        "unit type": "ground",
+        "ground attack": 450,
+        "air attack": 0,
+        "defense": 350,
+        "move": 3,
+        "unit morale": 4,
+        "range": 1,
+        "maximum strength": 15
+    ]),
+    "bombadier": ([
+        "name": "bombadiers",
+        "unit type": "ground",
+        "ground attack": 450,
+        "air attack": 100,
+        "defense": 150,
+        "move": 2,
+        "unit morale": 3,
+        "range": 4,
+        "maximum strength": 15
+    ]),
+    "mage": ([
+        "name": "mages",
+        "unit type": "ground",
+        "ground attack": 400,
+        "air attack": 300,
+        "defense": 125,
+        "move": 2,
+        "unit morale": 3,
+        "range": 4,
+        "maximum strength": 10
+    ]),
+    "aeromancer": ([
+        "name": "aeromancers",
+        "unit type": "ground",
+        "ground attack": 350,
+        "air attack": 500,
+        "defense": 125,
+        "move": 3,
+        "unit morale": 3,
+        "range": 5,
+        "maximum strength": 10
+    ]),
+    "aquamancer": ([
+        "name": "aquamancers",
+        "unit type": "ground",
+        "ground attack": 425,
+        "air attack": 250,
+        "defense": 175,
+        "move": 2,
+        "unit morale": 3,
+        "range": 4,
+        "maximum strength": 10
+    ]),
+    "cryomancer": ([
+        "name": "cryomancers",
+        "unit type": "ground",
+        "ground attack": 475,
+        "air attack": 200,
+        "defense": 125,
+        "move": 2,
+        "unit morale": 3,
+        "range": 4,
+        "maximum strength": 10
+    ]),
+    "geomancer": ([
+        "name": "geomancers",
+        "unit type": "ground",
+        "ground attack": 400,
+        "air attack": 150,
+        "defense": 300,
+        "move": 2,
+        "unit morale": 4,
+        "range": 3,
+        "maximum strength": 10
+    ]),
+    "necromancer": ([
+        "name": "necromancers",
+        "unit type": "ground",
+        "ground attack": 450,
+        "air attack": 250,
+        "defense": 175,
+        "move": 2,
+        "unit morale": 4,
+        "range": 4,
+        "maximum strength": 10
+    ]),
+    "oneiromancer": ([
+        "name": "oneiromancers",
+        "unit type": "ground",
+        "ground attack": 325,
+        "air attack": 250,
+        "defense": 150,
+        "move": 2,
+        "unit morale": 4,
+        "range": 5,
+        "maximum strength": 10
+    ]),
+    "pyromancer": ([
+        "name": "pyromancers",
+        "unit type": "ground",
+        "ground attack": 550,
+        "air attack": 200,
+        "defense": 100,
+        "move": 2,
+        "unit morale": 3,
+        "range": 4,
+        "maximum strength": 10
+    ]),
+    "phaedra": ([
+        "name": "Phaedra's guard",
+        "unit type": "ground",
+        "ground attack": 600,
+        "air attack": 250,
+        "defense": 350,
+        "move": 3,
+        "unit morale": 5,
+        "range": 3,
+        "maximum strength": 10
+    ]),
+    "scion of dhuras": ([
+        "name": "scions of Dhuras",
+        "unit type": "ground",
+        "ground attack": 600,
+        "air attack": 100,
+        "defense": 400,
+        "move": 4,
+        "unit morale": 5,
+        "range": 1,
+        "maximum strength": 10
+    ]),
+    "ballistae": ([
+        "name": "ballistae",
+        "unit type": "ground",
+        "ground attack": 700,
+        "air attack": 600,
+        "defense": 150,
+        "move": 1,
+        "unit morale": 2,
+        "range": 6,
+        "maximum strength": 5
+    ]),
+    "cannon": ([
+        "name": "cannon",
+        "unit type": "ground",
+        "ground attack": 950,
+        "air attack": 350,
+        "defense": 150,
+        "move": 1,
+        "unit morale": 2,
+        "range": 6,
+        "maximum strength": 3
+    ]),
+    "catapult": ([
+        "name": "catapults",
+        "unit type": "ground",
+        "ground attack": 800,
+        "air attack": 100,
+        "defense": 175,
+        "move": 1,
+        "unit morale": 2,
+        "range": 5,
+        "maximum strength": 5
+    ]),
+    "cheiroballistra": ([
+        "name": "cheiroballistrae",
+        "unit type": "ground",
+        "ground attack": 600,
+        "air attack": 550,
+        "defense": 150,
+        "move": 1,
+        "unit morale": 2,
+        "range": 5,
+        "maximum strength": 5
+    ]),
+    "couillard": ([
+        "name": "couillards",
+        "unit type": "ground",
+        "ground attack": 900,
+        "air attack": 100,
+        "defense": 150,
+        "move": 1,
+        "unit morale": 2,
+        "range": 5,
+        "maximum strength": 5
+    ]),
+    "katapeltikon": ([
+        "name": "katapeltikons",
+        "unit type": "ground",
+        "ground attack": 750,
+        "air attack": 250,
+        "defense": 150,
+        "move": 1,
+        "unit morale": 2,
+        "range": 5,
+        "maximum strength": 5
+    ]),
+    "mangonel": ([
+        "name": "mangonels",
+        "unit type": "ground",
+        "ground attack": 800,
+        "air attack": 100,
+        "defense": 175,
+        "move": 1,
+        "unit morale": 2,
+        "range": 5,
+        "maximum strength": 5
+    ]),
+    "onager": ([
+        "name": "onagers",
+        "unit type": "ground",
+        "ground attack": 875,
+        "air attack": 100,
+        "defense": 175,
+        "move": 1,
+        "unit morale": 2,
+        "range": 6,
+        "maximum strength": 5
+    ]),
+    "oxybeles": ([
+        "name": "oxybeles",
+        "unit type": "ground",
+        "ground attack": 500,
+        "air attack": 500,
+        "defense": 150,
+        "move": 1,
+        "unit morale": 2,
+        "range": 5,
+        "maximum strength": 5
+    ]),
+    "petrartia arcatinus": ([
+        "name": "petrartia arcatini",
+        "unit type": "ground",
+        "ground attack": 650,
+        "air attack": 450,
+        "defense": 150,
+        "move": 1,
+        "unit morale": 2,
+        "range": 5,
+        "maximum strength": 5
+    ]),
+    "polybolos": ([
+        "name": "polyboloi",
+        "unit type": "ground",
+        "ground attack": 550,
+        "air attack": 500,
+        "defense": 150,
+        "move": 1,
+        "unit morale": 2,
+        "range": 5,
+        "maximum strength": 5
+    ]),
+    "scorpion": ([
+        "name": "scorpions",
+        "unit type": "ground",
+        "ground attack": 500,
+        "air attack": 400,
+        "defense": 150,
+        "move": 1,
+        "unit morale": 2,
+        "range": 5,
+        "maximum strength": 5
+    ]),
+    "trebuchet": ([
+        "name": "trebuchets",
+        "unit type": "ground",
+        "ground attack": 1100,
+        "air attack": 100,
+        "defense": 200,
+        "move": 1,
+        "unit morale": 2,
+        "range": 7,
+        "maximum strength": 3
+    ])
 ]);

@@ -7,6 +7,7 @@ inherit "/lib/tests/framework/testFixture.c";
 object Player;
 object TransactionSelector;
 object MockPort;
+private object Database;
 
 /////////////////////////////////////////////////////////////////////////////
 void Init()
@@ -17,6 +18,9 @@ void Init()
 /////////////////////////////////////////////////////////////////////////////
 void Setup()
 {
+    Database = clone_object("/lib/tests/modules/secure/fakeDatabase.c");
+    Database.PrepDatabase();
+
     TransactionSelector = clone_object("/lib/modules/domains/trading/selectors/bankTransactionSelector.c");
     Player = clone_object("/lib/tests/support/services/mockPlayer.c");
     Player.Name("testbanker");
@@ -37,6 +41,7 @@ void CleanUp()
     if (objectp(TransactionSelector)) destruct(TransactionSelector);
     if (objectp(Player)) destruct(Player);
     if (objectp(MockPort)) destruct(MockPort);
+    if (objectp(Database)) destruct(Database);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -116,7 +121,7 @@ void DepositTransactionDisplaysCorrectMenuWhenHavingOneThousandGold()
 /////////////////////////////////////////////////////////////////////////////
 void WithdrawTransactionDisplaysCorrectMenu()
 {
-    Player.depositMoney(500);
+    getService("trading")->depositMoney(Player, 500);
     TransactionSelector.setTransactionType("withdraw");
 
     resetPlayerMessages();
@@ -165,7 +170,7 @@ void RepayTransactionDisplaysCorrectMenu()
 {
     Player.addCash(-1000);
     Player.addCash(300);
-    Player.borrowMoney(400); // Use a setter in your mockPlayer
+    getService("trading")->borrowMoney(Player, 400);
     TransactionSelector.setTransactionType("repay");
 
     resetPlayerMessages();
@@ -210,7 +215,7 @@ void DepositTransactionExecutesSuccessfully()
 {
     Player.addCash(-1000);
     Player.addVehicle("wagon", "eledhel");
-    Player.setupStartingChoice(1); // 400 cash
+    getService("trading")->setupStartingChoice(Player, 1); // 400 cash
 
     ExpectEq(400, Player.getCash());
     TransactionSelector.setTransactionType("deposit");
@@ -227,12 +232,50 @@ void DepositTransactionExecutesSuccessfully()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void FailedBankTransactionSaveRollsBackDeposit()
+{
+    Player.addCash(-1000);
+    getService("trading")->setupStartingChoice(Player, 1);
+    Player.failTradingStatePersistenceForTest(1);
+    TransactionSelector.setTransactionType("deposit");
+
+    resetPlayerMessages();
+    TransactionSelector.initiateSelector(Player);
+    command(getMenuOptionNumber("100 gold"), Player);
+
+    string message = implode(Player.caughtMessages(), "\n");
+    ExpectSubStringMatch("transaction could not be saved and was reversed",
+        message);
+    ExpectEq(400, Player.getCash());
+    ExpectEq(0, Player.getBank());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FailedBankTransactionSaveRollsBackBorrow()
+{
+    Player.addCash(-1000);
+    getService("trading")->setupStartingChoice(Player, 2);
+    Player.failTradingStatePersistenceForTest(1);
+    TransactionSelector.setTransactionType("borrow");
+
+    resetPlayerMessages();
+    TransactionSelector.initiateSelector(Player);
+    command(getMenuOptionNumber("100 gold"), Player);
+
+    string message = implode(Player.caughtMessages(), "\n");
+    ExpectSubStringMatch("transaction could not be saved and was reversed",
+        message);
+    ExpectEq(0, Player.getCash());
+    ExpectEq(0, Player.getDebt());
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void WithdrawTransactionExecutesSuccessfully()
 {
     Player.addCash(-1000);
     Player.addVehicle("wagon", "eledhel");
-    Player.setupStartingChoice(1);
-    Player.depositMoney(200);
+    getService("trading")->setupStartingChoice(Player, 1);
+    getService("trading")->depositMoney(Player, 200);
     TransactionSelector.setTransactionType("withdraw");
 
     resetPlayerMessages();
@@ -251,7 +294,7 @@ void BorrowTransactionExecutesSuccessfully()
 {
     Player.addCash(-1000);
     Player.addVehicle("wagon", "eledhel");
-    Player.setupStartingChoice(1); // 400 cash
+    getService("trading")->setupStartingChoice(Player, 2); // 0 cash, 0 debt
     TransactionSelector.setTransactionType("borrow");
 
     resetPlayerMessages();
@@ -262,8 +305,25 @@ void BorrowTransactionExecutesSuccessfully()
     string message = implode(Player.caughtMessages(), "\n");
     ExpectSubStringMatch("You borrowed 100 gold from the bank", message);
     ExpectSubStringMatch("loans accrue 10% interest monthly", message);
-    ExpectEq(500, Player.getCash());
-    ExpectEq(5100, Player.getDebt());
+    ExpectEq(100, Player.getCash());
+    ExpectEq(100, Player.getDebt());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void BorrowMenuUsesAvailableCredit()
+{
+    Player.addCash(-1000);
+    Player.addVehicle("wagon", "eledhel");
+    getService("trading")->setupStartingChoice(Player, 1); // 400 cash, 5000 debt
+    TransactionSelector.setTransactionType("borrow");
+
+    resetPlayerMessages();
+    TransactionSelector.initiateSelector(Player);
+
+    string message = Player.caughtMessage();
+    ExpectSubStringMatch("Custom Amount", message);
+    ExpectSubStringMatch("Cancel", message);
+    ExpectFalse(sizeof(regexp(({ message }), "Maximum .[1-9]")) > 0);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -271,7 +331,7 @@ void RepayTransactionExecutesSuccessfully()
 {
     Player.addCash(-1000);
     Player.addVehicle("wagon", "eledhel");
-    Player.setupStartingChoice(1); // 400 cash
+    getService("trading")->setupStartingChoice(Player, 1); // 400 cash
 
     TransactionSelector.setTransactionType("repay");
 
@@ -291,7 +351,7 @@ void MaximumAmountOptionWorks()
 {
     Player.addCash(-1000);
     Player.addVehicle("wagon", "eledhel");
-    Player.setupStartingChoice(1); // Guarantees 400 cash and 5000 debt
+    getService("trading")->setupStartingChoice(Player, 1); // Guarantees 400 cash and 5000 debt
 
     TransactionSelector.setTransactionType("deposit");
 
@@ -471,11 +531,11 @@ void TransactionTypeDeterminesMenuTitle()
         Player.addCash(400); // Ensure cash is 400
         if (types[i] == "withdraw")
         {
-            Player.depositMoney(200);
+            getService("trading")->depositMoney(Player, 200);
         }
         else if (types[i] == "repay")
         {
-            Player.borrowMoney(5000);
+            getService("trading")->borrowMoney(Player, 5000);
         }
 
         TransactionSelector.setTransactionType(types[i]);

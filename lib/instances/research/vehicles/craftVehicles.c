@@ -14,6 +14,7 @@ protected void Setup()
         "transportation and commerce.");
     addSpecification("research type", "tree root");
     addPrerequisite("carpentry", (["type": "skill", "value" : 2]));
-    addPrerequisite("/lib/instances/research/crafting/craftItems.c", 
+    addPrerequisite("/lib/instances/research/crafting/materials/"
+        "craftCommonWood.c",
         (["type": "research"]));
 }

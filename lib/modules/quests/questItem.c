@@ -234,7 +234,13 @@ public nomask string questStory(string *stateList, object user)
 /////////////////////////////////////////////////////////////////////////////
 public nomask int canBeginQuest(object quester)
 {
-    return checkPrerequisites(quester);
+    int ret = checkPrerequisites(quester);
+    if (ret && function_exists("additionalBeginQuestRequirements",
+        this_object()))
+    {
+        ret = this_object()->additionalBeginQuestRequirements(quester);
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -243,7 +249,7 @@ public nomask int beginQuest(object quester)
     int ret = member(stateTree, InitialState) && canBeginQuest(quester);
     if(ret)
     {
-        startStateMachine();
+        startStateMachine(quester);
     }
     return ret;
 }

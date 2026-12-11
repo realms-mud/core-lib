@@ -317,6 +317,35 @@ void VehicleDamageAndRepairWorks()
 }
 
 ///////////////////////////////////////////////////////////////////////////////
+void RepairServiceChargesOnlyAfterRepairSucceeds()
+{
+    object wagon = getFirstVehicleOfType("wagon");
+    wagon->takeDamage(5);
+    int initialCash = Player->getCash();
+    int repairCost = (wagon->getMaxStructure() -
+        wagon->getCurrentStructure()) * 5;
+    object vehicleMgmt = getService("vehicleManagement");
+
+    ExpectTrue(vehicleMgmt->repairVehicle(Player, wagon, "eledhel"));
+    ExpectEq(wagon->getMaxStructure(), wagon->getCurrentStructure());
+    ExpectEq(initialCash - repairCost, Player->getCash());
+}
+
+///////////////////////////////////////////////////////////////////////////////
+void RepairRejectsVehicleAtAnotherLocationWithoutCharging()
+{
+    object wagon = getFirstVehicleOfType("wagon");
+    wagon->takeDamage(5);
+    int initialCash = Player->getCash();
+    int initialStructure = wagon->getCurrentStructure();
+    object vehicleMgmt = getService("vehicleManagement");
+
+    ExpectFalse(vehicleMgmt->repairVehicle(Player, wagon, "hillgarath"));
+    ExpectEq(initialCash, Player->getCash());
+    ExpectEq(initialStructure, wagon->getCurrentStructure());
+}
+
+///////////////////////////////////////////////////////////////////////////////
 void PurchaseOptionLaunchesPurchaseSelector()
 {
     navigateToVehicleMenu();
@@ -340,4 +369,58 @@ void ManageOptionLaunchesEnhanceSelector()
     string message = Player->caughtMessage();
     ExpectSubStringMatch("Vehicle Enhancement", message);
     ExpectSubStringMatch("Return to Vehicle Menu", message);
+}
+
+///////////////////////////////////////////////////////////////////////////////
+void VehicleCommittedToPendingJourneyCannotBeSold()
+{
+    Player->setCurrentLocation("eledhel");
+    object handcart = getFirstVehicleOfType("handcart");
+    object wagon = getFirstVehicleOfType("wagon");
+    object vehicleManagement = getService("vehicleManagement");
+    handcart->takeDamage(1);
+    int structureBeforeDeparture = handcart->getCurrentStructure();
+    int cashBeforeDeparture = Player->getCash();
+    mapping eventData = ([
+        "type": "storm",
+        "damage": 1,
+        "loot": 0,
+        "bribe cost": 0
+    ]);
+
+    ExpectTrue(getService("travel")->beginJourney(Player,
+        "journey-vehicle-lock",
+        "eledhel", "Hillgarath",
+        ([ "type": "overland", "days": 1, "danger": 100 ]),
+        50, handcart, eventData));
+    int cashAfterDeparture = Player->getCash();
+    ExpectFalse(Player->removeVehicle(handcart));
+    ExpectFalse(Player->removeVehicle(wagon));
+    ExpectTrue(getService("travel")->getJourneyVehicle(Player,
+        "journey-vehicle-lock") == handcart);
+    ExpectFalse(vehicleManagement->repairVehicle(Player, handcart,
+        "eledhel"));
+    ExpectEq(structureBeforeDeparture, handcart->getCurrentStructure());
+    ExpectEq(cashBeforeDeparture - 50, cashAfterDeparture);
+    ExpectTrue(member(Player->getVehicles(), handcart) >= 0);
+
+    object restoredPlayer =
+        clone_object("/lib/tests/support/services/mockPlayer.c");
+    restoredPlayer->restoreTraderForTest(Player->snapshotTraderForTest());
+    object restoredVehicle = getService("travel")->getJourneyVehicle(
+        restoredPlayer, "journey-vehicle-lock");
+    ExpectTrue(objectp(restoredVehicle));
+    if (objectp(restoredVehicle))
+    {
+        ExpectEq("handcart", restoredVehicle->query("vehicle type"));
+    }
+    destruct(restoredPlayer);
+
+    navigateToVehicleMenu();
+    string sellOption = findOptionByText("Sell Handcart");
+    ExpectTrue(sellOption != "0");
+    command(sellOption, Player);
+
+    ExpectEq(cashAfterDeparture, Player->getCash());
+    ExpectTrue(member(Player->getVehicles(), handcart) >= 0);
 }

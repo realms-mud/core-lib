@@ -317,7 +317,9 @@ public nomask string *availableResearchTrees()
             }
         }
     }
-    
+
+    ret += researchService()->researchTreesAvailableToUser(this_object());
+
     // Strip out any redundant research trees, any possible null elements
     if (sizeof(ret))
     {
@@ -436,7 +438,8 @@ private nomask int startResearch(string researchItem)
                     object events = getModule("events");
                     if (events && objectp(events))
                     {
-                        events->notify("onResearchCompleted", researchItem);
+                        events->notifySynchronous("onResearchCompleted",
+                            researchItem);
                     }
                 }
                 break;
@@ -481,8 +484,9 @@ private nomask int startResearch(string researchItem)
                 object events = getModule("events");
                 if(events && objectp(events))
                 {
-                    events->notify("onResearchCompleted", researchItem);
-                }                   
+                    events->notifySynchronous("onResearchCompleted",
+                        researchItem);
+                }
                 break;
             }              
             default:
@@ -1093,7 +1097,8 @@ static nomask void researchHeartBeat()
                     if (events && objectp(events))
                     {
                         registerResearchEvents();
-                        events->notify("onResearchCompleted", researchItem);
+                        events->notifySynchronous("onResearchCompleted",
+                            researchItem);
                     }
                 }
             }

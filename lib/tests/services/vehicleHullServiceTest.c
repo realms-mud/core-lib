@@ -1,0 +1,497 @@
+//*****************************************************************************
+// Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD, All rights reserved. See
+//                      the accompanying LICENSE file for details.
+//*****************************************************************************
+inherit "/lib/tests/framework/testFixture.c";
+
+object Player;
+object Wainwright;
+object Shipyard;
+object YardRoom;
+object Carpenter;
+object Service;
+mapping AssignedWorkers;
+
+/////////////////////////////////////////////////////////////////////////////
+void Init()
+{
+    ignoreList += ({ "findOptionByText" });
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void Setup()
+{
+    Service = getService("vehicleHull");
+    Player = clone_object("/lib/tests/support/services/mockPlayer.c");
+    Player->Name(sprintf("hulltest%d%d", time(), random(1000000000)));
+    Player->addPlayerHolding("eledhel trading post");
+    Player->addSkillPoints(10);
+    Player->advanceSkill("carpentry", 2);
+    Player->advanceSkill("nautical skills", 1);
+    Player->addResearchPoints(3);
+    Player->initializeTrader();
+    Player->setCurrentLocation("eledhel trading post");
+
+    ExpectTrue(Player->initiateResearch(
+        "/lib/instances/research/crafting/materials/craftCommonWood.c"));
+    ExpectTrue(Player->initiateResearch(
+        "/lib/instances/research/vehicles/craftVehicles.c"));
+    ExpectTrue(Player->initiateResearch(
+        "/lib/instances/research/vehicles/wagons/"
+            "basic-wagon-construction.c"));
+    ExpectTrue(Player->initiateResearch(
+        "/lib/instances/research/vehicles/boats/basic-boatbuilding.c"));
+
+    Carpenter = Player->addHenchman("eledhel trading post", ([
+        "name": "Hull Carpenter",
+        "type": "carpenter",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    ExpectTrue(objectp(Carpenter));
+    AssignedWorkers = ([
+        "carpenter": ([
+            Carpenter->rosterId(): ([ "object": Carpenter ])
+        ])
+    ]);
+    Wainwright = clone_object(
+        "/lib/environment/buildings/shops/wainwright.c");
+    Shipyard = clone_object(
+        "/lib/environment/buildings/trades/shipYard.c");
+    YardRoom = clone_object(
+        "/lib/tests/support/environment/authored-encounter-environment.c");
+    move_object(Player, YardRoom);
+    move_object(Wainwright, YardRoom);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void CleanUp()
+{
+    if (objectp(Player)) destruct(Player);
+    if (objectp(Wainwright)) destruct(Wainwright);
+    if (objectp(Shipyard)) destruct(Shipyard);
+    if (objectp(YardRoom)) destruct(YardRoom);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void stockHandcartMaterials(object user)
+{
+    user->initializeTrader();
+    user->setCurrentLocation("eledhel trading post");
+    getService("warehouse")->storeInWarehouse(user,
+        "/lib/instances/items/materials/wood/oak.c", 3,
+        "eledhel trading post");
+    getService("warehouse")->storeInWarehouse(user,
+        "/lib/instances/items/materials/metal/iron.c", 1,
+        "eledhel trading post");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void stockRowboatMaterials(object user)
+{
+    user->initializeTrader();
+    user->setCurrentLocation("eledhel trading post");
+    getService("warehouse")->storeInWarehouse(user,
+        "/lib/instances/items/materials/wood/oak.c", 8,
+        "eledhel trading post");
+    getService("warehouse")->storeInWarehouse(user,
+        "/lib/instances/items/materials/metal/iron.c", 1,
+        "eledhel trading post");
+    getService("warehouse")->storeInWarehouse(user,
+        "/lib/instances/items/materials/textile/linen.c", 1,
+        "eledhel trading post");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private string findOptionByText(string searchText)
+{
+    string result = "0";
+    string *lines = explode(Player->caughtMessage(), "\n");
+
+    foreach (string line in lines)
+    {
+        line = regreplace(line, "\x1B\\[[0-9;]*[A-Za-z]", "", 1);
+        if (sizeof(regexp(({ line }), searchText)))
+        {
+            result = regreplace(line, "^[^0-9]*([0-9]+).*", "\\1", 1);
+            break;
+        }
+    }
+    return result;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void HullQuotesUseExactBlueprintAndEligibleYard()
+{
+    mapping quote = Service->getHullConstructionQuote(Player, "handcart",
+        Wainwright, "eledhel trading post",
+        ([ "wood": 3, "metal": 1 ]), AssignedWorkers);
+
+    ExpectTrue(quote["requirements met"]);
+    ExpectFalse(quote["committable"]);
+    ExpectEq("handcart", quote["blueprint"]);
+    ExpectEq(300, quote["duration"]);
+    ExpectEq(1, quote["blueprint capacity"]);
+    ExpectEq(1, quote["crew required"]);
+    ExpectEq("not reserved", quote["yard slot"]);
+
+    mapping invalidId = Service->getHullConstructionQuote(Player, "cart",
+        Wainwright, "eledhel trading post",
+        ([ "wood": 3, "metal": 1 ]), AssignedWorkers);
+    ExpectFalse(invalidId["requirements met"]);
+    ExpectTrue(member(invalidId["blockers"],
+        "unknown hull blueprint ID") > -1);
+
+    mapping unavailableHull = Service->getHullConstructionQuote(Player,
+        "wagon", Wainwright, "eledhel trading post",
+        ([ "wood": 12, "metal": 2, "leather": 1 ]), AssignedWorkers);
+    ExpectFalse(unavailableHull["requirements met"]);
+    ExpectTrue(member(unavailableHull["blockers"],
+        "hull blueprint is not enabled for fabrication") > -1);
+
+    mapping wrongYard = Service->getHullConstructionQuote(Player, "handcart",
+        Shipyard, "eledhel trading post",
+        ([ "wood": 3, "metal": 1 ]), AssignedWorkers);
+    ExpectFalse(wrongYard["requirements met"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void WaterHullQuoteChecksRecipeMaterialsAndWorker()
+{
+    mapping quote = Service->getHullConstructionQuote(Player, "rowboat",
+        Shipyard, "eledhel trading post",
+        ([ "wood": 8, "metal": 1, "textile": 1 ]), AssignedWorkers);
+
+    ExpectTrue(quote["requirements met"]);
+    ExpectEq("shipyard", quote["yard type"]);
+    ExpectEq(900, quote["duration"]);
+    ExpectEq(4, quote["blueprint capacity"]);
+
+    mapping missingInputs = Service->getHullConstructionQuote(Player,
+        "rowboat", Shipyard, "eledhel trading post",
+        ([ "wood": 7, "metal": 1 ]), AssignedWorkers);
+    ExpectFalse(missingInputs["requirements met"]);
+    ExpectTrue(member(missingInputs["blockers"], "wood") > -1);
+    ExpectTrue(member(missingInputs["blockers"], "textile") > -1);
+
+    mapping missingWorker = Service->getHullConstructionQuote(Player,
+        "rowboat", Shipyard, "eledhel trading post",
+        ([ "wood": 8, "metal": 1, "textile": 1 ]), ([]));
+    ExpectFalse(missingWorker["requirements met"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void HullQuoteReportsMissingResearchAndSkill()
+{
+    object novice = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+
+    mapping quote = Service->getHullConstructionQuote(novice, "handcart",
+        Wainwright, "eledhel trading post",
+        ([ "wood": 3, "metal": 1 ]), ([]));
+
+    ExpectFalse(quote["requirements met"]);
+    ExpectTrue(member(quote["blockers"],
+        "/lib/instances/research/vehicles/wagons/"
+            "basic-wagon-construction.c") > -1);
+    ExpectTrue(member(quote["blockers"], "carpentry") > -1);
+
+    destruct(novice);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void QuoteDoesNotDebitOrCreateFleetAsset()
+{
+    int initialCash = Player->getCash();
+    int initialVehicles =
+        sizeof(Player->getVehiclesAtLocation("eledhel trading post"));
+
+    Service->getHullConstructionQuote(Player, "handcart", Wainwright,
+        "eledhel trading post", ([ "wood": 3, "metal": 1 ]),
+        AssignedWorkers);
+
+    ExpectEq(initialCash, Player->getCash());
+    ExpectEq(initialVehicles,
+        sizeof(Player->getVehiclesAtLocation("eledhel trading post")));
+    ExpectEq("idle", Carpenter->activity());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void EligibleYardAddsHullFabricationToVehicleMenu()
+{
+    mapping menu = getService("vehicleManagement")->getVehicleMenu(Player,
+        "eledhel trading post");
+    int found = 0;
+
+    foreach (string key in m_indices(menu))
+    {
+        found ||= menu[key]["type"] == "hull fabrication" &&
+            menu[key]["yard"] == Wainwright;
+    }
+
+    ExpectTrue(found);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FleetMenuCanCommissionHullThroughEligibleYard()
+{
+    stockHandcartMaterials(Player);
+    Player->addCommands();
+    object vehicleSelector = clone_object(
+        "/lib/modules/domains/trading/selectors/vehicleSelector.c");
+    vehicleSelector->setLocation("eledhel trading post");
+    move_object(vehicleSelector, Player);
+    vehicleSelector->initiateSelector(Player);
+
+    string fabricationOption = findOptionByText("Commission a Hull");
+    ExpectTrue(fabricationOption != "0",
+        "The eligible yard should expose hull fabrication in fleet management");
+    command(fabricationOption, Player);
+
+    string reviewOption = findOptionByText("Review Handcart Commission");
+    ExpectTrue(reviewOption != "0",
+        "The hull selector should offer the eligible handcart recipe");
+    command(reviewOption, Player);
+
+    string confirmOption = findOptionByText("Confirm Hull Commission");
+    ExpectTrue(confirmOption != "0",
+        "The hull selector should require explicit commission confirmation");
+    command(confirmOption, Player);
+
+    mapping projects =
+        Player->getHullConstructionProjects("eledhel trading post");
+    ExpectEq(1, sizeof(projects));
+    string requestId = m_indices(projects)[0];
+    mapping project = projects[requestId];
+    mapping warehouse = Player->getWarehouse("eledhel trading post");
+    ExpectEq("in progress", project["status"]);
+    ExpectEq(0, sizeof(Player->getVehiclesAtLocation(
+        "eledhel trading post")));
+    ExpectEq(0, warehouse["inventory"][
+        "/lib/instances/items/materials/wood/oak.c"]);
+    ExpectTrue(member(project["assigned workers"]["carpenter"],
+        Carpenter->rosterId()) >= 0);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void LandHullCommissionConsumesStockAndDeliversOnlyAtCompletion()
+{
+    stockHandcartMaterials(Player);
+    getService("warehouse")->storeInWarehouse(Player,
+        "/lib/instances/items/materials/wood/oak.c", 2,
+        "eledhel trading post");
+    getService("warehouse")->storeInWarehouse(Player,
+        "/lib/instances/items/materials/metal/iron.c", 1,
+        "eledhel trading post");
+    int initialVehicles =
+        sizeof(Player->getVehiclesAtLocation("eledhel trading post"));
+
+    mapping result = Service->commissionHull(Player, "handcart", Wainwright,
+        "eledhel trading post", "hull-handcart-success");
+
+    ExpectTrue(result["success"], sprintf("Commission failed: %O", result));
+    mapping project = result["project"];
+    ExpectEq("in progress", project["status"]);
+    ExpectEq(3, project["materials consumed"][
+        "/lib/instances/items/materials/wood/oak.c"]);
+    ExpectEq(1, project["materials consumed"][
+        "/lib/instances/items/materials/metal/iron.c"]);
+    ExpectEq(0, sizeof(Player->getVehiclesAtLocation(
+        "eledhel trading post")) - initialVehicles);
+    ExpectEq("hull construction", Carpenter->activity());
+
+    mapping after = Player->getWarehouse("eledhel trading post");
+    ExpectEq(2, after["inventory"][
+        "/lib/instances/items/materials/wood/oak.c"]);
+    ExpectEq(1, after["inventory"][
+        "/lib/instances/items/materials/metal/iron.c"]);
+
+    ExpectTrue(Player->makeHullConstructionProjectDueForTest(
+        "hull-handcart-success"));
+    ExpectTrue(Service->completeHullConstruction(Player,
+        "hull-handcart-success", project["construction started"]));
+    ExpectEq(initialVehicles + 1,
+        sizeof(Player->getVehiclesAtLocation("eledhel trading post")));
+    ExpectEq("idle", Carpenter->activity());
+
+    mapping retry = Service->commissionHull(Player, "handcart", Wainwright,
+        "eledhel trading post", "hull-handcart-success");
+    ExpectTrue(retry["success"]);
+    ExpectEq(initialVehicles + 1,
+        sizeof(Player->getVehiclesAtLocation("eledhel trading post")));
+    ExpectEq("complete",
+        Player->getHullConstructionProject(
+            "hull-handcart-success")["status"]);
+    ExpectFalse(Service->completeHullConstruction(Player,
+        "hull-handcart-success", project["construction started"]));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void WaterHullCommissionUsesShipyardMaterialsAndCompletion()
+{
+    move_object(Shipyard, YardRoom);
+    stockRowboatMaterials(Player);
+    int initialVehicles =
+        sizeof(Player->getVehiclesAtLocation("eledhel trading post"));
+
+    mapping result = Service->commissionHull(Player, "rowboat", Shipyard,
+        "eledhel trading post", "hull-rowboat-success");
+    ExpectTrue(result["success"], sprintf("Commission failed: %O", result));
+    ExpectEq(0, sizeof(Player->getVehiclesAtLocation(
+        "eledhel trading post")) - initialVehicles);
+
+    mapping project = result["project"];
+    ExpectTrue(Player->makeHullConstructionProjectDueForTest(
+        "hull-rowboat-success"));
+    ExpectTrue(Service->completeHullConstruction(Player,
+        "hull-rowboat-success", project["construction started"]));
+    ExpectEq(initialVehicles + 1,
+        sizeof(Player->getVehiclesAtLocation("eledhel trading post")));
+    object rowboat = Player->getVehiclesAtLocation(
+        "eledhel trading post")[<1];
+    ExpectEq("rowboat", rowboat->query("vehicle type"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void HullCommissionRejectsWrongYardWithoutChangingResources()
+{
+    stockHandcartMaterials(Player);
+    mapping before = Player->getWarehouse("eledhel trading post");
+    mapping result = Service->commissionHull(Player, "rowboat", Wainwright,
+        "eledhel trading post", "hull-wrong-yard");
+
+    ExpectFalse(result["success"]);
+    ExpectEq(before["inventory"],
+        Player->getWarehouse("eledhel trading post")["inventory"]);
+    ExpectEq("idle", Carpenter->activity());
+    ExpectEq(0, sizeof(Player->getVehiclesAtLocation(
+        "eledhel trading post")));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void HullCommissionRejectsMissingResearch()
+{
+    object novice = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    novice->addPlayerHolding("eledhel trading post");
+    novice->addSkillPoints(10);
+    novice->advanceSkill("carpentry", 2);
+    object noviceWorker = novice->addHenchman("eledhel trading post", ([
+        "name": "Novice Carpenter",
+        "type": "carpenter",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    stockHandcartMaterials(novice);
+    move_object(novice, YardRoom);
+
+    mapping result = Service->commissionHull(novice, "handcart", Wainwright,
+        "eledhel trading post", "hull-missing-research");
+
+    ExpectFalse(result["success"]);
+    ExpectTrue(member(result["quote"]["blockers"],
+        "/lib/instances/research/vehicles/wagons/"
+            "basic-wagon-construction.c") > -1);
+    ExpectEq("idle", noviceWorker->activity());
+    ExpectEq(3, novice->getWarehouse("eledhel trading post")
+        ["inventory"]["/lib/instances/items/materials/wood/oak.c"]);
+    ExpectEq(0, sizeof(novice->getVehiclesAtLocation(
+        "eledhel trading post")));
+    destruct(novice);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void HullCommissionRejectsMissingMaterialsAndWorkers()
+{
+    Player->initializeTrader();
+    getService("warehouse")->storeInWarehouse(Player,
+        "/lib/instances/items/materials/metal/iron.c", 1,
+        "eledhel trading post");
+    mapping missingMaterials = Service->commissionHull(Player, "handcart",
+        Wainwright, "eledhel trading post", "hull-missing-materials");
+    ExpectFalse(missingMaterials["success"]);
+    ExpectEq(1, Player->getWarehouse("eledhel trading post")
+        ["inventory"]["/lib/instances/items/materials/metal/iron.c"]);
+    ExpectEq("idle", Carpenter->activity());
+
+    stockHandcartMaterials(Player);
+    Carpenter->assignDuty("vehicle crew", "occupied worker");
+    mapping missingWorker = Service->commissionHull(Player, "handcart",
+        Wainwright, "eledhel trading post", "hull-missing-worker");
+    ExpectFalse(missingWorker["success"]);
+    ExpectEq(3, Player->getWarehouse("eledhel trading post")
+        ["inventory"]["/lib/instances/items/materials/wood/oak.c"]);
+    ExpectEq("vehicle crew", Carpenter->activity());
+    ExpectEq(0, sizeof(Player->getVehiclesAtLocation(
+        "eledhel trading post")));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void HullCommissionRevalidatesQuotedMaterialsAndWorkers()
+{
+    stockHandcartMaterials(Player);
+    mapping quote = Service->getHullConstructionQuoteForYard(Player,
+        "handcart", Wainwright, "eledhel trading post");
+    ExpectTrue(quote["requirements met"]);
+
+    getService("warehouse")->removeFromWarehouse(Player,
+        "/lib/instances/items/materials/wood/oak.c", 1,
+        "eledhel trading post");
+    mapping changedStock = Service->commissionHull(Player, "handcart",
+        Wainwright, "eledhel trading post", "hull-stale-material-quote");
+    ExpectFalse(changedStock["success"]);
+    ExpectEq(2, Player->getWarehouse("eledhel trading post")
+        ["inventory"]["/lib/instances/items/materials/wood/oak.c"]);
+    ExpectEq("idle", Carpenter->activity());
+
+    getService("warehouse")->storeInWarehouse(Player,
+        "/lib/instances/items/materials/wood/oak.c", 1,
+        "eledhel trading post");
+    quote = Service->getHullConstructionQuoteForYard(Player, "handcart",
+        Wainwright, "eledhel trading post");
+    ExpectTrue(quote["requirements met"]);
+    Carpenter->assignDuty("vehicle crew", "occupied after quote");
+    mapping changedWorker = Service->commissionHull(Player, "handcart",
+        Wainwright, "eledhel trading post", "hull-stale-worker-quote");
+    ExpectFalse(changedWorker["success"]);
+    ExpectEq(3, Player->getWarehouse("eledhel trading post")
+        ["inventory"]["/lib/instances/items/materials/wood/oak.c"]);
+    ExpectEq("vehicle crew", Carpenter->activity());
+    ExpectEq(0, sizeof(Player->getVehiclesAtLocation(
+        "eledhel trading post")));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void InProgressHullProjectRecoversFromSavedTraderState()
+{
+    stockHandcartMaterials(Player);
+    mapping result = Service->commissionHull(Player, "handcart", Wainwright,
+        "eledhel trading post", "hull-recovery");
+    ExpectTrue(result["success"], sprintf("Commission failed: %O", result));
+    mapping project = result["project"];
+    mapping savedTrader = Player->snapshotTraderForTest();
+    mapping savedDomains = Player->snapshotDomainsForTest();
+    object recovered = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    recovered->addPlayerHolding("eledhel trading post");
+    recovered->restoreDomainsForTest(savedDomains);
+    recovered->restoreTraderForTest(savedTrader);
+
+    ExpectEq("in progress",
+        recovered->getHullConstructionProject("hull-recovery")["status"]);
+    ExpectEq("hull construction",
+        recovered->getHenchmanById(Carpenter->rosterId())->activity());
+    ExpectEq(0, sizeof(recovered->getVehiclesAtLocation(
+        "eledhel trading post")));
+
+    recovered->makeHullConstructionProjectDueForTest("hull-recovery");
+    ExpectTrue(Service->completeHullConstruction(recovered,
+        "hull-recovery", project["construction started"]));
+    ExpectEq(1, sizeof(recovered->getVehiclesAtLocation(
+        "eledhel trading post")));
+    ExpectEq("complete",
+        recovered->getHullConstructionProject("hull-recovery")["status"]);
+    destruct(recovered);
+}

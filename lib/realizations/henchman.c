@@ -13,6 +13,8 @@ private object Leader;
 private string Location;
 private string Type;
 private string Activity = "idle";
+private string RosterId;
+private mapping DutyAssignment = 0;
 private int RemovalTime = 0;
 private int Cost = 0;
 
@@ -152,12 +154,91 @@ public nomask string location()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask void setRosterId(string rosterId)
+{
+    if (stringp(rosterId) && sizeof(rosterId) &&
+        (!stringp(RosterId) || (RosterId == rosterId)))
+    {
+        RosterId = rosterId;
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask string rosterId()
+{
+    return RosterId;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping dutyAssignment()
+{
+    return mappingp(DutyAssignment) ? DutyAssignment + ([]) : 0;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int assignDuty(string duty, string reference)
+{
+    int ret = 0;
+
+    if (stringp(duty) && sizeof(duty) && stringp(reference) &&
+        sizeof(reference))
+    {
+        if (mappingp(DutyAssignment))
+        {
+            ret = (DutyAssignment["duty"] == duty) &&
+                (DutyAssignment["reference"] == reference);
+        }
+        else if (Activity == "idle")
+        {
+            DutyAssignment = ([
+                "duty": duty,
+                "reference": reference
+            ]);
+            Activity = duty;
+            ret = 1;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int releaseDuty(string duty, string reference)
+{
+    int ret = mappingp(DutyAssignment) &&
+        (DutyAssignment["duty"] == duty) &&
+        (DutyAssignment["reference"] == reference);
+
+    if (ret)
+    {
+        DutyAssignment = 0;
+        Activity = "idle";
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void clearDutyAssignment()
+{
+    DutyAssignment = 0;
+    Activity = "idle";
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void detachFromLeader()
+{
+    clearDutyAssignment();
+    Leader = 0;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask void setActivity(string activity)
 {
     object Service = getService("domain");
 
     if (Leader && Leader->getDomainType(Location) &&
-        Service->isValidActivity(Location, activity))
+        Service->isValidActivity(Location, activity) &&
+        (!mappingp(DutyAssignment) ||
+            (activity == DutyAssignment["duty"])))
     {
         Activity = activity;
     }
@@ -176,7 +257,7 @@ public nomask void setType(string type)
 
     if (Service->isValidHenchmanType(type))
     {
-        Type = type;
+        Type = (lower_case(type) == "senechal") ? "seneschal" : type;
     }
 }
 
@@ -287,7 +368,8 @@ static nomask varargs void henchmanHeartBeat()
 {
     if (Leader && Cost && (Age() >= RemovalTime))
     {
-        Leader->removeHenchman(Location, short());
+        getService("domain")->removeHenchmanForPlayer(Leader, Location,
+            RosterId);
         Leader = 0;
     }
 }

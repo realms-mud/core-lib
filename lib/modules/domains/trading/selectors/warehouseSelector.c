@@ -14,100 +14,79 @@ public void setPort(object port)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private void displayWarehouseStatus()
+private string portName()
 {
-    mapping warehouse = User->getWarehouse(Port);
-    string colorConfig = User->colorConfiguration();
-    
-    object commandsService = getService("commands");
-    string charset = User->charsetConfiguration();
-    
-    string warehouseDisplay = commandsService->buildBanner(colorConfig, charset, "top", 
-                             sprintf("%s Warehouse", Port));
-    
-    // Calculate warehouse used space
-    int used = 0;
-    if (sizeof(warehouse["inventory"]))
+    string result = "Unknown Port";
+    if (objectp(Port) && stringp(Port->getPortName()))
     {
-        string *items = m_indices(warehouse["inventory"]);
-        foreach(string item in items)
-        {
-            used += warehouse["inventory"][item];
-        }
+        result = Port->getPortName();
     }
-    
-    // Capacity information
-    warehouseDisplay += commandsService->banneredContent(colorConfig, charset,
-        configuration->decorate("Capacity: ", "field header", "research", colorConfig) +
-        configuration->decorate(sprintf("%d/%d units used", used, warehouse["capacity"]),
-                               "field data", "research", colorConfig) +
-        configuration->decorate("     Space Available: ", "field header", "research", colorConfig) +
-        configuration->decorate(sprintf("%d units", warehouse["capacity"] - used),
-                               "field data", "research", colorConfig));
-    
-    // Rental information
-    int daysLeft = (warehouse["rent paid"] - time()) / 86400;
-    string rentColor = (daysLeft < 7) ? "penalty modifier" : "field data";
-    warehouseDisplay += commandsService->banneredContent(colorConfig, charset,
-        configuration->decorate("Rent Status: ", "field header", "research", colorConfig) +
-        configuration->decorate(sprintf("%d days remaining", daysLeft),
-                               rentColor, "research", colorConfig));
-    
-    // Inventory listing
-    if (sizeof(warehouse["inventory"]))
-    {
-        warehouseDisplay += commandsService->banneredContent(colorConfig, charset,
-                           configuration->decorate("Stored Inventory:", "field header", "research", colorConfig));
-        
-        string *items = m_indices(warehouse["inventory"]);
-        foreach(string item in items)
-        {
-            object itemObj = load_object(item);
-            string itemName = itemObj ? itemObj->query("name") : item;
-            
-            string itemLine = configuration->decorate(sprintf("  %-30s: ", itemName),
-                             "choice enabled", "selector", colorConfig) +
-                             configuration->decorate(sprintf("%d units", warehouse["inventory"][item]),
-                             "data", "selector", colorConfig);
-            
-            warehouseDisplay += commandsService->banneredContent(colorConfig, charset, itemLine);
-        }
-    }
-    else
-    {
-        warehouseDisplay += commandsService->banneredContent(colorConfig, charset,
-                           configuration->decorate("Warehouse is empty.", "note", "selector", colorConfig));
-    }
-    
-    warehouseDisplay += commandsService->buildBanner(colorConfig, charset, "bottom", "-");
-    
-    tell_object(User, warehouseDisplay);
+    return result;
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private void handleRentPayment()
+private void displayWarehouseStatus()
 {
-    int rentCost = 1000; // Base monthly rent
+    mapping warehouse = User->getWarehouse(portName());
+    mapping inventory = mappingp(warehouse["inventory"]) ?
+        warehouse["inventory"] : ([]);
     string colorConfig = User->colorConfiguration();
-    
-    if (User->getCash() >= rentCost)
+
+    object commandsService = getService("commands");
+    string charset = User->charsetConfiguration();
+    string warehouseDisplay = commandsService->buildBanner(colorConfig,
+        charset, "top", sprintf("%s Warehouse", portName()));
+
+    int used = 0;
+    foreach (string item in m_indices(inventory))
     {
-        User->addCash(-rentCost);
-        
-        // Extend rent by 30 days
-        mapping warehouse = User->getWarehouse(Port);
-        warehouse["rent paid"] += (30 * 86400);
-        
-        tell_object(User, configuration->decorate(
-            sprintf("You paid %d gold for 30 days of warehouse rental.", rentCost),
-            "success", "quests", colorConfig));
+        if (intp(inventory[item]) && inventory[item] > 0)
+        {
+            used += inventory[item];
+        }
+    }
+
+    warehouseDisplay += commandsService->banneredContent(colorConfig, charset,
+        configuration->decorate("Capacity: ", "field header", "research",
+            colorConfig) +
+        configuration->decorate(sprintf("%d/%d units used", used,
+            warehouse["capacity"]), "field data", "research", colorConfig) +
+        configuration->decorate("     Space Available: ", "field header",
+            "research", colorConfig) +
+        configuration->decorate(sprintf("%d units",
+            warehouse["capacity"] - used), "field data", "research",
+            colorConfig));
+
+    if (sizeof(inventory))
+    {
+        warehouseDisplay += commandsService->banneredContent(colorConfig,
+            charset, configuration->decorate("Stored Inventory:",
+                "field header", "research", colorConfig));
+
+        foreach (string item in m_indices(inventory))
+        {
+            object itemObj = load_object(item);
+            string itemName = itemObj ? itemObj->query("name") : item;
+            string itemLine = configuration->decorate(
+                sprintf("  %-30s: ", itemName), "choice enabled", "selector",
+                colorConfig) +
+                configuration->decorate(sprintf("%d units",
+                    inventory[item]), "data", "selector", colorConfig);
+
+            warehouseDisplay += commandsService->banneredContent(colorConfig,
+                charset, itemLine);
+        }
     }
     else
     {
-        tell_object(User, configuration->decorate(
-            sprintf("You need %d gold to pay the warehouse rent.", rentCost),
-            "failure", "selector", colorConfig));
+        warehouseDisplay += commandsService->banneredContent(colorConfig,
+            charset, configuration->decorate("Warehouse is empty.", "note",
+                "selector", colorConfig));
     }
+
+    warehouseDisplay += commandsService->buildBanner(colorConfig, charset,
+        "bottom", "-");
+    tell_object(User, warehouseDisplay);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -123,58 +102,27 @@ public nomask void InitializeSelector()
 /////////////////////////////////////////////////////////////////////////////
 protected nomask void setUpUserForSelection()
 {
-    object environment = environment(User);
-    
-    mapping warehouse = User->getWarehouse(Port);
-    mapping vehicle = User->getVehiclesAtLocation(Port->getPortName());
- 
     Data = ([]);
-    int counter = 1;
-        
-    // Show warehouse status
-    Data[to_string(counter++)] = ([
+    Data["1"] = ([
         "name": "View Warehouse Status",
         "type": "status",
-        "description": "Display detailed warehouse inventory and capacity information.",
+        "description": "Display inventory and unit capacity at this port.",
         "canShow": 1
     ]);
-        
-    // Load cargo from warehouse to vehicle
-    if (sizeof(warehouse["inventory"]))
-    {
-        Data[to_string(counter++)] = ([
-            "name": "Load Cargo from Warehouse",
-            "type": "load",
-            "description": "Transfer goods from warehouse to your vehicle.",
-            "canShow": (User->getVehicleFreeSpace() > 0)
-        ]);
-    }
-        
-    // Unload cargo from vehicle to warehouse
-    if (mappingp(vehicle) && member(vehicle, "cargo") && sizeof(vehicle["cargo"]))
-    {
-        Data[to_string(counter++)] = ([
-            "name": "Unload Cargo to Warehouse",
-            "type": "unload", 
-            "description": "Transfer goods from your vehicle to warehouse storage.",
-            "canShow": 1
-        ]);
-    }
-        
-    // Warehouse rental management
-    int daysLeft = (warehouse["rent paid"] - time()) / 86400;
-    if (daysLeft < 7)
-    {
-        Data[to_string(counter++)] = ([
-            "name": sprintf("Pay Warehouse Rent (%d days left)", daysLeft),
-            "type": "rent",
-            "description": sprintf("Extend warehouse rental. Current rent expires in %d days.", daysLeft),
-            "canShow": 1
-        ]);
-    }
-        
-    Data[to_string(counter++)] = ([
-        "name": "Return to Trading Menu", 
+    Data["2"] = ([
+        "name": "Transfer Cargo Between Warehouse and Vehicle",
+        "type": "transfer",
+        "description": "Move cargo between your warehouse and local vehicles.",
+        "canShow": 1
+    ]);
+    Data["3"] = ([
+        "name": "Transfer Personal Inventory",
+        "type": "personal transfer",
+        "description": "Deposit or withdraw eligible personal commodities.",
+        "canShow": 1
+    ]);
+    Data["4"] = ([
+        "name": "Return to Trading Menu",
         "type": "exit",
         "description": "Return to the main trading menu.",
         "canShow": 1
@@ -185,46 +133,40 @@ protected nomask void setUpUserForSelection()
 protected nomask int processSelection(string selection)
 {
     int ret = -1;
-    
-    if (User)
+
+    if (User && member(Data, selection))
     {
-        ret = (Data[selection]["type"] == "exit");
-        
+        string type = Data[selection]["type"];
+        ret = (type == "exit");
+
         if (!ret && Data[selection]["canShow"])
         {
-            switch(Data[selection]["type"])
+            if (type == "status")
             {
-                case "status":
-                {
-                    displayWarehouseStatus();
-                    break;
-                }
-                case "load":
-                {
-                    SubselectorObj = clone_object("/lib/modules/domains/trading/selectors/warehouseLoadSelector.c");
-                    break;
-                }
-                case "unload":
-                {
-                    SubselectorObj = clone_object("/lib/modules/domains/trading/selectors/warehouseUnloadSelector.c");
-                    break;
-                }
-                case "rent":
-                {
-                    handleRentPayment();
-                    break;
-                }
+                displayWarehouseStatus();
             }
-            
-            if (SubselectorObj)
+            else if (type == "transfer")
             {
+                SubselectorObj = clone_object(
+                    "/lib/modules/domains/trading/selectors/"
+                    "warehouseTransferSelector.c");
+                SubselectorObj->setPort(Port);
+                move_object(SubselectorObj, User);
+                SubselectorObj->registerEvent(this_object());
+                SubselectorObj->initiateSelector(User);
+            }
+            else if (type == "personal transfer")
+            {
+                SubselectorObj = clone_object(
+                    "/lib/modules/domains/trading/selectors/"
+                    "warehousePersonalTransferSelector.c");
+                SubselectorObj->setPort(Port);
                 move_object(SubselectorObj, User);
                 SubselectorObj->registerEvent(this_object());
                 SubselectorObj->initiateSelector(User);
             }
         }
     }
-    
     return ret;
 }
 
@@ -248,13 +190,15 @@ protected nomask int suppressMenuDisplay()
 /////////////////////////////////////////////////////////////////////////////
 protected string choiceFormatter(string choice)
 {
-    string displayType = Data[choice]["canShow"] ? "choice enabled" : "choice disabled";
+    string displayType = Data[choice]["canShow"] ?
+        "choice enabled" : "choice disabled";
     string colorConfig = User->colorConfiguration();
 
     return sprintf("%s[%s]%s - %s%s",
         (NumColumns < 3) ? "    " : "",
         configuration->decorate("%s", "number", "selector", colorConfig),
         padSelectionDisplay(choice),
-        configuration->decorate("%-30s", displayType, "selector", colorConfig),
+        configuration->decorate("%-30s", displayType, "selector",
+            colorConfig),
         displayDetails(choice));
 }

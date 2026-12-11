@@ -6,6 +6,7 @@ inherit "/lib/tests/framework/testFixture.c";
 
 object Player;
 object Target;
+object Seneschal;
 
 /////////////////////////////////////////////////////////////////////////////
 void Init()
@@ -42,6 +43,10 @@ void CleanUp()
 {
     destruct(Player);
     destruct(Target);
+    if (Seneschal)
+    {
+        destruct(Seneschal);
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -106,4 +111,47 @@ void CanTraverseConversationSecondTimeWithDifferentConversation()
     command("2", Player);
     ExpectSubStringMatch("A bitterly frigid chill emanates from the thing", 
         implode(Player.caughtMessages(), " "));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void OwnerCanOpenDomainManagementThroughSeneschal()
+{
+    Player.addPlayerHolding("argalach castle");
+
+    Seneschal = clone_object("/lib/realizations/seneschal.c");
+    Seneschal.create();
+    Seneschal.Name("seneschal");
+    Seneschal.addAlias("seneschal");
+    Seneschal.setLeader(Player, 1);
+    Seneschal.setLocation("argalach castle");
+    move_object(Seneschal, this_object());
+
+    ExpectTrue(Player.executeCommand("talk to seneschal"));
+    ExpectSubStringMatch("Domain Management.*Main Menu",
+    implode(Player.caughtMessages(), " "));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void NonOwnerCannotOpenDomainManagementThroughSeneschal()
+{
+    object visitor = clone_object("/lib/tests/support/services/mockPlayer.c");
+    visitor.Name("visitor");
+    visitor.Race("human");
+    visitor.create();
+    move_object(visitor, this_object());
+
+    Player.addPlayerHolding("argalach castle");
+    Seneschal = clone_object("/lib/realizations/seneschal.c");
+    Seneschal.create();
+    Seneschal.Name("seneschal");
+    Seneschal.addAlias("seneschal");
+    Seneschal.setLeader(Player, 1);
+    Seneschal.setLocation("argalach castle");
+    move_object(Seneschal, this_object());
+
+    ExpectTrue(visitor.executeCommand("talk to seneschal"));
+    ExpectSubStringMatch("We start talking for the first time",
+    implode(visitor.caughtMessages(), " "));
+
+    destruct(visitor);
 }

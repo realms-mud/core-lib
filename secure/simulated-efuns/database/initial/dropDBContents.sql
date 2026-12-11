@@ -174,6 +174,22 @@ drop procedure if exists saveIssue;
 ##
 drop procedure if exists saveHolding;
 ##
+drop procedure if exists initializeLocalMarketStock;
+##
+drop procedure if exists settleLocalMarketStock;
+##
+drop procedure if exists settleLocalMarketOrder;
+##
+drop procedure if exists claimRuntimeResourceSite;
+##
+drop procedure if exists completeSharedCampaignWithRuntimeDomainSnapshot;
+##
+drop procedure if exists createSharedCampaign;
+##
+drop procedure if exists loadSharedCampaign;
+##
+drop procedure if exists compareAndSwapSharedCampaign;
+##
 drop procedure if exists saveDomainBuilding;
 ##
 drop procedure if exists removeResearch;
@@ -215,6 +231,14 @@ drop table if exists roleTypes;
 drop table if exists partyMembers;
 ##
 drop table if exists parties;
+##
+drop table if exists runtimeResourceSiteClaims;
+##
+drop table if exists sharedCampaigns;
+##
+drop table if exists contractDeliverySettlements;
+##
+drop table if exists runtimeDomainSnapshotRevisions;
 ##
 drop table if exists npcs;
 ##
@@ -261,6 +285,10 @@ drop table if exists domainSectionComponents;
 drop table if exists domainSections;
 ##
 drop table if exists domains;
+##
+drop table if exists localMarketSettlements;
+##
+drop table if exists localMarketStock;
 ##
 drop table if exists npcDomainAdministrators;
 ##

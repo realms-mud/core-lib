@@ -111,7 +111,8 @@ protected void Setup()
     Source("vehicles");
     addPrerequisite("carpentry", 
         (["type": "skill", "value" : 2]));
-    addPrerequisite("/lib/instances/research/crafting/craftItems.c",
+    addPrerequisite("/lib/instances/research/crafting/materials/"
+        "craftCommonWood.c",
         (["type": "research"]));
     addResearchElement("/lib/instances/research/vehicles/craftVehicles.c");
     TreeRoot("/lib/instances/research/vehicles/craftVehicles.c");

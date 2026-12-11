@@ -35,38 +35,86 @@ void DefaultValuesAreCorrect()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void TraderPersistenceWorkflowsLiveInService()
+{
+    object persistence = getService("traderPersistence");
+
+    ExpectTrue(function_exists("serializeTrader", persistence));
+    ExpectTrue(function_exists("loadTrader", persistence));
+    ExpectFalse(function_exists("destroyRestoredTraderVehicles", Trader));
+    ExpectFalse(function_exists("restoreTraderSnapshot", Trader));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void TradingBusinessOperationsLiveInService()
+{
+    object service = getService("trading");
+    object warehouseService = getService("warehouse");
+
+    ExpectTrue(function_exists("depositMoney", service));
+    ExpectTrue(function_exists("getTradingNetWorth", service));
+    ExpectTrue(function_exists("setupStartingChoice", service));
+    ExpectTrue(function_exists("requiresStartingChoice", service));
+    ExpectTrue(function_exists("setFirmName", service));
+    ExpectTrue(function_exists("storeInWarehouse", warehouseService));
+    ExpectTrue(function_exists("transferWarehouseToVehicle",
+        warehouseService));
+    ExpectTrue(function_exists("isVehicleOnPendingJourney",
+        getService("travel")));
+    ExpectFalse(function_exists("depositMoney", Trader));
+    ExpectFalse(function_exists("getTradingNetWorth", Trader));
+    ExpectFalse(function_exists("setupStartingChoice", Trader));
+    ExpectFalse(function_exists("requiresStartingChoice", Trader));
+    ExpectFalse(function_exists("setFirmName", Trader));
+    ExpectFalse(function_exists("storeInWarehouse", Trader));
+    ExpectFalse(function_exists("transferWarehouseToVehicle", Trader));
+    ExpectFalse(function_exists("isVehicleOnPendingJourney", Trader));
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void SetFirmNameBehavesCorrectly()
 {
-    Trader->setFirmName("Test Trading Co");
+    object service = getService("trading");
+    service->setFirmName(Trader, "Test Trading Co");
     ExpectEq("Test Trading Co", Trader->getFirmName());
 
     string longName = "This is a very long trading company name that should be truncated";
-    Trader->setFirmName(longName);
+    service->setFirmName(Trader, longName);
     ExpectEq(23, sizeof(Trader->getFirmName()));
     ExpectEq("This is a very long tra", Trader->getFirmName());
 
-    Trader->setFirmName(0);
+    service->setFirmName(Trader, 0);
     ExpectEq("This is a very long tra", Trader->getFirmName());
-    Trader->setFirmName("");
+    service->setFirmName(Trader, "");
     ExpectEq("This is a very long tra", Trader->getFirmName());
 }
 
 /////////////////////////////////////////////////////////////////////////////
 void SetupStartingChoiceSetsCorrectValues()
 {
-    Trader->setupStartingChoice(1);
+    ExpectEq(1, getService("trading")->setupStartingChoice(Trader, 1));
     ExpectEq(400, Trader->getCash());
     ExpectEq(5000, Trader->getDebt());
 
-    Trader->setupStartingChoice(2);
-    ExpectEq(0, Trader->getCash());
-    ExpectEq(0, Trader->getDebt());
+    Trader->addCash(75);
+    ExpectEq(0, getService("trading")->setupStartingChoice(Trader, 2));
+    ExpectEq(475, Trader->getCash());
+    ExpectEq(5000, Trader->getDebt());
+
+    object debtFreeTrader = clone_object("/lib/modules/trader.c");
+    debtFreeTrader->initializeTrader();
+    ExpectEq(1,
+        getService("trading")->setupStartingChoice(debtFreeTrader, 2));
+    ExpectEq(0, debtFreeTrader->getCash());
+    ExpectEq(0, debtFreeTrader->getDebt());
+    ExpectEq(1, sizeof(debtFreeTrader->getVehicles()));
+    destruct(debtFreeTrader);
 }
 
 /////////////////////////////////////////////////////////////////////////////
 void AddCashBehavesCorrectly()
 {
-    Trader->setupStartingChoice(1);
+    getService("trading")->setupStartingChoice(Trader, 1);
     int initial = Trader->getCash();
     Trader->addCash(100);
     ExpectEq(initial + 100, Trader->getCash());
@@ -82,26 +130,26 @@ void AddCashBehavesCorrectly()
 /////////////////////////////////////////////////////////////////////////////
 void DepositAndWithdrawMoneyBehaveCorrectly()
 {
-    Trader->setupStartingChoice(1);
-    int result = Trader->depositMoney(200);
+    getService("trading")->setupStartingChoice(Trader, 1);
+    int result = getService("trading")->depositMoney(Trader, 200);
     ExpectEq(1, result);
     ExpectEq(200, Trader->getCash());
     ExpectEq(200, Trader->getBank());
 
-    result = Trader->depositMoney(500);
+    result = getService("trading")->depositMoney(Trader, 500);
     ExpectEq(0, result);
     ExpectEq(200, Trader->getCash());
     ExpectEq(200, Trader->getBank());
 
-    result = Trader->depositMoney(-100);
+    result = getService("trading")->depositMoney(Trader, -100);
     ExpectEq(0, result);
 
-    result = Trader->withdrawMoney(100);
+    result = getService("trading")->withdrawMoney(Trader, 100);
     ExpectEq(1, result);
     ExpectEq(300, Trader->getCash());
     ExpectEq(100, Trader->getBank());
 
-    result = Trader->withdrawMoney(200);
+    result = getService("trading")->withdrawMoney(Trader, 200);
     ExpectEq(0, result);
     ExpectEq(300, Trader->getCash());
     ExpectEq(100, Trader->getBank());
@@ -110,25 +158,66 @@ void DepositAndWithdrawMoneyBehaveCorrectly()
 /////////////////////////////////////////////////////////////////////////////
 void BorrowAndRepayDebtBehaveCorrectly()
 {
-    Trader->setupStartingChoice(1);
-    int result = Trader->borrowMoney(500);
+    getService("trading")->setupStartingChoice(Trader, 2);
+    int result = getService("trading")->borrowMoney(Trader, 500);
     ExpectEq(1, result);
-    ExpectEq(900, Trader->getCash());
-    ExpectEq(5500, Trader->getDebt());
+    ExpectEq(500, Trader->getCash());
+    ExpectEq(500, Trader->getDebt());
 
-    result = Trader->borrowMoney(2000);
+    result = getService("trading")->borrowMoney(Trader, 2000);
     ExpectEq(0, result);
 
-    result = Trader->repayDebt(200);
+    result = getService("trading")->repayDebt(Trader, 200);
     ExpectEq(1, result);
-    ExpectEq(700, Trader->getCash());
-    ExpectEq(5300, Trader->getDebt());
+    ExpectEq(300, Trader->getCash());
+    ExpectEq(300, Trader->getDebt());
 
-    result = Trader->repayDebt(10000);
+    result = getService("trading")->repayDebt(Trader, 10000);
     ExpectEq(0, result);
 
-    result = Trader->repayDebt(-100);
+    result = getService("trading")->repayDebt(Trader, -100);
     ExpectEq(0, result);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void BorrowingDoesNotIncreaseAvailableCredit()
+{
+    getService("trading")->setupStartingChoice(Trader, 2);
+    Trader->addCash(1000);
+    ExpectEq(2000, getService("trading")->getMaximumLoan(Trader));
+
+    ExpectEq(1, getService("trading")->borrowMoney(Trader, 2000));
+    ExpectEq(0, getService("trading")->getMaximumLoan(Trader));
+    ExpectEq(0, getService("trading")->borrowMoney(Trader, 1));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void InterestAccruesAcrossTheWorldYearBoundary()
+{
+    object environment = getService("environment");
+    int originalYear = environment->currentYear();
+    int originalDay = environment->currentDay();
+    environment->setYear(1);
+    environment->setDay(364);
+
+    object interestTrader = clone_object("/lib/modules/trader.c");
+    interestTrader->initializeTrader();
+    interestTrader->addCash(2000);
+    getService("trading")->depositMoney(interestTrader, 1000);
+    getService("trading")->borrowMoney(interestTrader, 500);
+
+    environment->advanceTime(30 * 1440);
+
+    ExpectEq(550,
+        getService("trading")->getTradingDebt(interestTrader),
+        "Monthly debt interest must include elapsed days across years");
+    ExpectEq(1005,
+        getService("trading")->getTradingBank(interestTrader),
+        "Monthly deposit interest must include elapsed days across years");
+
+    destruct(interestTrader);
+    environment->setYear(originalYear);
+    environment->setDay(originalDay);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -161,15 +250,18 @@ void WarehouseManagementWorks()
     ExpectEq(0, sizeof(warehouse["inventory"]));
     ExpectTrue(warehouse["rent paid"] > time());
 
-    int result = Trader->storeInWarehouse("/test/item", 100, "testport");
+    int result = getService("warehouse")->storeInWarehouse(Trader,
+        "/test/item", 100, "testport");
     ExpectEq(1, result);
     warehouse = Trader->getWarehouse("testport");
     ExpectEq(100, warehouse["inventory"]["/test/item"]);
 
-    result = Trader->storeInWarehouse("/test/item", 15000, "testport");
+    result = getService("warehouse")->storeInWarehouse(Trader,
+        "/test/item", 15000, "testport");
     ExpectEq(0, result);
 
-    Trader->storeInWarehouse("/test/item", 50, "testport");
+    getService("warehouse")->storeInWarehouse(Trader, "/test/item", 50,
+        "testport");
     warehouse = Trader->getWarehouse("testport");
     ExpectEq(150, warehouse["inventory"]["/test/item"]);
 }
@@ -186,7 +278,7 @@ void LocationAndDateBehaveCorrectly()
     Trader->setCurrentLocation("");
     ExpectEq(original, Trader->getCurrentLocation());
 
-    string date = Trader->getDateString();
+    string date = getService("trading")->getTradingDateString();
     ExpectTrue(stringp(date));
 }
 
@@ -194,9 +286,9 @@ void LocationAndDateBehaveCorrectly()
 void TradingExperienceWorks()
 {
     ExpectEq(0, Trader->getTradingExperience());
-    Trader->addTradingExperience(50);
+    getService("trading")->addTradingExperience(Trader, 50);
     ExpectEq(50, Trader->getTradingExperience());
-    Trader->addTradingExperience(60);
+    getService("trading")->addTradingExperience(Trader, 60);
     ExpectEq(10, Trader->getTradingExperience()); // Should reset after 100
 }
 
@@ -227,15 +319,16 @@ void ContractsWork()
 /////////////////////////////////////////////////////////////////////////////
 void GetTradingDataReturnsCompleteMapping()
 {
-    Trader->setFirmName("Test Company");
-    Trader->setupStartingChoice(1);
+    getService("trading")->setupStartingChoice(Trader, 1);
+    getService("trading")->setFirmName(Trader, "Test Company");
 
-    mapping data = Trader->getTradingData();
+    mapping data = getService("trading")->getTradingData(Trader);
 
     ExpectEq("Test Company", data["firm"]);
+    ExpectEq(1, data["starting choice"]);
     ExpectEq(400, data["cash"]);
     ExpectEq(5000, data["debt"]);
-    ExpectEq("", data["location"]);
+    ExpectEq(Trader->getCurrentLocation(), data["location"]);
     ExpectTrue(pointerp(data["vehicles"]));
     ExpectTrue(mappingp(data["warehouse"]));
     ExpectTrue(stringp(data["date"]));
@@ -271,7 +364,8 @@ void GetVehicleForNonexistentTradeRunReturnsZero()
 void StoreInWarehouseWithNoLocationUsesCurrent()
 {
     Trader->setCurrentLocation("testport");
-    int result = Trader->storeInWarehouse("/test/item", 10, 0);
+    int result = getService("warehouse")->storeInWarehouse(Trader,
+        "/test/item", 10, 0);
     ExpectEq(1, result);
     mapping warehouse = Trader->getWarehouse("testport");
     ExpectEq(10, warehouse["inventory"]["/test/item"]);
@@ -289,7 +383,8 @@ void GetWarehouseWithNoLocationUsesCurrent()
 /////////////////////////////////////////////////////////////////////////////
 void StoreInWarehouseFailsIfOverCapacity()
 {
-    int result = Trader->storeInWarehouse("/test/item", 20000, "testport");
+    int result = getService("warehouse")->storeInWarehouse(Trader,
+        "/test/item", 20000, "testport");
     ExpectEq(0, result);
 }
 
@@ -331,9 +426,9 @@ void CompleteContractRemovesActiveContract()
 void GetNetWorthCalculatesCorrectly()
 {
     Trader->addCash(1000);
-    Trader->depositMoney(500);
+    getService("trading")->depositMoney(Trader, 500);
     // cash=500, bank=500, wagon cost=250, net=1250
-    int netWorth = Trader->getNetWorth();
+    int netWorth = getService("trading")->getTradingNetWorth(Trader);
     ExpectTrue(netWorth >= 1250,
         "Net worth should include cash + bank + vehicle value");
 }
@@ -342,8 +437,8 @@ void GetNetWorthCalculatesCorrectly()
 void GetNetWorthAccountsForDebt()
 {
     Trader->addCash(2000);
-    Trader->borrowMoney(1000);
-    int netWorth = Trader->getNetWorth();
+    getService("trading")->borrowMoney(Trader, 1000);
+    int netWorth = getService("trading")->getTradingNetWorth(Trader);
     // cash=3000, debt=1000, plus vehicle value
     // net = 3000 + vehicleValue - 1000
     int cashPlusVehicleMinusDebt = Trader->getCash() +
@@ -356,45 +451,50 @@ void GetNetWorthAccountsForDebt()
 void IsBankruptReturnsFalseWithCash()
 {
     Trader->addCash(100);
-    ExpectFalse(Trader->isBankrupt());
+    ExpectFalse(getService("trading")->isTradingBankrupt(Trader));
 }
 
 /////////////////////////////////////////////////////////////////////////////
 void IsBankruptReturnsFalseWithVehicles()
 {
     // Trader has a vehicle from Setup, even with 0 cash not bankrupt
-    ExpectFalse(Trader->isBankrupt());
+    ExpectFalse(getService("trading")->isTradingBankrupt(Trader));
 }
 
 /////////////////////////////////////////////////////////////////////////////
 void CanRetireReturnsFalseWhenPoor()
 {
     Trader->addCash(100);
-    ExpectFalse(Trader->canRetire());
+    ExpectFalse(getService("trading")->canRetireFromTrading(Trader));
 }
 
 /////////////////////////////////////////////////////////////////////////////
 void CanRetireReturnsTrueWhenWealthy()
 {
     Trader->addCash(200000);
-    ExpectTrue(Trader->canRetire());
+    ExpectTrue(getService("trading")->canRetireFromTrading(Trader));
 }
 
 /////////////////////////////////////////////////////////////////////////////
 void GetRetirementRatingScalesWithWealth()
 {
     Trader->addCash(50000);
-    ExpectEq("Struggling Peddler", Trader->getRetirementRating());
+    ExpectEq("Struggling Peddler",
+        getService("trading")->getTradingRetirementRating(Trader));
 
     Trader->addCash(50000);
-    ExpectEq("Successful Merchant", Trader->getRetirementRating());
+    ExpectEq("Successful Merchant",
+        getService("trading")->getTradingRetirementRating(Trader));
 
     Trader->addCash(200000);
-    ExpectEq("Wealthy Trader", Trader->getRetirementRating());
+    ExpectEq("Wealthy Trader",
+        getService("trading")->getTradingRetirementRating(Trader));
 
     Trader->addCash(300000);
-    ExpectEq("Master Merchant", Trader->getRetirementRating());
+    ExpectEq("Master Merchant",
+        getService("trading")->getTradingRetirementRating(Trader));
 
     Trader->addCash(500000);
-    ExpectEq("Trade Emperor", Trader->getRetirementRating());
+    ExpectEq("Trade Emperor",
+        getService("trading")->getTradingRetirementRating(Trader));
 }

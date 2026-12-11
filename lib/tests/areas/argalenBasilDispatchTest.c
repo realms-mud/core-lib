@@ -44,7 +44,8 @@ void CleanUp()
 void LordWithholdsTheDispatchUntilTheTrialIsComplete()
 {
     Conversation->speakMessage("first conversation", Player, Owner);
-    ExpectEq(0, sizeof(Conversation->responses(Player)));
+    ExpectFalse(sizeof(regexp(({ Player->caughtMessage() }),
+        "What did Basil report\\?")) > 0);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -60,7 +61,7 @@ void LordOpensTheDispatchAfterTheTrialIsComplete()
 
     ExpectTrue(Conversation->speakMessage(
         "first conversation", Player, Owner));
-    ExpectEq(1, sizeof(Conversation->responses(Player)));
+    ExpectSubStringMatch("What did Basil report?", Player->caughtMessage());
 }
 
 /////////////////////////////////////////////////////////////////////////////

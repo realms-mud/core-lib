@@ -30,13 +30,16 @@ private nomask string *getComponentInfo(object user, mapping componentData)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask int canCreateBuilding(mapping componentData)
+private nomask int canCreateBuilding(object user, string location,
+    mapping componentData)
 {
-    return 1;
+    return this_object()->canBuildComponent(user, location,
+        componentData["type"], componentData["name"], componentData);
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask mapping getConstructionOptions(mapping componentData)
+private nomask mapping getConstructionOptions(object user, string location,
+    mapping componentData)
 {
     mapping ret = ([]);
     mapping construction = 
@@ -86,7 +89,7 @@ private nomask mapping getConstructionOptions(mapping componentData)
         "type": "create",
         "description": "This option lets you begin work on the building "
             "project.\n",
-        "is disabled": canCreateBuilding(componentData),
+        "is disabled": !canCreateBuilding(user, location, componentData),
         "canShow": 1
     ]);
 
@@ -152,7 +155,7 @@ public nomask mapping getBuildComponentMenu(object user, string location,
         });
         firstSection = extraData;
 
-        ret = getConstructionOptions(componentData);
+        ret = getConstructionOptions(user, location, componentData);
         string *entries = getIndices(ret);
         foreach(string key in entries)
         {

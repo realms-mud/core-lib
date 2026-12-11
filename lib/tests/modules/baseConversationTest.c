@@ -505,12 +505,12 @@ void CannotAddInvalidPrerequisiteToResponse()
 void AddResponseEventAddsAndTriggersEvent()
 {
     object subscriber = clone_object("/lib/tests/support/events/conversationSubscriber.c");
-    Owner.registerEventHandler("conversationEventHappened");
-    Owner.registerEvent(subscriber);
 
     Conversation.testAddTopic("test", "This is a test message");
     Conversation.testAddResponse("test", "Another", "This is another test response");
     Conversation.testAddResponseEvent("test", "Another", "conversationEventHappened");
+    Conversation.registerConversationEvents(Owner);
+    Owner.registerEvent(subscriber);
 
     ExpectEq(0, subscriber.TimesConversationEventHappenedReceived());
     ExpectTrue(Conversation.speakMessage("test", Actor, Owner));

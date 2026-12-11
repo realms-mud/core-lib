@@ -25,6 +25,9 @@ public void Setup()
     // Import needs (more expensive here)
     addImportNeed("textiles", 1.2);       // 20% markup - limited local production
     addImportNeed("weapons", 1.15);       // 15% markup - small city, imports arms
+    configureLocalMarketItemWithBudget(
+        "/lib/instances/items/materials/wood/oak.c", 0.85, 12, 12, 1701,
+        1000000);
 
     // Trade routes
     addTradeRoute("maritime", "Eledhel", 8);

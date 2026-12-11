@@ -16,6 +16,14 @@ protected mapping Locations = ([
         "title": "##Count## of Durthan",
         "type": "castle"
     ]),
+    "argalen keep":([
+        "name": "Argalen Keep",
+        "entry point": "/areas/argalen-keep/surrounding/12x8.c",
+        "entry coordinate": "5x0",
+        "authored region": "/areas/argalen-keep/keep-interior/region.c",
+        "title": "Lord Argalen",
+        "type": "castle"
+    ]),
     "eledhel trading post":([
         "name": "Eledhel Trading Post",
         "entry point": "/lib/modules/domains/trading/ports/eledhel.c",

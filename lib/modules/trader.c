@@ -8,6 +8,7 @@ private mapping tradingCompany = ([]);
 private string currentLocation = "";
 private int tradingExperience = 0;
 private int lastInterestCalculation = 0;
+private int lastInterestCalculationYear = 0;
 
 private object *vehicles = ({});
 private mapping tradeRunVehicles = ([]);
@@ -34,6 +35,67 @@ private void initializeFactions()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private mapping defaultTradingCompany()
+{
+    return ([
+        "firm name": "",
+        "cash": 0,
+        "bank": 0,
+        "debt": 0,
+        "starting choice": 0,
+        "reputation": 0,
+        "license level": 1,
+        "warehouses": ([]),
+        "active contracts": ([]),
+        "hull projects": ([]),
+        "journey": ([])
+    ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private mixed copyTraderValue(mixed value)
+{
+    mixed ret = value;
+
+    if (mappingp(value))
+    {
+        ret = ([]);
+        foreach (mixed key, mixed entry in value)
+        {
+            ret[key] = copyTraderValue(entry);
+        }
+    }
+    else if (pointerp(value))
+    {
+        ret = allocate(sizeof(value));
+        for (int index = 0; index < sizeof(value); index++)
+        {
+            ret[index] = copyTraderValue(value[index]);
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void clearTraderState()
+{
+    foreach (object vehicle in vehicles)
+    {
+        if (objectp(vehicle))
+        {
+            destruct(vehicle);
+        }
+    }
+    tradingCompany = ([]);
+    currentLocation = "";
+    tradingExperience = 0;
+    lastInterestCalculation = 0;
+    lastInterestCalculationYear = 0;
+    vehicles = ({});
+    tradeRunVehicles = ([]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private void initializeWarehouse(string location)
 {
     if (location && !member(tradingCompany["warehouses"], location))
@@ -47,45 +109,229 @@ private void initializeWarehouse(string location)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private void calculateInterest()
-{
-    object envDict = getService("environment");
-    int currentDay = envDict->currentDay();
-    int daysPassed = currentDay - lastInterestCalculation;
-    if (daysPassed >= 30)
-    {
-        int monthsPassed = daysPassed / 30;
-        for (int i = 0; i < monthsPassed; i++)
-        {
-            tradingCompany["debt"] = to_int(tradingCompany["debt"] * 1.1);
-            tradingCompany["bank"] = to_int(tradingCompany["bank"] * 1.005);
-        }
-        lastInterestCalculation = currentDay - (daysPassed % 30);
-    }
-}
-
-/////////////////////////////////////////////////////////////////////////////
 public void initializeTrader()
 {
     if (!sizeof(tradingCompany))
     {
-        tradingCompany = ([
-            "firm name": "",
-            "cash": 0,
-            "bank": 0,
-            "debt": 0,
-            "reputation": 0,
-            "license level": 1,
-            "warehouses": ([]),
-            "active contracts": ([])
-        ]);
+        tradingCompany = defaultTradingCompany();
         vehicles = ({});
         tradeRunVehicles = ([]);
         currentLocation = "";
+        tradingExperience = 0;
         object envDict = getService("environment");
         lastInterestCalculation = envDict->currentDay();
+        lastInterestCalculationYear = envDict->currentYear();
         initializeFactions();
     }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getHullConstructionProject(string requestId)
+{
+    mapping ret = ([]);
+    if (stringp(requestId) &&
+        mappingp(tradingCompany["hull projects"]) &&
+        member(tradingCompany["hull projects"], requestId))
+    {
+        ret = copyTraderValue(
+            tradingCompany["hull projects"][requestId]);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getHullConstructionProjects(string location)
+{
+    mapping ret = ([]);
+    if (mappingp(tradingCompany["hull projects"]))
+    {
+        foreach (string requestId, mapping project
+            in tradingCompany["hull projects"])
+        {
+            if (mappingp(project) &&
+                (!stringp(location) || !sizeof(location) ||
+                    project["location"] == location))
+            {
+                ret[requestId] = copyTraderValue(project);
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int updateHullConstructionProject(string requestId,
+    mapping project)
+{
+    int ret = 0;
+    if (stringp(requestId) && sizeof(requestId))
+    {
+        if (mappingp(project) && sizeof(project))
+        {
+            if (!mappingp(tradingCompany["hull projects"]))
+            {
+                tradingCompany["hull projects"] = ([]);
+            }
+            tradingCompany["hull projects"][requestId] =
+                copyTraderValue(project);
+        }
+        else if (mappingp(tradingCompany["hull projects"]))
+        {
+            m_delete(tradingCompany["hull projects"], requestId);
+        }
+        ret = 1;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int updateHullConstructionMaterials(string location,
+    mapping plan, int consume)
+{
+    int ret = 0;
+    if (stringp(location) && mappingp(plan) &&
+        mappingp(tradingCompany["warehouses"][location]) &&
+        mappingp(tradingCompany["warehouses"][location]["inventory"]))
+    {
+        mapping warehouse = tradingCompany["warehouses"][location];
+        foreach (string item, int quantity in plan)
+        {
+            if (consume)
+            {
+                warehouse["inventory"][item] -= quantity;
+                if (warehouse["inventory"][item] <= 0)
+                {
+                    m_delete(warehouse["inventory"], item);
+                }
+            }
+            else
+            {
+                if (!member(warehouse["inventory"], item))
+                {
+                    warehouse["inventory"][item] = 0;
+                }
+                warehouse["inventory"][item] += quantity;
+            }
+        }
+        tradingCompany["warehouses"][location] = warehouse;
+        ret = 1;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+protected nomask int makeHullConstructionProjectDueForTesting(
+    string requestId)
+{
+    int ret = 0;
+    if (mappingp(tradingCompany["hull projects"]) &&
+        member(tradingCompany["hull projects"], requestId) &&
+        tradingCompany["hull projects"][requestId]["status"] ==
+            "in progress")
+    {
+        tradingCompany["hull projects"][requestId]
+            ["construction completion"] = time() - 1;
+        ret = 1;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public object *getVehicles()
+{
+    vehicles = filter(vehicles, (: objectp($1) :));
+    object *result = vehicles + ({});
+    return result;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getTraderStateForPersistence()
+{
+    return ([
+        "company": tradingCompany,
+        "location": currentLocation,
+        "experience": tradingExperience,
+        "last interest calculation": lastInterestCalculation,
+        "last interest calculation year": lastInterestCalculationYear,
+        "vehicles": getVehicles(),
+        "trade runs": tradeRunVehicles
+    ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void clearTraderStateForPersistence()
+{
+    clearTraderState();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void setTraderStateFromPersistence(mapping company,
+    string location, int experience, int interestDay, int interestYear,
+    object *restoredVehicles, mapping restoredTradeRuns)
+{
+    tradingCompany = company;
+    currentLocation = location;
+    tradingExperience = experience;
+    lastInterestCalculation = interestDay;
+    lastInterestCalculationYear = interestYear;
+    vehicles = restoredVehicles;
+    tradeRunVehicles = restoredTradeRuns;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+static nomask mapping sendTrader()
+{
+    return getService("traderPersistence")->serializeTrader(this_object());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+static nomask void loadTrader(mapping data, object persistence)
+{
+    getService("traderPersistence")->loadTrader(this_object(), data,
+        persistence);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public int hasStartingChoice()
+{
+    return tradingCompany["starting choice"] != 0;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public int getStartingChoice()
+{
+    return tradingCompany["starting choice"];
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int hasTraderWarehouses()
+{
+    return mappingp(tradingCompany["warehouses"]) &&
+        sizeof(tradingCompany["warehouses"]) > 0;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int setStartingChoice(int choice)
+{
+    int ret = 0;
+    if (intp(choice))
+    {
+        tradingCompany["starting choice"] = choice;
+        ret = 1;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int addTraderVehicleState(object vehicle)
+{
+    int ret = 0;
+    if (objectp(vehicle) && member(vehicles, vehicle) == -1)
+    {
+        vehicles += ({ vehicle });
+        ret = 1;
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -108,14 +354,6 @@ public object addVehicle(string type, string location)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public object *getVehicles()
-{
-    vehicles = filter(vehicles, (: objectp($1) :));
-    object *result = vehicles + ({});
-    return result;
-}
-
-/////////////////////////////////////////////////////////////////////////////
 public object *getVehiclesAtLocation(string location)
 {
     vehicles = filter(vehicles, (: objectp($1) :));
@@ -126,7 +364,12 @@ public object *getVehiclesAtLocation(string location)
 public int removeVehicle(object vehicle)
 {
     int ret = 0;
-    if (objectp(vehicle) && (member(vehicles, vehicle) > -1))
+    mapping journey = mappingp(tradingCompany["journey"]) ?
+        tradingCompany["journey"] : ([]);
+    int journeyPending = getService("travel")->activeJourney(journey);
+
+    if (objectp(vehicle) && (member(vehicles, vehicle) > -1) &&
+        !journeyPending)
     {
         // Unassign from any trade runs
         foreach (string key in m_indices(tradeRunVehicles))
@@ -147,7 +390,9 @@ public int removeVehicle(object vehicle)
 public int assignVehicleToTradeRun(string tradeRunId, object vehicle)
 {
     int ret = 0;
-    if (objectp(vehicle))
+    if (objectp(vehicle) &&
+        !getService("travel")->isVehicleOnPendingJourney(this_object(),
+            vehicle))
     {
         int alreadyAssigned = 0;
         foreach (string key in m_indices(tradeRunVehicles))
@@ -166,7 +411,6 @@ public int assignVehicleToTradeRun(string tradeRunId, object vehicle)
     }
     return ret;
 }
-
 
 /////////////////////////////////////////////////////////////////////////////
 public void unassignVehicleFromTradeRun(string tradeRunId)
@@ -189,12 +433,15 @@ public object getVehicleForTradeRun(string tradeRunId)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public void setFirmName(string name)
+public nomask int setTradingFirmName(string name)
 {
-    if (name && stringp(name) && sizeof(name) > 0)
+    int ret = 0;
+    if (stringp(name))
     {
-        tradingCompany["firm name"] = name[0..22];
+        tradingCompany["firm name"] = name;
+        ret = 1;
     }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -209,35 +456,53 @@ public string getFirmName()
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public void setupStartingChoice(int choice)
+public nomask int hasTradingFirmName()
 {
-    if (sizeof(vehicles))
+    return stringp(tradingCompany["firm name"]) &&
+        sizeof(tradingCompany["firm name"]) > 0;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getTradingFinancialState()
+{
+    return ([
+        "cash": tradingCompany["cash"],
+        "bank": tradingCompany["bank"],
+        "debt": tradingCompany["debt"],
+        "last interest calculation": lastInterestCalculation,
+        "last interest calculation year": lastInterestCalculationYear
+    ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int hasTradingFinancialState()
+{
+    return sizeof(tradingCompany) > 0;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int setTradingFinancialState(mapping state)
+{
+    int ret = 0;
+    if (mappingp(state) && intp(state["cash"]) &&
+        intp(state["bank"]) && intp(state["debt"]) &&
+        intp(state["last interest calculation"]) &&
+        intp(state["last interest calculation year"]))
     {
-        object vehicle = vehicles[0];
-        switch (choice)
-        {
-            case 1:
-            {
-                tradingCompany["cash"] = 400;
-                tradingCompany["debt"] = 5000;
-                vehicle->set("components", ([]));
-                break;
-            }
-            case 2:
-            {
-                tradingCompany["cash"] = 0;
-                tradingCompany["debt"] = 0;
-                vehicle->set("components", ([]));
-                break;
-            }
-        }
+        tradingCompany["cash"] = state["cash"];
+        tradingCompany["bank"] = state["bank"];
+        tradingCompany["debt"] = state["debt"];
+        lastInterestCalculation = state["last interest calculation"];
+        lastInterestCalculationYear =
+            state["last interest calculation year"];
+        ret = 1;
     }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
 public int getCash()
 {
-    calculateInterest();
     int result = tradingCompany["cash"];
     return result;
 }
@@ -261,7 +526,6 @@ public int addCash(int amount)
 /////////////////////////////////////////////////////////////////////////////
 public int getBank()
 {
-    calculateInterest();
     int result = tradingCompany["bank"];
     return result;
 }
@@ -269,63 +533,8 @@ public int getBank()
 /////////////////////////////////////////////////////////////////////////////
 public int getDebt()
 {
-    calculateInterest();
     int result = tradingCompany["debt"];
     return result;
-}
-
-/////////////////////////////////////////////////////////////////////////////
-public int depositMoney(int amount)
-{
-    int ret = 0;
-    if (amount > 0 && amount <= tradingCompany["cash"])
-    {
-        tradingCompany["cash"] -= amount;
-        tradingCompany["bank"] += amount;
-        ret = 1;
-    }
-    return ret;
-}
-
-/////////////////////////////////////////////////////////////////////////////
-public int withdrawMoney(int amount)
-{
-    int ret = 0;
-    if (amount > 0 && amount <= tradingCompany["bank"])
-    {
-        tradingCompany["bank"] -= amount;
-        tradingCompany["cash"] += amount;
-        ret = 1;
-    }
-    return ret;
-}
-
-/////////////////////////////////////////////////////////////////////////////
-public int borrowMoney(int amount)
-{
-    int ret = 0;
-    int maxLoan = tradingCompany["cash"] * 2;
-    if (amount > 0 && amount <= maxLoan)
-    {
-        tradingCompany["cash"] += amount;
-        tradingCompany["debt"] += amount;
-        ret = 1;
-    }
-    return ret;
-}
-
-/////////////////////////////////////////////////////////////////////////////
-public int repayDebt(int amount)
-{
-    int ret = 0;
-    if (amount > 0 && amount <= tradingCompany["cash"] &&
-        amount <= tradingCompany["debt"])
-    {
-        tradingCompany["cash"] -= amount;
-        tradingCompany["debt"] -= amount;
-        ret = 1;
-    }
-    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -369,7 +578,9 @@ public int addCargoToVehicleForTradeRun(string tradeRunId, string item, int quan
 {
     int ret = 0;
     object vehicle = getVehicleForTradeRun(tradeRunId);
-    if (objectp(vehicle))
+    if (objectp(vehicle) &&
+        !getService("travel")->isVehicleOnPendingJourney(this_object(),
+            vehicle))
     {
         ret = vehicle->addCargo(item, quantity);
     }
@@ -381,7 +592,9 @@ public int removeCargoFromVehicleForTradeRun(string tradeRunId, string item, int
 {
     int ret = 0;
     object vehicle = getVehicleForTradeRun(tradeRunId);
-    if (objectp(vehicle))
+    if (objectp(vehicle) &&
+        !getService("travel")->isVehicleOnPendingJourney(this_object(),
+            vehicle))
     {
         ret = vehicle->removeCargo(item, quantity);
     }
@@ -413,98 +626,77 @@ public mapping getVehicleBlueprintForTradeRun(string tradeRunId)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask mapping getWarehouseState(string location)
+{
+    mapping ret = ([]);
+    if (stringp(location) && mappingp(tradingCompany["warehouses"]) &&
+        member(tradingCompany["warehouses"], location))
+    {
+        ret = copyTraderValue(tradingCompany["warehouses"][location]);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int setWarehouseState(string location, mapping warehouse)
+{
+    int ret = 0;
+    if (stringp(location) && mappingp(warehouse))
+    {
+        if (!mappingp(tradingCompany["warehouses"]))
+        {
+            tradingCompany["warehouses"] = ([]);
+        }
+        tradingCompany["warehouses"][location] = copyTraderValue(warehouse);
+        ret = 1;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int ensureWarehouseState(string location)
+{
+    int ret = 0;
+    if (stringp(location) && sizeof(location))
+    {
+        initializeWarehouse(location);
+        ret = 1;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public mapping getWarehouse(string location)
 {
-    mapping result = ([]);
+    mapping result = ([
+        "capacity": 10000,
+        "inventory": ([]),
+        "rent paid": time() + 2592000
+    ]);
     string useLocation = location;
     if (!useLocation)
     {
         useLocation = currentLocation;
     }
-    if (!member(tradingCompany["warehouses"], useLocation))
+    if (member(tradingCompany["warehouses"], useLocation))
     {
-        initializeWarehouse(useLocation);
+        mapping warehouse = tradingCompany["warehouses"][useLocation];
+        result = ([]);
+        foreach (string key in m_indices(warehouse))
+        {
+            result[key] = warehouse[key];
+        }
+        if (mappingp(warehouse["inventory"]))
+        {
+            mapping inventory = ([]);
+            foreach (string item in m_indices(warehouse["inventory"]))
+            {
+                inventory[item] = warehouse["inventory"][item];
+            }
+            result["inventory"] = inventory;
+        }
     }
-    result = tradingCompany["warehouses"][useLocation] + ([]);
     return result;
-}
-
-/////////////////////////////////////////////////////////////////////////////
-public int storeInWarehouse(string item, int quantity, string location)
-{
-    int ret = 0;
-    string useLocation = location;
-    if (!useLocation)
-    {
-        useLocation = currentLocation;
-    }
-    mapping warehouse = getWarehouse(useLocation);
-    int currentStored = 0;
-    if (member(warehouse["inventory"], item))
-    {
-        currentStored = warehouse["inventory"][item];
-    }
-    if ((currentStored + quantity) <= warehouse["capacity"])
-    {
-        if (!member(warehouse["inventory"], item))
-        {
-            warehouse["inventory"][item] = 0;
-        }
-        warehouse["inventory"][item] += quantity;
-        tradingCompany["warehouses"][useLocation] = warehouse;
-        ret = 1;
-    }
-    return ret;
-}
-
-/////////////////////////////////////////////////////////////////////////////
-public int loadFromWarehouseToVehicleForTradeRun(string tradeRunId, string item, int quantity, string location)
-{
-    int ret = 0;
-    string useLocation = location;
-    if (!useLocation)
-    {
-        useLocation = currentLocation;
-    }
-
-    mapping warehouse = getWarehouse(useLocation);
-    object vehicle = getVehicleForTradeRun(tradeRunId);
-
-    if (member(warehouse["inventory"], item) &&
-        warehouse["inventory"][item] >= quantity &&
-        objectp(vehicle) &&
-        vehicle->getFreeSpace() >= quantity)
-    {
-        warehouse["inventory"][item] -= quantity;
-        if (warehouse["inventory"][item] <= 0)
-        {
-            m_delete(warehouse["inventory"], item);
-        }
-        vehicle->addCargo(item, quantity);
-        tradingCompany["warehouses"][useLocation] = warehouse;
-        ret = 1;
-    }
-    return ret;
-}
-
-/////////////////////////////////////////////////////////////////////////////
-public int unloadFromVehicleToWarehouseForTradeRun(string tradeRunId, string item, int quantity, string location)
-{
-    int ret = 0;
-    string useLocation = location;
-    if (!useLocation)
-    {
-        useLocation = currentLocation;
-    }
-    object vehicle = getVehicleForTradeRun(tradeRunId);
-    if (objectp(vehicle) &&
-        vehicle->getCargoQuantity(item) >= quantity &&
-        storeInWarehouse(item, quantity, useLocation))
-    {
-        vehicle->removeCargo(item, quantity);
-        ret = 1;
-    }
-    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -524,38 +716,40 @@ public void setCurrentLocation(string location)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public string getDateString()
+public nomask mapping getTravelJourneyState()
 {
-    object envDict = getService("environment");
-    string result = sprintf("%s, %d", envDict->currentMonth(), envDict->currentYear());
-    return result;
+    return mappingp(tradingCompany["journey"]) ?
+        copyTraderValue(tradingCompany["journey"]) : ([]);
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public mapping getTradingData()
+public nomask int setTravelJourneyState(mapping journey)
 {
-    mapping result = ([
-        "firm": getFirmName(),
-        "cash": getCash(),
-        "bank": getBank(),
-        "debt": getDebt(),
-        "location": getCurrentLocation(),
-        "date": getDateString(),
-        "vehicles": map(vehicles, (: $1->getBlueprint() :)),
-        "warehouse": getWarehouse(currentLocation)
-    ]);
-    return result;
-}
-
-/////////////////////////////////////////////////////////////////////////////
-public void addTradingExperience(int amount)
-{
-    tradingExperience += amount;
-    if (tradingExperience >= 100)
+    int ret = 0;
+    if (mappingp(journey))
     {
-        tell_object(this_object(), "Your trading experience has increased significantly!");
-        tradingExperience -= 100;
+        tradingCompany["journey"] = copyTraderValue(journey);
+        ret = 1;
     }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int getTravelJourneyCash()
+{
+    return intp(tradingCompany["cash"]) ? tradingCompany["cash"] : 0;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int setTravelJourneyCash(int cash)
+{
+    int ret = 0;
+    if (intp(cash) && cash >= 0)
+    {
+        tradingCompany["cash"] = cash;
+        ret = 1;
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -566,46 +760,12 @@ public int getTradingExperience()
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public void modifyReputation(string faction, int amount, string reason)
+public void setTradingExperience(int amount)
 {
-    object factionService = getModule("factions");
-    if (factionService)
+    if (intp(amount) && amount >= 0)
     {
-        factionService->updateFactionDisposition(faction, amount);
-        if (amount > 0)
-        {
-            tell_object(this_object(), sprintf("Your reputation with %s improves (%s).",
-                faction, reason));
-        }
-        else if (amount < 0)
-        {
-            tell_object(this_object(), sprintf("Your reputation with %s declines (%s).",
-                faction, reason));
-        }
+        tradingExperience = amount;
     }
-}
-
-/////////////////////////////////////////////////////////////////////////////
-public mapping getAllReputations()
-{
-    mapping reps = ([]);
-    object factionDict = getService("factions");
-    if (factionDict)
-    {
-        string *factionPaths = factionDict->getTradingFactions();
-        object factionService = getModule("factions");
-        if (factionService && sizeof(factionPaths))
-        {
-            foreach (string factionPath in factionPaths)
-            {
-                if (file_size(factionPath) > 0)
-                {
-                    reps[factionPath] = factionService->factionReputationToward(factionPath);
-                }
-            }
-        }
-    }
-    return reps;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -659,66 +819,25 @@ public int setActiveContract(string contractId, mapping contractData)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public int getNetWorth()
+protected int saveTraderStateForPersistence()
 {
-    int cash = tradingCompany["cash"];
-    int bank = tradingCompany["bank"];
-    int debt = tradingCompany["debt"];
-
-    int vehicleValue = 0;
-    foreach(object vehicle in vehicles)
+    int ret = 1;
+    if (interactive(this_object()))
     {
-        if (objectp(vehicle))
-        {
-            mapping blueprint = vehicle->getBlueprint();
-            if (mappingp(blueprint) && member(blueprint, "cost"))
-            {
-                vehicleValue += blueprint["cost"];
-            }
-        }
+        mixed saveError = catch(this_object()->save(); nolog);
+        ret = !saveError;
     }
-
-    return cash + bank + vehicleValue - debt;
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public int isBankrupt()
+public nomask int persistTradingState()
 {
-    calculateInterest();
-    int cash = tradingCompany["cash"];
-    int bank = tradingCompany["bank"];
-    int debt = tradingCompany["debt"];
-
-    return (cash <= 0 && bank <= 0 && debt > 0 &&
-        !sizeof(getVehicles()));
+    return saveTraderStateForPersistence();
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public int canRetire()
+public nomask int persistTraderStateForService()
 {
-    return getNetWorth() >= 100000;
-}
-
-/////////////////////////////////////////////////////////////////////////////
-public string getRetirementRating()
-{
-    int netWorth = getNetWorth();
-
-    if (netWorth >= 1000000)
-    {
-        return "Trade Emperor";
-    }
-    if (netWorth >= 500000)
-    {
-        return "Master Merchant";
-    }
-    if (netWorth >= 250000)
-    {
-        return "Wealthy Trader";
-    }
-    if (netWorth >= 100000)
-    {
-        return "Successful Merchant";
-    }
-    return "Struggling Peddler";
+    return saveTraderStateForPersistence();
 }

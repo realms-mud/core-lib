@@ -1,0 +1,245 @@
+//*****************************************************************************
+// Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
+//*****************************************************************************
+virtual inherit "/lib/services/domains/sub-services/campaign-support.c";
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask mapping getCampaignDefenseUnit(object player,
+    mapping holdings, string location)
+{
+    mapping ret = 0;
+    mapping sourceRoster =
+        player->getDomainUnitRosterForService(location);
+    mapping roster = player->getDomainUnitRoster(location);
+    mapping npcCampaign = mappingp(sourceRoster) ?
+        player->getActiveDomainCampaign(location) : 0;
+    string *unitIds = sort_array(m_indices(roster), (: $1 < $2 :));
+
+    if (!campaignLocksHolding(holdings, location) &&
+        (!mappingp(npcCampaign) || npcCampaign["status"] != "orders"))
+    {
+        for (int index = 0;
+            index < sizeof(unitIds) && !mappingp(ret); index++)
+        {
+            mapping unit = roster[unitIds[index]];
+            if (campaignUnitIsValid(holdings, location, unit, "stationed"))
+            {
+                ret = unit + ([]);
+                ret["unit id"] = unitIds[index];
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int playerCampaignStartIsValid(
+    mapping holdings, string attackerLocation, string defenderLocation,
+    string campaignId, mapping targetEdge,
+    mapping attackerRoster, mapping defenderRoster, mapping attacker,
+    mapping defender, mapping attackerNpcCampaign, object region)
+{
+    return member(holdings, attackerLocation) &&
+        member(holdings, defenderLocation) &&
+        attackerLocation != defenderLocation &&
+        stringp(campaignId) && sizeof(campaignId) <= 160 &&
+        mappingp(attackerRoster) && mappingp(attackerRoster["units"]) &&
+        mappingp(defenderRoster) &&
+        campaignUnitIsValid(holdings, attackerLocation, attacker,
+            "stationed") &&
+        !campaignHasPendingProjects(holdings, attackerLocation) &&
+        !campaignHasPendingProjects(holdings, defenderLocation) &&
+        (!mappingp(attackerNpcCampaign) ||
+            attackerNpcCampaign["status"] != "orders") &&
+        mappingp(defender) && mappingp(targetEdge) &&
+        campaignEdgeIsOpen(region, targetEdge["segment"],
+            targetEdge["direction"], targetEdge["destination"]) &&
+        !campaignLocksHolding(holdings, attackerLocation) &&
+        !campaignLocksHolding(holdings, defenderLocation);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void rollbackPlayerCampaignStart(object player,
+    mapping holdings, string attackerLocation, string defenderLocation,
+    string campaignId, string deploymentId, mapping attackerRoster,
+    object service, mapping created, mapping payload)
+{
+    m_delete(holdings[attackerLocation], "active domain campaign");
+    m_delete(holdings[defenderLocation], "defending domain campaign");
+    service->recallDomainUnit(attackerRoster,
+        payload["attacker unit id"], deploymentId);
+    catch(getCampaignDataAccess()->compareAndSwapSharedCampaign(
+        campaignId, created["revision"], "cancelled",
+        payload + ([ "phase": "cancelled" ])); nolog);
+    player->saveDomainCampaignSnapshotForService();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int savePlayerCampaignStart(object player, mapping holdings,
+    string attackerLocation, string defenderLocation, string campaignId,
+    string attackerUnitId, string deploymentId, mapping attacker,
+    mapping defender, mapping targetEdge, mapping attackerRoster,
+    object service)
+{
+    int ret = 0;
+    mapping payload = ([
+        "phase": "orders",
+        "attacker holding": attackerLocation,
+        "defender holding": defenderLocation,
+        "attacker unit": attacker + ([]),
+        "attacker unit id": attackerUnitId,
+        "defender unit": defender + ([]),
+        "defender unit id": defender["unit id"],
+        "target edge": targetEdge + ([])
+    ]);
+    mapping created = 0;
+    mixed failure = catch(created =
+        getCampaignDataAccess()->createSharedCampaign(campaignId,
+            "player:" + lower_case(player->RealName()),
+            attackerLocation + "->" + defenderLocation,
+            payload); nolog);
+
+    if (!failure && mappingp(created) && created["id"] == campaignId)
+    {
+        holdings[attackerLocation]["active domain campaign"] = campaignId;
+        holdings[defenderLocation]["defending domain campaign"] = campaignId;
+        ret = player->saveDomainCampaignSnapshotForService();
+        if (!ret)
+        {
+            rollbackPlayerCampaignStart(player, holdings, attackerLocation,
+                defenderLocation, campaignId, deploymentId, attackerRoster,
+                service, created, payload);
+        }
+    }
+    else
+    {
+        service->recallDomainUnit(attackerRoster, attackerUnitId,
+            deploymentId);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask mapping firstCampaignEdge(object player, string location)
+{
+    mapping ret = 0;
+    object region = player->getDomainRegion(location);
+    string *segments = sort_array(region->getDomainSegmentKeys(),
+        (: $1 < $2 :));
+    string *directions = ({ "north", "east", "south", "west" });
+
+    for (int segmentIndex = 0;
+        segmentIndex < sizeof(segments) && !mappingp(ret); segmentIndex++)
+    {
+        string segment = segments[segmentIndex];
+        object room = region->getEnvironment(segment);
+        mapping exits = objectp(room) ?
+            room->getExitDirections()["default"] : 0;
+
+        for (int directionIndex = 0;
+            directionIndex < sizeof(directions) && !mappingp(ret);
+            directionIndex++)
+        {
+            string direction = directions[directionIndex];
+            mapping exit = mappingp(exits) && member(exits, direction) ?
+                exits[direction] : 0;
+            if (mappingp(exit) && exit["region"] == region &&
+                campaignEdgeIsOpen(region, segment, direction,
+                    exit["destination"]))
+            {
+                ret = ([
+                    "segment": segment,
+                    "direction": direction,
+                    "destination": exit["destination"]
+                ]);
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getPlayerDomainCampaignTargets(object player,
+    mapping holdings, string attackerLocation, string attackerUnitId)
+{
+    mapping ret = ([]);
+    mapping attackerRoster =
+        player->getDomainUnitRosterForService(attackerLocation);
+    mapping attacker = mappingp(attackerRoster) &&
+        mappingp(attackerRoster["units"]) &&
+        member(attackerRoster["units"], attackerUnitId) ?
+        attackerRoster["units"][attackerUnitId] : 0;
+    mapping oldCampaign = mappingp(attackerRoster) ?
+        player->getActiveDomainCampaign(attackerLocation) : 0;
+
+    if (member(holdings, attackerLocation) && mappingp(attacker) &&
+        campaignUnitIsValid(holdings, attackerLocation, attacker,
+            "stationed") &&
+        !campaignLocksHolding(holdings, attackerLocation) &&
+        !campaignHasPendingProjects(holdings, attackerLocation) &&
+        (!mappingp(oldCampaign) || oldCampaign["status"] != "orders"))
+    {
+        foreach (string defenderLocation in player->getPlayerHoldingLocations())
+        {
+            if (defenderLocation != attackerLocation &&
+                member(holdings, defenderLocation) &&
+                !campaignHasPendingProjects(holdings, defenderLocation))
+            {
+                mapping defender = getCampaignDefenseUnit(player, holdings,
+                    defenderLocation);
+                mapping edge = mappingp(defender) ?
+                    firstCampaignEdge(player, defenderLocation) : 0;
+
+                if (mappingp(defender) && mappingp(edge))
+                {
+                    ret[defenderLocation] = ([
+                        "attacker holding": attackerLocation,
+                        "defender holding": defenderLocation,
+                        "attacker unit id": attackerUnitId,
+                        "defender unit id": defender["unit id"],
+                        "target edge": edge
+                    ]);
+                }
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int startPlayerDomainCampaign(object player,
+    mapping holdings, string attackerLocation, string defenderLocation,
+    string attackerUnitId, string campaignId, mapping targetEdge)
+{
+    int ret = 0;
+    object service = getService("domain");
+    mapping attackerRoster =
+        player->getDomainUnitRosterForService(attackerLocation);
+    mapping defenderRoster =
+        player->getDomainUnitRosterForService(defenderLocation);
+    mapping attacker = mappingp(attackerRoster) &&
+        mappingp(attackerRoster["units"]) &&
+        member(attackerRoster["units"], attackerUnitId) ?
+        attackerRoster["units"][attackerUnitId] : 0;
+    mapping defender = getCampaignDefenseUnit(player, holdings,
+        defenderLocation);
+    mapping attackerNpcCampaign = mappingp(attackerRoster) ?
+        player->getActiveDomainCampaign(attackerLocation) : 0;
+    object region = member(holdings, defenderLocation) ?
+        player->getDomainRegion(defenderLocation) : 0;
+    string deploymentId = stringp(campaignId) ?
+        "campaign:" + campaignId : "";
+    int eligible = playerCampaignStartIsValid(holdings, attackerLocation,
+        defenderLocation, campaignId, targetEdge, attackerRoster,
+        defenderRoster, attacker, defender,
+        attackerNpcCampaign, region);
+
+    if (eligible && objectp(service) && service->musterDomainUnit(
+        attackerRoster, attackerUnitId, deploymentId))
+    {
+        ret = savePlayerCampaignStart(player, holdings, attackerLocation,
+            defenderLocation, campaignId, attackerUnitId, deploymentId,
+            attacker, defender, targetEdge, attackerRoster, service);
+    }
+    return ret;
+}

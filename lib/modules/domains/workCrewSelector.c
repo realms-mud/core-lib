@@ -91,6 +91,21 @@ public nomask void onSelectorCompleted(object caller)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask void onSelectorAborted(object caller)
+{
+    mapping selections = caller->Selections();
+    foreach (string workerName, mapping selection in selections)
+    {
+        if (mappingp(selection) && member(selection, "temporary hire data") &&
+            objectp(selection["object"]))
+        {
+            destruct(selection["object"]);
+        }
+    }
+    baseSelector::onSelectorAborted(caller);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 protected string choiceFormatter(string choice)
 {
     string section = "";

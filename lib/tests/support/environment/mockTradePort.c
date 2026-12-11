@@ -4,6 +4,8 @@
 //*****************************************************************************
 inherit "/lib/modules/domains/trading/tradingPort.c";
 
+private mapping itemPrices = ([]);
+
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
@@ -20,8 +22,19 @@ public int isPort()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public void setTestItemPrice(string item, int price)
+{
+    itemPrices[item] = price;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public int getItemPrice(string item)
-{   
+{
+    if (member(itemPrices, item))
+    {
+        return itemPrices[item];
+    }
+
     if(item == "/lib/instances/items/books/book.c")
     {
         return 1500;

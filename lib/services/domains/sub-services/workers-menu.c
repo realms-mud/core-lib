@@ -120,18 +120,24 @@ public nomask string getWorkersOfType(object user, string type,
 
     if (sizeof(currentSelections))
     {
-        string *currentList = 
-            sort_array(m_indices(currentSelections), (: $1 > $2 :));
+        string *currentList = sort_array(m_indices(currentSelections),
+            (: lower_case(member(currentSelections[$1], "worker name") ?
+                currentSelections[$1]["worker name"] : $1) >
+            lower_case(member(currentSelections[$2], "worker name") ?
+                currentSelections[$2]["worker name"] : $2) :));
 
         foreach(string entry in currentList)
         {
+            string displayName = member(currentSelections[entry],
+                "worker name") ? currentSelections[entry]["worker name"] :
+                entry;
             string details = 
                 currentSelections[entry]["benefits"]["description"];
 
             ret += "    " +
                 configuration->decorate(
-                    sprintf("%-25s", (sizeof(entry) > 25) ?
-                        entry[0..21] + "..." : entry),
+                    sprintf("%-25s", (sizeof(displayName) > 25) ?
+                        displayName[0..21] + "..." : displayName),
                     currentSelections[entry]["level"], "player domains", 
                     colorConfiguration) +
                 configuration->decorate(
@@ -144,18 +150,23 @@ public nomask string getWorkersOfType(object user, string type,
 
 /////////////////////////////////////////////////////////////////////////////
 public nomask mapping getWorkersByTypeMenu(object user, string location,
-    string type, int confirmDisabled, int duration, int currentCost)
+    string type, int confirmDisabled, int duration, int currentCost,
+    mapping currentSelections)
 {
     mapping ret = ([]);
 
     mapping henchmen = user->getHenchmen(type);
     if(sizeof(henchmen))
     {
-        string *workers = sort_array(m_indices(henchmen), (: $1 > $2 :));
+        string *workers = sort_array(m_indices(henchmen),
+            (: lower_case(this_object()->getHenchmanDisplayName(
+                henchmen[$1])) > lower_case(
+                    this_object()->getHenchmanDisplayName(henchmen[$2])) :));
 
         foreach(string worker in workers)
         {
-            string name = generateTitle(worker);
+            string name = this_object()->getHenchmanDisplayName(
+                henchmen[worker]);
             if (sizeof(name) > 24)
             {
                 name = name[0..20] + "...";
@@ -167,7 +178,7 @@ public nomask mapping getWorkersByTypeMenu(object user, string location,
                 "description": 
                     format(sprintf("This option assigns %s to the task of "
                     "building the selected component.\nStats:\n", name), 78) +
-                    this_object()->getHenchmanDetails(user, henchmen[worker], type, 
+                    this_object()->getHenchmanDetails(user, henchmen[worker], type,
                         name, location),
                 "do not format": 1,
                 "is disabled": henchmen[worker]->activity() != "idle",
@@ -178,6 +189,33 @@ public nomask mapping getWorkersByTypeMenu(object user, string location,
             ]);            
         }
     }
+
+    if (mappingp(currentSelections))
+    {
+        string *selectedWorkers = sort_array(
+            m_indices(currentSelections),
+            (: lower_case(currentSelections[$1]["worker name"]) >
+                lower_case(currentSelections[$2]["worker name"]) :));
+
+        foreach (string worker in selectedWorkers)
+        {
+            mapping selection = currentSelections[worker];
+            if (member(selection, "temporary hire data"))
+            {
+                ret[to_string(sizeof(ret) + 1)] = ([
+                    "name": selection["worker name"],
+                    "type": worker,
+                    "description": sprintf("This option removes %s from "
+                        "the selected workers for this project.\n",
+                        selection["worker name"]),
+                    "cost": 0,
+                    "is disabled": 0,
+                    "canShow": 1
+                ]);
+            }
+        }
+    }
+
     int cost = duration * 25;
     ret[to_string(sizeof(ret) + 1)] = ([
         "name": sprintf("Hire Apprentice ($%d)", cost),

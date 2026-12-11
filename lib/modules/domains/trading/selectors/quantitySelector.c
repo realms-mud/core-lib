@@ -16,6 +16,10 @@ private string currentTarget = 0;
 private int awaitingQuantity = 0;
 private int awaitingCustomQuantity = 0;
 private int singleSource = 0;
+private int transactionWasSuccessful = 0;
+private int confirming = 0;
+private int pendingTotal = 0;
+private string pendingQuoteId = 0;
 
 /////////////////////////////////////////////////////////////////////////////
 public nomask void setItem(string item)
@@ -51,6 +55,9 @@ public nomask void setTargets(mapping t)
     currentTarget = 0;
     awaitingQuantity = 0;
     awaitingCustomQuantity = 0;
+    confirming = 0;
+    pendingTotal = 0;
+    pendingQuoteId = 0;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -60,17 +67,103 @@ public nomask void setSingleSource(int value)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private void executeTransaction(mapping allocationMap)
+private int executeTransaction(mapping allocationMap, string quoteId)
 {
+    int ret = 0;
     object tradingService = getService("trading");
-    if (action == "buy")
+    if (Port->hasLocalMarket() &&
+        Port->supportsLocalMarketItem(itemPath))
     {
-        tradingService->processBuy(User, Port, itemPath, allocationMap, pricePerUnit);
+        if (stringp(quoteId) && sizeof(quoteId))
+        {
+            ret = tradingService->processLocalMarketOrder(User, Port,
+                quoteId, allocationMap);
+        }
+        else
+        {
+            tell_object(User, configuration->decorate(
+                "The market no longer has enough stock for that order.",
+                "failure", "selector", User->colorConfiguration()));
+        }
+    }
+    else if (action == "buy")
+    {
+        ret = tradingService->processBuy(User, Port, itemPath, allocationMap,
+            pricePerUnit);
     }
     else if (action == "sell")
     {
-        tradingService->processSell(User, Port, itemPath, allocationMap, pricePerUnit);
+        ret = tradingService->processSell(User, Port, itemPath, allocationMap,
+            pricePerUnit);
     }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int transactionSucceeded()
+{
+    return transactionWasSuccessful;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int getCompletedQuantity()
+{
+    int ret = 0;
+    if (transactionWasSuccessful && mappingp(allocations))
+    {
+        foreach (int quantity in m_values(allocations))
+        {
+            ret += quantity;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int totalAllocatedQuantity()
+{
+    int ret = 0;
+    foreach (int quantity in m_values(allocations))
+    {
+        ret += quantity;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask mapping buildAllocationMap()
+{
+    mapping ret = ([]);
+    foreach (string targetName, int quantity in allocations)
+    {
+        if (quantity > 0 && member(targets, targetName) &&
+            mappingp(targets[targetName]))
+        {
+            ret[targetName] = ([
+                "object": targets[targetName]["object"],
+                "quantity": quantity
+            ]);
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask string createLocalMarketQuoteId(int quantity)
+{
+    string ret = 0;
+    if (Port->hasLocalMarket() &&
+        Port->supportsLocalMarketItem(itemPath))
+    {
+        mapping quote = getService("trading")->quoteLocalMarketOrder(
+            Port, itemPath, quantity, action);
+        if (mappingp(quote) && member(quote, "id") &&
+            stringp(quote["id"]))
+        {
+            ret = quote["id"];
+        }
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -82,6 +175,10 @@ public nomask void InitializeSelector()
     SuppressColon = 1;
     Type = "Select Quantity";
     Data = ([]);
+    transactionWasSuccessful = 0;
+    confirming = 0;
+    pendingTotal = 0;
+    pendingQuoteId = 0;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -91,84 +188,221 @@ protected nomask void setUpUserForSelection()
     Data = ([]);
     int counter = 1;
 
-    // If single source, skip target selection and go straight to quantity
-    if (singleSource && sizeof(targetOrder) == 1 && !awaitingQuantity)
+    if (confirming)
     {
-        currentTarget = targetOrder[0];
-        awaitingQuantity = 1;
-        selectingTarget = 0;
-    }
-
-    if (awaitingQuantity && currentTarget)
-    {
-        int maxQty = to_int(targets[currentTarget]["maxQuantity"]);
-        Description = sprintf("How many %s would you like to %s for %s? (1-%d)",
-            itemObj ? itemObj->query("name") : itemPath, action, currentTarget, maxQty);
-
-        int *quantities = ({ 1, 5, 10, 25, 50, 100, maxQty });
-        // Remove duplicates and sort ascending
-        quantities = sort_array(m_indices(mkmapping(quantities)), (: $1 > $2 :));
-        foreach(int qty in quantities)
-        {
-            if (qty <= maxQty && qty >= 1)
-            {
-                int totalCost = qty * pricePerUnit;
-                Data[to_string(counter++)] = ([
-                    "name": (qty == maxQty) ? "All units" :
-                        sprintf("%d unit%s (%d gold)", qty, (qty == 1) ? "" : "s", totalCost),
-                    "type": "quantity",
-                    "quantity": qty,
-                    "description": sprintf("Select %d units for %s.", qty, currentTarget),
-                    "canShow": 1
-                ]);
-            }
-        }
-
+        Description = sprintf(
+            "Review %d units of %s to %s for %d gold.\n",
+            totalAllocatedQuantity(),
+            itemObj ? itemObj->query("name") : itemPath,
+            action, pendingTotal);
         Data[to_string(counter++)] = ([
-            "name": "Custom Quantity",
-            "type": "custom",
-            "description": "Enter a specific quantity.",
+            "name": "Confirm order",
+            "type": "confirm",
+            "description": "Commit this quoted order.",
             "canShow": 1
         ]);
-        Data[to_string(counter++)] = ([
-            "name": "Cancel",
-            "type": "exit",
-            "description": "Cancel this transaction.",
-            "canShow": 1
-        ]);
-    }
-    else if (!singleSource && selectingTarget)
-    {
-        Description = sprintf("Select which vehicle/warehouse to %s units %s.",
-            action, (action == "buy" ? "for" : "from"));
-        foreach(string name in targetOrder)
-        {
-            Data[to_string(counter++)] = ([
-                "name": name,
-                "type": "target",
-                "description": sprintf("Allocate units for %O (max %O).", name, targets[name]["maxQuantity"]),
-                "canShow": 1
-            ]);
-        }
-        Data[to_string(counter++)] = ([
-            "name": "Cancel",
-            "type": "exit",
-            "description": "Cancel this transaction.",
+        Data[to_string(counter)] = ([
+            "name": "Back",
+            "type": "back",
+            "description": "Return to target allocation.",
             "canShow": 1
         ]);
     }
     else
     {
-        Description = "No available vehicles or warehouse space for this transaction.";
-        Data["1"] = ([
-            "name": "Cancel",
-            "type" : "exit",
-            "description" : "Cancel this transaction.",
-            "canShow" : 1
-        ]);
+        if (singleSource && sizeof(targetOrder) == 1 && !awaitingQuantity)
+        {
+            currentTarget = targetOrder[0];
+            awaitingQuantity = 1;
+            selectingTarget = 0;
+        }
+
+        if (awaitingQuantity && currentTarget)
+        {
+            int maxQty = to_int(targets[currentTarget]["maxQuantity"]);
+            string itemName = itemObj ? itemObj->query("name") : itemPath;
+            Description = sprintf(
+                "How many %s would you like to %s for %s? (1-%d)",
+                itemName, action, currentTarget, maxQty);
+
+            int *quantities = ({ 1, 5, 10, 25, 50, 100, maxQty });
+            quantities = sort_array(m_indices(mkmapping(quantities)),
+                (: $1 > $2 :));
+            foreach (int qty in quantities)
+            {
+                if (qty <= maxQty && qty >= 1)
+                {
+                    int totalCost = qty * pricePerUnit;
+                    int available = 1;
+                    if (Port->hasLocalMarket() &&
+                        Port->supportsLocalMarketItem(itemPath))
+                    {
+                        mapping preview = getService("trading")->
+                            previewLocalMarketOrder(Port, itemPath, qty,
+                                action);
+                        available = mappingp(preview) &&
+                            member(preview, "valid") && preview["valid"];
+                        if (available)
+                        {
+                            totalCost = preview["total"];
+                            if (action == "buy" &&
+                                getService("trading")->getTradingCash(User) <
+                                    totalCost)
+                            {
+                                available = 0;
+                            }
+                        }
+                    }
+                    if (available)
+                    {
+                        Data[to_string(counter++)] = ([
+                            "name": (qty == maxQty) ?
+                                sprintf("All units (%d gold)", totalCost) :
+                                sprintf("%d unit%s (%d gold)", qty,
+                                    (qty == 1) ? "" : "s", totalCost),
+                            "type": "quantity",
+                            "quantity": qty,
+                            "quote id": 0,
+                            "description": sprintf(
+                                "Select %d units for %s.", qty,
+                                currentTarget),
+                            "canShow": 1
+                        ]);
+                    }
+                }
+            }
+
+            if (!Port->hasLocalMarket() ||
+                !Port->supportsLocalMarketItem(itemPath))
+            {
+                Data[to_string(counter++)] = ([
+                    "name": "Custom Quantity",
+                    "type": "custom",
+                    "description": "Enter a specific quantity.",
+                    "canShow": 1
+                ]);
+            }
+            Data[to_string(counter++)] = ([
+                "name": "Cancel",
+                "type": "exit",
+                "description": "Cancel this transaction.",
+                "canShow": 1
+            ]);
+        }
+        else if (selectingTarget &&
+            (!singleSource || sizeof(targetOrder) > 1))
+        {
+            Description = sprintf(
+                "Select which vehicle/warehouse to %s units %s.",
+                action, (action == "buy" ? "for" : "from"));
+            foreach (string name in targetOrder)
+            {
+                int allocated = member(allocations, name) ?
+                    allocations[name] : 0;
+                Data[to_string(counter++)] = ([
+                    "name": allocated ?
+                        sprintf("%s (%d allocated)", name, allocated) : name,
+                    "target": name,
+                    "type": "target",
+                    "description": sprintf(
+                        "Allocate units for %s (max %d).", name,
+                        targets[name]["maxQuantity"]),
+                    "canShow": 1
+                ]);
+            }
+            if (!singleSource && sizeof(allocations))
+            {
+                int totalQuantity = totalAllocatedQuantity();
+                int totalCost = totalQuantity * pricePerUnit;
+                if (Port->hasLocalMarket() &&
+                    Port->supportsLocalMarketItem(itemPath))
+                {
+                    mapping preview = getService("trading")->
+                        previewLocalMarketOrder(Port, itemPath,
+                            totalQuantity, action);
+                    if (mappingp(preview) && member(preview, "total"))
+                    {
+                        totalCost = preview["total"];
+                    }
+                }
+                Data[to_string(counter++)] = ([
+                    "name": sprintf("Review order (%d units, %d gold)",
+                        totalQuantity, totalCost),
+                    "type": "review",
+                    "description":
+                        "Review all target allocations before commit.",
+                    "canShow": 1
+                ]);
+            }
+            Data[to_string(counter++)] = ([
+                "name": "Cancel",
+                "type": "exit",
+                "description": "Cancel this transaction.",
+                "canShow": 1
+            ]);
+        }
+        else
+        {
+            Description =
+                "No available vehicles or warehouse space for this transaction.";
+            Data["1"] = ([
+                "name": "Cancel",
+                "type": "exit",
+                "description": "Cancel this transaction.",
+                "canShow": 1
+            ]);
+        }
     }
 
     getService("log")->log("quantitySelectorLog", sprintf("QuantitySelector Data: %O", Data));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void beginOrderReview()
+{
+    string failure = 0;
+    int quantity = totalAllocatedQuantity();
+
+    pendingQuoteId = 0;
+    pendingTotal = quantity * pricePerUnit;
+    if (quantity <= 0)
+    {
+        failure = "Select at least one unit before reviewing the order.";
+    }
+    else if (Port->hasLocalMarket() &&
+        Port->supportsLocalMarketItem(itemPath))
+    {
+        mapping quote = getService("trading")->quoteLocalMarketOrder(
+            Port, itemPath, quantity, action);
+        if (!mappingp(quote) || !member(quote, "id") ||
+            !stringp(quote["id"]) || !member(quote, "total"))
+        {
+            failure = "The market cannot quote that total quantity.";
+        }
+        else
+        {
+            pendingQuoteId = quote["id"];
+            pendingTotal = quote["total"];
+        }
+    }
+
+    if (!stringp(failure) && action == "buy" &&
+        getService("trading")->getTradingCash(User) < pendingTotal)
+    {
+        failure = "You no longer have enough gold for this order.";
+    }
+
+    if (stringp(failure))
+    {
+        tell_object(User, configuration->decorate(failure, "failure",
+            "selector", User->colorConfiguration()));
+    }
+    else
+    {
+        confirming = 1;
+    }
+    setUpUserForSelection();
+    tell_object(User, displayMessage());
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -201,7 +435,9 @@ protected nomask int processSelection(string selection)
                         "object": targets[prevTarget]["object"],
                         "quantity": qty
                     ]);
-                    executeTransaction(allocationMap);
+                    transactionWasSuccessful =
+                        executeTransaction(allocationMap,
+                            createLocalMarketQuoteId(qty));
                     notifySynchronous("onSelectorCompleted");
                     ret = 1;
                 }
@@ -220,10 +456,30 @@ protected nomask int processSelection(string selection)
                     "failure", "selector", User->colorConfiguration()));
                 tell_object(User, displayMessage());
             }
-            return ret;
         }
-
-        if (awaitingQuantity && currentTarget)
+        else if (confirming)
+        {
+            if (member(Data, selection))
+            {
+                if (Data[selection]["type"] == "confirm")
+                {
+                    transactionWasSuccessful = executeTransaction(
+                        buildAllocationMap(), pendingQuoteId);
+                    pendingQuoteId = 0;
+                    confirming = 0;
+                    notifySynchronous("onSelectorCompleted");
+                    ret = 1;
+                }
+                else if (Data[selection]["type"] == "back")
+                {
+                    pendingQuoteId = 0;
+                    confirming = 0;
+                    setUpUserForSelection();
+                    tell_object(User, displayMessage());
+                }
+            }
+        }
+        else if (awaitingQuantity && currentTarget)
         {
             int maxQty = targets[currentTarget]["maxQuantity"];
             if (member(Data, selection))
@@ -248,7 +504,9 @@ protected nomask int processSelection(string selection)
                             "object": targets[prevTarget]["object"],
                             "quantity": qty
                         ]);
-                        executeTransaction(allocationMap);
+                        transactionWasSuccessful =
+                            executeTransaction(allocationMap,
+                                createLocalMarketQuoteId(qty));
                         notifySynchronous("onSelectorCompleted");
                         ret = 1;
                     }
@@ -270,7 +528,8 @@ protected nomask int processSelection(string selection)
                 }
             }
         }
-        else if (!singleSource && selectingTarget)
+        else if (selectingTarget &&
+            (!singleSource || sizeof(targetOrder) > 1))
         {
             if (member(Data, selection))
             {
@@ -278,9 +537,13 @@ protected nomask int processSelection(string selection)
                 {
                     ret = 1;
                 }
+                else if (Data[selection]["type"] == "review")
+                {
+                    beginOrderReview();
+                }
                 else if (Data[selection]["type"] == "target")
                 {
-                    currentTarget = Data[selection]["name"];
+                    currentTarget = Data[selection]["target"];
                     awaitingQuantity = 1;
                     selectingTarget = 0;
                     setUpUserForSelection();

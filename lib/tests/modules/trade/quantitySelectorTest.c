@@ -9,6 +9,7 @@ object Vehicle;
 object Vehicle2;
 object QuantitySelector;
 object MockPort;
+object LocalMarketPort;
 
 /////////////////////////////////////////////////////////////////////////////
 void Init()
@@ -27,7 +28,7 @@ void Init()
 /////////////////////////////////////////////////////////////////////////////
 private void setupPlayerWithCash(int amount)
 {
-    Player.setupStartingChoice(1);
+    getService("trading")->setupStartingChoice(Player, 1);
     if (amount > 400)
     {
         Player.addCash(amount - 400);
@@ -45,6 +46,8 @@ void Setup()
 
     MockPort = clone_object("/lib/tests/support/environment/mockTradePort.c");
 
+    setupPlayerWithCash(10000);
+
     Vehicle = Player.addVehicle("wagon", MockPort->getPortName());
     Vehicle.set("vehicle type", "wagon");
     Vehicle.set("name", "Test Wagon");
@@ -54,8 +57,6 @@ void Setup()
     Vehicle2.set("vehicle type", "covered wagon");
     Vehicle2.set("name", "Test Cart");
     move_object(Vehicle2, Player);
-
-    setupPlayerWithCash(10000);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -66,6 +67,7 @@ void CleanUp()
     if (objectp(Vehicle)) destruct(Vehicle);
     if (objectp(Vehicle2)) destruct(Vehicle2);
     if (objectp(MockPort)) destruct(MockPort);
+    if (objectp(LocalMarketPort)) destruct(LocalMarketPort);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -219,6 +221,63 @@ void QuantitySelectorAllowsQuickQuantitySelectionReturnsToTargetMenu()
     ExpectSubStringMatch("Select which vehicle/warehouse", message);
     ExpectSubStringMatch("Test Wagon", message);
     ExpectSubStringMatch("Cancel", message);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void MultipleTargetsReviewAndCommitOneLocalMarketOrder()
+{
+    string oak = "/lib/instances/items/materials/wood/oak.c";
+    setupVehicleWithCargo(Vehicle, oak, 3);
+    setupVehicleWithCargo(Vehicle2, oak, 2);
+
+    LocalMarketPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    LocalMarketPort->setPortName(MockPort->getPortName());
+    LocalMarketPort->configureLocalMarketItemWithBudget(oak, 1.0, 0, 10, 0,
+        1000000);
+    mapping preview = LocalMarketPort->previewLocalMarketOrder(
+        oak, 5, "sell");
+    int expectedCash = Player->getCash() + preview["total"];
+
+    QuantitySelector = clone_object(
+        "/lib/modules/domains/trading/selectors/quantitySelector.c");
+    mapping targets = createTargetsMapping("sell", oak);
+    QuantitySelector->setItem(oak);
+    QuantitySelector->setPrice(100);
+    QuantitySelector->setAction("sell");
+    QuantitySelector->setPort(LocalMarketPort);
+    QuantitySelector->setTargets(targets);
+    move_object(QuantitySelector, Player);
+    QuantitySelector->initiateSelector(Player);
+
+    string option = findMenuOption("Test Wagon");
+    ExpectTrue(option != "0", "First vehicle should be selectable");
+    command(option, Player);
+    option = findMenuOption("All units");
+    ExpectTrue(option != "0", "First vehicle quantity should be selectable");
+    command(option, Player);
+    option = findMenuOption("Test Cart");
+    ExpectTrue(option != "0", "Second vehicle should remain selectable");
+    command(option, Player);
+    option = findMenuOption("All units");
+    ExpectTrue(option != "0", "Second vehicle quantity should be selectable");
+    command(option, Player);
+    option = findMenuOption("Review order");
+    ExpectTrue(option != "0", "Combined order should be reviewable");
+    command(option, Player);
+
+    ExpectSubStringMatch("5 units", Player->caughtMessage());
+    ExpectSubStringMatch("gold", Player->caughtMessage());
+    option = findMenuOption("Confirm order");
+    ExpectTrue(option != "0", "Reviewed order should be confirmable");
+    command(option, Player);
+
+    ExpectTrue(QuantitySelector->transactionSucceeded());
+    ExpectEq(5, QuantitySelector->getCompletedQuantity());
+    ExpectEq(0, Vehicle->getCargoQuantity(oak));
+    ExpectEq(0, Vehicle2->getCargoQuantity(oak));
+    ExpectEq(5, LocalMarketPort->getLocalMarketStock(oak));
+    ExpectEq(expectedCash, Player->getCash());
 }
 
 /////////////////////////////////////////////////////////////////////////////

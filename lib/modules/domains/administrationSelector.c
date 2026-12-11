@@ -28,7 +28,7 @@ protected nomask void setUpUserForSelection()
     object Service = getService("domain");
     if (Service)
     {
-        Data = Service->getAdministrationMenu(User);
+        Data = Service->getAdministrationMenu(User, Location);
     }
     Data[to_string(sizeof(Data) + 1)] = ([
         "name": "Exit Administration Projects Menu",
@@ -37,6 +37,26 @@ protected nomask void setUpUserForSelection()
             "projects menu.\n",
         "canShow": 1
     ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+protected nomask int processSelection(string selection)
+{
+    int ret = -1;
+
+    if (User && member(Data, selection))
+    {
+        if (Data[selection]["type"] == "exit")
+        {
+            ret = 1;
+        }
+        else if (Data[selection]["type"] == "status")
+        {
+            tell_object(User, Data[selection]["description"]);
+            ret = 0;
+        }
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////

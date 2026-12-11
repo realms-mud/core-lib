@@ -85,6 +85,16 @@ public nomask void onSelectorCompleted(object caller)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask void onSelectorAborted(object caller)
+{
+    if (objectp(caller) && function_exists("discardDraft", caller))
+    {
+        caller->discardDraft();
+    }
+    baseSelector::onSelectorAborted(caller);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 protected string choiceFormatter(string choice)
 {
     string section = "";

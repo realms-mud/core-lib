@@ -176,6 +176,22 @@ public nomask object researchTree(string tree)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask string *researchTreesAvailableToUser(object user)
+{
+    string *ret = ({});
+    string treePath =
+        "/lib/instances/research/trading/commercialOperations.c";
+    object tree = researchTree(treePath);
+
+    if (objectp(user) && objectp(tree) &&
+        tree->checkPrerequisites(user))
+    {
+        ret += ({ treePath });
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public string getResearchByNameAndSource(string name, string source)
 {
     string key = sprintf("%s#%s", lower_case(name), lower_case(source));

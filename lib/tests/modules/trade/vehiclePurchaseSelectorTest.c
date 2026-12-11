@@ -41,6 +41,19 @@ void Setup()
     Player->addPlayerHolding("eledhel trading post");
     Player->initializeTrader();
     Player->addCash(10000);
+    Player->addSkillPoints(10);
+    Player->advanceSkill("carpentry", 2);
+    Player->addResearchPoints(1);
+    ExpectTrue(Player->initiateResearch(
+        "/lib/instances/research/crafting/materials/craftCommonWood.c"),
+        "The test player must learn common wood crafting");
+    ExpectTrue(Player->initiateResearch(
+        "/lib/instances/research/vehicles/craftVehicles.c"),
+        "The test player must meet the vehicle construction prerequisite");
+    ExpectTrue(Player->initiateResearch(
+        "/lib/instances/research/vehicles/wagons/"
+            "basic-wagon-construction.c"),
+        "The test player must meet the handcart prerequisite");
 
     move_object(Selector, Player);
     Selector->registerEvent(this_object());
@@ -134,6 +147,20 @@ void PurchasingVehicleCreatesItAtLocation()
         "A new vehicle should exist at eledhel");
     ExpectTrue(Player->getCash() < initialCash,
         "Cash should be deducted");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void InvalidVehiclePurchaseDoesNotChargeOrChangeRoster()
+{
+    int initialCount = sizeof(Player->getVehiclesAtLocation("eledhel"));
+    int initialCash = Player->getCash();
+    object vehicleMgmt = getService("vehicleManagement");
+
+    ExpectFalse(vehicleMgmt->purchaseVehicle(
+        Player, "not a vehicle", "eledhel"));
+    ExpectEq(initialCash, Player->getCash());
+    ExpectEq(initialCount,
+        sizeof(Player->getVehiclesAtLocation("eledhel")));
 }
 
 /////////////////////////////////////////////////////////////////////////////

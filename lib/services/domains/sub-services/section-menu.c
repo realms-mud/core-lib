@@ -78,6 +78,10 @@ private nomask void generateSectionOptions(mapping output, object user,
     foreach(string option in sectionOptions)
     {
         string name = generateTitle(option);
+        mapping troopReport =
+            getService("domain")->getTroopProviderGrantReport(option);
+        int troopProviderIsComplete =
+            mappingp(troopReport) && troopReport["complete"];
         if (sizeof(name) > 22)
         {
             name = name[0..18] + "...";
@@ -86,9 +90,13 @@ private nomask void generateSectionOptions(mapping output, object user,
         output[to_string(sizeof(output) + 1)] = ([
             "name": name,
             "type": option,
-            "description": "This option assigns workers to the task of "
-                "building the selected component.\n",
-            "is disabled": canSelectSection(user, option),
+            "description": troopProviderIsComplete ?
+                "This option assigns workers to the task of building the "
+                    "selected component.\n" :
+                "Unavailable: this component has default units without "
+                    "complete troop profiles.\n",
+            "is disabled": canSelectSection(user, option) ||
+                !troopProviderIsComplete,
             "canShow": 1
         ]); 
     }
@@ -100,6 +108,13 @@ public nomask int beginConstructionIsEnabled(mapping sectionData)
     int ret = member(sectionData, "chosen section") && 
         member(BuildingComponents, sectionData["chosen section"]) &&
         member(sectionData, "selected materials");
+
+    if (ret)
+    {
+        mapping troopReport = getService("domain")
+            ->getTroopProviderGrantReport(sectionData["chosen section"]);
+        ret = mappingp(troopReport) && troopReport["complete"];
+    }
 
     if (ret)
     {

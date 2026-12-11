@@ -11,4 +11,5 @@ public void Setup()
     addItem("/lib/environment/items/furniture/table.c", "south");
 
     addExit("west", "/areas/eledhel/southern-city/market/0x0.c");
+    addExit("east", "/lib/modules/domains/trading/ports/eledhel.c");
 }

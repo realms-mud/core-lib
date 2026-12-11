@@ -15,6 +15,12 @@ virtual inherit "/lib/services/domains/sub-services/task-menu.c";
 virtual inherit "/lib/services/domains/sub-services/top-level-menu.c";
 virtual inherit "/lib/services/domains/sub-services/troops-menu.c";
 virtual inherit "/lib/services/domains/sub-services/units.c";
+virtual inherit "/lib/services/domains/sub-services/unit-provider-grants.c";
+virtual inherit "/lib/services/domains/sub-services/unit-campaigns.c";
+virtual inherit "/lib/services/domains/sub-services/unit-combat-bonuses.c";
+virtual inherit "/lib/services/domains/sub-services/npc-campaigns.c";
+virtual inherit "/lib/services/domains/sub-services/campaigns.c";
+virtual inherit "/lib/services/domains/sub-services/resource-sites.c";
 virtual inherit "/lib/services/domains/sub-services/workers-menu.c";
 
 #include "/lib/services/domains/buildings.h"
@@ -23,8 +29,23 @@ virtual inherit "/lib/services/domains/sub-services/workers-menu.c";
 public nomask mapping getPlayerHolding(object player, string location)
 {
     mapping ret = 0;
+    int isAvailable = member(Locations, location);
 
-    if (member(Locations, location))
+    if (isAvailable && member(Locations[location], "required quest"))
+    {
+        string quest = Locations[location]["required quest"];
+        string requiredState = Locations[location]["required quest state"];
+        isAvailable = objectp(player) &&
+            stringp(quest) && stringp(requiredState) &&
+            function_exists("questState", player);
+
+        if (isAvailable)
+        {
+            isAvailable = player->questState(quest) == requiredState;
+        }
+    }
+
+    if (isAvailable)
     {
         ret = Locations[location] + ([]);
         ret["upgrades"] = ([]);

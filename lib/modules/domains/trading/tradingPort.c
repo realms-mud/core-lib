@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 
 private string portName = "Unknown Port";
 private string portType = "coastal";
+private string portAnchor = "";
 private mapping specialties = ([]);
 private mapping imports = ([]);
 private mapping currentPrices = ([]);
@@ -16,8 +17,54 @@ private int SetupCompleted = 0;
 // Available trade routes
 private mapping tradeRoutes = ([]);
 private mapping contracts = ([]);
+private int contractGeneration = 0;
 private string *availableGoods = ({});
 private mapping acceptedContracts = ([]);
+private mapping declinedContracts = ([]);
+private mapping localMarketItems = ([]);
+private mapping localMarketQuotes = ([]);
+private int localMarketQuoteSequence = 0;
+
+/////////////////////////////////////////////////////////////////////////////
+private mixed copyContractValue(mixed value)
+{
+    mixed ret = value;
+
+    if (mappingp(value))
+    {
+        ret = ([]);
+        foreach (mixed key, mixed entry in value)
+        {
+            ret[key] = copyContractValue(entry);
+        }
+    }
+    else if (pointerp(value))
+    {
+        ret = allocate(sizeof(value));
+        for (int index = 0; index < sizeof(value); index++)
+        {
+            ret[index] = copyContractValue(value[index]);
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+protected object localMarketPersistenceService()
+{
+    return getService("tradingMarketData");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private string canonicalLocalMarketItem(string itemBlueprint)
+{
+    string ret = "";
+    if (stringp(itemBlueprint))
+    {
+        ret = lower_case(itemBlueprint);
+    }
+    return ret;
+}
 
 /////////////////////////////////////////////////////////////////////////////
 private int calculateRouteDanger(string routeType, int days)
@@ -44,6 +91,36 @@ private int calculateRouteDanger(string routeType, int days)
     }
     
     return baseDanger + (days * 2);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private mapping registeredTradeRoutes()
+{
+    mapping ret = ([]);
+    object tradingService = getService("trading");
+
+    if (sizeof(portAnchor) && objectp(tradingService) &&
+        function_exists("getAvailablePorts", tradingService))
+    {
+        object *availablePorts = tradingService->getAvailablePorts();
+        foreach (string destination in m_indices(tradeRoutes))
+        {
+            foreach (object port in availablePorts)
+            {
+                if (objectp(port) &&
+                    function_exists("getPortAnchor", port) &&
+                    sizeof(port->getPortAnchor()) &&
+                    lower_case(port->getPortName()) ==
+                        lower_case(destination))
+                {
+                    mapping route = tradeRoutes[destination] + ([]);
+                    route["destination anchor"] = port->getPortAnchor();
+                    ret[port->getPortName()] = route;
+                }
+            }
+        }
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -124,6 +201,12 @@ private float calculatePriceModifier(object item)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private void invalidateCurrentPrices()
+{
+    currentPrices = ([]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private void generateMarketEvent()
 {
     string *categories = ({ "weapons", "armor", "materials", "food", "textiles", "tools" });
@@ -158,6 +241,7 @@ private void generateMarketEvent()
 /////////////////////////////////////////////////////////////////////////////
 private void generatePrices()
 {
+    invalidateCurrentPrices();
     lastPriceUpdate = time();
     
     // Clear old modifiers
@@ -173,15 +257,33 @@ private void generatePrices()
 /////////////////////////////////////////////////////////////////////////////
 private mapping generateRandomContract()
 {
-    string *itemTypes = ({ "materials", "weapons", "food", "textiles", "spices" });
-    string itemType = itemTypes[random(sizeof(itemTypes))];
+    object tradingService = getService("trading");
+    string *validItemTypes = ({});
+    if (objectp(tradingService))
+    {
+        string *itemTypes = tradingService->getTradingTypes();
+        foreach (string itemType in itemTypes)
+        {
+            if (stringp(itemType) &&
+                sizeof(tradingService->getItemListForType(itemType)))
+            {
+                validItemTypes += ({ itemType });
+            }
+        }
+    }
+
+    string *destinations = m_indices(registeredTradeRoutes());
+    if (!sizeof(validItemTypes) || !sizeof(destinations))
+    {
+        return ([]);
+    }
+
+    string itemType = validItemTypes[random(sizeof(validItemTypes))];
     
     int quantity = 10 + random(50);
     int baseReward = quantity * 100;
     
-    string *destinations = m_indices(tradeRoutes);
-    string destination = sizeof(destinations) ? 
-                        destinations[random(sizeof(destinations))] : "eledhel";
+    string destination = destinations[random(sizeof(destinations))];
     
     return ([
         "item type": itemType,
@@ -199,12 +301,20 @@ private mapping generateRandomContract()
 private void generateContracts()
 {
     contracts = ([]);
+    declinedContracts = ([]);
+    contractGeneration++;
     
     // Generate random trading contracts
     for (int i = 0; i < 3; i++)
     {
-        string contractId = sprintf("contract_%d", i);
-        contracts[contractId] = generateRandomContract();
+        string contractId = sprintf("%s:%s:%d:contract_%d",
+            lower_case(portName), lower_case(object_name(this_object())),
+            contractGeneration, i);
+        mapping contract = generateRandomContract();
+        if (mappingp(contract) && sizeof(contract))
+        {
+            contracts[contractId] = contract;
+        }
     }
 }
 
@@ -213,7 +323,7 @@ public void addContract(string id, mapping contract)
 {
     if (stringp(id) && mappingp(contract))
     {
-        contracts[id] = contract;
+        contracts[id] = copyContractValue(contract);
     }
 }
 
@@ -221,6 +331,7 @@ public void addContract(string id, mapping contract)
 public void clearContracts()
 {
     contracts = ([]);
+    declinedContracts = ([]);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -257,6 +368,28 @@ public int revokeContract(string userId, string contractId)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public int declineContract(string userId, string contractId)
+{
+    int ret = 0;
+    if (stringp(userId) && sizeof(userId) &&
+        stringp(contractId) && member(contracts, contractId) &&
+        (!member(acceptedContracts, userId) ||
+            member(acceptedContracts[userId], contractId) < 0))
+    {
+        if (!member(declinedContracts, userId))
+        {
+            declinedContracts[userId] = ({});
+        }
+        if (member(declinedContracts[userId], contractId) < 0)
+        {
+            declinedContracts[userId] += ({ contractId });
+            ret = 1;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public int hasAcceptedContract(string userId, string contractId)
 {
     return member(acceptedContracts, userId) && (member(acceptedContracts[userId], contractId) > -1);
@@ -269,9 +402,11 @@ public mapping queryAvailableContracts(object user)
     mapping result = ([]);
     foreach (string id in m_indices(contracts))
     {
-        if (!userId || !hasAcceptedContract(userId, id))
+        int declined = userId && member(declinedContracts, userId) &&
+            member(declinedContracts[userId], id) > -1;
+        if ((!userId || !hasAcceptedContract(userId, id)) && !declined)
         {
-            result[id] = contracts[id] + ([]);
+            result[id] = copyContractValue(contracts[id]);
         }
     }
     return result;
@@ -280,90 +415,146 @@ public mapping queryAvailableContracts(object user)
 /////////////////////////////////////////////////////////////////////////////
 private int canDeliverContract(object user, string contractId)
 {
-    return objectp(user) && 
-        stringp(contractId) &&
-        hasAcceptedContract(user->RealName(), contractId) &&
-        member(contracts, contractId) &&
-        mappingp(contracts[contractId]) && 
-        user->has("trader");
+    int ret = 0;
+    if (objectp(user) && stringp(contractId) &&
+        function_exists("getActiveContracts", user) &&
+        user->has("trader"))
+    {
+        mapping activeContracts = user->getActiveContracts();
+        if (mappingp(activeContracts) &&
+            member(activeContracts, contractId) &&
+            mappingp(activeContracts[contractId]))
+        {
+            mapping contract = activeContracts[contractId];
+            int sourceMatches = 0;
+            if (stringp(contract["source port"]))
+            {
+                sourceMatches = lower_case(contract["source port"]) ==
+                    lower_case(portName);
+            }
+            else
+            {
+                sourceMatches = hasAcceptedContract(user->RealName(),
+                    contractId) && member(contracts, contractId);
+            }
+
+            ret = sourceMatches && stringp(contract["destination"]) &&
+                stringp(contract["item type"]) &&
+                (to_int(contract["quantity"]) > 0);
+        }
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
 public int deliverContract(object user, string contractId)
 {
     int delivered = 0;
-
-    string userId = user->RealName();
-    object vehicle = user->getVehicleForTradeRun(contractId);
-
-    if (canDeliverContract(user, contractId) && stringp(userId) &&
-        objectp(vehicle))
+    if (canDeliverContract(user, contractId) &&
+        function_exists("getVehicleForTradeRun", user) &&
+        function_exists("getCurrentLocation", user))
     {
-        mapping contract = contracts[contractId];
-
-        int requiredAmount = contract["quantity"];
-        int alreadyDelivered = member(contract, "delivered") ? contract["delivered"] : 0;
-        int remaining = requiredAmount - alreadyDelivered;
-
-        if (remaining > 0)
+        object vehicle = user->getVehicleForTradeRun(contractId);
+        mapping userContracts = user->getActiveContracts();
+        if (objectp(vehicle) && mappingp(userContracts) &&
+            member(userContracts, contractId) &&
+            mappingp(userContracts[contractId]) &&
+            function_exists("getLocation", vehicle) &&
+            stringp(userContracts[contractId]["destination"]) &&
+            stringp(user->getCurrentLocation()) &&
+            stringp(vehicle->getLocation()) &&
+            lower_case(user->getCurrentLocation()) ==
+                lower_case(userContracts[contractId]["destination"]) &&
+            lower_case(vehicle->getLocation()) ==
+                lower_case(userContracts[contractId]["destination"]))
         {
-            object tradingDict = getService("trading");
-            string itemType = contract["item type"];
-            string *validBlueprints = user->getItemListForType(itemType);
-
-            int available = 0;
+            mapping activeContract = userContracts[contractId] + ([]);
+            mapping contract = activeContract;
+            int requiredAmount = to_int(contract["quantity"]);
+            int alreadyDelivered = to_int(activeContract["delivered"]);
+            int remaining = requiredAmount - alreadyDelivered;
             mapping blueprintQuantities = ([]);
+            mapping removals = ([]);
+            int available = 0;
 
-            foreach (string blueprint in validBlueprints)
+            if (remaining > 0)
             {
-                int qty = vehicle->getCargoQuantity(blueprint);
-                if (qty > 0)
+                object tradingDict = getService("trading");
+                string itemType = contract["item type"];
+                string *validBlueprints =
+                    tradingDict->getItemListForType(itemType);
+
+                foreach (string blueprint in validBlueprints)
                 {
-                    blueprintQuantities[blueprint] = qty;
-                    available += qty;
-                }
-            }
-
-            if (available > 0)
-            {
-                int toDeliver = (available < remaining) ? available : remaining;
-                int leftToRemove = toDeliver;
-
-                foreach (string blueprint in m_indices(blueprintQuantities))
-                {
-                    int qty = blueprintQuantities[blueprint];
-                    int removeQty = (qty < leftToRemove) ? qty : leftToRemove;
-
-                    if (removeQty > 0 && function_exists("removeCargo", vehicle))
+                    int qty = vehicle->getCargoQuantity(blueprint);
+                    if (qty > 0)
                     {
-                        vehicle->removeCargo(blueprint, removeQty);
-                        leftToRemove -= removeQty;
-                    }
-                    if (leftToRemove <= 0)
-                    {
-                        break;
+                        blueprintQuantities[blueprint] = qty;
+                        available += qty;
                     }
                 }
 
-                delivered = toDeliver;
-                mapping userContracts = user->getActiveContracts();
-
-                if (member(userContracts, contractId))
+                if (available > 0)
                 {
-                    if (!member(userContracts[contractId], "delivered"))
+                    int toDeliver = (available < remaining) ?
+                        available : remaining;
+                    int leftToRemove = toDeliver;
+
+                    foreach (string blueprint in
+                        m_indices(blueprintQuantities))
                     {
-                        userContracts[contractId]["delivered"] = 0;
+                        int qty = blueprintQuantities[blueprint];
+                        int removeQty = (qty < leftToRemove) ?
+                            qty : leftToRemove;
+                        if (removeQty > 0)
+                        {
+                            removals[blueprint] = removeQty;
+                            leftToRemove -= removeQty;
+                        }
                     }
-                    userContracts[contractId]["delivered"] += delivered;
-                    user->setActiveContract(contractId, userContracts[contractId]);
-                }
 
-                if (!member(contract, "delivered"))
-                {
-                    contract["delivered"] = 0;
+                    int removed = 1;
+                    string *removedBlueprints = ({});
+                    foreach (string blueprint in m_indices(removals))
+                    {
+                        if (removed)
+                        {
+                            if (vehicle->removeCargo(blueprint,
+                                removals[blueprint]))
+                            {
+                                removedBlueprints += ({ blueprint });
+                            }
+                            else
+                            {
+                                removed = 0;
+                            }
+                        }
+                    }
+
+                    if (removed)
+                    {
+                        activeContract["delivered"] =
+                            alreadyDelivered + toDeliver;
+                        if (user->setActiveContract(contractId,
+                            activeContract))
+                        {
+                            delivered = toDeliver;
+                        }
+                        else
+                        {
+                            removed = 0;
+                        }
+                    }
+
+                    if (!removed)
+                    {
+                        foreach (string blueprint in removedBlueprints)
+                        {
+                            vehicle->addCargo(blueprint,
+                                removals[blueprint]);
+                        }
+                    }
                 }
-                contract["delivered"] += delivered;
-                contracts[contractId] = contract;
             }
         }
     }
@@ -376,6 +567,7 @@ private void clearMarketModifier(string category)
     if (member(marketModifiers, category))
     {
         m_delete(marketModifiers, category);
+        invalidateCurrentPrices();
     }
 }
 
@@ -413,6 +605,7 @@ public string getPortType()
 public void addSpecialty(string itemType, float priceModifier)
 {
     specialties[itemType] = priceModifier;
+    invalidateCurrentPrices();
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -425,6 +618,7 @@ public string *getSpecialties()
 public void addImportNeed(string itemType, float priceModifier)
 {
     imports[itemType] = priceModifier;
+    invalidateCurrentPrices();
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -458,18 +652,42 @@ public void addTradeRoute(string routeType, string destination, int days)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public void setPortAnchor(string anchor)
+{
+    portAnchor = stringp(anchor) ? anchor : "";
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public string getPortAnchor()
+{
+    return portAnchor;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public mapping getTradeRoutes()
 {
-    return tradeRoutes + ([]);
+    return registeredTradeRoutes();
 }
 
 /////////////////////////////////////////////////////////////////////////////
 public int getItemPrice(string itemBlueprint)
 {
     int ret = 0;
-    
-    if (!sizeof(availableGoods) || 
-        (member(availableGoods, itemBlueprint) > -1))
+
+    string itemKey = canonicalLocalMarketItem(itemBlueprint);
+    if (member(localMarketItems, itemKey))
+    {
+        mapping market = localMarketItems[itemKey];
+        object item = load_object(itemBlueprint);
+        if (objectp(item) && item->query("value") > 0)
+        {
+            ret = to_int(item->query("value") * 100 *
+                market["local factor"]);
+        }
+    }
+    else if (!sizeof(localMarketItems) &&
+        (!sizeof(availableGoods) ||
+        member(availableGoods, itemBlueprint) > -1))
     {
         // Check if we need to update prices
         if ((time() - lastPriceUpdate) > 3600)
@@ -499,102 +717,335 @@ public int getItemPrice(string itemBlueprint)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public int buyFromPlayer(object player, string itemBlueprint, int quantity)
+public void configureLocalMarketItemWithBudget(string itemBlueprint,
+    float localFactor, int stock, int target, int seed, int merchantBudget)
 {
-    int ret = 0;
-    int price = getItemPrice(itemBlueprint);
-    int totalCost = to_int(price * quantity);
-    
-    object trader = player->getModule("trader");
-    if (trader)
+    if (stringp(itemBlueprint) && localFactor > 0.0 && stock >= 0 &&
+        target > 0 && stock <= target && merchantBudget >= 0)
     {
-        if (trader->getCash() >= totalCost)
+        object item = load_object(itemBlueprint);
+        if (objectp(item))
         {
-            trader->addCash(-totalCost);
-            
-            // Add to player's vehicle using proper accessor
-            trader->addCargoToVehicle(itemBlueprint, quantity);
-            
-            object configDict = getService("configuration");
-            string colorConfig = player->colorConfiguration();
-            
-            tell_object(player, configDict->decorate(
-                sprintf("You purchase %d %s for %d gold.", 
-                       quantity, itemBlueprint, totalCost),
-                "success", "quests", colorConfig));
-            
-            // Add trading experience
-            trader->addTradingExperience(quantity);
-            
-            ret = 1;
-        }
-        else
-        {
-            object configDict = getService("configuration");
-            string colorConfig = player->colorConfiguration();
-            
-            tell_object(player, configDict->decorate(
-                "You don't have enough gold for that purchase.",
-                "failure", "selector", colorConfig));
+            int seedOffset = seed % 3;
+            if (seedOffset < 0)
+            {
+                seedOffset += 3;
+            }
+            stock += seedOffset;
+            target += seedOffset;
+            mapping persisted = localMarketPersistenceService()->
+                initializeLocalMarketStock(portName, itemBlueprint, stock,
+                    target, merchantBudget);
+            if (mappingp(persisted) && intp(persisted["stock"]) &&
+                persisted["stock"] >= 0 && intp(persisted["target"]) &&
+                persisted["target"] > 0 &&
+                persisted["stock"] <= persisted["target"] &&
+                intp(persisted["budget"]) && persisted["budget"] >= 0 &&
+                intp(persisted["revision"]) && persisted["revision"] >= 0)
+            {
+                string itemKey = canonicalLocalMarketItem(itemBlueprint);
+                localMarketItems[itemKey] = ([
+                    "blueprint": itemBlueprint,
+                    "local factor": localFactor,
+                    "stock": persisted["stock"],
+                    "target": persisted["target"],
+                    "budget": persisted["budget"],
+                    "seed": seed,
+                    "revision": persisted["revision"]
+                ]);
+                localMarketQuotes = ([]);
+                localMarketQuoteSequence = 0;
+                invalidateCurrentPrices();
+            }
+            else
+            {
+                raise_error(sprintf("Local market stock for %s at %s could "
+                    "not be initialized.\n", itemBlueprint, portName));
+            }
         }
     }
-    
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public void configureLocalMarketItem(string itemBlueprint,
+    float localFactor, int stock, int target, int seed)
+{
+    object item = stringp(itemBlueprint) ? load_object(itemBlueprint) : 0;
+    int merchantBudget = 0;
+
+    if (objectp(item) && target > 0 && item->query("value") > 0)
+    {
+        merchantBudget = to_int(item->query("value") * 100 *
+            localFactor * target);
+    }
+
+    configureLocalMarketItemWithBudget(itemBlueprint, localFactor, stock,
+        target, seed, merchantBudget);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public int hasLocalMarket()
+{
+    return sizeof(localMarketItems) > 0;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public int supportsLocalMarketItem(string itemBlueprint)
+{
+    return member(localMarketItems,
+        canonicalLocalMarketItem(itemBlueprint)) != 0;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public string *getLocalMarketItems()
+{
+    string *ret = ({});
+    foreach(string itemKey in m_indices(localMarketItems))
+    {
+        ret += ({ localMarketItems[itemKey]["blueprint"] });
+    }
     return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public int sellToPlayer(object player, string itemBlueprint, int quantity)
+public int getLocalMarketStock(string itemBlueprint)
 {
     int ret = 0;
-    object trader = player->getModule("trader");
-    
-    if (trader)
+    string itemKey = canonicalLocalMarketItem(itemBlueprint);
+    if (member(localMarketItems, itemKey))
     {
-        if (trader->getCargoQuantity(itemBlueprint) >= quantity)
+        ret = localMarketItems[itemKey]["stock"];
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public int getLocalMarketCapacity(string itemBlueprint)
+{
+    int ret = 0;
+    string itemKey = canonicalLocalMarketItem(itemBlueprint);
+    if (member(localMarketItems, itemKey))
+    {
+        mapping market = localMarketItems[itemKey];
+        ret = market["target"] - market["stock"];
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public int getLocalMarketBudget(string itemBlueprint)
+{
+    int ret = 0;
+    string itemKey = canonicalLocalMarketItem(itemBlueprint);
+    if (member(localMarketItems, itemKey))
+    {
+        ret = localMarketItems[itemKey]["budget"];
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private mapping calculateLocalMarketQuote(string itemBlueprint,
+    int quantity, string action)
+{
+    mapping ret = ([]);
+    string itemKey = canonicalLocalMarketItem(itemBlueprint);
+    if (member(localMarketItems, itemKey) && quantity > 0 &&
+        stringp(action) &&
+        member(({ "buy", "sell" }), action) >= 0)
+    {
+        mapping market = localMarketItems[itemKey];
+        int stock = market["stock"];
+        int target = market["target"];
+        int budget = market["budget"];
+        int available = (action == "buy") ? stock : target - stock;
+        object item = load_object(itemBlueprint);
+
+        if (objectp(item) && item->query("value") > 0 &&
+            quantity <= available && budget >= 0)
         {
-            int price = getItemPrice(itemBlueprint);
-            int totalValue = price * quantity;
-            
-            // Remove from vehicle using proper accessor
-            trader->removeCargoFromVehicle(itemBlueprint, quantity);
-            trader->addCash(totalValue);
-            
-            object configDict = getService("configuration");
-            string colorConfig = player->colorConfiguration();
-            
-            tell_object(player, configDict->decorate(
-                sprintf("You sell %d %s for %d gold.", 
-                       quantity, itemBlueprint, totalValue),
-                "success", "quests", colorConfig));
-            
-            // Add trading experience
-            trader->addTradingExperience(quantity);
-            
-            ret = 1;
-        }
-        else
-        {
-            object configDict = getService("configuration");
-            string colorConfig = player->colorConfiguration();
-            
-            tell_object(player, configDict->decorate(
-                "You don't have that item to sell.",
-                "failure", "selector", colorConfig));
+            int basePrice = to_int(item->query("value") * 100 *
+                market["local factor"]);
+            int total = 0;
+
+            if (basePrice > 0)
+            {
+                for (int i = 0; i < quantity; i++)
+                {
+                    int inventory = (action == "buy") ?
+                        stock - i : stock + i;
+                    int unitPrice = basePrice * (11 * target - inventory) /
+                        (10 * target);
+                    if (unitPrice < 1)
+                    {
+                        unitPrice = 1;
+                    }
+                    total += unitPrice;
+                }
+            }
+
+            if (total > 0 && (action == "buy" || total <= budget))
+            {
+                ret = ([
+                    "item": itemBlueprint,
+                    "action": action,
+                    "quantity": quantity,
+                    "total": total,
+                    "unit price": total / quantity,
+                    "revision": market["revision"],
+                    "stock": stock,
+                    "target": target,
+                    "budget": budget,
+                    "valid": 1
+                ]);
+            }
         }
     }
-    
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public mapping previewLocalMarketOrder(string itemBlueprint, int quantity,
+    string action)
+{
+    return calculateLocalMarketQuote(itemBlueprint, quantity, action);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public mapping quoteLocalMarketOrder(string itemBlueprint, int quantity,
+    string action)
+{
+    mapping quote = calculateLocalMarketQuote(itemBlueprint, quantity,
+        action);
+    if (mappingp(quote) && sizeof(quote))
+    {
+        if (sizeof(localMarketQuotes) >= 256)
+        {
+            localMarketQuotes = ([]);
+        }
+        localMarketQuoteSequence++;
+        string itemKey = canonicalLocalMarketItem(itemBlueprint);
+        string id = sprintf("%s:%s:%d:%d", lower_case(portName), itemKey,
+            localMarketItems[itemKey]["revision"],
+            localMarketQuoteSequence);
+        quote["id"] = id;
+        localMarketQuotes[id] = quote + ([]);
+    }
+    return quote;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public mapping queryLocalMarketQuote(string quoteId)
+{
+    mapping ret = ([]);
+    if (member(localMarketQuotes, quoteId))
+    {
+        ret = localMarketQuotes[quoteId] + ([]);
+        string itemKey = canonicalLocalMarketItem(ret["item"]);
+        ret["current"] = member(localMarketItems, itemKey) &&
+            (ret["revision"] == localMarketItems[itemKey]["revision"]);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int applyLocalMarketSettlement(mapping settlement)
+{
+    int ret = 0;
+
+    if (mappingp(settlement) && member(settlement, "settled") &&
+        settlement["settled"] && stringp(settlement["item"]) &&
+        stringp(settlement["port"]) &&
+        lower_case(settlement["port"]) == lower_case(portName) &&
+        intp(settlement["stock"]) && intp(settlement["target"]) &&
+        intp(settlement["revision"]) && settlement["stock"] >= 0 &&
+        settlement["target"] > 0 &&
+        settlement["stock"] <= settlement["target"] &&
+        member(settlement, "budget") &&
+        intp(settlement["budget"]) && settlement["budget"] >= 0 &&
+        settlement["revision"] > 0)
+    {
+        string itemKey = canonicalLocalMarketItem(settlement["item"]);
+        if (member(localMarketItems, itemKey))
+        {
+            mapping market = localMarketItems[itemKey];
+            if (settlement["revision"] >= market["revision"])
+            {
+                market["stock"] = settlement["stock"];
+                market["target"] = settlement["target"];
+                market["budget"] = settlement["budget"];
+                market["revision"] = settlement["revision"];
+                localMarketItems[itemKey] = market;
+                localMarketQuotes = ([]);
+                invalidateCurrentPrices();
+            }
+            ret = 1;
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+protected int settleLocalMarketQuote(string quoteId)
+{
+    int ret = 0;
+    mapping quote = queryLocalMarketQuote(quoteId);
+    if (mappingp(quote) && sizeof(quote) && quote["current"])
+    {
+        string itemKey = canonicalLocalMarketItem(quote["item"]);
+        mapping market = localMarketItems[itemKey];
+        int stockChange = (quote["action"] == "buy") ?
+            -quote["quantity"] : quote["quantity"];
+        int newStock = market["stock"] + stockChange;
+        int budgetChange = (quote["action"] == "buy") ?
+            quote["total"] : -quote["total"];
+        int newBudget = market["budget"] + budgetChange;
+        if (newStock >= 0 && newStock <= market["target"] &&
+            newBudget >= 0)
+        {
+            mapping persisted = ([]);
+            mixed failure = catch(
+                persisted = localMarketPersistenceService()->
+                settleLocalMarketStock(portName, quote["item"],
+                    quoteId, quote["action"], quote["quantity"],
+                    quote["total"],
+                    market["revision"], market["stock"],
+                    market["budget"], market["target"], newStock,
+                    newBudget); nolog);
+            if (failure)
+            {
+                catch(
+                    getService("log")->log("DBERROR", sprintf(
+                        "Local market stock settlement failed for %s/%s: %O",
+                        portName, quote["item"], failure));
+                    nolog);
+            }
+            else if (mappingp(persisted) &&
+                member(persisted, "settled") &&
+                member(persisted, "stock") &&
+                member(persisted, "target") &&
+                member(persisted, "budget") &&
+                member(persisted, "revision"))
+            {
+                persisted["item"] = quote["item"];
+                persisted["port"] = portName;
+                ret = applyLocalMarketSettlement(persisted);
+            }
+        }
+    }
     return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
 public mapping getContracts()
 {
-    // Refresh contracts weekly
-    if (random(7) == 0)
+    mapping ret = ([]);
+    foreach (string id in m_indices(contracts))
     {
-        generateContracts();
+        ret[id] = copyContractValue(contracts[id]);
     }
-    return contracts + ([]);
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -607,6 +1058,7 @@ public int isPort()
 public void adjustMarketPrices(string category, float modifier, int duration)
 {
     marketModifiers[category] = modifier;
+    invalidateCurrentPrices();
     call_out("clearMarketModifier", duration, category);
 }
 

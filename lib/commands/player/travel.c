@@ -92,8 +92,9 @@ public nomask int execute(string command, object initiator)
 
                 object travelSelector = 
                     clone_object("/lib/modules/domains/trading/selectors/travelSelector.c");
-                move_object(travelSelector, initiator);
+                travelSelector->setPort(environment);
                 travelSelector->setDestination(destination);
+                move_object(travelSelector, initiator);
                 travelSelector->registerEvent(this_object());
                 travelSelector->initiateSelector(initiator);
             } 

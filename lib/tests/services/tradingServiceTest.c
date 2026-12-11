@@ -8,6 +8,7 @@ object Service;
 object MockPort;
 object MockTrader;
 object MockPlayer;
+object MarketPort;
 
 /////////////////////////////////////////////////////////////////////////////
 void Init()
@@ -26,6 +27,10 @@ void Setup()
 
     MockTrader = clone_object("/lib/tests/support/services/mockPlayer.c");
     MockPlayer = clone_object("/lib/tests/support/services/mockPlayer.c");
+    MockTrader->Name("other-trader");
+    MockTrader->initializeTrader();
+    MockPlayer->Name("test-trader");
+    MockPlayer->initializeTrader();
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -35,6 +40,7 @@ void CleanUp()
     if (objectp(MockPort)) destruct(MockPort);
     if (objectp(MockTrader)) destruct(MockTrader);
     if (objectp(MockPlayer)) destruct(MockPlayer);
+    if (objectp(MarketPort)) destruct(MarketPort);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -131,6 +137,33 @@ void GetAvailableGoodsReturnsMapping()
     Service.registerPort(MockPort);
     mapping goods = Service.getAvailableGoods(MockPort, MockTrader);
     ExpectTrue(mappingp(goods), "getAvailableGoods returns a mapping");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void GetAvailableGoodsOmitsItemsWithNonpositivePrices()
+{
+    Service.registerPort(MockPort);
+    string *items = Service.getAllTradingItems();
+
+    if (sizeof(items) > 1)
+    {
+        MockPort.setTestItemPrice(items[0], 0);
+        MockPort.setTestItemPrice(items[1], -10);
+
+        mapping goods = Service.getAvailableGoods(MockPort, MockTrader);
+        int includesInvalidPrice = 0;
+        foreach (string key in m_indices(goods))
+        {
+            if ((goods[key]["item path"] == items[0]) ||
+                (goods[key]["item path"] == items[1]))
+            {
+                includesInvalidPrice = 1;
+            }
+        }
+
+        ExpectFalse(includesInvalidPrice,
+            "Items with zero or negative prices are not offered");
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -231,4 +264,474 @@ void ArrayOfObjectsReturnsFalseIfAnyInvalid()
     string *allItems = Service->getAllTradingItems();
     object *objects = ({ load_object(allItems[0]), load_object(allItems[1]), clone_object("/lib/core/thing.c") });
     ExpectFalse(Service->isValidTradingItem(objects), "An array with an invalid object should return false");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void BuyRejectsChangedQuoteWithoutChangingBalancesOrCargo()
+{
+    string item = "/lib/instances/items/materials/metal/iron.c";
+    MockTrader.initializeTrader();
+    MockTrader.addCash(1000);
+    object vehicle = MockTrader.addVehicle("wagon", MockPort.getPortName());
+    MockPort.setTestItemPrice(item, 200);
+
+    int result = Service.processBuy(MockTrader, MockPort, item,
+        ([ "Wagon #1": ([ "object": vehicle, "quantity": 1 ]) ]), 100);
+
+    ExpectFalse(result, "A purchase with a stale quote should be rejected");
+    ExpectEq(1000, MockTrader.getCash(),
+        "A rejected purchase must not change cash");
+    ExpectEq(0, vehicle->getCargoQuantity(item),
+        "A rejected purchase must not add cargo");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void BuyRejectsRemoteAllocationWithoutPartialPurchase()
+{
+    string item = "/lib/instances/items/materials/metal/iron.c";
+    MockTrader.initializeTrader();
+    MockTrader.addCash(1000);
+    object localVehicle = MockTrader.addVehicle("wagon",
+        MockPort.getPortName());
+    object remoteVehicle = MockTrader.addVehicle("wagon", "Other Port");
+    MockPort.setTestItemPrice(item, 100);
+
+    int result = Service.processBuy(MockTrader, MockPort, item,
+        ([
+            "Wagon #1": ([ "object": localVehicle, "quantity": 1 ]),
+            "Wagon #2": ([ "object": remoteVehicle, "quantity": 1 ])
+        ]), 100);
+
+    ExpectFalse(result, "A remote destination must reject the whole purchase");
+    ExpectEq(1000, MockTrader.getCash(),
+        "A rejected purchase must not change cash");
+    ExpectEq(0, localVehicle->getCargoQuantity(item),
+        "A rejected purchase must not partially add local cargo");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void SellRejectsRemoteAllocationWithoutPartialSale()
+{
+    string item = "/lib/instances/items/materials/metal/iron.c";
+    MockTrader.initializeTrader();
+    object localVehicle = MockTrader.addVehicle("wagon",
+        MockPort.getPortName());
+    object remoteVehicle = MockTrader.addVehicle("wagon", "Other Port");
+    localVehicle->addCargo(item, 1);
+    remoteVehicle->addCargo(item, 1);
+    MockPort.setTestItemPrice(item, 100);
+
+    int result = Service.processSell(MockTrader, MockPort, item,
+        ([
+            "Wagon #1": ([ "object": localVehicle, "quantity": 1 ]),
+            "Wagon #2": ([ "object": remoteVehicle, "quantity": 1 ])
+        ]), 100);
+
+    ExpectFalse(result, "A remote source must reject the whole sale");
+    ExpectEq(0, MockTrader.getCash(),
+        "A rejected sale must not change cash");
+    ExpectEq(1, localVehicle->getCargoQuantity(item),
+        "A rejected sale must not partially remove local cargo");
+    ExpectEq(1, remoteVehicle->getCargoQuantity(item),
+        "A rejected sale must preserve remote cargo");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void LocalMarketPurchaseSettlesExactlyOnce()
+{
+    string item = "/lib/instances/items/materials/wood/oak.c";
+    MarketPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    MarketPort->setPortName("Trading Service Market Purchase");
+    MarketPort->configureLocalMarketItemWithBudget(item, 0.85, 12, 12,
+        1701,
+        1000000);
+    MockTrader.initializeTrader();
+    MockTrader.addCash(100000);
+    object vehicle = MockTrader.addVehicle("wagon",
+        MarketPort.getPortName());
+    mapping quote = Service.quoteLocalMarketOrder(MarketPort, item, 2,
+        "buy");
+    int startingCash = MockTrader.getCash();
+    int startingStock = MarketPort.getLocalMarketStock(item);
+    int startingBudget = MarketPort->getLocalMarketBudget(item);
+    mapping allocation = ([ "Wagon #1": ([
+        "object": vehicle,
+        "quantity": 2
+    ]) ]);
+
+    int result = Service.processLocalMarketOrder(MockTrader, MarketPort,
+        quote["id"], allocation);
+    ExpectTrue(result, "A fresh local-market quote should settle");
+    ExpectEq(startingStock - 2, MarketPort.getLocalMarketStock(item),
+        "The purchase should consume shared market stock");
+    ExpectEq(2, vehicle->getCargoQuantity(item),
+        "The purchase should deliver the quoted units");
+    ExpectEq(startingCash - quote["total"], MockTrader.getCash(),
+        "The purchase should charge the whole-order quote");
+    ExpectEq(startingBudget + quote["total"],
+        MarketPort->getLocalMarketBudget(item),
+        "A player purchase credits the finite merchant budget");
+
+    result = Service.processLocalMarketOrder(MockTrader, MarketPort,
+        quote["id"], allocation);
+    ExpectTrue(result,
+        "A retry should return its durable receipt without applying twice");
+    ExpectEq(startingStock - 2, MarketPort.getLocalMarketStock(item),
+        "A duplicate settlement must not consume more stock");
+    ExpectEq(2, vehicle->getCargoQuantity(item),
+        "A duplicate settlement must not deliver more cargo");
+    ExpectEq(startingCash - quote["total"], MockTrader.getCash(),
+        "A duplicate settlement must not charge again");
+    ExpectEq(startingBudget + quote["total"],
+        MarketPort->getLocalMarketBudget(item),
+        "A replay must not credit the merchant budget twice");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void LocalMarketOrderRecoversLostCommitResponseFromReceipt()
+{
+    string item = "/lib/instances/items/materials/wood/oak.c";
+    MarketPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    MarketPort->setPortName("Trading Service Lost Response");
+    MarketPort->configureLocalMarketItemWithBudget(item, 0.85, 12, 12,
+        1701,
+        1000000);
+    MockTrader.initializeTrader();
+    MockTrader.addCash(100000);
+    object vehicle = MockTrader.addVehicle("wagon",
+        MarketPort.getPortName());
+    mapping quote = Service.quoteLocalMarketOrder(MarketPort, item, 2,
+        "buy");
+    mapping allocation = ([ "Wagon #1": ([
+        "object": vehicle,
+        "quantity": 2
+    ]) ]);
+    int startingCash = MockTrader.getCash();
+    int startingStock = MarketPort.getLocalMarketStock(item);
+    MockTrader->loseLocalMarketSettlementResponseForTest(1);
+
+    ExpectTrue(Service.processLocalMarketOrder(MockTrader, MarketPort,
+        quote["id"], allocation),
+        "A lost response should be recovered from the committed receipt");
+    ExpectEq(startingStock - 2, MarketPort.getLocalMarketStock(item));
+    ExpectEq(2, vehicle->getCargoQuantity(item));
+    ExpectEq(startingCash - quote["total"], MockTrader.getCash());
+
+    ExpectTrue(Service.processLocalMarketOrder(MockTrader, MarketPort,
+        quote["id"], ([])),
+        "A reconnect retry must resolve without ephemeral quote state");
+    ExpectEq(startingStock - 2, MarketPort.getLocalMarketStock(item));
+    ExpectEq(2, vehicle->getCargoQuantity(item));
+    ExpectEq(startingCash - quote["total"], MockTrader.getCash());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void LocalMarketPersistenceFailureRollsBackTraderChanges()
+{
+    string item = "/lib/instances/items/materials/wood/oak.c";
+    MarketPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    MarketPort->setPortName("Trading Service Failed Settlement");
+    MarketPort->configureLocalMarketItemWithBudget(item, 0.85, 12, 12,
+        1701,
+        1000000);
+    MockTrader.initializeTrader();
+    MockTrader.addCash(100000);
+    object vehicle = MockTrader.addVehicle("wagon",
+        MarketPort.getPortName());
+    mapping quote = Service.quoteLocalMarketOrder(MarketPort, item, 2,
+        "buy");
+    mapping allocation = ([ "Wagon #1": ([
+        "object": vehicle,
+        "quantity": 2
+    ]) ]);
+    int startingCash = MockTrader.getCash();
+    int startingStock = MarketPort.getLocalMarketStock(item);
+    MockTrader->failLocalMarketSettlementForTest(1);
+
+    ExpectFalse(Service.processLocalMarketOrder(MockTrader, MarketPort,
+        quote["id"], allocation),
+        "A failed atomic persistence operation must reject the order");
+    ExpectEq(startingStock, MarketPort.getLocalMarketStock(item));
+    ExpectEq(0, vehicle->getCargoQuantity(item));
+    ExpectEq(startingCash, MockTrader.getCash());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void LocalMarketSaleReplayPreservesCargoCashAndStock()
+{
+    string item = "/lib/instances/items/materials/wood/oak.c";
+    MarketPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    MarketPort->setPortName("Trading Service Market Sale");
+    MarketPort->configureLocalMarketItemWithBudget(item, 0.85, 0, 12,
+        1701,
+        1000000);
+    MockTrader.initializeTrader();
+    object vehicle = MockTrader.addVehicle("wagon",
+        MarketPort.getPortName());
+    vehicle->addCargo(item, 3);
+    mapping quote = Service.quoteLocalMarketOrder(MarketPort, item, 3,
+        "sell");
+    mapping allocation = ([ "Wagon #1": ([
+        "object": vehicle,
+        "quantity": 3
+    ]) ]);
+    int startingCash = MockTrader.getCash();
+    int startingStock = MarketPort.getLocalMarketStock(item);
+    int startingBudget = MarketPort.getLocalMarketBudget(item);
+
+    ExpectTrue(Service.processLocalMarketOrder(MockTrader, MarketPort,
+        quote["id"], allocation));
+    ExpectEq(startingStock + 3, MarketPort.getLocalMarketStock(item));
+    ExpectEq(0, vehicle->getCargoQuantity(item));
+    ExpectEq(startingCash + quote["total"], MockTrader.getCash());
+    ExpectEq(startingBudget - quote["total"],
+        MarketPort.getLocalMarketBudget(item),
+        "A player sale debits the finite merchant budget");
+
+    ExpectTrue(Service.processLocalMarketOrder(MockTrader, MarketPort,
+        quote["id"], allocation));
+    ExpectEq(startingStock + 3, MarketPort.getLocalMarketStock(item));
+    ExpectEq(0, vehicle->getCargoQuantity(item));
+    ExpectEq(startingCash + quote["total"], MockTrader.getCash());
+    ExpectEq(startingBudget - quote["total"],
+        MarketPort.getLocalMarketBudget(item),
+        "A replay must not debit the merchant budget twice");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void LocalMarketRejectsSalesWhenMerchantBudgetIsExhausted()
+{
+    string item = "/lib/instances/items/materials/wood/oak.c";
+    MarketPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    MarketPort->setPortName("Trading Service Empty Merchant Budget");
+    MarketPort->configureLocalMarketItemWithBudget(item, 0.85, 0, 12,
+        1701, 0);
+    MockTrader.initializeTrader();
+    object vehicle = MockTrader.addVehicle("wagon",
+        MarketPort.getPortName());
+    vehicle->addCargo(item, 1);
+
+    mapping quote = Service.quoteLocalMarketOrder(MarketPort, item, 1,
+        "sell");
+    mapping allocation = ([ "Wagon #1": ([
+        "object": vehicle,
+        "quantity": 1
+    ]) ]);
+
+    ExpectEq(0, sizeof(quote),
+        "A quote exceeding the merchant's persisted budget is rejected");
+    ExpectFalse(Service.processLocalMarketOrder(MockTrader, MarketPort,
+        quote["id"], allocation),
+        "An exhausted market cannot settle a player sale");
+    ExpectEq(0, MarketPort->getLocalMarketBudget(item));
+    ExpectEq(0, MarketPort->getLocalMarketStock(item));
+    ExpectEq(0, MockTrader.getCash());
+    ExpectEq(1, vehicle->getCargoQuantity(item));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void LocalMarketRejectsRemoteAllocationWithoutPartialPurchase()
+{
+    string item = "/lib/instances/items/materials/wood/oak.c";
+    MarketPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    MarketPort->setPortName("Trading Service Remote Market");
+    MarketPort->configureLocalMarketItemWithBudget(item, 0.85, 12, 12,
+        1701,
+        1000000);
+    MockTrader.initializeTrader();
+    MockTrader.addCash(100000);
+    object localVehicle = MockTrader.addVehicle("wagon",
+        MarketPort.getPortName());
+    object remoteVehicle = MockTrader.addVehicle("wagon", "Other Port");
+    mapping quote = Service.quoteLocalMarketOrder(MarketPort, item, 2,
+        "buy");
+    mapping allocation = ([
+        "Wagon #1": ([ "object": localVehicle, "quantity": 1 ]),
+        "Wagon #2": ([ "object": remoteVehicle, "quantity": 1 ])
+    ]);
+    int startingCash = MockTrader.getCash();
+    int startingStock = MarketPort.getLocalMarketStock(item);
+    int startingBudget = MarketPort.getLocalMarketBudget(item);
+
+    int result = Service.processLocalMarketOrder(MockTrader, MarketPort,
+        quote["id"], allocation);
+
+    ExpectFalse(result,
+        "A remote destination must reject the entire market order");
+    ExpectEq(startingStock, MarketPort.getLocalMarketStock(item),
+        "A rejected order must not consume market stock");
+    ExpectEq(startingCash, MockTrader.getCash(),
+        "A rejected order must not charge the trader");
+    ExpectEq(startingBudget, MarketPort->getLocalMarketBudget(item),
+        "A rejected order must not change the merchant budget");
+    ExpectEq(0, localVehicle->getCargoQuantity(item),
+        "A rejected order must not partially add local cargo");
+    ExpectEq(0, remoteVehicle->getCargoQuantity(item),
+        "A rejected order must not add cargo to the remote vehicle");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void LocalMarketRejectsStaleOrderWithoutChangingTraderState()
+{
+    string item = "/lib/instances/items/materials/wood/oak.c";
+    MarketPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    MarketPort->setPortName("Trading Service Market Stale");
+    MarketPort->configureLocalMarketItemWithBudget(item, 0.85, 12, 12,
+        1701,
+        1000000);
+    MockTrader.initializeTrader();
+    MockTrader.addCash(100000);
+    object vehicle = MockTrader.addVehicle("wagon",
+        MarketPort.getPortName());
+    mapping firstQuote = Service.quoteLocalMarketOrder(MarketPort, item, 1,
+        "buy");
+    mapping staleQuote = Service.quoteLocalMarketOrder(MarketPort, item, 1,
+        "buy");
+    mapping firstAllocation = ([ "Wagon #1": ([
+        "object": vehicle,
+        "quantity": 1
+    ]) ]);
+    int startingCash = MockTrader.getCash();
+    int startingStock = MarketPort.getLocalMarketStock(item);
+    int startingBudget = MarketPort->getLocalMarketBudget(item);
+
+    ExpectTrue(Service.processLocalMarketOrder(MockTrader, MarketPort,
+        firstQuote["id"], firstAllocation));
+    int cashAfterFirstSettlement = MockTrader.getCash();
+    int cargoAfterFirstSettlement = vehicle->getCargoQuantity(item);
+
+    ExpectFalse(Service.processLocalMarketOrder(MockTrader, MarketPort,
+        staleQuote["id"], firstAllocation),
+        "A quote from an older inventory revision must be rejected");
+    ExpectEq(startingStock - 1, MarketPort.getLocalMarketStock(item),
+        "A stale quote must not further change stock");
+    ExpectEq(cashAfterFirstSettlement, MockTrader.getCash(),
+        "A stale quote must not charge the trader");
+    ExpectEq(startingBudget + firstQuote["total"],
+        MarketPort.getLocalMarketBudget(item),
+        "A stale quote must not change the merchant budget");
+    ExpectEq(cargoAfterFirstSettlement, vehicle->getCargoQuantity(item),
+        "A stale quote must not add cargo");
+    ExpectTrue(startingCash > cashAfterFirstSettlement);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DeclinedContractOfferIsHiddenOnlyFromThatTrader()
+{
+    Service->registerPort(MockPort);
+    MockPort->addContract("decline-service-offer", ([
+        "description": "Service Decline Test",
+        "destination": "Far Port",
+        "deadline": Service->generateDeadline(1000),
+        "reward": 20,
+        "item type": "metal",
+        "quantity": 1
+    ]));
+
+    ExpectTrue(Service->declineContract(MockPlayer, "Mock Trading Port",
+        "decline-service-offer"));
+    ExpectFalse(member(MockPort->queryAvailableContracts(MockPlayer),
+        "decline-service-offer"));
+    ExpectTrue(member(MockPort->queryAvailableContracts(MockTrader),
+        "decline-service-offer"),
+        "Declining an offer must not remove it for other traders");
+    ExpectFalse(Service->declineContract(MockPlayer, "Mock Trading Port",
+        "decline-service-offer"),
+        "A declined offer cannot be declined again");
+    ExpectFalse(Service->declineContract(MockPlayer, "Unknown Port",
+        "decline-service-offer"),
+        "An offer cannot be declined through an unrelated port");
+
+    MockPort->addContract("accepted-service-offer", ([
+        "description": "Already Accepted",
+        "destination": "Far Port",
+        "deadline": Service->generateDeadline(1000),
+        "reward": 20,
+        "item type": "metal",
+        "quantity": 1
+    ]));
+    ExpectTrue(Service->acceptContract(MockPlayer, "Mock Trading Port",
+        "accepted-service-offer"));
+    ExpectFalse(Service->declineContract(MockPlayer, "Mock Trading Port",
+        "accepted-service-offer"),
+        "An accepted contract is not a pending offer");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void AbandoningUndeliveredContractReleasesOnlyItsReservations()
+{
+    Service->registerPort(MockPort);
+    MockPort->addContract("abandon-service-offer", ([
+        "description": "Service Abandon Test",
+        "destination": "Far Port",
+        "deadline": Service->generateDeadline(1000),
+        "reward": 20,
+        "item type": "metal",
+        "quantity": 2
+    ]));
+    ExpectTrue(Service->acceptContract(MockPlayer, "Mock Trading Port",
+        "abandon-service-offer"));
+
+    string item = "/lib/instances/items/materials/metal/iron.c";
+    object vehicle = MockPlayer->addVehicle("wagon", "Mock Trading Port");
+    vehicle->addCargo(item, 3);
+    ExpectTrue(MockPlayer->assignVehicleToTradeRun(
+        "abandon-service-offer", vehicle));
+
+    ExpectTrue(Service->abandonContract(MockPlayer,
+        "abandon-service-offer"),
+        "Abandonment should use the port registered on this service");
+    ExpectFalse(member(MockPlayer->getActiveContracts(),
+        "abandon-service-offer"),
+        "Abandonment should remove the player's active contract");
+    ExpectFalse(MockPort->hasAcceptedContract(MockPlayer->RealName(),
+        "abandon-service-offer"),
+        "Abandonment should release the port's contract reservation");
+    ExpectFalse(objectp(MockPlayer->getVehicleForTradeRun(
+        "abandon-service-offer")),
+        "Abandonment should unassign the vehicle from its trade run");
+    ExpectEq(3, vehicle->getCargoQuantity(item),
+        "Abandoning a contract must not remove or recreate vehicle cargo");
+    ExpectFalse(Service->abandonContract(MockPlayer,
+        "abandon-service-offer"),
+        "A canceled contract cannot be abandoned a second time");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void AbandonRejectsPartialDeliveryAndUnknownContracts()
+{
+    Service->registerPort(MockPort);
+    MockPort->addContract("partial-abandon-offer", ([
+        "description": "Partial Abandon Test",
+        "destination": "Far Port",
+        "deadline": Service->generateDeadline(1000),
+        "reward": 20,
+        "item type": "metal",
+        "quantity": 2
+    ]));
+    ExpectTrue(Service->acceptContract(MockPlayer, "Mock Trading Port",
+        "partial-abandon-offer"));
+    mapping contract = MockPlayer->getActiveContracts()[
+        "partial-abandon-offer"] + ([]);
+    contract["delivered"] = 1;
+    MockPlayer->setActiveContract("partial-abandon-offer", contract);
+    int cashBefore = MockPlayer->getCash();
+
+    ExpectFalse(Service->abandonContract(MockPlayer,
+        "partial-abandon-offer"),
+        "A delivered shipment must not be erased by abandonment");
+    ExpectFalse(Service->abandonContract(MockPlayer, "missing-contract"));
+    ExpectEq(1, MockPlayer->getActiveContracts()[
+        "partial-abandon-offer"]["delivered"]);
+    ExpectEq(cashBefore, MockPlayer->getCash(),
+        "Rejected abandonment must not change paid amounts");
+    ExpectTrue(MockPort->hasAcceptedContract(MockPlayer->RealName(),
+        "partial-abandon-offer"));
 }

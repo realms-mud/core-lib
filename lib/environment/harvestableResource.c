@@ -8,6 +8,7 @@ protected mapping harvestData = ([ ]);
 private string HarvestedDescription = 0;
 private object owningElement;
 private int isSetUp = 0;
+private mapping crewProduction = ([]);
 
 /////////////////////////////////////////////////////////////////////////////
 public nomask void setup(string name, int quantity, string resourceFile, 
@@ -41,6 +42,36 @@ public nomask void setup(string name, int quantity, string resourceFile,
                 "exist and be clonable.\n", resourceFile));
         }
     }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void enableCrewProduction(string siteKey, string resourceId,
+    string workerRole, int reserve, int quantityPerHour, int capacity)
+{
+    if (isSetUp && stringp(siteKey) && sizeof(siteKey) &&
+        stringp(resourceId) && sizeof(resourceId) &&
+        stringp(workerRole) && sizeof(workerRole) &&
+        reserve > 0 && quantityPerHour > 0 && capacity > 0 &&
+        regreplace(siteKey, "[A-Za-z0-9_-]", "", 1) == "" &&
+        regreplace(resourceId, "[A-Za-z0-9_-]", "", 1) == "")
+    {
+        crewProduction = ([
+            "site key": siteKey,
+            "resource id": resourceId,
+            "worker role": workerRole,
+            "reserve": reserve,
+            "quantity per hour": quantityPerHour,
+            "capacity": capacity,
+            "product": harvestData["resource file"]
+        ]);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping crewProductionConfiguration()
+{
+    return mappingp(crewProduction) && sizeof(crewProduction) ?
+        crewProduction + ([]) : ([]);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -214,8 +245,15 @@ public nomask object harvestResource(string resource, object user,
     object environment)
 {
     object ret = 0;
+    mapping site = objectp(environment) &&
+        function_exists("getCapturableHarvestSite", environment) ?
+        environment->getCapturableHarvestSite(resource) : 0;
+    object service = getService("domain");
+    int captured = mappingp(site) && objectp(service) &&
+        service->isResourceSiteClaimed(user, site["site identity"]);
 
-    if (isHarvestableResource(resource, user, environment, 1) &&
+    if (!captured &&
+        isHarvestableResource(resource, user, environment, 1) &&
         userFactorsMet(user, user, 1))
     {
         harvestData["available quantity"][environment] -= 1;

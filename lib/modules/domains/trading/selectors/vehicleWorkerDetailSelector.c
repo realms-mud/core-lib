@@ -96,7 +96,7 @@ protected nomask void setUpUserForSelection()
                     if (isCorrectType)
                     {
                         Data[to_string(counter++)] = ([
-                            "name": sprintf("%-25s", name),
+                            "name": sprintf("%-25s", henchman->short()),
                             "type": name,
                             "data": henchman,
                             "is disabled": isBusy &&
@@ -105,7 +105,7 @@ protected nomask void setUpUserForSelection()
                             "cost": 0,
                             "description": sprintf("Assign %s to "
                                 "this construction project.\n",
-                                name),
+                                henchman->short()),
                             "canShow": 1
                         ]);
                     }
@@ -122,7 +122,8 @@ protected nomask void setUpUserForSelection()
         "type": "hire worker",
         "cost": hireCost,
         "duration": Duration,
-        "is disabled": User->getCash() < hireCost,
+        "is disabled": getService("trading")->getTradingCash(User) <
+            hireCost,
         "description": sprintf("Hire a new %s for %d gold.\n",
             WorkerType, hireCost),
         "canShow": 1
@@ -211,11 +212,8 @@ private nomask void setupHireling(string selection)
 {
     int cost = Data[selection]["cost"];
 
-    if (User->getCash() >= cost)
+    if (getService("trading")->getTradingCash(User) >= cost)
     {
-        User->addCash(-cost);
-        CurrentCost += cost;
-
         mapping henchmanData = ([
             "type": WorkerType,
             "activity": "idle"
@@ -224,10 +222,13 @@ private nomask void setupHireling(string selection)
 
         if (objectp(worker))
         {
-            string workerName = worker->Name() + " " +
-                worker->Title();
-            Selections[workerName] = ([
+            User->addCash(-cost);
+            CurrentCost += cost;
+            string rosterId = worker->rosterId();
+            Selections[rosterId] = ([
                 "object": worker,
+                "worker id": rosterId,
+                "worker name": worker->short(),
                 "level": 1
             ]);
         }
@@ -268,6 +269,8 @@ protected nomask int processSelection(string selection)
                     object worker = Data[selection]["data"];
                     Selections[Data[selection]["type"]] = ([
                         "object": worker,
+                        "worker id": Data[selection]["type"],
+                        "worker name": worker->short(),
                         "level": 1
                     ]);
                 }
@@ -276,8 +279,8 @@ protected nomask int processSelection(string selection)
                     if (Data[selection]["cost"])
                     {
                         CurrentCost -= Data[selection]["cost"];
-                        User->removeHenchman(Location,
-                            Data[selection]["name"]);
+                        getService("domain")->removeHenchmanForPlayer(User,
+                            Location, Data[selection]["type"]);
                     }
                     m_delete(Selections,
                         Data[selection]["type"]);

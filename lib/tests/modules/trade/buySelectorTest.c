@@ -40,6 +40,10 @@ void Setup()
 
     // Add a vehicle so the player can actually buy things
     Player.addVehicle("wagon", MockPort->getPortName());
+    foreach (object vehicle in Player->getVehicles())
+    {
+        vehicle->setLocation(MockPort->getPortName());
+    }
 
     // Set the port on the buySelector
     BuySelector.setPort(MockPort);
@@ -178,7 +182,11 @@ private void setupPlayerWithCash(int cashAmount)
 {
     if (cashAmount > 0)
     {
-        Player.setupStartingChoice(1);
+        getService("trading")->setupStartingChoice(Player, 1);
+        foreach (object vehicle in Player->getVehicles())
+        {
+            vehicle->setLocation(MockPort->getPortName());
+        }
         if (cashAmount > 400)
         {
             Player.addCash(cashAmount - 400);
@@ -240,6 +248,10 @@ void BuySelectorRequiresValidPortToBeSet()
 void BuySelectorWorksWithSetPort()
 {
     setupPlayerWithCash(400);
+
+    ExpectEq(1, sizeof(Player->getVehiclesAtLocation(
+        MockPort->getPortName())),
+        "Should find the vehicle assigned to the selected port");
     
     resetPlayerMessages();
     BuySelector.initiateSelector(Player);
@@ -515,6 +527,10 @@ void VehicleCapacityIsConsidered()
     
     // Add a vehicle first
     Player.addVehicle("wagon", MockPort->getPortName());
+    foreach (object vehicle in Player->getVehicles())
+    {
+        vehicle->setLocation(MockPort->getPortName());
+    }
     object *vehicles = Player->getVehicles();
 
     ExpectTrue(sizeof(vehicles) > 0, "Should have at least one vehicle for capacity test");
@@ -658,15 +674,18 @@ void NoCapacityShowsError()
 {
     setupPlayerWithCash(1000);
     
-    // Add a vehicle and fill all capacity
     object *vehicles = Player->getVehicles();
     string itemOption = "0";
+    int capacity = 0;
     
     ExpectTrue(sizeof(vehicles) > 0, "Should have at least one vehicle for capacity test");
-    ExpectTrue(vehicles[0]->getCapacity() == 8, "Vehicle should have 8 capacity");
-    ExpectTrue(vehicles[0]->addCargo("/lib/instances/items/materials/metal/iron.c", 8));
+    capacity = vehicles[0]->getCapacity();
+    ExpectTrue(capacity > 0, "Vehicle should have positive cargo capacity");
+    ExpectTrue(vehicles[0]->addCargo(
+        "/lib/instances/items/materials/metal/iron.c", capacity));
 
-    ExpectTrue(vehicles[0]->getFreeSpace() == 0, "Vehicle should have 0 free space");
+    ExpectTrue(vehicles[0]->getFreeSpace() == 0,
+        "Vehicle should have 0 free space");
 
     navigateToItems();
     itemOption = findDisabledItemOption(); // Look for disabled items specifically
@@ -702,9 +721,12 @@ void DisabledItemsShowProperMessage()
     setupPlayerWithCash(1000);
     
     object *vehicles = Player->getVehicles();
+    int capacity = 0;
     
     ExpectTrue(sizeof(vehicles) > 0, "Should have at least one vehicle for capacity test");
-    vehicles[0]->addCargo("/lib/instances/items/materials/metal/iron.c", 8);
+    capacity = vehicles[0]->getCapacity();
+    vehicles[0]->addCargo("/lib/instances/items/materials/metal/iron.c",
+        capacity);
     
     navigateToItems();
     

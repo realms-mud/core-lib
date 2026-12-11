@@ -11,7 +11,7 @@ public void Setup()
     addFeature("/lib/environment/features/paths/dirt-road.c", "east");
     addFeature("/lib/environment/features/paths/dirt-road.c", "west");
     addFeature("/lib/environment/features/trees/yew-stand.c", "north");
-    addFeature("/lib/environment/features/vegetation/ash-coppice.c",
+    addFeature("/lib/environment/features/vegetation/claimable-ash-coppice.c",
         "south");
     addItem("/lib/environment/items/crafts/lumber-stack.c", "southwest");
     addItem("/lib/environment/items/objects/hand-cart.c", "southeast");

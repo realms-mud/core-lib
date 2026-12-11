@@ -51,6 +51,32 @@ protected nomask varargs void addExit(string direction, string path, string stat
 }
 
 /////////////////////////////////////////////////////////////////////////////
+protected nomask varargs void addRegionExit(string direction, string location,
+    object region, string state)
+{
+    if (!state)
+    {
+        state = "default";
+    }
+    if (!stringp(direction) || !stringp(location) || !objectp(region))
+    {
+        raise_error(sprintf("ERROR in environment.c: '%s' must be a string, "
+            "'%s' must be a valid destination, and '%s' must be a valid "
+            "object.\n", to_string(direction), to_string(location),
+            object_name(region)));
+    }
+    if (!member(exits, state))
+    {
+        exits[state] = ([]);
+    }
+
+    exits[state][direction] = ([
+        "destination": location,
+        "region": region
+    ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 protected nomask void addDoor(string direction, string path, string door, 
     string key, string state)
 {

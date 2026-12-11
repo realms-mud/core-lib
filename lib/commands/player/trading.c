@@ -5,6 +5,17 @@
 inherit "/lib/commands/baseCommand.c";
 
 /////////////////////////////////////////////////////////////////////////////
+private void openTradingSelector(object initiator)
+{
+    object selector =
+        clone_object("/lib/modules/domains/trading/selectors/tradingSelector.c");
+
+    move_object(selector, initiator);
+    selector->registerEvent(this_object());
+    selector->initiateSelector(initiator);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask void SetupCommand()
 {
     CommandType = "Player R&D";
@@ -15,7 +26,21 @@ public nomask void SetupCommand()
 /////////////////////////////////////////////////////////////////////////////
 public nomask void onSelectorCompleted(object caller)
 {
+    object initiator = 0;
+    int startTradingMenu = 0;
+
+    if (objectp(caller) && function_exists("choiceWasMade", caller))
+    {
+        startTradingMenu = caller->choiceWasMade();
+        initiator = environment(caller);
+    }
+
     caller->cleanUp();
+
+    if (startTradingMenu && objectp(initiator))
+    {
+        openTradingSelector(initiator);
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -31,18 +56,18 @@ public nomask int execute(string command, object initiator)
 
     if (canExecuteCommand(command))
     {
-        // Initialize trader if not already done
-        if (!initiator->getFirmName())
+        if (getService("trading")->requiresStartingChoice(initiator))
         {
-            initiator->initializeTrader();
+            object selector = clone_object(
+                "/lib/modules/domains/trading/selectors/startingChoiceSelector.c");
+            move_object(selector, initiator);
+            selector->registerEvent(this_object());
+            selector->initiateSelector(initiator);
         }
-        
-        object selector = 
-            clone_object("/lib/modules/domains/trading/selectors/tradingSelector.c");
-
-        move_object(selector, initiator);
-        selector->registerEvent(this_object());
-        selector->initiateSelector(initiator);
+        else
+        {
+            openTradingSelector(initiator);
+        }
         ret = 1;
     }
     return ret;

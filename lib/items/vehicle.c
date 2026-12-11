@@ -625,6 +625,61 @@ public nomask int removeCargo(string item, int quantity)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask int applyTravelEncounterResult(string requestId,
+    mapping result)
+{
+    int ret = 0;
+    mapping previousReceipt = query("travel encounter receipt");
+
+    if (stringp(requestId) && sizeof(requestId) && mappingp(result) &&
+        member(({ "engage", "guard", "retreat" }), result["order"]) >= 0 &&
+        mappingp(result["rolls"]) &&
+        intp(result["damage"]) && result["damage"] >= 0 &&
+        intp(result["structure after"]) &&
+        result["structure after"] >= 0 &&
+        result["structure after"] <= getMaxStructure() &&
+        stringp(result["cargo item"]) &&
+        intp(result["cargo after"]) && result["cargo after"] >= 0 &&
+        intp(result["loot"]) && result["loot"] == 0)
+    {
+        string receipt = sprintf("%d:%s:%d",
+            result["structure after"], result["cargo item"],
+            result["cargo after"]);
+
+        if (mappingp(previousReceipt) &&
+            previousReceipt["request id"] == requestId)
+        {
+            ret = previousReceipt["signature"] == receipt;
+        }
+        else
+        {
+            int current = getCurrentStructure();
+            if (current > result["structure after"])
+            {
+                set("current structure", result["structure after"]);
+            }
+
+            if (sizeof(result["cargo item"]))
+            {
+                int currentCargo =
+                    getCargoQuantity(result["cargo item"]);
+                if (currentCargo > result["cargo after"])
+                {
+                    removeCargo(result["cargo item"],
+                        currentCargo - result["cargo after"]);
+                }
+            }
+            set("travel encounter receipt", ([
+                "request id": requestId,
+                "signature": receipt
+            ]));
+            ret = 1;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask void assignCrew(string role, object person)
 {
     mapping crew = query("crew") || ([]);
@@ -672,11 +727,11 @@ public nomask int takeDamage(int amount)
     {
         currentStructure = max;
     }
-    currentStructure -= actual;
-    if (currentStructure < 0)
+    if (actual > currentStructure)
     {
-        currentStructure = 0;
+        actual = currentStructure;
     }
+    currentStructure -= actual;
     return actual;
 }
 
@@ -685,15 +740,25 @@ public nomask int repair(int amount)
 {
     int max = getMaxStructure();
     int actual = amount > 0 ? amount : 0;
+    int available = 0;
     if (currentStructure < 0)
     {
         currentStructure = max;
     }
-    currentStructure += actual;
     if (currentStructure > max)
     {
         currentStructure = max;
     }
+    available = max - currentStructure;
+    if (available < 0)
+    {
+        available = 0;
+    }
+    if (actual > available)
+    {
+        actual = available;
+    }
+    currentStructure += actual;
     return actual;
 }
 

@@ -62,6 +62,16 @@ protected nomask int processSelection(string selection)
                     SubselectorObj->setLocation(Location);
                     break;
                 }
+                case "hull fabrication":
+                case "hull projects":
+                {
+                    SubselectorObj = clone_object(
+                        "/lib/modules/domains/trading/selectors/"
+                        "hullConstructionSelector.c");
+                    SubselectorObj->setLocation(Location);
+                    SubselectorObj->setYard(Data[selection]["yard"]);
+                    break;
+                }
                 case "view":
                 {
                     object *vehicles = User->getVehiclesAtLocation(Location);
@@ -91,13 +101,16 @@ protected nomask int processSelection(string selection)
                 case "repair":
                 {
                     object vehicle = Data[selection]["vehicle"];
-                    int cost = Data[selection]["cost"];
-                    if (objectp(vehicle) && User->getCash() >= cost)
+                    int current = objectp(vehicle) ?
+                        vehicle->getCurrentStructure() : 0;
+                    int maximum = objectp(vehicle) ?
+                        vehicle->getMaxStructure() : 0;
+                    int cost = (maximum - current) * 5;
+                    object vehicleMgmt = getService("vehicleManagement");
+
+                    if (objectp(vehicleMgmt) &&
+                        vehicleMgmt->repairVehicle(User, vehicle, Location))
                     {
-                        User->addCash(-cost);
-                        int max = vehicle->getMaxStructure();
-                        int current = vehicle->getCurrentStructure();
-                        vehicle->repair(max - current);
                         string vehicleName = vehicle->query("name") ||
                             "Vehicle";
                         tell_object(User, configuration->decorate(
@@ -108,8 +121,13 @@ protected nomask int processSelection(string selection)
                     }
                     else
                     {
+                        string failureMessage =
+                            (getService("trading")->getTradingCash(User) <
+                                cost) ?
+                            "You cannot afford this repair." :
+                            "This vehicle can no longer be repaired here.";
                         tell_object(User, configuration->decorate(
-                            "You cannot afford this repair.",
+                            failureMessage,
                             "failure", "selector",
                             colorConfiguration) + "\n");
                     }
@@ -127,13 +145,23 @@ protected nomask int processSelection(string selection)
                     {
                         string vehicleName = vehicle->query("name") ||
                             "Vehicle";
-                        User->addCash(sellPrice);
-                        User->removeVehicle(vehicle);
-                        tell_object(User, configuration->decorate(
-                            sprintf("You sold %s for %d gold.",
-                                vehicleName, sellPrice),
-                            "success", "quests",
-                            colorConfiguration) + "\n");
+                        if (User->removeVehicle(vehicle))
+                        {
+                            User->addCash(sellPrice);
+                            tell_object(User, configuration->decorate(
+                                sprintf("You sold %s for %d gold.",
+                                    vehicleName, sellPrice),
+                                "success", "quests",
+                                colorConfiguration) + "\n");
+                        }
+                        else
+                        {
+                            tell_object(User, configuration->decorate(
+                                "This vehicle is no longer available for "
+                                "sale.",
+                                "failure", "selector",
+                                colorConfiguration) + "\n");
+                        }
                     }
                     else
                     {

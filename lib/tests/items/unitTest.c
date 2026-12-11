@@ -98,6 +98,53 @@ void CanAttackUnit()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void MissingTargetDoesNotReportAttackSuccess()
+{
+    ExpectEq(0, AttackingUnit.attackUnit("missing unit"));
+    ExpectEq("10", AttackingUnit.query("troop count"));
+    ExpectEq("10", DefendingUnit.query("troop count"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void EmptyTargetDoesNotReportAttackSuccess()
+{
+    ExpectEq(0, AttackingUnit.canAttack(""));
+    ExpectEq(0, AttackingUnit.attackUnit(""));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void NoCasualtiesDoesNotReportAttackSuccessOrRewardSkills()
+{
+    int attackingSkill = to_int(AttackingUnit.query("unit skill"));
+    int defendingSkill = to_int(DefendingUnit.query("unit skill"));
+
+    AttackingUnit.set("ground attack", 0);
+    DefendingUnit.set("ground attack", 0);
+    AttackingOwner->resetCatchList();
+    DefendingOwner->resetCatchList();
+
+    ExpectEq(0, AttackingUnit.attackUnit("archers"));
+    ExpectEq("10", AttackingUnit.query("troop count"));
+    ExpectEq("10", DefendingUnit.query("troop count"));
+    ExpectEq(attackingSkill,
+        to_int(AttackingUnit.query("unit skill")));
+    ExpectEq(defendingSkill,
+        to_int(DefendingUnit.query("unit skill")));
+    ExpectFalse(AttackingOwner.caughtMessage());
+    ExpectFalse(DefendingOwner.caughtMessage());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void UnitWithoutLiveOwnerDoesNotReportAttackSuccess()
+{
+    DefendingUnit.set("unit leader", "missing owner");
+
+    ExpectEq(0, AttackingUnit.attackUnit("archers"));
+    ExpectEq("10", AttackingUnit.query("troop count"));
+    ExpectEq("10", DefendingUnit.query("troop count"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void DestroyedUnitsDisplayDestroyedMessage()
 {
     DefendingUnit.set("troop count", 2);
@@ -204,7 +251,16 @@ void CanSetAndQueryUnitCommander()
 {
     ExpectEq(0, AttackingUnit.query("unit commander"));
 
+    AttackingOwner.addPlayerHolding("argalach castle");
+    object commander = AttackingOwner.addHenchman("argalach castle", ([
+        "name": "Fred",
+        "type": "architect",
+        "persona": "mage",
+        "level": 10,
+        "activity": "building"
+    ]));
+
     AttackingUnit.set("unit leader", "fred");
-    AttackingUnit.set("commander name", "fred");
-    ExpectEq(AttackingOwner, AttackingUnit.query("unit commander"));
+    AttackingUnit.set("commander name", "Fred");
+    ExpectEq(commander, AttackingUnit.query("unit commander"));
 }

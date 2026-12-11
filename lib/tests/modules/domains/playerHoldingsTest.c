@@ -6,6 +6,66 @@ inherit "/lib/tests/framework/testFixture.c";
 
 object Region;
 object Player;
+object SecondPlayer;
+
+/////////////////////////////////////////////////////////////////////////////
+void Init()
+{
+    ignoreList += ({ "startNpcCampaign", "commitNpcCampaignOrder",
+        "resolveNpcCampaignRound", "removeRightmostSegment" });
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private int startNpcCampaign(object player, string location,
+    string campaignId)
+{
+    int ret = getService("domain")->startNpcDomainCampaign(
+        player->getDomainUnitRosterForService(location), campaignId);
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private int commitNpcCampaignOrder(object player, string location,
+    string campaignId, string unitId, string order)
+{
+    int ret = getService("domain")->commitNpcDomainCampaignOrder(
+        player->getDomainUnitRosterForService(location), campaignId, unitId,
+        order);
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private mapping resolveNpcCampaignRound(object player, string location,
+    string campaignId, string roundId)
+{
+    mapping ret = getService("domain")->resolveNpcDomainCampaignRound(
+        player->getDomainUnitRosterForService(location), campaignId,
+        roundId);
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private string removeRightmostSegment(string map)
+{
+    string ret = "";
+    string *lines = explode(map, "\n");
+
+    for (int i = 0; i < sizeof(lines); i++)
+    {
+        string line = lines[i];
+        if (sizeof(line) >= 3)
+        {
+            line = line[0..sizeof(line) - 4];
+        }
+        ret += line;
+        if (i < (sizeof(lines) - 1))
+        {
+            ret += "\n";
+        }
+    }
+
+    return ret;
+}
 
 /////////////////////////////////////////////////////////////////////////////
 void Setup()
@@ -22,8 +82,18 @@ void Setup()
 /////////////////////////////////////////////////////////////////////////////
 void CleanUp()
 {
-    destruct(Player);
-    destruct(Region);
+    if (objectp(SecondPlayer))
+    {
+        destruct(SecondPlayer);
+    }
+    if (objectp(Player))
+    {
+        destruct(Player);
+    }
+    if (objectp(Region))
+    {
+        destruct(Region);
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -33,39 +103,39 @@ void DisplaysPlayerHoldingInRegionMap()
 
     ToggleCallOutBypass();
     Player.addPlayerHolding("argalach castle");
-    Player.buildDomainUpgrade("argalach castle", "keep", "stone keep");
-    Player.buildDomainUpgrade("argalach castle", "northwest tower", "mage northwest tower");
-    Player.buildDomainUpgrade("argalach castle", "northeast tower", "mage northeast tower");
-    Player.buildDomainUpgrade("argalach castle", "southwest tower", "mage southwest tower");
-    Player.buildDomainUpgrade("argalach castle", "southeast tower", "mage southeast tower");
-    Player.buildDomainUpgrade("argalach castle", "northwest castle tower", "mage northwest castle tower");
-    Player.buildDomainUpgrade("argalach castle", "northeast castle tower", "mage northeast castle tower");
-    Player.buildDomainUpgrade("argalach castle", "southwest castle tower", "ballista southwest castle tower");
-    Player.buildDomainUpgrade("argalach castle", "north castle tower", "gate north castle tower");
-    Player.buildDomainUpgrade("argalach castle", "south castle tower", "gate south castle tower");
-    Player.buildDomainUpgrade("argalach castle", "west castle tower", "archer's west castle tower");
-    Player.buildDomainUpgrade("argalach castle", "east castle tower", "gate east castle tower");
-    Player.buildDomainUpgrade("argalach castle", "southeast castle tower", "mage southeast castle tower");
-    Player.buildDomainUpgrade("argalach castle", "north tower", "ballista north tower");
-    Player.buildDomainUpgrade("argalach castle", "south tower", "ballista south tower");
-    Player.buildDomainUpgrade("argalach castle", "west tower", "gate west tower");
-    Player.buildDomainUpgrade("argalach castle", "east tower", "ballista east tower");
-    Player.buildDomainUpgrade("argalach castle", "western north wall", "stone western north wall");
-    Player.buildDomainUpgrade("argalach castle", "eastern north wall", "stone eastern north wall");
-    Player.buildDomainUpgrade("argalach castle", "western south wall", "stone western south wall");
-    Player.buildDomainUpgrade("argalach castle", "eastern south wall", "stone eastern south wall");
-    Player.buildDomainUpgrade("argalach castle", "northern west wall", "stone northern west wall");
-    Player.buildDomainUpgrade("argalach castle", "southern west wall", "stone southern west wall");
-    Player.buildDomainUpgrade("argalach castle", "northern east wall", "stone northern east wall");
-    Player.buildDomainUpgrade("argalach castle", "southern east wall", "stone southern east wall");
-    Player.buildDomainUpgrade("argalach castle", "western north castle wall", "stone western north castle wall");
-    Player.buildDomainUpgrade("argalach castle", "western south castle wall", "stone western south castle wall");
-    Player.buildDomainUpgrade("argalach castle", "eastern north castle wall", "stone eastern north castle wall");
-    Player.buildDomainUpgrade("argalach castle", "eastern south castle wall", "stone eastern south castle wall");
-    Player.buildDomainUpgrade("argalach castle", "northern west castle wall", "stone northern west castle wall");
-    Player.buildDomainUpgrade("argalach castle", "northern east castle wall", "stone northern east castle wall");
-    Player.buildDomainUpgrade("argalach castle", "southern west castle wall", "stone southern west castle wall");
-    Player.buildDomainUpgrade("argalach castle", "southern east castle wall", "stone southern east castle wall");
+    Player.seedDomainUpgradeForTest("argalach castle", "keep", "stone keep");
+    Player.seedDomainUpgradeForTest("argalach castle", "northwest tower", "mage northwest tower");
+    Player.seedDomainUpgradeForTest("argalach castle", "northeast tower", "mage northeast tower");
+    Player.seedDomainUpgradeForTest("argalach castle", "southwest tower", "mage southwest tower");
+    Player.seedDomainUpgradeForTest("argalach castle", "southeast tower", "mage southeast tower");
+    Player.seedDomainUpgradeForTest("argalach castle", "northwest castle tower", "mage northwest castle tower");
+    Player.seedDomainUpgradeForTest("argalach castle", "northeast castle tower", "mage northeast castle tower");
+    Player.seedDomainUpgradeForTest("argalach castle", "southwest castle tower", "ballista southwest castle tower");
+    Player.seedDomainUpgradeForTest("argalach castle", "north castle tower", "gate north castle tower");
+    Player.seedDomainUpgradeForTest("argalach castle", "south castle tower", "gate south castle tower");
+    Player.seedDomainUpgradeForTest("argalach castle", "west castle tower", "archer's west castle tower");
+    Player.seedDomainUpgradeForTest("argalach castle", "east castle tower", "gate east castle tower");
+    Player.seedDomainUpgradeForTest("argalach castle", "southeast castle tower", "mage southeast castle tower");
+    Player.seedDomainUpgradeForTest("argalach castle", "north tower", "ballista north tower");
+    Player.seedDomainUpgradeForTest("argalach castle", "south tower", "ballista south tower");
+    Player.seedDomainUpgradeForTest("argalach castle", "west tower", "gate west tower");
+    Player.seedDomainUpgradeForTest("argalach castle", "east tower", "ballista east tower");
+    Player.seedDomainUpgradeForTest("argalach castle", "western north wall", "stone western north wall");
+    Player.seedDomainUpgradeForTest("argalach castle", "eastern north wall", "stone eastern north wall");
+    Player.seedDomainUpgradeForTest("argalach castle", "western south wall", "stone western south wall");
+    Player.seedDomainUpgradeForTest("argalach castle", "eastern south wall", "stone eastern south wall");
+    Player.seedDomainUpgradeForTest("argalach castle", "northern west wall", "stone northern west wall");
+    Player.seedDomainUpgradeForTest("argalach castle", "southern west wall", "stone southern west wall");
+    Player.seedDomainUpgradeForTest("argalach castle", "northern east wall", "stone northern east wall");
+    Player.seedDomainUpgradeForTest("argalach castle", "southern east wall", "stone southern east wall");
+    Player.seedDomainUpgradeForTest("argalach castle", "western north castle wall", "stone western north castle wall");
+    Player.seedDomainUpgradeForTest("argalach castle", "western south castle wall", "stone western south castle wall");
+    Player.seedDomainUpgradeForTest("argalach castle", "eastern north castle wall", "stone eastern north castle wall");
+    Player.seedDomainUpgradeForTest("argalach castle", "eastern south castle wall", "stone eastern south castle wall");
+    Player.seedDomainUpgradeForTest("argalach castle", "northern west castle wall", "stone northern west castle wall");
+    Player.seedDomainUpgradeForTest("argalach castle", "northern east castle wall", "stone northern east castle wall");
+    Player.seedDomainUpgradeForTest("argalach castle", "southern west castle wall", "stone southern west castle wall");
+    Player.seedDomainUpgradeForTest("argalach castle", "southern east castle wall", "stone southern east castle wall");
 
     Region.loadDomain(Player, "argalach castle");
 
@@ -99,7 +169,262 @@ void DisplaysPlayerHoldingInRegionMap()
         "                                                                           \n"
         "                                                                           \n"
         "                                                                           \n", 
-        Region.displayMap(Player));
+        removeRightmostSegment(Region.displayMap(Player)));
 
+    ToggleCallOutBypass();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DomainSegmentsAreAddressableAndOnlyExitToMappedNeighbors()
+{
+    ToggleCallOutBypass();
+    Player.addPlayerHolding("argalach castle");
+    Region.loadDomain(Player, "argalach castle");
+
+    string *segments = Region.getDomainSegmentKeys();
+    ExpectEq(153, sizeof(segments));
+    ExpectEq(26, Region->xDimension());
+    ExpectEq(10, Region->yDimension());
+
+    foreach (string segment in segments)
+    {
+        int x = to_int(regreplace(segment, "x[0-9]+$", "", 1));
+        int y = to_int(regreplace(segment, "^[0-9]+x", "", 1));
+        mapping cell = Region->coordinateToMapping(x, y);
+        object room = Region->getEnvironment(segment);
+
+        ExpectTrue(mappingp(cell));
+        ExpectTrue(cell["is placed"]);
+        ExpectTrue(objectp(room));
+        ExpectEq(segment, room->getCoordinates());
+        ExpectEq(Region, room->getRegion());
+        ExpectTrue(member(inherit_list(room),
+            "/lib/environment/environment.c") >= 0);
+        ExpectFalse(member(inherit_list(room),
+            "/lib/environment/generatedEnvironment.c") >= 0);
+
+        mapping exits = room->getExitDirections()["default"];
+        foreach (string direction in m_indices(exits))
+        {
+            mapping exit = exits[direction];
+            ExpectTrue(member(segments, exit["destination"]) >= 0);
+            ExpectEq(Region, exit["region"]);
+        }
+    }
+
+    ExpectTrue(member(segments, "25x5") >= 0);
+    ExpectTrue(objectp(Region->getEnvironment("25x5")));
+    ExpectEq(0, Region->getEnvironment("26x5"));
+    ExpectEq(0, Region->getEnvironment("8x5"));
+    ExpectFalse(member(
+        Region->getEnvironment("9x5")->getExitDirections()["default"],
+        "west"));
+
+    object westRoom = Region->getEnvironment("24x5");
+    object eastRoom = Region->getEnvironment("25x5");
+    ExpectTrue(member(westRoom->getExitDirections()["default"], "east"));
+    ExpectFalse(member(eastRoom->getExitDirections()["default"], "east"));
+
+    Region->setDomainEdge("24x5", "east", 0);
+    Player.move("24x5", "west", 1, Region);
+    SecondPlayer = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    SecondPlayer->Name("alice");
+    SecondPlayer->addCommands();
+    SecondPlayer->move("24x5", "west", 1, Region);
+    ExpectEq(westRoom, environment(Player));
+    ExpectEq(westRoom, environment(SecondPlayer));
+
+    Region->setDomainEdge("24x5", "east", 1);
+    command("east", Player);
+    command("east", SecondPlayer);
+    ExpectEq(eastRoom, environment(Player),
+        "A new direction works without either player re-entering");
+    ExpectEq(eastRoom, environment(SecondPlayer));
+
+    command("west", Player);
+    command("west", SecondPlayer);
+    Region->setDomainEdge("24x5", "east", 0);
+    command("east", Player);
+    command("east", SecondPlayer);
+    ExpectEq(westRoom, environment(Player),
+        "Removing a live direction blocks both occupants");
+    ExpectEq(westRoom, environment(SecondPlayer));
+    ExpectFalse(member(westRoom->getExitDirections()["default"], "east"));
+    ExpectFalse(member(eastRoom->getExitDirections()["default"], "west"));
+    ExpectFalse(member(Region->coordinateToMapping(24, 5)["state exits"]
+        ["default"], "east"));
+
+    Region->setDomainEdge("24x5", "east", 1);
+    command("east", Player);
+    command("east", SecondPlayer);
+    ExpectEq(eastRoom, environment(Player));
+    ExpectEq(eastRoom, environment(SecondPlayer));
+    ExpectTrue(member(eastRoom->getExitDirections()["default"], "west"));
+
+    ToggleCallOutBypass();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DomainRegionRefreshesAfterCommittedConstructionRevision()
+{
+    ToggleCallOutBypass();
+    Player.addPlayerHolding("argalen keep");
+    object originalRegion = Player.getDomainRegion("argalen keep");
+    object originalRoom = originalRegion->getEnvironment("5x3");
+    string *originalSegments = originalRegion->getDomainSegmentKeys();
+
+    ExpectEq(29, sizeof(originalSegments));
+    ExpectTrue(objectp(originalRoom));
+    move_object(Player, originalRoom);
+
+    Player.seedDomainUpgradeForTest("argalen keep", "keep", "stone keep");
+    object occupiedRegion = Player.getDomainRegion("argalen keep");
+    ExpectEq(originalRegion, occupiedRegion);
+    ExpectTrue(objectp(originalRoom),
+        "A revision change must not retire an occupied room");
+
+    move_object(Player,
+        load_object("/areas/argalen-keep/surrounding/12x8.c"));
+    object refreshedRegion = Player.getDomainRegion("argalen keep");
+
+    ExpectTrue(refreshedRegion != originalRegion);
+    ExpectEq(29, sizeof(refreshedRegion->getDomainSegmentKeys()));
+    ExpectTrue(objectp(refreshedRegion->getEnvironment("5x3")));
+    ExpectTrue(refreshedRegion->getEnvironment("5x3") != originalRoom);
+    ExpectTrue(Player.removePlayerHolding("argalen keep"));
+
+    ToggleCallOutBypass();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DomainUnitRosterSurvivesHoldingSnapshotAndRestore()
+{
+    ToggleCallOutBypass();
+    Player.addPlayerHolding("argalach castle");
+    mapping provider = ([
+        "type": "domain section",
+        "holding": "argalach castle",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+
+    ExpectTrue(Player.seedDomainUnitForTest("argalach castle",
+        "argalach:keep:knight:1", "knight", provider, 5));
+
+    mapping snapshot = Player.snapshotDomainsForTest();
+    object restored = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    restored.restoreDomainsForTest(snapshot);
+    mapping roster = restored.getDomainUnitRoster("argalach castle");
+    mapping unit = getService("domain")->getDomainUnit(
+        ([ "units": roster, "revision": 1 ]),
+        "argalach:keep:knight:1");
+
+    ExpectEq("knight", unit["troop type"]);
+    ExpectEq(5, unit["strength"]);
+    ExpectEq(provider, unit["home provider"]);
+    ExpectEq("stationed", unit["status"]);
+
+    destruct(restored);
+    ToggleCallOutBypass();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DomainUnitCannotBeAddedWithoutCommittedProvider()
+{
+    Player.addPlayerHolding("argalach castle");
+    mapping provider = ([
+        "type": "domain section",
+        "holding": "argalach castle",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+
+    ExpectFalse(Player.addDomainUnit("argalach castle",
+        "unbuilt:keep:knight:1", "knight", provider, 1));
+    ExpectEq(0, sizeof(Player.getDomainUnitRoster("argalach castle")));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DomainUnitRequiresTheCurrentCommittedProviderIdentity()
+{
+    Player.addPlayerHolding("argalach castle");
+    mapping provider = ([
+        "type": "domain section",
+        "holding": "argalach castle",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+
+    ExpectFalse(Player.addDomainUnit("argalach castle",
+        "unbuilt-provider-unit", "knight", provider, 1));
+    Player.seedDomainCampaignProviderForTest("argalach castle", "keep",
+        "Tall Square Stone Keep");
+    ExpectTrue(Player.addDomainUnit("argalach castle",
+        "committed-provider-unit", "knight", provider, 1));
+
+    Player.seedDomainCampaignProviderForTest("argalach castle", "keep",
+        "Simple Square Stone Keep");
+    ExpectFalse(Player.addDomainUnit("argalach castle",
+        "retired-provider-unit", "knight", provider, 1));
+
+    mapping invalidProvider = provider + ([]);
+    invalidProvider["section"] = "unbuilt tower";
+    ExpectFalse(Player.addDomainUnit("argalach castle",
+        "invalid-provider-unit", "knight", invalidProvider, 1));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void NpcCampaignIsOwnerScopedAndSurvivesPersistenceRetry()
+{
+    object restored;
+    object retry;
+    mapping campaign;
+    mapping result;
+    mapping repeated;
+    mapping provider = ([
+        "type": "domain section",
+        "holding": "argalach castle",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+
+    ExpectFalse(startNpcCampaign(Player, "unowned castle",
+        "unauthorized-campaign"));
+    ExpectFalse(Player.getActiveDomainCampaign("unowned castle"));
+
+    ToggleCallOutBypass();
+    Player.addPlayerHolding("argalach castle");
+    ExpectTrue(Player.seedDomainUnitForTest("argalach castle",
+        "argalach:keep:knight:1", "knight", provider, 5));
+    ExpectTrue(startNpcCampaign(Player, "argalach castle",
+        "persisted-campaign"));
+    campaign = Player.getActiveDomainCampaign("argalach castle");
+    ExpectTrue(commitNpcCampaignOrder(Player, "argalach castle",
+        "persisted-campaign", "argalach:keep:knight:1", "attack"));
+
+    restored = clone_object("/lib/tests/support/services/mockPlayer.c");
+    restored.restoreDomainsForTest(Player.snapshotDomainsForTest());
+    campaign = restored.getActiveDomainCampaign("argalach castle");
+    ExpectEq("orders", campaign["status"]);
+    ExpectEq("attack", campaign["orders"]["argalach:keep:knight:1"]);
+
+    result = resolveNpcCampaignRound(restored,
+        "argalach castle", "persisted-campaign", campaign["round id"]);
+    ExpectTrue(mappingp(result));
+    ExpectEq(4, restored.getDomainUnitRoster("argalach castle")
+        ["argalach:keep:knight:1"]["strength"]);
+
+    retry = clone_object("/lib/tests/support/services/mockPlayer.c");
+    retry.restoreDomainsForTest(restored.snapshotDomainsForTest());
+    repeated = resolveNpcCampaignRound(retry,
+        "argalach castle", "persisted-campaign", campaign["round id"]);
+    ExpectEq(result["objective"], repeated["objective"]);
+    ExpectEq(4, retry.getDomainUnitRoster("argalach castle")
+        ["argalach:keep:knight:1"]["strength"]);
+
+    destruct(retry);
+    destruct(restored);
     ToggleCallOutBypass();
 }

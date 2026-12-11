@@ -273,13 +273,35 @@ public nomask void onSelectorCompleted(object caller)
                 string component = data["component"];
 
                 object vehicleMgmt = getService("vehicleManagement");
-                vehicleMgmt->installVehicleComponent(
-                    User, Vehicle, slot, component);
+                int installed = objectp(vehicleMgmt) &&
+                    vehicleMgmt->installVehicleComponent(
+                        User, Vehicle, slot, component,
+                        member(data, "selected materials") ?
+                            data["selected materials"] : ([]),
+                        member(data, "assigned workers") ?
+                            data["assigned workers"] : ([]));
 
-                tell_object(User, configuration->decorate(
-                    sprintf("Construction of %s for the %s slot "
-                        "has begun.", component, slot),
-                    "success", "quests", colorConfiguration) + "\n");
+                if (installed)
+                {
+                    mapping componentData =
+                        getService("vehicle")->queryComponent(component);
+                    string message =
+                        member(componentData, "construction") ?
+                        sprintf("Construction of %s for the %s slot "
+                            "has begun.", component, slot) :
+                        sprintf("%s has been installed in the %s slot.",
+                            component, slot);
+                    tell_object(User, configuration->decorate(message,
+                        "success", "quests", colorConfiguration) + "\n");
+                }
+                else
+                {
+                    tell_object(User, configuration->decorate(
+                        "The component could not be installed. "
+                        "Check the vehicle, materials, and workers.",
+                        "failure", "selector",
+                        colorConfiguration) + "\n");
+                }
             }
         }
 

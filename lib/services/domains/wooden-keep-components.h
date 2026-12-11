@@ -16,7 +16,7 @@ private mapping WoodenKeepComponents = ([
             "light infantry": 15,
         ]),
         "henchmen": ([
-            "senechal": 1,
+            "seneschal": 1,
         ]),
         "structure": 100,
         "defend ground attack": 5,
@@ -33,7 +33,7 @@ private mapping WoodenKeepComponents = ([
             "light infantry": 25,
         ]),
         "henchmen": ([
-            "senechal": 1,
+            "seneschal": 1,
             "advisor": 1,
             "soldier": 1
         ]),
@@ -96,7 +96,7 @@ private mapping WoodenKeepComponents = ([
             "light infantry": 15,
         ]),
         "henchmen": ([
-            "senechal": 1,
+            "seneschal": 1,
         ]),
         "building prerequisites": ([
             "carpentry": (["type": "skill", "value": 5]),
@@ -116,7 +116,7 @@ private mapping WoodenKeepComponents = ([
             "light infantry": 25,
         ]),
         "henchmen": ([
-            "senechal": 1,
+            "seneschal": 1,
             "advisor": 1,
             "soldier": 1
         ]),
@@ -179,7 +179,7 @@ private mapping WoodenKeepComponents = ([
             "light infantry": 15,
         ]),
         "henchmen": ([
-            "senechal": 1,
+            "seneschal": 1,
         ]),
         "building prerequisites": ([
             "carpentry": (["type": "skill", "value": 5]),
@@ -199,7 +199,7 @@ private mapping WoodenKeepComponents = ([
             "light infantry": 25,
         ]),
         "henchmen": ([
-            "senechal": 1,
+            "seneschal": 1,
             "advisor": 1,
             "soldier": 1
         ]),
@@ -262,7 +262,7 @@ private mapping WoodenKeepComponents = ([
             "light infantry": 15,
         ]),
         "henchmen": ([
-            "senechal": 1,
+            "seneschal": 1,
             "advisor": 1
         ]),
         "building prerequisites": ([
@@ -283,7 +283,7 @@ private mapping WoodenKeepComponents = ([
             "light infantry": 25,
         ]),
         "henchmen": ([
-            "senechal": 1,
+            "seneschal": 1,
             "advisor": 1,
             "soldier": 1
         ]),

@@ -68,6 +68,34 @@ protected nomask varargs void harvestableResource(string name, int quantity,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+protected nomask void enableCrewProductionForResource(string name,
+    string siteKey, string resourceId, string workerRole, int reserve,
+    int quantityPerHour, int capacity)
+{
+    if (member(harvestData, name) && objectp(harvestData[name]))
+    {
+        harvestData[name]->enableCrewProduction(siteKey, resourceId,
+            workerRole, reserve, quantityPerHour, capacity);
+    }
+    else
+    {
+        raise_error(sprintf("EnvironmentalElement: Unknown resource (%O). "
+            "It must be added via harvestableResource(...) first.\n", name));
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getCrewProductionConfiguration(string name)
+{
+    mapping ret = ([]);
+    if (member(harvestData, name) && objectp(harvestData[name]))
+    {
+        ret = harvestData[name]->crewProductionConfiguration();
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 protected nomask void limitHarvestBySeason(string name, string season)
 {
     if (member(harvestData, name) && objectp(harvestData[name]))

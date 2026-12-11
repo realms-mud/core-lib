@@ -5,6 +5,7 @@
 inherit "/lib/core/baseSelector.c";
 
 private string Location;
+private object SubselectorObj;
 
 /////////////////////////////////////////////////////////////////////////////
 public nomask void setLocation(string location)
@@ -28,7 +29,11 @@ protected nomask void setUpUserForSelection()
     object Service = getService("domain");
     if (Service)
     {
-        Data = Service->getTaskMenu(User);
+        Data = Service->getTaskMenu(User, Location);
+    }
+    else
+    {
+        Data = ([]);
     }
     Data[to_string(sizeof(Data) + 1)] = ([
         "name": "Exit Task Management Menu",
@@ -39,11 +44,274 @@ protected nomask void setUpUserForSelection()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int isDutyActionAvailable(string type, string rosterId,
+    string duty, string reference)
+{
+    int ret = 0;
+    object Service = getService("domain");
+
+    if (Service)
+    {
+        mapping currentMenu = Service->getTaskMenu(User, Location);
+        foreach (string key, mapping option in currentMenu)
+        {
+            if (option["type"] == type &&
+                option["roster id"] == rosterId &&
+                option["duty"] == duty &&
+                option["reference"] == reference)
+            {
+                ret = 1;
+            }
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int isTaskActionAvailable(string type)
+{
+    int ret = 0;
+    object Service = getService("domain");
+
+    if (Service)
+    {
+        mapping currentMenu = Service->getTaskMenu(User, Location);
+        foreach (string key, mapping option in currentMenu)
+        {
+            if (option["type"] == type)
+            {
+                ret = 1;
+            }
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+protected nomask int processSelection(string selection)
+{
+    int ret = -1;
+    object domainService = getService("domain");
+
+    if (User && member(Data, selection))
+    {
+        if (Data[selection]["type"] == "exit")
+        {
+            ret = 1;
+        }
+        else if (Data[selection]["type"] == "status")
+        {
+            tell_object(User, Data[selection]["description"]);
+            ret = 0;
+        }
+        else if (Data[selection]["type"] == "facility stock")
+        {
+            if (isTaskActionAvailable("facility stock"))
+            {
+                SubselectorObj = clone_object(
+                    "/lib/modules/domains/facilityStockSelector.c");
+                SubselectorObj->setLocation(Location);
+                move_object(SubselectorObj, User);
+                SubselectorObj->registerEvent(this_object());
+                SubselectorObj->initiateSelector(User);
+            }
+            else
+            {
+                tell_object(User, "This holding has no active mining "
+                    "company work order.\n");
+            }
+            ret = 0;
+        }
+        else if (Data[selection]["type"] == "resource site stock")
+        {
+            if (isTaskActionAvailable("resource site stock"))
+            {
+                SubselectorObj = clone_object(
+                    "/lib/modules/domains/facilityStockSelector.c");
+                SubselectorObj->setLocation(Location);
+                SubselectorObj->setResourceSiteIdentity(
+                    Data[selection]["site identity"]);
+                move_object(SubselectorObj, User);
+                SubselectorObj->registerEvent(this_object());
+                SubselectorObj->initiateSelector(User);
+            }
+            else
+            {
+                tell_object(User, "That resource site is no longer "
+                    "available at this holding.\n");
+            }
+            ret = 0;
+        }
+        else if (Data[selection]["type"] == "assign duty")
+        {
+            if (isDutyActionAvailable(Data[selection]["type"],
+                Data[selection]["roster id"], Data[selection]["duty"],
+                Data[selection]["reference"]) &&
+                domainService->assignHenchmanToDutyForPlayer(User,
+                Data[selection]["roster id"],
+                Data[selection]["duty"], Data[selection]["reference"]))
+            {
+                tell_object(User, "Staff member assigned to general duties.\n");
+                catch(User->notifyCustomEvent("onDomainDutyAssigned");
+                    nolog);
+            }
+            else
+            {
+                tell_object(User, "Could not assign that staff member. They "
+                    "may be busy, already assigned, or reserved for a pending "
+                    "project. No duty was changed.\n");
+            }
+            setUpUserForSelection();
+            ret = 0;
+        }
+        else if (Data[selection]["type"] == "assign facility work")
+        {
+            if (isDutyActionAvailable(Data[selection]["type"],
+                Data[selection]["roster id"], Data[selection]["duty"],
+                Data[selection]["reference"]) &&
+                domainService->assignHenchmanToFacilityWorkOrderForPlayer(
+                    User, Location,
+                    Data[selection]["roster id"]))
+            {
+                tell_object(User, "Staff member assigned to the mining "
+                    "company work order.\n");
+                mapping workOrder =
+                    User->getDomainFacilityWorkOrder(Location);
+                mapping assignedWorkers =
+                    mappingp(workOrder["assigned workers"]) ?
+                    workOrder["assigned workers"] : ([]);
+                if (stringp(assignedWorkers["miner"]) &&
+                    sizeof(assignedWorkers["miner"]) &&
+                    stringp(assignedWorkers["foreman"]) &&
+                    sizeof(assignedWorkers["foreman"]))
+                {
+                    catch(User->notifyCustomEvent(
+                        "onMiningWorkOrderStarted"); nolog);
+                }
+            }
+            else
+            {
+                tell_object(User, "Could not assign that staff member to "
+                    "the facility work order. Check that the worker is an "
+                    "idle miner or foreman and the work order has an open "
+                    "staff position.\n");
+            }
+            setUpUserForSelection();
+            ret = 0;
+        }
+        else if (Data[selection]["type"] == "assign resource site")
+        {
+            if (isDutyActionAvailable(Data[selection]["type"],
+                Data[selection]["roster id"], Data[selection]["duty"],
+                Data[selection]["reference"]) &&
+                domainService->assignHenchmanToResourceSiteForPlayer(
+                    User, Location,
+                    Data[selection]["site identity"],
+                    Data[selection]["roster id"]))
+            {
+                tell_object(User, "Staff member assigned to the resource "
+                    "site.\n");
+                mapping workOrder = User->getDomainResourceSiteWorkOrder(
+                    Location, Data[selection]["site identity"]);
+                mapping assignedWorkers =
+                    mappingp(workOrder["assigned workers"]) ?
+                    workOrder["assigned workers"] : ([]);
+                if (stringp(assignedWorkers[workOrder["worker role"]]) &&
+                    sizeof(assignedWorkers[workOrder["worker role"]]) &&
+                    stringp(assignedWorkers["foreman"]) &&
+                    sizeof(assignedWorkers["foreman"]))
+                {
+                    catch(User->notifyCustomEvent(
+                        "onResourceSiteWorkStarted"); nolog);
+                }
+            }
+            else
+            {
+                tell_object(User, "Could not assign that worker. The site "
+                    "may be full, the worker may be busy, or their role may "
+                    "not match this site.\n");
+            }
+            setUpUserForSelection();
+            ret = 0;
+        }
+        else if (Data[selection]["type"] == "release resource site")
+        {
+            int released =
+                isDutyActionAvailable(Data[selection]["type"],
+                    Data[selection]["roster id"], Data[selection]["duty"],
+                    Data[selection]["reference"]) &&
+                domainService->releaseHenchmanFromResourceSiteForPlayer(
+                    User, Location,
+                    Data[selection]["site identity"],
+                    Data[selection]["roster id"]);
+            if (released)
+            {
+                tell_object(User, "Staff duty released.\n");
+            }
+            else
+            {
+                tell_object(User, "Could not release that site duty.\n");
+            }
+            setUpUserForSelection();
+            ret = 0;
+        }
+        else if (Data[selection]["type"] == "release duty")
+        {
+            int released = 0;
+            if (Data[selection]["duty"] == "facility work order")
+            {
+                released = isDutyActionAvailable(
+                    Data[selection]["type"],
+                    Data[selection]["roster id"], Data[selection]["duty"],
+                    Data[selection]["reference"]) &&
+                    domainService->releaseHenchmanFromFacilityWorkOrderForPlayer(
+                        User,
+                        Location,
+                        Data[selection]["roster id"]);
+            }
+            else if (isDutyActionAvailable(Data[selection]["type"],
+                Data[selection]["roster id"], Data[selection]["duty"],
+                Data[selection]["reference"]))
+            {
+                released = domainService->releaseHenchmanDutyForPlayer(User,
+                    Data[selection]["roster id"], Data[selection]["duty"],
+                    Data[selection]["reference"]);
+            }
+
+            if (released)
+            {
+                tell_object(User, "Staff duty released.\n");
+                catch(User->notifyCustomEvent("onDomainDutyReleased");
+                    nolog);
+            }
+            else
+            {
+                tell_object(User, "Could not release that duty. The "
+                    "assignment may have changed or be managed by a pending "
+                    "project. No duty was changed.\n");
+            }
+            setUpUserForSelection();
+            ret = 0;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask void onSelectorCompleted(object caller)
 {
     if (User)
     {
+        setUpUserForSelection();
         tell_object(User, displayMessage());
     }
     caller->cleanUp();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+protected nomask int suppressMenuDisplay()
+{
+    return objectp(SubselectorObj);
 }

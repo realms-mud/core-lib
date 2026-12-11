@@ -12,7 +12,7 @@ private int justDisplayedStatus = 0;
 /////////////////////////////////////////////////////////////////////////////
 private void displayTradingStatus()
 {
-    mapping data = User->getTradingData();
+    mapping data = TradingService->getTradingData(User);
     string colorConfig = User->colorConfiguration();
     object commandsService = getService("commands");
     string charset = User->charsetConfiguration();
@@ -90,8 +90,11 @@ protected nomask void setUpUserForSelection()
 {
     Data = ([]);
     int counter = 1;
+    mapping pendingJourney = getService("travel")->getPendingJourney(User);
+    int journeyPending = mappingp(pendingJourney) &&
+        sizeof(pendingJourney);
 
-    if (User->isBankrupt())
+    if (TradingService->isTradingBankrupt(User))
     {
         string colorConfig = User->colorConfiguration();
         object commandsService = getService("commands");
@@ -108,7 +111,8 @@ protected nomask void setUpUserForSelection()
         bankruptDisplay += commandsService->banneredContent(
             colorConfig, charset,
             configuration->decorate(
-                sprintf("Final Debt: %d gold", User->getDebt()),
+                sprintf("Final Debt: %d gold",
+                    TradingService->getTradingDebt(User)),
                 "penalty modifier", "research", colorConfig));
         bankruptDisplay += commandsService->buildBanner(
             colorConfig, charset, "bottom", "-");
@@ -131,36 +135,49 @@ protected nomask void setUpUserForSelection()
         "name": "Browse Contracts",
         "type": "contracts",
         "description": "View and accept trading contracts.",
-        "canShow": 1
+        "canShow": !journeyPending
     ]);
     Data[to_string(counter++)] = ([
         "name": "Visit Bank",
         "type": "bank",
         "description": "Deposit, withdraw money, or manage loans.",
-        "canShow": 1
+        "canShow": !journeyPending
     ]);
     Data[to_string(counter++)] = ([
         "name": "Select Port",
         "type": "selectPort",
         "description": "Choose a port to manage trading actions at that location.",
-        "canShow": 1
+        "canShow": !journeyPending
     ]);
     Data[to_string(counter++)] = ([
         "name": "Manage Vehicles",
         "type": "vehicles",
         "description": "Purchase, upgrade, and manage your trading vehicles.",
-        "canShow": 1
+        "canShow": !journeyPending
     ]);
 
-    if (User->canRetire())
+    if (journeyPending)
     {
         Data[to_string(counter++)] = ([
-            "name": sprintf("Retire (%s)", User->getRetirementRating()),
+            "name": "Resume Pending Journey",
+            "type": "resume journey",
+            "description": sprintf("Continue your saved journey to %s.",
+                capitalize(pendingJourney["destination"])),
+            "canShow": 1
+        ]);
+    }
+
+    if (TradingService->canRetireFromTrading(User))
+    {
+        Data[to_string(counter++)] = ([
+            "name": sprintf("Retire (%s)",
+                TradingService->getTradingRetirementRating(User)),
             "type": "retire",
             "description": sprintf("End your trading career. Net worth: %d gold. "
                 "Rating: %s.",
-                User->getNetWorth(), User->getRetirementRating()),
-            "canShow": 1
+                TradingService->getTradingNetWorth(User),
+                TradingService->getTradingRetirementRating(User)),
+            "canShow": !journeyPending
         ]);
     }
 
@@ -218,6 +235,15 @@ protected nomask int processSelection(string selection)
                     SubselectorObj->setLocation(User->getCurrentLocation());
                     break;
                 }
+                case "resume journey":
+                {
+                    SubselectorObj = clone_object(
+                        "/lib/modules/domains/trading/selectors/"
+                        "travelConfirmSelector.c");
+                    SubselectorObj->setPendingJourney(
+                        getService("travel")->getPendingJourney(User));
+                    break;
+                }
                 case "retire":
                 {
                     string colorConfig = User->colorConfiguration();
@@ -236,13 +262,14 @@ protected nomask int processSelection(string selection)
                         colorConfig, charset,
                         configuration->decorate(
                             sprintf("Net Worth: %d gold",
-                                User->getNetWorth()),
+                                TradingService->getTradingNetWorth(User)),
                             "field data", "research", colorConfig));
                     retireDisplay += commandsService->banneredContent(
                         colorConfig, charset,
                         configuration->decorate(
                             sprintf("Final Rating: %s",
-                                User->getRetirementRating()),
+                                TradingService->getTradingRetirementRating(
+                                    User)),
                             "field header", "research", colorConfig));
                     retireDisplay += commandsService->buildBanner(
                         colorConfig, charset, "bottom", "-");

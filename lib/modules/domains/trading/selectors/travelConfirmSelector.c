@@ -9,6 +9,12 @@ private string Destination;
 private mapping RouteInfo;
 private int TravelCost;
 private object SelectedVehicle;
+private string Origin;
+private string eventForTesting;
+private mapping encounterRollOverrides = ([]);
+private string JourneyId;
+private mapping PendingJourney = ([]);
+private int journeyArrived;
 
 /////////////////////////////////////////////////////////////////////////////
 public nomask void setDestination(string dest)
@@ -29,6 +35,32 @@ public nomask void setTravelCost(int cost)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask void setEventTypeForTesting(string eventType)
+{
+    eventForTesting = eventType;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void setEncounterRollsForTesting(mapping rolls)
+{
+    encounterRollOverrides = mappingp(rolls) ? rolls + ([]) : ([]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void setPendingJourney(mapping journey)
+{
+    if (mappingp(journey) && sizeof(journey))
+    {
+        PendingJourney = journey;
+        JourneyId = journey["request id"];
+        Origin = journey["origin"];
+        Destination = journey["destination"];
+        RouteInfo = journey["route info"];
+        TravelCost = journey["travel cost"];
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask void InitializeSelector()
 {
     AllowUndo = 0;
@@ -37,6 +69,27 @@ public nomask void InitializeSelector()
     Description = "Travel Confirmation";
     Type = "Travel";
     Data = ([]);
+    journeyArrived = 0;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void addPendingJourneyOptions()
+{
+    Description = sprintf("A journey from %s to %s is in progress.",
+        capitalize(Origin), capitalize(Destination));
+    Data["1"] = ([
+        "name": "Resume Pending Journey",
+        "type": "resume",
+        "description": "Resolve a pending event or complete arrival when "
+            "travel time has elapsed.",
+        "canShow": 1
+    ]);
+    Data["2"] = ([
+        "name": "Return to Trading",
+        "type": "exit",
+        "description": "Leave this menu without changing the journey.",
+        "canShow": 1
+    ]);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -45,7 +98,18 @@ protected nomask void setUpUserForSelection()
     Data = ([]);
     int counter = 1;
 
-    string portName = User->getCurrentLocation();
+    if (mappingp(PendingJourney) && sizeof(PendingJourney))
+    {
+        addPendingJourneyOptions();
+    }
+    else
+    {
+    if (!stringp(Origin) || !sizeof(Origin))
+    {
+        Origin = User->getCurrentLocation();
+    }
+
+    string portName = Origin;
     object *vehicles = User->getVehiclesAtLocation(portName);
     object *compatible = ({});
 
@@ -63,15 +127,30 @@ protected nomask void setUpUserForSelection()
     }
 
     string vehicleDesc = "None available";
+    int selectedVehicleFound = 0;
     if (sizeof(compatible))
     {
-        SelectedVehicle = compatible[0];
+        foreach(object vehicle in compatible)
+        {
+            if (vehicle == SelectedVehicle)
+            {
+                selectedVehicleFound = 1;
+            }
+        }
+        if (!selectedVehicleFound)
+        {
+            SelectedVehicle = compatible[0];
+        }
         mapping bp = SelectedVehicle->getBlueprint();
         vehicleDesc = sprintf("%s (Capacity: %d/%d, Protection: %d)",
             bp["display name"],
             SelectedVehicle->getUsedSpace(),
             SelectedVehicle->getCapacity(),
             SelectedVehicle->getTradeProtection());
+    }
+    else
+    {
+        SelectedVehicle = 0;
     }
 
     Description = sprintf("Travel Confirmation:\n") +
@@ -94,7 +173,8 @@ protected nomask void setUpUserForSelection()
         "description": sprintf("Begin the journey to %s. This will cost %d gold "
             "and take %d days.", capitalize(Destination), TravelCost,
             RouteInfo["days"]),
-        "canShow": (sizeof(compatible) > 0 && User->getCash() >= TravelCost)
+        "canShow": (sizeof(compatible) > 0 &&
+            getService("trading")->getTradingCash(User) >= TravelCost)
     ]);
 
     if (sizeof(compatible) > 1)
@@ -103,7 +183,7 @@ protected nomask void setUpUserForSelection()
         {
             mapping bp = vehicle->getBlueprint();
             Data[to_string(counter++)] = ([
-                "name": sprintf("Select %s", bp["display name"]),
+                "name": sprintf(                "Select %s", bp["display name"]),
                 "type": "select vehicle",
                 "vehicle": vehicle,
                 "description": sprintf("Use %s for this journey. "
@@ -124,6 +204,7 @@ protected nomask void setUpUserForSelection()
         "description": "Cancel travel and return to the previous menu.",
         "canShow": 1
     ]);
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -134,80 +215,381 @@ private void checkContractCompletion()
     string colorConfig = User->colorConfiguration();
 
     mapping contracts = User->getActiveContracts();
-    if (!sizeof(contracts))
+    if (sizeof(contracts))
     {
-        return;
-    }
-
-    string *contractIds = m_indices(contracts);
-    foreach(string id in contractIds)
-    {
-        mapping contract = contracts[id];
-        if (contract["destination"] == Destination)
+        string *contractIds = m_indices(contracts);
+        foreach(string id in contractIds)
         {
-            int progress = tradingDict->calculateContractProgress(
-                User, contract);
-            if (progress >= 100)
+            mapping contract = contracts[id] + ([]);
+            if (stringp(contract["destination"]) &&
+                lower_case(contract["destination"]) ==
+                    lower_case(Destination))
             {
-                int reward = contract["reward"];
-                User->addCash(reward);
-                User->completeContract(id);
-                User->addTradingExperience(50);
-
-                tell_object(User, configDict->decorate(
-                    sprintf("Contract '%s' completed! You earned %d gold.",
-                        contract["description"], reward),
-                    "success", "quests", colorConfig) + "\n");
+                int delivered = tradingDict->deliverContractAtDestination(
+                    User, id, Destination);
+                if (delivered > 0)
+                {
+                    contracts = User->getActiveContracts();
+                    if (member(contracts, id))
+                    {
+                        int progress = tradingDict->calculateContractProgress(
+                            User, contracts[id]);
+                        tell_object(User, configDict->decorate(
+                            sprintf("You deliver %d units of '%s'. Contract "
+                                "progress: %d%%.", delivered,
+                                contract["description"], progress),
+                            "success", "quests", colorConfig) + "\n");
+                    }
+                    else
+                    {
+                        tell_object(User, configDict->decorate(
+                            sprintf("Contract '%s' completed! You earned "
+                                "%d gold.", contract["description"],
+                                to_int(contract["reward"])),
+                            "success", "quests", colorConfig) + "\n");
+                    }
+                }
             }
         }
     }
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private void executeTravel()
+private int validateTravel()
 {
-    object tradingDict = getService("trading");
-    object configDict = getService("configuration");
-    string colorConfig = User->colorConfiguration();
+    int ret = 1;
+    string failure = 0;
+    object *vehicles = ({});
+    mapping blueprint = ([]);
 
-    User->addCash(-TravelCost);
+    if (!objectp(User) || !stringp(Origin) || !sizeof(Origin) ||
+        !stringp(Destination) || !sizeof(Destination) ||
+        !mappingp(RouteInfo) || !stringp(RouteInfo["type"]) ||
+        !intp(RouteInfo["days"]) || RouteInfo["days"] < 0 ||
+        !intp(RouteInfo["danger"]) || RouteInfo["danger"] < 0 ||
+        RouteInfo["danger"] > 100 || TravelCost < 0)
+    {
+        failure = "The travel request is no longer valid.";
+    }
 
-    string previousLocation = User->getCurrentLocation();
-    SelectedVehicle->setLocation(Destination);
-    User->setCurrentLocation(Destination);
+    if (!stringp(failure))
+    {
+        vehicles = User->getVehiclesAtLocation(Origin);
+        if (User->getCurrentLocation() != Origin ||
+            member(vehicles, SelectedVehicle) < 0)
+        {
+            failure = "The selected vehicle is no longer at the departure "
+                "port.";
+        }
+        else if (getService("trading")->getTradingCash(User) < TravelCost)
+        {
+            failure = "You no longer have enough gold for this journey.";
+        }
+        else
+        {
+            blueprint = SelectedVehicle->getBlueprint();
+            if (!mappingp(blueprint) ||
+                blueprint["route type"] != RouteInfo["type"])
+            {
+                failure = "The selected vehicle cannot use this route.";
+            }
+        }
+    }
 
-    object envDict = getService("environment");
-    int travelMinutes = RouteInfo["days"] * 1440;
-    envDict->advanceTime(travelMinutes);
+    if (stringp(failure))
+    {
+        ret = 0;
+        tell_object(User, configuration->decorate(failure, "failure",
+            "selector", colorConfiguration));
+    }
+    return ret;
+}
 
-    tell_object(User, configDict->decorate(
-        sprintf("You depart %s bound for %s. The %s route stretches "
-            "ahead...", capitalize(previousLocation),
-            capitalize(Destination), RouteInfo["type"]),
-        "description", "selector", colorConfig) + "\n");
+/////////////////////////////////////////////////////////////////////////////
+private nomask int journeyArrivalIsDue()
+{
+    int ret = 1;
+    mapping journey = getService("travel")->getPendingJourney(User);
 
-    int dangerRoll = random(100);
-    if (dangerRoll < RouteInfo["danger"])
+    if (mappingp(journey) && member(journey, "arrival minute"))
+    {
+        object calendar = getService("environment");
+        ret = objectp(calendar) &&
+            calendar->worldMinute() >= journey["arrival minute"];
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private string authoredDestinationAnchor()
+{
+    string ret = "";
+
+    if (mappingp(RouteInfo) && member(RouteInfo, "destination anchor"))
+    {
+        if (stringp(RouteInfo["destination anchor"]))
+        {
+            ret = RouteInfo["destination anchor"];
+        }
+    }
+    else
+    {
+        object tradingService = getService("trading");
+
+        if (objectp(tradingService) &&
+            function_exists("getAvailablePorts", tradingService))
+        {
+            object *ports = tradingService->getAvailablePorts();
+            foreach (object port in ports)
+            {
+                if (objectp(port) &&
+                    function_exists("getPortName", port) &&
+                    function_exists("getPortAnchor", port) &&
+                    lower_case(port->getPortName()) ==
+                        lower_case(Destination) &&
+                    stringp(port->getPortAnchor()) &&
+                    sizeof(port->getPortAnchor()))
+                {
+                    ret = port->getPortAnchor();
+                }
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private int moveToAuthoredDestination()
+{
+    int ret = 1;
+    string anchor = authoredDestinationAnchor();
+
+    if (sizeof(anchor))
+    {
+        object environmentService = getService("environment");
+        object destinationEnvironment = objectp(environmentService) ?
+            environmentService->getEnvironment(anchor) : 0;
+
+        ret = objectp(destinationEnvironment) &&
+            User->move(anchor, "arrive", 1);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void arriveAtDestination()
+{
+    object *vehicles = ({});
+    int saved = 0;
+    int validArrival = objectp(User) && objectp(SelectedVehicle) &&
+        function_exists("getVehiclesAtLocation", User) &&
+        User->getCurrentLocation() == Origin;
+
+    if (validArrival)
+    {
+        vehicles = User->getVehiclesAtLocation(Origin);
+        validArrival = member(vehicles, SelectedVehicle) >= 0 &&
+            SelectedVehicle->getLocation() == Origin;
+    }
+
+    if (!journeyArrived && validArrival && !journeyArrivalIsDue())
+    {
+        mapping journey = getService("travel")->getPendingJourney(User);
+        object calendar = getService("environment");
+        int remainingDays = 1;
+        if (mappingp(journey) && member(journey, "arrival minute") &&
+            objectp(calendar))
+        {
+            int minutesRemaining =
+                journey["arrival minute"] - calendar->worldMinute();
+            remainingDays = (minutesRemaining + 1439) / 1440;
+        }
+        tell_object(User, configuration->decorate(
+            sprintf("The shipment is still underway. Check back in about "
+                "%d in-game day(s).", remainingDays),
+            "description", "selector", colorConfiguration) + "\n");
+    }
+    else if (!journeyArrived && validArrival)
+    {
+        if (moveToAuthoredDestination())
+        {
+            object configDict = getService("configuration");
+            string colorConfig = User->colorConfiguration();
+
+            SelectedVehicle->setLocation(Destination);
+            User->setCurrentLocation(Destination);
+            journeyArrived = 1;
+            tell_object(User, configDict->decorate(
+                sprintf("After %d days of travel, you arrive at %s.",
+                    RouteInfo["days"], capitalize(Destination)),
+                "success", "quests", colorConfig) + "\n");
+            checkContractCompletion();
+            saved = getService("travel")->completeJourney(User, JourneyId, 1);
+            if (saved <= 0)
+            {
+                tell_object(User, "Arrival occurred, but the journey record "
+                    "could not be saved.\n");
+            }
+        }
+        else
+        {
+            tell_object(User, configuration->decorate(
+                "You cannot enter the destination port right now. "
+                "The journey remains pending.",
+                "failure", "selector", colorConfiguration) + "\n");
+        }
+    }
+    else if (!journeyArrived && objectp(User))
+    {
+        tell_object(User, configuration->decorate(
+            "The journey could not be completed because the departure "
+            "state changed.",
+            "failure", "selector", colorConfiguration) + "\n");
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int resumePendingJourney()
+{
+    int ret = 1;
+    int saved = 0;
+    int encounterApplied = 1;
+    SelectedVehicle = getService("travel")->getJourneyVehicle(User,
+        JourneyId);
+
+    if (objectp(SelectedVehicle) &&
+        PendingJourney["status"] == "event resolved" &&
+        member(PendingJourney, "encounter result"))
+    {
+        encounterApplied = getService("travel")->applyJourneyEncounterResult(
+            User, JourneyId);
+        PendingJourney = getService("travel")->getPendingJourney(User);
+    }
+
+    if (!objectp(SelectedVehicle))
+    {
+        tell_object(User, configuration->decorate(
+            "The saved journey cannot be resumed because its vehicle is "
+            "missing.",
+            "failure", "selector", colorConfiguration) + "\n");
+    }
+    else if (encounterApplied <= 0)
+    {
+        tell_object(User, configuration->decorate(
+            "The saved encounter result could not be applied yet. "
+            "The journey remains pending.",
+            "failure", "selector", colorConfiguration) + "\n");
+    }
+    else if (PendingJourney["status"] == "encounter")
     {
         SubselectorObj = clone_object(
             "/lib/modules/domains/trading/selectors/travelEventSelector.c");
         SubselectorObj->setVehicle(SelectedVehicle);
         SubselectorObj->setRouteInfo(RouteInfo);
         SubselectorObj->setDestination(Destination);
+        SubselectorObj->setJourneyId(JourneyId);
+        SubselectorObj->setJourneyEncounterProgress(PendingJourney);
+        SubselectorObj->setJourneyEventData(PendingJourney["event data"]);
         move_object(SubselectorObj, User);
         SubselectorObj->registerEvent(this_object());
         SubselectorObj->initiateSelector(User);
+        ret = -1;
+    }
+    else if (PendingJourney["status"] == "event resolved" &&
+        PendingJourney["continues"] == 0)
+    {
+        tell_object(User, configuration->decorate(
+            "The journey ends before reaching its destination.",
+            "failure", "selector", colorConfiguration) + "\n");
+        saved = getService("travel")->completeJourney(User, JourneyId, 0);
+        if (saved <= 0)
+        {
+            tell_object(User, "The failed journey could not be saved.\n");
+        }
+    }
+    else if (PendingJourney["status"] == "departed" ||
+        PendingJourney["status"] == "ready" ||
+        PendingJourney["status"] == "event resolved")
+    {
+        arriveAtDestination();
     }
     else
     {
-        tell_object(User, configDict->decorate(
-            sprintf("After %d days of uneventful travel, you arrive "
-                "safely at %s.", RouteInfo["days"],
-                capitalize(Destination)),
-            "success", "quests", colorConfig) + "\n");
-
-        checkContractCompletion();
+        tell_object(User, configuration->decorate(
+            "The saved journey has an invalid state and cannot be resumed.",
+            "failure", "selector", colorConfiguration) + "\n");
     }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int executeTravel()
+{
+    int ret = 0;
+    object configDict = getService("configuration");
+    string colorConfig = User->colorConfiguration();
+    int dangerRoll = random(100);
+    int hasEncounter = dangerRoll < RouteInfo["danger"];
+    object eventSelector = 0;
+    mapping eventData = ([]);
+    JourneyId = sprintf("journey-%d-%d", time(), random(1000000000));
+
+    if (hasEncounter)
+    {
+        eventSelector = clone_object(
+            "/lib/modules/domains/trading/selectors/travelEventSelector.c");
+        eventSelector->setVehicle(SelectedVehicle);
+        eventSelector->setRouteInfo(RouteInfo);
+        eventSelector->setDestination(Destination);
+        if (stringp(eventForTesting))
+        {
+            eventSelector->setEventTypeForTesting(eventForTesting);
+        }
+        eventSelector->setEncounterRollsForTesting(
+            encounterRollOverrides);
+        eventData = eventSelector->getJourneyEventData();
+    }
+
+    User->initializeTrader();
+    if (!getService("travel")->beginJourney(User, JourneyId, Origin,
+        Destination, RouteInfo, TravelCost, SelectedVehicle, eventData))
+    {
+        if (objectp(eventSelector))
+        {
+            destruct(eventSelector);
+        }
+        tell_object(User, configuration->decorate(
+            "The journey could not be started; your cash and vehicle were "
+            "not changed.",
+            "failure", "selector", colorConfiguration) + "\n");
+    }
+    else
+    {
+        AllowAbort = 0;
+        tell_object(User, configDict->decorate(
+            sprintf("You depart %s bound for %s. The %s route stretches "
+                "ahead...", capitalize(Origin),
+                capitalize(Destination), RouteInfo["type"]),
+            "description", "selector", colorConfig) + "\n");
+
+        if (hasEncounter)
+        {
+            SubselectorObj = eventSelector;
+            SubselectorObj->setJourneyId(JourneyId);
+            SubselectorObj->setJourneyEventData(eventData);
+            move_object(SubselectorObj, User);
+            SubselectorObj->registerEvent(this_object());
+            SubselectorObj->initiateSelector(User);
+            ret = 1;
+        }
+        else
+        {
+            arriveAtDestination();
+        }
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -225,11 +607,15 @@ protected nomask int processSelection(string selection)
             {
                 case "confirm":
                 {
-                    if (objectp(SelectedVehicle))
+                    if (validateTravel())
                     {
-                        executeTravel();
-                        ret = 1;
+                        ret = executeTravel() ? -1 : 1;
                     }
+                    break;
+                }
+                case "resume":
+                {
+                    ret = resumePendingJourney();
                     break;
                 }
                 case "select vehicle":
@@ -248,8 +634,43 @@ protected nomask int processSelection(string selection)
 /////////////////////////////////////////////////////////////////////////////
 public nomask void onSelectorCompleted(object caller)
 {
-    checkContractCompletion();
-    caller->cleanUp();
+    int saved = 0;
+    if (objectp(caller) &&
+        function_exists("journeyContinues", caller))
+    {
+        if (caller->journeyContinues())
+        {
+            arriveAtDestination();
+        }
+        else
+        {
+            if (objectp(User))
+            {
+                tell_object(User, configuration->decorate(
+                    "The journey ends before reaching its destination.",
+                    "failure", "selector", colorConfiguration) + "\n");
+                saved = getService("travel")->completeJourney(User, JourneyId,
+                    0);
+                if (saved <= 0)
+                {
+                    tell_object(User, "The failed journey could not be "
+                        "saved.\n");
+                }
+            }
+        }
+    }
+    else if (objectp(User))
+    {
+        tell_object(User, configuration->decorate(
+            "The journey event could not be resolved; you remain at the "
+            "departure port.",
+            "failure", "selector", colorConfiguration) + "\n");
+    }
+    if (objectp(caller))
+    {
+        caller->cleanUp();
+    }
+    SubselectorObj = 0;
     notifySynchronous("onSelectorCompleted");
 }
 

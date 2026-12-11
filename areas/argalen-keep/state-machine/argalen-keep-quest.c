@@ -36,10 +36,29 @@ protected void Setup()
         "The village burns and the dead walk among the ruins of my home.");
     addTransition("returning", "ravaged", "keepRavaged");
     addFinalState("ravaged", "failure");
+    addEntryAction("peaceful", "grantArgalenDomain");
 
     setInitialState("peaceful");
 
     registerEventHandlers();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public void grantArgalenDomain(object player)
+{
+    if (!objectp(player) ||
+        !function_exists("getPlayerHoldingLocations", player) ||
+        !function_exists("addPlayerHolding", player))
+    {
+        raise_error("The Argalen domain requires a player with domain "
+            "support.\n");
+    }
+
+    if (member(player->getPlayerHoldingLocations(), "argalen keep") < 0 &&
+        !player->addPlayerHolding("argalen keep"))
+    {
+        raise_error("The Argalen Keep domain could not be granted.\n");
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////

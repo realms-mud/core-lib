@@ -89,6 +89,46 @@ public nomask void onSelectorCompleted(object caller)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask void discardTemporaryHires(mapping constructionData)
+{
+    if (mappingp(constructionData) &&
+        member(constructionData, "assigned workers") &&
+        mappingp(constructionData["assigned workers"]))
+    {
+        foreach (string workerType, mapping workers
+            in constructionData["assigned workers"])
+        {
+            foreach (string workerName, mapping selection in workers)
+            {
+                if (mappingp(selection) &&
+                    member(selection, "temporary hire data") &&
+                    objectp(selection["object"]))
+                {
+                    destruct(selection["object"]);
+                }
+            }
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void discardDraft()
+{
+    discardTemporaryHires(ConstructionData);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void onSelectorAborted(object caller)
+{
+    if (function_exists("ConstructionData", caller))
+    {
+        mapping data = caller->ConstructionData();
+        discardTemporaryHires(data);
+    }
+    baseSelector::onSelectorAborted(caller);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 protected nomask string displayDetails(string choice)
 {
     string ret = "";
@@ -133,16 +173,33 @@ protected nomask int processSelection(string selection)
     {
         ret = (Data[selection]["type"] == "exit") || (selection == "abort");
 
-        if (!ret)
+        if (ret)
+        {
+            discardTemporaryHires(ConstructionData);
+        }
+        else
         {
             if ((Data[selection]["type"] == "create"))
             {
                 ret = !Data[selection]["is disabled"];
                 if (ret)
                 {
-                    User->buildDomainUpgrade(Location,
+                    ret = Service->startDomainUpgrade(User,
+                        User->getDomainHoldingsForService(), Location,
                         ConstructionData["type"],
-                        ConstructionData["value"]);
+                        ConstructionData["name"], ConstructionData);
+                    if (ret)
+                    {
+                        tell_object(User, sprintf("Construction of %s has "
+                            "started.\n",
+                            Service->generateTitle(ConstructionData["name"])));
+                    }
+                    else
+                    {
+                        tell_object(User, "Construction could not be "
+                            "started. The selected materials or workers are "
+                            "no longer available.\n");
+                    }
                 }
             }
             else if (Data[selection]["type"] == "workers")

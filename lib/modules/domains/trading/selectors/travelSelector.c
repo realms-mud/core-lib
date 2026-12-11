@@ -8,11 +8,33 @@ inherit "/lib/core/baseSelector.c";
 private object SubselectorObj;
 private string selectedDestination;
 private object Port;
+private int DestinationRequested;
 
 /////////////////////////////////////////////////////////////////////////////
 public void setPort(object port)
 {
     Port = port;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public void setDestination(string destination)
+{
+    selectedDestination = destination;
+    DestinationRequested = 1;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void openConfirmation(string destination, mapping routeInfo,
+    int travelCost)
+{
+    SubselectorObj = clone_object(
+        "/lib/modules/domains/trading/selectors/travelConfirmSelector.c");
+    SubselectorObj->setDestination(destination);
+    SubselectorObj->setRouteInfo(routeInfo);
+    SubselectorObj->setTravelCost(travelCost);
+    move_object(SubselectorObj, User);
+    SubselectorObj->registerEvent(this_object());
+    SubselectorObj->initiateSelector(User);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -88,7 +110,8 @@ protected nomask void setUpUserForSelection()
                                      "Danger Level: %d%%, Cost: %d gold",
                                      capitalize(dest), route["type"], route["days"], 
                                      route["danger"], baseCost),
-                "canShow": (User->getCash() >= baseCost)
+                "canShow": (getService("trading")->getTradingCash(User) >=
+                    baseCost)
             ]);
         }
     }
@@ -99,6 +122,26 @@ protected nomask void setUpUserForSelection()
         "description": "Return to the main trading menu.",
         "canShow": 1
     ]);
+
+    if (DestinationRequested)
+    {
+        DestinationRequested = 0;
+        foreach(string selection in m_indices(Data))
+        {
+            if (Data[selection]["type"] == "destination" &&
+                lower_case(Data[selection]["destination"]) ==
+                    lower_case(selectedDestination) &&
+                Data[selection]["canShow"])
+            {
+                string destination = Data[selection]["destination"];
+                mapping routeInfo = Data[selection]["route_info"];
+                int travelCost = Data[selection]["travel_cost"];
+                Data = ([]);
+                openConfirmation(destination, routeInfo, travelCost);
+                break;
+            }
+        }
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -114,14 +157,8 @@ protected nomask int processSelection(string selection)
         {
             selectedDestination = Data[selection]["destination"];
             
-            // Show travel confirmation
-            SubselectorObj = clone_object("/lib/modules/domains/trading/selectors/travelConfirmSelector.c");
-            SubselectorObj->setDestination(selectedDestination);
-            SubselectorObj->setRouteInfo(Data[selection]["route_info"]);
-            SubselectorObj->setTravelCost(Data[selection]["travel_cost"]);
-            move_object(SubselectorObj, User);
-            SubselectorObj->registerEvent(this_object());
-            SubselectorObj->initiateSelector(User);
+            openConfirmation(selectedDestination, Data[selection]["route_info"],
+                Data[selection]["travel_cost"]);
         }
     }
     return ret;

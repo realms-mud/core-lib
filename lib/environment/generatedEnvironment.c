@@ -3,6 +3,7 @@
 //                      the accompanying LICENSE file for details.
 //*****************************************************************************
 inherit "/lib/environment/environment.c";
+virtual inherit "/lib/environment/modules/environment/generated-region.c";
 
 private object regionService = getService("region");
 

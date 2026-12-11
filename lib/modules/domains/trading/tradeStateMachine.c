@@ -1,3 +1,7 @@
+//*****************************************************************************
+// Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD, All rights reserved. See
+//                      the accompanying LICENSE file for details.
+//*****************************************************************************
 inherit "/lib/core/stateMachine.c";
 
 /////////////////////////////////////////////////////////////////////////////
@@ -112,7 +116,7 @@ public void showBankruptcy(object player)
             sprintf("\nYour trading company has gone bankrupt.\n"
                 "Final Debt: %d gold.\n"
                 "Your trading career is over.\n",
-                player->getDebt()),
+                getService("trading")->getTradingDebt(player)),
             "failure", "selector", colorConfig));
     }
 }

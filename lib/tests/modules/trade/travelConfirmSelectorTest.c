@@ -6,6 +6,10 @@ inherit "/lib/tests/framework/testFixture.c";
 
 object Player;
 object Selector;
+object ContractPort;
+object Wagon;
+object RestoredPlayer;
+object TradingSelector;
 
 /////////////////////////////////////////////////////////////////////////////
 void Init()
@@ -13,6 +17,8 @@ void Init()
     ignoreList += ({
         "resetPlayerMessages",
         "findOptionByText",
+        "findOptionByTextFor",
+        "resumePendingJourneyFor",
         "setupPlayerForTravel",
         "createConfirmSelector",
         "onSelectorCompleted"
@@ -35,14 +41,14 @@ private void setupPlayerForTravel()
     Player->addCash(5000);
     Player->setCurrentLocation("eledhel");
 
-    object wagon = Player->addVehicle("wagon", "eledhel");
-    if (objectp(wagon))
+    Wagon = Player->addVehicle("wagon", "eledhel");
+    if (objectp(Wagon))
     {
         object vehicleService = getService("vehicle");
         mapping blueprint =
             vehicleService->queryVehicleBlueprint("wagon");
-        wagon->initializeVehicle(blueprint);
-        wagon->addCargo("grain", 3);
+        Wagon->initializeVehicle(blueprint);
+        Wagon->addCargo("grain", 3);
     }
 }
 
@@ -67,7 +73,8 @@ private void createConfirmSelector(string destination,
 void Setup()
 {
     Player = clone_object("/lib/tests/support/services/mockPlayer.c");
-    Player->Name("confirmtest");
+    Player->Name(sprintf("confirmtest%d%d", time(),
+        random(1000000000)));
     Player->addCommands();
     Player->colorConfiguration("none");
     Player->charsetConfiguration("ascii");
@@ -83,9 +90,21 @@ void CleanUp()
     {
         destruct(Selector);
     }
+    if (objectp(ContractPort))
+    {
+        destruct(ContractPort);
+    }
     if (objectp(Player))
     {
         destruct(Player);
+    }
+    if (objectp(TradingSelector))
+    {
+        destruct(TradingSelector);
+    }
+    if (objectp(RestoredPlayer))
+    {
+        destruct(RestoredPlayer);
     }
 }
 
@@ -99,10 +118,10 @@ private void resetPlayerMessages()
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private string findOptionByText(string searchText)
+private string findOptionByTextFor(object user, string searchText)
 {
     string result = "0";
-    string message = Player->caughtMessage();
+    string message = user->caughtMessage();
     if (!message || message == "")
     {
         return result;
@@ -120,6 +139,24 @@ private string findOptionByText(string searchText)
         }
     }
     return result;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private string findOptionByText(string searchText)
+{
+    return findOptionByTextFor(Player, searchText);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void resumePendingJourneyFor(object user)
+{
+    TradingSelector = clone_object(
+        "/lib/modules/domains/trading/selectors/tradingSelector.c");
+    move_object(TradingSelector, user);
+    TradingSelector->registerEvent(this_object());
+    TradingSelector->initiateSelector(user);
+    command(findOptionByTextFor(user, "Resume Pending Journey"), user);
+    command(findOptionByTextFor(user, "Resume Pending Journey"), user);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -156,6 +193,91 @@ void ConfirmSelectorShowsConfirmAndCancel()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void EledhelEthylRouteRequiresAMaritimeVessel()
+{
+    object port = getService("trading")->getPort("Eledhel");
+    mapping routeInfo = port->getTradeRoutes()["Ethyl-Tirath"];
+    ExpectEq("maritime", routeInfo["type"]);
+
+    object ship = Player->addVehicle("picard", "eledhel");
+    mapping blueprint =
+        getService("vehicle")->queryVehicleBlueprint("picard");
+    ship->initializeVehicle(blueprint);
+
+    createConfirmSelector("Ethyl-Tirath", routeInfo, 250);
+    Selector->initiateSelector(Player);
+    string message = Player->caughtMessage();
+    ExpectSubStringMatch("Picard", message);
+    ExpectFalse(sizeof(regexp(({ message }), "Wagon")),
+        "An overland wagon cannot be selected for the maritime leg");
+
+    command(findOptionByText("Confirm Travel"), Player);
+    mapping journey = getService("travel")->getPendingJourney(Player);
+    ExpectEq(ship, getService("travel")->getJourneyVehicle(Player,
+        journey["request id"]));
+    ExpectEq("eledhel", Player->getCurrentLocation(),
+        "The ship remains at its origin until the journey completes");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void AuthoredMaritimeRouteCanDeliverItsDestinationContract()
+{
+    object tradingService = getService("trading");
+    object sourcePort = tradingService->getPort("Eledhel");
+    object destinationPort = tradingService->getPort("Ethyl-Tirath");
+    object ship = Player->addVehicle("picard", "eledhel");
+    mapping blueprint =
+        getService("vehicle")->queryVehicleBlueprint("picard");
+    ship->initializeVehicle(blueprint);
+
+    string contractId = "eledhel-ethyl-metal-delivery";
+    string cargo = "/lib/instances/items/materials/metal/iron.c";
+    sourcePort->addContract(contractId, ([
+        "description": "Deliver iron to Ethyl-Tirath",
+        "destination": "Ethyl-Tirath",
+        "deadline": tradingService->generateDeadline(1000),
+        "reward": 100,
+        "item type": "metal",
+        "quantity": 1
+    ]));
+    ExpectTrue(tradingService->acceptContract(Player, "Eledhel",
+        contractId));
+    ExpectTrue(Player->assignVehicleToTradeRun(contractId, ship));
+    ExpectTrue(ship->addCargo(cargo, 1));
+    ExpectTrue(Player->has("trader"),
+        "The contract delivery owner must have initialized trading state");
+    mapping contractsBeforeTravel = Player->getActiveContracts();
+    ExpectTrue(mappingp(contractsBeforeTravel));
+    ExpectTrue(member(contractsBeforeTravel, contractId));
+
+    int startingCash = Player->getCash();
+    mapping routeInfo =
+        sourcePort->getTradeRoutes()["Ethyl-Tirath"] + ([]);
+    routeInfo["days"] = 0;
+    routeInfo["danger"] = 0;
+    createConfirmSelector("Ethyl-Tirath", routeInfo, 250);
+    Selector->initiateSelector(Player);
+    command(findOptionByText("Confirm Travel"), Player);
+
+    ExpectEq("Ethyl-Tirath", Player->getCurrentLocation());
+    ExpectEq(destinationPort, environment(Player),
+        "Arrival should move the player into the authored destination port");
+    ExpectEq("Ethyl-Tirath", ship->getLocation());
+    ExpectTrue(member(tradingService->getAvailablePorts(), sourcePort) > -1,
+        "The accepted source port must remain registered for delivery");
+    ExpectTrue(sourcePort->hasAcceptedContract(Player->RealName(),
+        contractId));
+    ExpectEq(ship, Player->getVehicleForTradeRun(contractId));
+    mapping contractsAtDestination = Player->getActiveContracts();
+    ExpectTrue(mappingp(contractsAtDestination));
+    ExpectFalse(member(contractsAtDestination, contractId),
+        "Arrival should complete the destination contract");
+    ExpectEq(0, ship->getCargoQuantity(cargo));
+    ExpectEq(startingCash - 250 + 100, Player->getCash(),
+        "Arrival should pay the contract reward after travel cost");
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void ConfirmingTravelDeductsCash()
 {
     createConfirmSelector("Hillgarath", ([
@@ -184,7 +306,7 @@ void ConfirmingTravelUpdatesLocation()
 {
     createConfirmSelector("Hillgarath", ([
         "type": "overland",
-        "days": 5,
+        "days": 0,
         "danger": 0
     ]), 250);
 
@@ -211,7 +333,7 @@ void ConfirmingTravelMovesVehicle()
 
     createConfirmSelector("Hillgarath", ([
         "type": "overland",
-        "days": 5,
+        "days": 0,
         "danger": 0
     ]), 250);
 
@@ -249,4 +371,557 @@ void CancellingTravelDoesNotDeductCash()
         "Cash should not change after cancel");
     ExpectEq("eledhel", Player->getCurrentLocation(),
         "Location should not change after cancel");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void SelectedCompatibleVehicleSurvivesRedrawAndConfirmation()
+{
+    object wagon = Player->getVehiclesAtLocation("eledhel")[0];
+    object coveredWagon = Player->addVehicle("covered wagon", "eledhel");
+    object vehicleService = getService("vehicle");
+    mapping blueprint =
+        vehicleService->queryVehicleBlueprint("covered wagon");
+    coveredWagon->initializeVehicle(blueprint);
+
+    createConfirmSelector("Hillgarath", ([
+        "type": "overland",
+        "days": 0,
+        "danger": 0
+    ]), 250);
+    resetPlayerMessages();
+    Selector->initiateSelector(Player);
+
+    string selectOption = findOptionByText("Select Covered Wagon");
+    ExpectTrue(selectOption != "0",
+        "The second compatible vehicle should be selectable");
+
+    resetPlayerMessages();
+    command(selectOption, Player);
+    ExpectSubStringMatch("Vehicle: Covered Wagon",
+        Player->caughtMessage());
+
+    string confirmOption = findOptionByText("Confirm Travel");
+    resetPlayerMessages();
+    command(confirmOption, Player);
+
+    ExpectEq("eledhel", wagon->getLocation(),
+        "The unselected vehicle should remain at the departure location");
+    ExpectEq("Hillgarath", coveredWagon->getLocation(),
+        "The selected vehicle should travel to the destination");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ConfirmingTravelDoesNotAdvanceSharedCalendar()
+{
+    object environment = getService("environment");
+    int initialTime = environment->currentTime();
+    createConfirmSelector("Hillgarath", ([
+        "type": "overland",
+        "days": 5,
+        "danger": 0
+    ]), 250);
+    Selector->initiateSelector(Player);
+
+    string confirmOption = findOptionByText("Confirm Travel");
+    command(confirmOption, Player);
+
+    ExpectEq(initialTime, environment->currentTime(),
+        "A private journey must not advance the shared calendar");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void JourneyWaitsForItsTravelTimeAndResumesAfterRestore()
+{
+    object calendar = getService("environment");
+    int startYear = calendar->currentYear();
+    int startDay = calendar->currentDay();
+    calendar->setDay(364);
+    int startMinute = calendar->currentTime();
+    int departureMinute = calendar->worldMinute();
+
+    createConfirmSelector("Hillgarath", ([
+        "type": "overland",
+        "days": 2,
+        "danger": 0
+    ]), 250);
+    Selector->initiateSelector(Player);
+    command(findOptionByText("Confirm Travel"), Player);
+
+    mapping journey = getService("travel")->getPendingJourney(Player);
+    ExpectEq(departureMinute + (2 * 1440), journey["arrival minute"]);
+    ExpectEq("eledhel", Player->getCurrentLocation());
+    ExpectEq("eledhel", Wagon->getLocation());
+    ExpectSubStringMatch("still underway",
+        implode(Player->caughtMessages(), "\n"));
+
+    Player->setCurrentLocation("Hillgarath");
+    Wagon->setLocation("Hillgarath");
+    ExpectFalse(getService("travel")->completeJourney(Player,
+        journey["request id"], 1));
+    Player->setCurrentLocation("eledhel");
+    Wagon->setLocation("eledhel");
+
+    RestoredPlayer =
+        clone_object("/lib/tests/support/services/mockPlayer.c");
+    RestoredPlayer->Name(sprintf("delayedtravel%d%d", time(),
+        random(1000000000)));
+    RestoredPlayer->addCommands();
+    RestoredPlayer->colorConfiguration("none");
+    RestoredPlayer->charsetConfiguration("ascii");
+    RestoredPlayer->restoreTraderForTest(
+        Player->snapshotTraderForTest());
+    object restoredVehicle = getService("travel")->getJourneyVehicle(
+        RestoredPlayer, journey["request id"]);
+
+    RestoredPlayer->setCurrentLocation("Hillgarath");
+    restoredVehicle->setLocation("Hillgarath");
+    ExpectFalse(getService("travel")->completeJourney(RestoredPlayer,
+        journey["request id"], 1));
+    RestoredPlayer->setCurrentLocation("eledhel");
+    restoredVehicle->setLocation("eledhel");
+
+    calendar->advanceTime(2 * 1440);
+    ExpectEq(startYear + 1, calendar->currentYear());
+    ExpectEq(1, calendar->currentDay());
+    resumePendingJourneyFor(RestoredPlayer);
+
+    ExpectEq("Hillgarath", RestoredPlayer->getCurrentLocation());
+    ExpectEq("Hillgarath", restoredVehicle->getLocation());
+    ExpectEq(([]), getService("travel")->getPendingJourney(RestoredPlayer));
+
+    calendar->setYear(startYear);
+    calendar->setDay(startDay);
+    calendar->advanceTime(startMinute - calendar->currentTime());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ConfirmRejectsVehicleMovedAfterQuote()
+{
+    object wagon = Player->getVehiclesAtLocation("eledhel")[0];
+    createConfirmSelector("Hillgarath", ([
+        "type": "overland",
+        "days": 5,
+        "danger": 0
+    ]), 250);
+    int initialCash = Player->getCash();
+    Selector->initiateSelector(Player);
+
+    string confirmOption = findOptionByText("Confirm Travel");
+    wagon->setLocation("Other Port");
+    resetPlayerMessages();
+    command(confirmOption, Player);
+
+    ExpectEq(initialCash, Player->getCash(),
+        "A stale travel quote must not charge the player");
+    ExpectEq("eledhel", Player->getCurrentLocation(),
+        "A stale travel quote must not move the player");
+    ExpectSubStringMatch("no longer at the departure port",
+        implode(Player->caughtMessages(), "\n"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DangerousJourneyMovesOnlyAfterTheEventIsResolved()
+{
+    createConfirmSelector("Hillgarath", ([
+        "type": "overland",
+        "days": 0,
+        "danger": 100
+    ]), 250);
+    Selector->setEventTypeForTesting("flotsam");
+    int initialCash = Player->getCash();
+    Selector->initiateSelector(Player);
+
+    command(findOptionByText("Confirm Travel"), Player);
+    ExpectEq("eledhel", Player->getCurrentLocation(),
+        "A dangerous journey should remain at its origin during the event");
+    ExpectEq("eledhel", Wagon->getLocation(),
+        "The vehicle should remain at its origin during the event");
+    ExpectEq(initialCash - 250, Player->getCash(),
+        "The journey cost should be charged when departure is committed");
+
+    command(findOptionByText("Continue Journey"), Player);
+    ExpectEq("Hillgarath", Player->getCurrentLocation(),
+        "Resolving a continuing journey should move the player");
+    ExpectEq("Hillgarath", Wagon->getLocation(),
+        "Resolving a continuing journey should move the selected vehicle");
+    ExpectTrue(Player->getCash() > initialCash - 250,
+        "The flotsam reward should be granted when the event resolves");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void PendingEncounterResumesFromTraderSnapshotWithoutRerolling()
+{
+    createConfirmSelector("Hillgarath", ([
+        "type": "overland",
+        "days": 0,
+        "danger": 100
+    ]), 250);
+    Selector->setEventTypeForTesting("flotsam");
+    Selector->initiateSelector(Player);
+    command(findOptionByText("Confirm Travel"), Player);
+
+    mapping savedJourney = getService("travel")->getPendingJourney(Player);
+    mapping savedEvent = savedJourney["event data"];
+    ExpectEq("encounter", savedJourney["status"]);
+    ExpectTrue(savedEvent["loot"] >= 50 && savedEvent["loot"] < 200);
+
+    RestoredPlayer =
+        clone_object("/lib/tests/support/services/mockPlayer.c");
+    RestoredPlayer->Name(sprintf("resumedtravel%d%d", time(),
+        random(1000000000)));
+    RestoredPlayer->addCommands();
+    RestoredPlayer->colorConfiguration("none");
+    RestoredPlayer->charsetConfiguration("ascii");
+    RestoredPlayer->restoreTraderForTest(
+        Player->snapshotTraderForTest());
+    object restoredVehicle = getService("travel")->getJourneyVehicle(
+        RestoredPlayer, savedJourney["request id"]);
+
+    TradingSelector = clone_object(
+        "/lib/modules/domains/trading/selectors/tradingSelector.c");
+    move_object(TradingSelector, RestoredPlayer);
+    TradingSelector->registerEvent(this_object());
+    TradingSelector->initiateSelector(RestoredPlayer);
+    command(findOptionByTextFor(RestoredPlayer,
+        "Resume Pending Journey"), RestoredPlayer);
+    command(findOptionByTextFor(RestoredPlayer,
+        "Resume Pending Journey"), RestoredPlayer);
+    command(findOptionByTextFor(RestoredPlayer,
+        "Continue Journey"), RestoredPlayer);
+
+    ExpectEq("Hillgarath", RestoredPlayer->getCurrentLocation());
+    ExpectEq("Hillgarath", restoredVehicle->getLocation());
+    ExpectEq(4750 + savedEvent["loot"], RestoredPlayer->getCash());
+    ExpectEq(([]), getService("travel")->getPendingJourney(RestoredPlayer));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void CommittedCombatResultReconcilesAfterRestoreWithoutRepeating()
+{
+    createConfirmSelector("Hillgarath", ([
+        "type": "overland",
+        "days": 2,
+        "danger": 100
+    ]), 250);
+    Selector->setEventTypeForTesting("pirates");
+    Selector->initiateSelector(Player);
+    command(findOptionByText("Confirm Travel"), Player);
+
+    mapping journey = getService("travel")->getPendingJourney(Player);
+    int startingStructure = Wagon->getCurrentStructure();
+    mapping result = ([
+        "order": "guard",
+        "rolls": ([
+            "enemy power": 0,
+            "guard bonus": 3
+        ]),
+        "damage": 5,
+        "structure after": startingStructure - 5,
+        "cargo item": "grain",
+        "cargo after": 2,
+        "continues": 1,
+        "outcome": "guarded",
+        "loot": 0
+    ]);
+
+    ExpectEq(1, getService("travel")->commitJourneyEncounterResult(Player,
+        journey["request id"], "pirates", "guard", result));
+    ExpectEq(startingStructure, Wagon->getCurrentStructure(),
+        "The result is persisted before any vehicle effect is applied");
+    ExpectEq(3, Wagon->getCargoQuantity("grain"));
+
+    RestoredPlayer =
+        clone_object("/lib/tests/support/services/mockPlayer.c");
+    RestoredPlayer->Name(sprintf("restoredcombattravel%d%d", time(),
+        random(1000000000)));
+    RestoredPlayer->addCommands();
+    RestoredPlayer->colorConfiguration("none");
+    RestoredPlayer->charsetConfiguration("ascii");
+    RestoredPlayer->restoreTraderForTest(
+        Player->snapshotTraderForTest());
+    object restoredVehicle = getService("travel")->getJourneyVehicle(
+        RestoredPlayer, journey["request id"]);
+
+    resumePendingJourneyFor(RestoredPlayer);
+    ExpectEq(startingStructure - 5,
+        restoredVehicle->getCurrentStructure(),
+        "Resuming reconciles the committed damage after restore");
+    ExpectEq(2, restoredVehicle->getCargoQuantity("grain"),
+        "Resuming reconciles the committed cargo loss after restore");
+
+    ExpectEq(1, getService("travel")->applyJourneyEncounterResult(
+        RestoredPlayer, journey["request id"]));
+    ExpectEq(1, getService("travel")->applyJourneyEncounterResult(
+        RestoredPlayer, journey["request id"]));
+    ExpectEq(startingStructure - 5,
+        restoredVehicle->getCurrentStructure(),
+        "Retrying a committed result must not apply damage twice");
+    ExpectEq(2, restoredVehicle->getCargoQuantity("grain"),
+        "Retrying a committed result must not remove cargo twice");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void OngoingCombatRestoresAtTheNextPersistedRound()
+{
+    createConfirmSelector("Hillgarath", ([
+        "type": "overland",
+        "days": 0,
+        "danger": 100
+    ]), 250);
+    Selector->setEventTypeForTesting("pirates");
+    Selector->initiateSelector(Player);
+    command(findOptionByText("Confirm Travel"), Player);
+
+    mapping journey = getService("travel")->getPendingJourney(Player);
+    int startingStructure = Wagon->getCurrentStructure();
+    mapping result = ([
+        "order": "guard",
+        "round": 1,
+        "rolls": ([ "enemy power": 0, "guard bonus": 3 ]),
+        "damage": 1,
+        "structure after": startingStructure - 1,
+        "cargo item": "",
+        "cargo after": 0,
+        "continues": 1,
+        "outcome": "guarded",
+        "enemy strength before": 5,
+        "enemy strength after": 4,
+        "loot": 0
+    ]);
+
+    ExpectEq(1, getService("travel")->commitJourneyEncounterResult(Player,
+        journey["request id"], "pirates", "guard", result));
+    journey = getService("travel")->getPendingJourney(Player);
+    ExpectTrue(getService("travel")->validJourney(journey,
+        ([ journey["vehicle id"]: Wagon ])),
+        "The committed encounter should remain a valid saved journey");
+    RestoredPlayer =
+        clone_object("/lib/tests/support/services/mockPlayer.c");
+    RestoredPlayer->Name(sprintf("restoredongoingcombat%d%d", time(),
+        random(1000000000)));
+    RestoredPlayer->addCommands();
+    RestoredPlayer->colorConfiguration("none");
+    RestoredPlayer->charsetConfiguration("ascii");
+    RestoredPlayer->restoreTraderForTest(
+        Player->snapshotTraderForTest());
+    object restoredVehicle = getService("travel")->getJourneyVehicle(
+        RestoredPlayer, journey["request id"]);
+
+    resumePendingJourneyFor(RestoredPlayer);
+
+    journey = getService("travel")->getPendingJourney(RestoredPlayer);
+    ExpectEq("encounter", journey["status"]);
+    ExpectEq(2, journey["encounter round"]);
+    ExpectEq(4, journey["enemy strength"]);
+    ExpectEq(1, sizeof(journey["encounter rounds"]));
+    ExpectEq(startingStructure - 1,
+        restoredVehicle->getCurrentStructure(),
+        "Restoring reconciles the first round exactly once");
+    ExpectSubStringMatch("Combat round 2",
+        implode(RestoredPlayer->caughtMessages(), "\n"));
+    ExpectEq(0, getService("travel")->applyJourneyEncounterResult(
+        RestoredPlayer, journey["request id"]),
+        "A previous round cannot be replayed as the current encounter");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void PlayerCombatOrderAppliesExactlyOnceThroughArrival()
+{
+    createConfirmSelector("Hillgarath", ([
+        "type": "overland",
+        "days": 0,
+        "danger": 100
+    ]), 250);
+    Selector->setEventTypeForTesting("pirates");
+    Selector->setEncounterRollsForTesting(([
+        "enemy power": 0,
+        "attack": 0,
+        "enemy defense": 0
+    ]));
+    int startingStructure = Wagon->getCurrentStructure();
+    int startingCash = Player->getCash();
+    Selector->initiateSelector(Player);
+    command(findOptionByText("Confirm Travel"), Player);
+    command(findOptionByText("Engage"), Player);
+
+    mapping snapshot = Player->snapshotTraderForTest();
+    mapping savedTrader = snapshot["trader"];
+    mapping journey = savedTrader["company"]["journey"];
+    int rounds = sizeof(journey["encounter rounds"]);
+    int totalDamage = 0;
+    foreach (mapping roundResult in journey["encounter rounds"])
+    {
+        totalDamage += roundResult["damage"];
+    }
+    while (journey["status"] == "encounter" && rounds < 10)
+    {
+        command("1", Player);
+        snapshot = Player->snapshotTraderForTest();
+        savedTrader = snapshot["trader"];
+        journey = savedTrader["company"]["journey"];
+        rounds = sizeof(journey["encounter rounds"]);
+        totalDamage = 0;
+        foreach (mapping roundResult in journey["encounter rounds"])
+        {
+            totalDamage += roundResult["damage"];
+        }
+    }
+
+    mapping result = journey["encounter result"];
+    ExpectEq("arrived", journey["status"]);
+    ExpectTrue(rounds > 1, "Vehicle combat resolves across several rounds");
+    ExpectEq(result["structure after"], Wagon->getCurrentStructure());
+    ExpectEq(startingStructure - totalDamage,
+        Wagon->getCurrentStructure(),
+        "Completing arrival must not repeat the committed damage");
+    ExpectEq(startingCash - 250, Player->getCash(),
+        "Combat must not award unbudgeted loot");
+    ExpectEq(([]), getService("travel")->getPendingJourney(Player));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ResolvedEncounterResumesArrivalWithoutRepeatingItsReward()
+{
+    createConfirmSelector("Hillgarath", ([
+        "type": "overland",
+        "days": 0,
+        "danger": 100
+    ]), 250);
+    Selector->setEventTypeForTesting("flotsam");
+    Selector->initiateSelector(Player);
+    command(findOptionByText("Confirm Travel"), Player);
+
+    mapping journey = getService("travel")->getPendingJourney(Player);
+    int loot = journey["event data"]["loot"];
+    Player->addCash(loot);
+    ExpectEq(1, getService("travel")->recordJourneyEventResult(Player,
+        journey["request id"], 1));
+
+    RestoredPlayer =
+        clone_object("/lib/tests/support/services/mockPlayer.c");
+    RestoredPlayer->Name(sprintf("resumedresolvedtravel%d%d", time(),
+        random(1000000000)));
+    RestoredPlayer->addCommands();
+    RestoredPlayer->colorConfiguration("none");
+    RestoredPlayer->charsetConfiguration("ascii");
+    RestoredPlayer->restoreTraderForTest(
+        Player->snapshotTraderForTest());
+    object restoredVehicle = getService("travel")->getJourneyVehicle(
+        RestoredPlayer, journey["request id"]);
+
+    resumePendingJourneyFor(RestoredPlayer);
+
+    ExpectEq("Hillgarath", RestoredPlayer->getCurrentLocation());
+    ExpectEq("Hillgarath", restoredVehicle->getLocation());
+    ExpectEq(4750 + loot, RestoredPlayer->getCash());
+    ExpectEq(([]), getService("travel")->getPendingJourney(RestoredPlayer));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DestroyedVehicleDoesNotArrive()
+{
+    createConfirmSelector("Hillgarath", ([
+        "type": "overland",
+        "days": 5,
+        "danger": 100
+    ]), 250);
+    Selector->setEventTypeForTesting("storm");
+    Wagon->takeDamage(Wagon->getMaxStructure() - 1);
+    Selector->initiateSelector(Player);
+
+    command(findOptionByText("Confirm Travel"), Player);
+    ExpectEq("eledhel", Player->getCurrentLocation());
+    ExpectEq("eledhel", Wagon->getLocation());
+
+    command(findOptionByText("Continue Journey"), Player);
+    ExpectTrue(Wagon->isDestroyed(),
+        "The deterministic storm should destroy the nearly-destroyed vehicle");
+    ExpectEq("eledhel", Player->getCurrentLocation(),
+        "A destroyed vehicle must not arrive at the destination");
+    ExpectEq("eledhel", Wagon->getLocation(),
+        "A destroyed vehicle must remain at the journey origin");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FailedJourneyDoesNotDeliverContractCargo()
+{
+    string contractId = "failed_journey_delivery";
+    string item = "/lib/instances/items/materials/metal/iron.c";
+    ContractPort = clone_object("/lib/modules/domains/trading/tradingPort.c");
+    ContractPort->setPortName("Failed Journey Source");
+    ContractPort->addContract(contractId, ([
+        "description": "Deliver iron",
+        "destination": "Hillgarath",
+        "deadline": getService("trading")->generateDeadline(1000),
+        "reward": 100,
+        "item type": "metal",
+        "quantity": 1
+    ]));
+    getService("trading")->registerPort(ContractPort);
+    ExpectTrue(getService("trading")->acceptContract(Player,
+        "Failed Journey Source", contractId));
+    Player->assignVehicleToTradeRun(contractId, Wagon);
+    Wagon->addCargo(item, 1);
+    Wagon->takeDamage(Wagon->getMaxStructure() - 1);
+    int initialCash = Player->getCash();
+
+    createConfirmSelector("Hillgarath", ([
+        "type": "overland",
+        "days": 5,
+        "danger": 100
+    ]), 250);
+    Selector->setEventTypeForTesting("storm");
+    Selector->initiateSelector(Player);
+    command(findOptionByText("Confirm Travel"), Player);
+    command(findOptionByText("Continue Journey"), Player);
+
+    ExpectEq(initialCash - 250, Player->getCash(),
+        "A failed journey must not pay the arrival reward");
+    ExpectEq(1, Wagon->getCargoQuantity(item),
+        "A failed journey must not deliver contract cargo");
+    ExpectTrue(member(Player->getActiveContracts(), contractId),
+        "A failed journey should leave its contract active");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ArrivalDeliversContractCargoAndPaysOnce()
+{
+    string contractId = "arrival_delivery";
+    string item = "/lib/instances/items/materials/metal/iron.c";
+    object vehicle = Player->getVehicles()[0];
+
+    ContractPort = clone_object("/lib/modules/domains/trading/tradingPort.c");
+    ContractPort->setPortName("Travel Contract Source");
+    ContractPort->addContract(contractId, ([
+        "description": "Deliver iron",
+        "destination": "Hillgarath",
+        "deadline": getService("trading")->generateDeadline(1000),
+        "reward": 100,
+        "item type": "metal",
+        "quantity": 1
+    ]));
+    getService("trading")->registerPort(ContractPort);
+    ExpectTrue(getService("trading")->acceptContract(Player,
+        "Travel Contract Source", contractId));
+    Player->assignVehicleToTradeRun(contractId, vehicle);
+    vehicle->addCargo(item, 1);
+    int startingCash = Player->getCash();
+
+    createConfirmSelector("Hillgarath", ([
+        "type": "overland",
+        "days": 0,
+        "danger": 0
+    ]), 25);
+    Selector->initiateSelector(Player);
+    command(findOptionByText("Confirm Travel"), Player);
+
+    ExpectEq("Hillgarath", Player->getCurrentLocation());
+    ExpectEq(0, vehicle->getCargoQuantity(item),
+        "Contract goods must be consumed by delivery");
+    ExpectEq(startingCash - 25 + 100, Player->getCash(),
+        "The contract reward is paid exactly once");
+    ExpectFalse(member(Player->getActiveContracts(), contractId),
+        "A fully delivered contract is removed from active contracts");
+    ExpectSubStringMatch("Contract 'Deliver iron' completed",
+        implode(Player->caughtMessages(), "\n"));
 }

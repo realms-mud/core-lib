@@ -18,6 +18,7 @@ protected mapping prerequisites = ([
 //     "type": one of the items in the isValidPrerequisiteType array,
 //     "value": optional value
 // ]),
+// Skill prerequisites can include "raw": 1 to ignore skill bonuses.
 // Examples:
 // "level": ([
 //     "type": "level",
@@ -276,10 +277,11 @@ private nomask int checkAttribute(object researcher, string attribute,
 //-----------------------------------------------------------------------------
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask int checkSkill(object researcher, string skill, int value)
+private nomask int checkSkill(object researcher, string skill, int value,
+    int raw)
 {
     return (validResearcher(researcher) && researcher->has("skills") &&
-        (researcher->getSkill(skill) >= value));
+        (researcher->getSkill(skill, raw) >= value));
 }
 
 //-----------------------------------------------------------------------------
@@ -700,7 +702,8 @@ private nomask int checkPrerequisiteList(object researcher, mapping required,
                     case "skill":
                     {
                         ret &&= checkSkill(researcher, prerequisite,
-                            prerequisiteData["value"]);
+                            prerequisiteData["value"],
+                            prerequisiteData["raw"]);
                         break;
                     }
                     case "quest":

@@ -6,6 +6,8 @@ inherit "/lib/tests/framework/testFixture.c";
 
 object Events;
 object Subscriber;
+private string ReceivedEvent;
+private mixed ReceivedData;
 
 /////////////////////////////////////////////////////////////////////////////
 void Setup()
@@ -19,6 +21,23 @@ void CleanUp()
 {
     destruct(Subscriber);
     destruct(Events);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public void receiveEvent(object caller, string eventName, mixed message)
+{
+    ReceivedEvent = eventName;
+    ReceivedData = message;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void NotifyCustomEventRegistersAndDeliversSynchronously()
+{
+    Events.registerEvent(this_object());
+
+    ExpectTrue(Events.notifyCustomEvent("onTestEvent", "test payload"));
+    ExpectEq("onTestEvent", ReceivedEvent);
+    ExpectEq("test payload", ReceivedData);
 }
 
 /////////////////////////////////////////////////////////////////////////////

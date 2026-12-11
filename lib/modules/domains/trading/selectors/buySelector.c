@@ -38,7 +38,7 @@ private mapping getVehicleCapabilityCache()
         "max capacity": 0
     ]);
     
-    object *vehicles = User->getVehicles();
+    object *vehicles = User->getVehiclesAtLocation(Port->getPortName());
     if (sizeof(vehicles) > 0)
     {
         int totalAvailableCapacity = 0;
@@ -85,16 +85,25 @@ private void setUpCategorySelection()
         
         foreach(string item in items)
         {
+            if (Port->hasLocalMarket() &&
+                !Port->supportsLocalMarketItem(item))
+            {
+                continue;
+            }
             object itemObj;
             string err = catch (itemObj = load_object(item); nolog);
             if (!err && itemObj)
             {
                 totalItems++;
                 int price = Port->getItemPrice(item);
-                int canAffordAny = (User->getCash() >= price) ? 1 : 0;
+                int canAffordAny = (price > 0 &&
+                    (getService("trading")->getTradingCash(User) >=
+                        price)) ? 1 : 0;
                 int hasCapacity = checkItemCapacity(item, capacityCache);
+                int hasStock = !Port->hasLocalMarket() ||
+                    Port->getLocalMarketStock(item) > 0;
                 
-                if (canAffordAny && hasCapacity)
+                if (canAffordAny && hasCapacity && hasStock)
                 {
                     affordableItems++;
                 }
@@ -131,21 +140,39 @@ private void setUpItemSelection()
     
     foreach(string item in items)
     {
+        if (Port->hasLocalMarket() &&
+            !Port->supportsLocalMarketItem(item))
+        {
+            continue;
+        }
         object itemObj;
         string err = catch (itemObj = load_object(item); nolog);
         if (!err && itemObj)
         {
             int price = Port->getItemPrice(item);
-            int canAfford = User->getCash() / price;
-            int canAffordAny = (User->getCash() >= price) ? 1 : 0;
+            int canAfford = price > 0 ?
+                getService("trading")->getTradingCash(User) / price : 0;
+            int canAffordAny = (price > 0 &&
+                (getService("trading")->getTradingCash(User) >= price)) ?
+                1 : 0;
             int hasCapacity = checkItemCapacity(item, capacityCache);
             
             // Calculate max quantity based on capacity
             int maxCapacity = capacityCache["max capacity"];
             int maxQuantity = (maxCapacity > 0 && maxCapacity < canAfford) ? 
                 maxCapacity : canAfford;
+            if (Port->hasLocalMarket())
+            {
+                int marketStock = Port->getLocalMarketStock(item);
+                if (maxQuantity > marketStock)
+                {
+                    maxQuantity = marketStock;
+                }
+            }
             
-            if (maxQuantity <= 0 && canAffordAny && hasCapacity)
+            if (maxQuantity <= 0 && canAffordAny && hasCapacity &&
+                (!Port->hasLocalMarket() ||
+                Port->getLocalMarketStock(item) > 0))
             {
                 maxQuantity = 1;
             }
@@ -179,7 +206,8 @@ private void setUpItemSelection()
                 "price display": priceDisplay,
                 "can afford": canAfford,
                 "max quantity": maxQuantity,
-                "is disabled": (!canAffordAny || !hasCapacity),
+                "is disabled": (price <= 0 || !canAffordAny ||
+                    !hasCapacity),
                 "canShow": 1,
                 "description": sprintf("Purchase %s at %s. Price: %d gold each. You can afford %d units (capacity allows %d).",
                                      itemObj->query("name"),
@@ -298,9 +326,8 @@ protected nomask int processSelection(string selection)
         else if (Data[selection]["type"] == "item") 
         {
             selectedItem = Data[selection]["item path"];
-            object tradingDict = getService("trading");
-            mapping warehouse = User->getWarehouse(Port->getPortName());
-            object *vehicles = User->getVehicles();
+            object *vehicles =
+                User->getVehiclesAtLocation(Port->getPortName());
 
             mapping targets = ([]);
             foreach(object vehicle in vehicles)
@@ -314,14 +341,6 @@ protected nomask int processSelection(string selection)
                 }
             }
 
-            if (objectp(warehouse))
-            {
-                targets["Warehouse"] = ([
-                    "object": warehouse,
-                    "maxQuantity": 0//warehouse->getFreeSpace()
-                ]);
-            }
-
             SubselectorObj = 
                 clone_object("/lib/modules/domains/trading/selectors/quantitySelector.c");
             SubselectorObj->setItem(selectedItem);
@@ -329,6 +348,7 @@ protected nomask int processSelection(string selection)
             SubselectorObj->setPrice(Data[selection]["price"]);
             SubselectorObj->setAction("buy");
             SubselectorObj->setPort(Port);
+            SubselectorObj->setSingleSource(Port->hasLocalMarket());
             move_object(SubselectorObj, User);
             SubselectorObj->registerEvent(this_object());
             SubselectorObj->initiateSelector(User);
@@ -354,7 +374,9 @@ public nomask void onSelectorCompleted(object caller)
     if (User) 
     {
         object configuration = getService("configuration");
-        if (caller == SubselectorObj)
+        if (caller == SubselectorObj && objectp(caller) &&
+            function_exists("transactionSucceeded", caller) &&
+            caller->transactionSucceeded())
         {
             // Transaction completed, show confirmation
             tell_object(User, configuration->decorate(

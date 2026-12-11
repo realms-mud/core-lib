@@ -7,7 +7,7 @@ private int hasBeenValidated = 0;
 /////////////////////////////////////////////////////////////////////////////
 public nomask int DatabaseVersion()
 {
-    return 18;
+    return 22;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -35,7 +35,8 @@ public nomask int canAccessDatabase(object previous)
             programsWithPermission += ({ program_name(restoreCaller) });
         }
         programsWithPermission += 
-            ({ "/lib/tests/support/services/mockPlayer.c" });
+            ({ "/lib/tests/support/services/mockPlayer.c",
+                "/lib/tests/support/services/mockResourceSitePlayer.c" });
     }
     
     return member(programsWithPermission, program_name(previous)) > -1;

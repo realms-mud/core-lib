@@ -20,6 +20,11 @@ protected mapping Vehicles = ([
         "default description": "A simple two-wheeled handcart for moving small loads.",
         "cost": 40,
         "crafting materials": ([ "wood": 3, "metal": 1 ]),
+        "hull construction": ([
+            "yard type": "wainwright",
+            "duration": 300,
+            "workers": ([ "carpenter": 1 ])
+        ]),
         "capacity": 1,
         "crew required": 1,
         "base speed": 4,
@@ -270,6 +275,11 @@ protected mapping Vehicles = ([
             "wood": 8,
             "metal": 1,
             "textile": 1,
+        ]),
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 900,
+            "workers": ([ "carpenter": 1 ])
         ]),
         "capacity": 4,
         "crew required": 1,

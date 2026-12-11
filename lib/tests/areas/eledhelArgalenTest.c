@@ -20,11 +20,58 @@ void RunSelectedTests()
         "ArgalenKeepLibraryContainsEledhelHistory",
         "ArgalenVillageShopsHaveReciprocalPlankDoors",
         "ArgalenKeepHouseholdAndRavenQuestArePlayable",
-        "ArgalenDataFixesPreserveTheExistingFootprints"
+        "ArgalenDataFixesPreserveTheExistingFootprints",
+        "ArgalenKeepIsReachedThroughAuthoredMovement"
     }));
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void ArgalenKeepIsReachedThroughAuthoredMovement()
+{
+    object service = getService("domain");
+    string location = "argalen keep";
+    string questPath =
+        "/areas/argalen-keep/state-machine/argalen-keep-quest.c";
+
+    ExpectTrue(mappingp(service->getPlayerHolding(Player, location)),
+        "Argalen Keep uses its domain definition before the fall");
+
+    ExpectTrue(Player->beginQuest(questPath));
+    ExpectTrue(member(Player->getPlayerHoldingLocations(), location) >= 0);
+    ExpectEq("peaceful", Player->questState(questPath));
+    object quest = getService("quests")->questObject(questPath);
+    Player.colorConfiguration("none");
+    mapping holding = service->getPlayerHolding(Player, location);
+    object gate = load_object(holding["entry point"]);
+    move_object(Player, gate);
+
+    command("north", Player);
+    ExpectEq("/areas/argalen-keep/keep-interior/5x0.c",
+        program_name(environment(Player)));
+    ExpectEq("peaceful", environment(Player)->currentState());
+
+    ExpectTrue(quest->receiveEvent(Player, "startPatrol"));
+    ExpectEq("on patrol", Player->questState(questPath));
+    ExpectEq("peaceful", environment(Player)->currentState());
+    ExpectTrue(quest->receiveEvent(Player, "returnToKeep"));
+    ExpectEq("returning", Player->questState(questPath));
+    ExpectEq("peaceful", environment(Player)->currentState());
+    ExpectTrue(quest->receiveEvent(Player, "keepRavaged"));
+    ExpectEq("ravaged", Player->questState(questPath));
+    ExpectEq("peaceful", environment(Player)->currentState());
+
+    ExpectTrue(mappingp(holding),
+        "The same domain remains available after the Keep falls");
+    ExpectEq("Argalen Keep", holding["name"]);
+    ExpectEq("castle", holding["type"]);
+    ExpectEq("/areas/argalen-keep/surrounding/12x8.c",
+        holding["entry point"]);
+
+    command("south", Player);
+    ExpectEq(gate, environment(Player));
+    ExpectTrue(Player->removePlayerHolding(location));
+}
+
 void ArgalenKeepHouseholdAndRavenQuestArePlayable()
 {
     mapping residentsByRoom = ([

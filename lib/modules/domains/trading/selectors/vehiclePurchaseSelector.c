@@ -58,23 +58,28 @@ protected nomask int processSelection(string selection)
         {
             string vehicleType = Data[selection]["vehicle type"];
             int cost = Data[selection]["cost"];
+            object vehicleMgmt = getService("vehicleManagement");
 
-            if (User->getCash() >= cost)
+            if (objectp(vehicleMgmt) &&
+                vehicleMgmt->purchaseVehicle(User, vehicleType, Location))
             {
-                User->addCash(-cost);
-                object vehicle = User->addVehicle(vehicleType, Location);
-
-                if (objectp(vehicle))
-                {
-                    tell_object(User, sprintf("You have purchased a %s for %d gold.",
-                        Data[selection]["name"], cost));
-                }
+                tell_object(User, sprintf("You have purchased a %s for %d gold.",
+                    Data[selection]["name"], cost));
                 ret = 1;
             }
             else
             {
-                tell_object(User, sprintf("You need %d gold to purchase this vehicle.",
-                    cost));
+                if (getService("trading")->getTradingCash(User) < cost)
+                {
+                    tell_object(User, sprintf(
+                        "You need %d gold to purchase this vehicle.",
+                        cost));
+                }
+                else
+                {
+                    tell_object(User,
+                        "This vehicle cannot be purchased right now.\n");
+                }
                 ret = 0;
             }
         }

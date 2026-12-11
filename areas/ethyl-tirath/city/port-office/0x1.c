@@ -12,4 +12,5 @@ public void Setup()
     addItem("/lib/environment/items/lighting/lantern.c", "south");
     addDecorator("path");
     addExit("west", "/areas/ethyl-tirath/city/port-office/0x0.c");
+    addExit("east", "/lib/modules/domains/trading/ports/ethyl-tirath.c");
 }

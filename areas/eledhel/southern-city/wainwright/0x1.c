@@ -5,6 +5,12 @@
 inherit "/lib/environment/environment.c";
 
 /////////////////////////////////////////////////////////////////////////////
+public string queryVehicleConstructionYardType()
+{
+    return "wainwright";
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
     setInterior("/lib/environment/interiors/wood-interior-shop.c");

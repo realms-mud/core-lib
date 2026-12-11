@@ -755,6 +755,7 @@ private mapping TowerComponents = ([
     ]),
     "Oxybeles Platform":([
         "class": "ballista platform",
+        "emplacement type": "fixed",
         "description": "",
         "experience modifier": 1,
         "default units": ([

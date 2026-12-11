@@ -6,10 +6,18 @@ inherit "/lib/tests/framework/testFixture.c";
 
 object Player;
 object Selector;
+object DraftSelector;
+object RestoredPlayer;
+object *DraftWorkers = ({});
+object *DraftMaterials = ({});
 
 /////////////////////////////////////////////////////////////////////////////
 void Setup()
 {
+    DraftSelector = 0;
+    RestoredPlayer = 0;
+    DraftWorkers = ({});
+    DraftMaterials = ({});
     Selector = clone_object("/lib/modules/domains/buildComponentSelector.c");
     Selector.setLocation("argalach castle");
     Selector.setConstructionData((["type": "keep", "name": "stone keep"]));
@@ -25,8 +33,39 @@ void Setup()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private int startDomainUpgrade(string location, string element, string upgrade,
+    mapping componentData)
+{
+    return getService("domain")->startDomainUpgrade(Player,
+        Player->getDomainHoldingsForService(), location, element, upgrade,
+        componentData);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void CleanUp()
 {
+    if (objectp(DraftSelector))
+    {
+        destruct(DraftSelector);
+    }
+    if (objectp(RestoredPlayer))
+    {
+        destruct(RestoredPlayer);
+    }
+    foreach (object worker in DraftWorkers)
+    {
+        if (objectp(worker))
+        {
+            destruct(worker);
+        }
+    }
+    foreach (object material in DraftMaterials)
+    {
+        if (objectp(material))
+        {
+            destruct(material);
+        }
+    }
     destruct(Selector);
     destruct(Player);
 }
@@ -104,6 +143,43 @@ void CorrectlyDisplaysSectionMenu()
         "For details on a given choice, type 'describe X' (or '? X') where\n"
         "X is the option about which you would like further details.\n",
         Player.caughtMessage());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void TypedTroopProvidersAreEnabledInSectionMenu()
+{
+    object service = getService("domain");
+    string *sections = ({
+        "stone tower", "stone tower second level", "wooden tower",
+        "wooden tower second level", "stone keep", "wooden keep",
+        "stone battlement", "wooden battlement", "stone wall",
+        "wooden wall", "stone building", "wooden building"
+    });
+    int optionsChecked = 0;
+
+    foreach (string section in sections)
+    {
+        mapping sectionData = ([
+            "selected section": section,
+            "selected materials": ([]),
+            section: ([])
+        ]);
+        mapping menu = service->getBuildSectionMenu(Player,
+            "argalach castle", sectionData);
+
+        foreach (string optionId, mapping option in menu)
+        {
+            mapping report =
+                service->getTroopProviderGrantReport(option["type"]);
+            if (mappingp(report))
+            {
+                optionsChecked++;
+                ExpectTrue(report["complete"]);
+                ExpectFalse(option["is disabled"]);
+            }
+        }
+    }
+    ExpectTrue(optionsChecked > 0);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -1118,4 +1194,551 @@ void DisplayBenefitsFromBuilding()
         "For details on a given choice, type 'describe X' (or '? X') where\n"
         "X is the option about which you would like further details.\n",
         Player.caughtMessage());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private mapping completeBuildDraft()
+{
+    mapping selectedMaterials = ([
+        "stone": "granite",
+        "wood": "pine",
+        "metal": "iron"
+    ]);
+    mapping selectedSections = ([
+        "central stone tower": ([
+            "selection": "Octagonal Stone Tower",
+            "materials": selectedMaterials + ([])
+        ]),
+        "main stone keep": ([
+            "selection": "Simple Octagonal Stone Keep",
+            "materials": selectedMaterials + ([])
+        ]),
+        "stone battlement": ([
+            "selection": "Simple Stone Battlement",
+            "materials": selectedMaterials + ([])
+        ])
+    ]);
+    mapping assignedWorkers = ([]);
+    string *workerTypes = ({
+        "stonemason", "carpenter", "foreman", "blacksmith", "architect"
+    });
+    int *workerCounts = ({ 10, 3, 1, 1, 1 });
+    object service = getService("domain");
+
+    for (int i = 0; i < sizeof(workerTypes); i++)
+    {
+        mapping workers = ([]);
+        for (int workerNumber = 0; workerNumber < workerCounts[i];
+            workerNumber++)
+        {
+            mapping workerData = service->getRandomHenchman(
+                workerTypes[i], "apprentice", 1, 100);
+            object worker = Player.addHenchman("argalach castle",
+                workerData);
+            DraftWorkers += ({ worker });
+            workers[sprintf("%s %d", workerTypes[i], workerNumber)] = ([
+                "object": worker,
+                "benefits": ([
+                    "description": "",
+                    "duration": 10
+                ]),
+                "level": "low end worker"
+            ]);
+        }
+        assignedWorkers[workerTypes[i]] = workers;
+    }
+
+    string *materialPaths = ({
+        "/lib/instances/items/materials/stone/granite.c",
+        "/lib/instances/items/materials/wood/pine.c",
+        "/lib/instances/items/materials/metal/iron.c"
+    });
+    int *materialQuantities = ({ 1000, 200, 50 });
+    for (int i = 0; i < sizeof(materialPaths); i++)
+    {
+        object material = clone_object(materialPaths[i]);
+        material->set("quantity", materialQuantities[i]);
+        move_object(material, Player);
+        DraftMaterials += ({ material });
+    }
+
+    return ([
+        "type": "keep",
+        "name": "stone keep",
+        "selected sections": selectedSections,
+        "assigned workers": assignedWorkers
+    ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private mapping getMaterialInventory()
+{
+    mapping ret = ([]);
+    foreach (object item in deep_inventory(Player))
+    {
+        if (objectp(item) &&
+            member(inherit_list(item), "/lib/items/material.c") > -1)
+        {
+            string blueprint = item->query("blueprint");
+            int quantity = item->query("quantity");
+            if (stringp(blueprint) && intp(quantity) && quantity > 0)
+            {
+                ret[blueprint] = member(ret, blueprint) ?
+                    ret[blueprint] + quantity : quantity;
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void CreateBuildingEligibilityReflectsCompletedDraft()
+{
+    object service = getService("domain");
+    mapping incompleteDraft = (["type": "keep", "name": "stone keep"]);
+
+    mapping menu = service->getBuildComponentMenu(Player,
+        "argalach castle", incompleteDraft);
+    ExpectTrue(menu["5"]["is disabled"]);
+
+    mapping completeDraft = completeBuildDraft();
+    menu = service->getBuildComponentMenu(Player,
+        "argalach castle", completeDraft);
+
+    ExpectFalse(menu["5"]["is disabled"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void BuildConfirmationForwardsDraftAndReportsResult()
+{
+    mapping completeDraft = completeBuildDraft();
+    mapping initialMaterials = getMaterialInventory();
+    DraftSelector = clone_object(
+        "/lib/modules/domains/buildComponentSelector.c");
+    DraftSelector->setLocation("argalach castle");
+    DraftSelector->setConstructionData(completeDraft);
+    move_object(DraftSelector, Player);
+
+    DraftSelector->initiateSelector(Player);
+    string quote = Player.caughtMessage();
+    command("5", Player);
+
+    mapping built =
+        Player->getPendingDomainProjects("argalach castle")["keep"];
+    int quotedDuration = 0;
+    foreach (string line in explode(quote, "\n"))
+    {
+        sscanf(line, "Completion time: %d", quotedDuration);
+    }
+
+    ExpectTrue(mappingp(built));
+    ExpectTrue(mappingp(built["required materials"]));
+    foreach (string material, int required
+        in built["required materials"])
+    {
+        ExpectEq(initialMaterials[material] - required,
+            getMaterialInventory()[material]);
+    }
+    ExpectEq("Octagonal Stone Tower",
+        built["selected sections"]["central stone tower"]["selection"]);
+    ExpectEq(10, sizeof(built["assigned workers"]["stonemason"]));
+    ExpectTrue(quotedDuration > 0);
+    ExpectEq(quotedDuration, built["construction duration"]);
+    ExpectEq(built["construction started"] + quotedDuration,
+        built["construction completion"]);
+    ExpectTrue(sizeof(regexp(({ implode(Player->caughtMessages(), "") }),
+        "Construction of Stone Keep has started")) > 0);
+    ExpectFalse(member(Player->getDomainUpgrades("argalach castle"), "keep"));
+
+    object administration = clone_object(
+        "/lib/modules/domains/administrationSelector.c");
+    administration->setLocation("argalach castle");
+    move_object(administration, Player);
+    administration->initiateSelector(Player);
+    command("1", Player);
+    string projectStatus = implode(Player->caughtMessages(), "\n");
+    ExpectSubStringMatch("Projects in progress: 1", projectStatus);
+    ExpectSubStringMatch("stone keep: [0-9]+ seconds until completion",
+        projectStatus);
+    command("2", Player);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void BuildCommitAcceptsTypedTroopProvider()
+{
+    mapping draft = completeBuildDraft();
+    mapping selectedMaterials =
+        draft["selected sections"]["central stone tower"]["materials"];
+    draft["type"] = "northwest castle tower";
+    draft["name"] = "basic northwest castle tower";
+    draft["selected sections"] = ([
+        "stone tower": ([
+            "selection": "Simple Square Stone Tower",
+            "materials": selectedMaterials + ([])
+        ]),
+        "stone battlement": ([
+            "selection": "Simple Stone Battlement",
+            "materials": selectedMaterials + ([])
+        ])
+    ]);
+    object service = getService("domain");
+    int canBuildTypedDraft = service->canBuildComponent(Player,
+        "argalach castle", "northwest castle tower",
+        "basic northwest castle tower", draft);
+
+    ExpectTrue(canBuildTypedDraft);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void BuildCommitRejectsMissingMaterialsWithoutReservingWorkers()
+{
+    mapping draft = completeBuildDraft();
+    object worker = draft["assigned workers"]["stonemason"]
+        [m_indices(draft["assigned workers"]["stonemason"])[0]]["object"];
+    mapping initialMaterials = getMaterialInventory();
+
+    DraftMaterials[0]->set("quantity", 0);
+
+    ExpectFalse(startDomainUpgrade("argalach castle", "keep",
+        "stone keep", draft));
+    ExpectFalse(member(Player->getPendingDomainProjects(
+        "argalach castle"), "keep"));
+    ExpectEq("idle", worker->activity());
+    ExpectEq(initialMaterials["pine"], getMaterialInventory()["pine"]);
+    ExpectEq(initialMaterials["iron"], getMaterialInventory()["iron"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RemovingProjectWorkerClearsItsPendingAssignmentReference()
+{
+    mapping draft = completeBuildDraft();
+    ExpectTrue(startDomainUpgrade("argalach castle", "keep",
+        "stone keep", draft));
+
+    mapping project = Player->getPendingDomainProjects(
+        "argalach castle")["keep"];
+    string workerType = m_indices(project["assigned workers"])[0];
+    mapping workers = project["assigned workers"][workerType];
+    string rosterId = m_indices(workers)[0];
+    object worker = Player->getHenchmanById(rosterId);
+
+    ExpectTrue(objectp(worker));
+    ExpectTrue(mappingp(worker->dutyAssignment()));
+    ExpectTrue(getService("domain")->removeHenchmanForPlayer(Player,
+        worker->location(), rosterId));
+    project = Player->getPendingDomainProjects(
+        "argalach castle")["keep"];
+    ExpectFalse(member(project["assigned workers"][workerType], rosterId));
+    ExpectFalse(worker->dutyAssignment());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ReplacementConstructionKeepsPreviousUpgradeAndRejectsSecondProject()
+{
+    Player.seedDomainUpgradeForTest("argalach castle", "keep",
+        "wooden keep");
+    mapping draft = completeBuildDraft();
+    DraftSelector = clone_object(
+        "/lib/modules/domains/buildComponentSelector.c");
+    DraftSelector->setLocation("argalach castle");
+    DraftSelector->setConstructionData(draft);
+    move_object(DraftSelector, Player);
+
+    DraftSelector->initiateSelector(Player);
+    command("5", Player);
+
+    mapping committed = Player.getDomainUpgrades("argalach castle");
+    mapping pending = Player.getPendingDomainProjects("argalach castle");
+    ExpectEq("wooden keep", committed["keep"]["name"]);
+    ExpectEq("stone keep", pending["keep"]["name"]);
+    ExpectFalse(startDomainUpgrade("argalach castle", "keep",
+        "stone keep", draft));
+    ExpectEq("stone keep",
+        Player.getPendingDomainProjects("argalach castle")["keep"]["name"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ReplacementRetiresItsStationedUnitsAndPreservesDeployedUnits()
+{
+    Player.seedDomainUpgradeForTest("argalach castle", "keep",
+        "Tall Square Stone Keep");
+    mapping provider = ([
+        "type": "domain section",
+        "holding": "argalach castle",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    ExpectTrue(Player.seedDomainUnitForTest("argalach castle",
+        "keep-knights-stationed", "knight", provider, 3));
+    ExpectTrue(Player.seedDomainUnitForTest("argalach castle",
+        "keep-knights-deployed", "knight", provider, 2));
+    ExpectTrue(Player.musterDomainUnit("argalach castle",
+        "keep-knights-deployed", "expedition-1"));
+
+    ExpectTrue(startDomainUpgrade("argalach castle", "keep",
+        "stone keep", completeBuildDraft()));
+    ExpectTrue(Player.makeDomainProjectDueForTest("argalach castle", "keep"));
+
+    mapping roster = Player.getDomainUnitRoster("argalach castle");
+    mapping stationed = roster["keep-knights-stationed"];
+    mapping deployed = roster["keep-knights-deployed"];
+    ExpectEq("unavailable", stationed["status"]);
+    ExpectFalse(stationed["provider active"]);
+    ExpectFalse(stationed["station"]);
+    ExpectEq("mustered", deployed["status"]);
+    ExpectFalse(deployed["provider active"]);
+    ExpectEq("expedition-1", deployed["deployment"]);
+    ExpectFalse(Player.addDomainUnit("argalach castle",
+        "replacement-extra-unit", "knight", provider, 1));
+    ExpectTrue(Player.recallDomainUnit("argalach castle",
+        "keep-knights-deployed", "expedition-1"));
+
+    roster = Player.getDomainUnitRoster("argalach castle");
+    deployed = roster["keep-knights-deployed"];
+    ExpectEq("unavailable", deployed["status"]);
+    ExpectFalse(deployed["station"]);
+    ExpectFalse(deployed["deployment"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DueConstructionPromotesOnceAndIncrementsTopologyOnce()
+{
+    mapping draft = completeBuildDraft();
+    DraftSelector = clone_object(
+        "/lib/modules/domains/buildComponentSelector.c");
+    DraftSelector->setLocation("argalach castle");
+    DraftSelector->setConstructionData(draft);
+    move_object(DraftSelector, Player);
+
+    DraftSelector->initiateSelector(Player);
+    command("5", Player);
+
+    ExpectEq(0, Player.getDomainTopologyRevision("argalach castle"));
+    ExpectTrue(Player.makeDomainProjectDueForTest("argalach castle", "keep"));
+    ExpectEq("stone keep",
+        Player.getDomainUpgrades("argalach castle")["keep"]["name"]);
+    ExpectEq(([]), Player.getPendingDomainProjects("argalach castle"));
+    ExpectEq(1, Player.getDomainTopologyRevision("argalach castle"));
+
+    getService("domain")->reconcilePendingDomainProjects(Player);
+    ExpectEq(1, Player.getDomainTopologyRevision("argalach castle"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void NewKeepConstructionGrantsItsCompleteTypedRoster()
+{
+    mapping draft = completeBuildDraft();
+    draft["selected sections"]["main stone keep"]["selection"] =
+        "Tall Square Stone Keep";
+    draft["selected sections"]["main stone keep"]["materials"]["textile"] =
+        "linen";
+    object linen =
+        clone_object("/lib/instances/items/materials/textile/linen.c");
+    linen->set("quantity", 20);
+    move_object(linen, Player);
+    DraftSelector = clone_object(
+        "/lib/modules/domains/buildComponentSelector.c");
+    DraftSelector->setLocation("argalach castle");
+    DraftSelector->setConstructionData(draft);
+    move_object(DraftSelector, Player);
+
+    DraftSelector->initiateSelector(Player);
+    command("5", Player);
+
+    ExpectTrue(Player.makeDomainProjectDueForTest("argalach castle", "keep"));
+    mapping roster = Player.getDomainUnitRoster("argalach castle");
+    int totalStrength = 0;
+    int keepUnitCount = 0;
+    int archerStrength = 0;
+    foreach (string unitId, mapping unit in roster)
+    {
+        if (mappingp(unit["home provider"]) &&
+            unit["home provider"]["blueprint"] == "Tall Square Stone Keep")
+        {
+            totalStrength += unit["strength"];
+            keepUnitCount++;
+        }
+        if (unit["troop type"] == "archer")
+        {
+            archerStrength += unit["strength"];
+        }
+    }
+
+    ExpectEq(100, totalStrength);
+    ExpectEq(5, keepUnitCount);
+    ExpectEq(20, archerStrength);
+    ExpectEq(7, sizeof(roster));
+    ExpectEq(([]), Player.getDomainUnitProviderGrantIssues("argalach castle"));
+    getService("domain")->reconcilePendingDomainProjects(Player);
+
+    roster = Player.getDomainUnitRoster("argalach castle");
+    totalStrength = 0;
+    keepUnitCount = 0;
+    archerStrength = 0;
+    foreach (string unitId, mapping unit in roster)
+    {
+        if (mappingp(unit["home provider"]) &&
+            unit["home provider"]["blueprint"] == "Tall Square Stone Keep")
+        {
+            totalStrength += unit["strength"];
+            keepUnitCount++;
+        }
+        if (unit["troop type"] == "archer")
+        {
+            archerStrength += unit["strength"];
+        }
+    }
+    ExpectEq(100, totalStrength);
+    ExpectEq(5, keepUnitCount);
+    ExpectEq(20, archerStrength);
+    ExpectEq(7, sizeof(roster));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void NewKeepConstructionGrantsTypedBattlementArchers()
+{
+    mapping draft = completeBuildDraft();
+    draft["selected sections"]["stone battlement"]["selection"] =
+        "Simple Stone Battlement";
+    DraftSelector = clone_object(
+        "/lib/modules/domains/buildComponentSelector.c");
+    DraftSelector->setLocation("argalach castle");
+    DraftSelector->setConstructionData(draft);
+    move_object(DraftSelector, Player);
+
+    DraftSelector->initiateSelector(Player);
+    command("5", Player);
+
+    ExpectTrue(Player.makeDomainProjectDueForTest("argalach castle", "keep"));
+    mapping roster = Player.getDomainUnitRoster("argalach castle");
+    int archerStrength = 0;
+    int archerCount = 0;
+    foreach (string unitId, mapping unit in roster)
+    {
+        if (unit["troop type"] == "archer")
+        {
+            archerStrength += unit["strength"];
+            archerCount++;
+        }
+    }
+    ExpectEq(20, archerStrength);
+    ExpectEq(1, archerCount);
+    ExpectEq(([]), Player.getDomainUnitProviderGrantIssues("argalach castle"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void PendingConstructionSurvivesDomainsSnapshotAndRestore()
+{
+    mapping draft = completeBuildDraft();
+    DraftSelector = clone_object(
+        "/lib/modules/domains/buildComponentSelector.c");
+    DraftSelector->setLocation("argalach castle");
+    DraftSelector->setConstructionData(draft);
+    move_object(DraftSelector, Player);
+
+    DraftSelector->initiateSelector(Player);
+    command("5", Player);
+
+    mapping pending = Player.getPendingDomainProjects("argalach castle");
+    mapping snapshot = Player.snapshotDomainsForTest();
+    RestoredPlayer =
+        clone_object("/lib/tests/support/services/mockPlayer.c");
+    RestoredPlayer.restoreDomainsForTest(snapshot);
+
+    ExpectEq(pending,
+        RestoredPlayer.getPendingDomainProjects("argalach castle"));
+    pending["keep"]["construction completion"] = 0;
+    ExpectTrue(Player.getPendingDomainProjects("argalach castle")
+        ["keep"]["construction completion"] > time());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void OfflineDueConstructionCompletesOnRestoreAndReplaysOnce()
+{
+    ExpectTrue(startDomainUpgrade("argalach castle", "keep",
+        "stone keep", completeBuildDraft()));
+
+    mapping snapshot = Player.snapshotDomainsForTest();
+    snapshot["holdings"] = snapshot["holdings"] + ([]);
+    snapshot["holdings"]["argalach castle"] =
+        snapshot["holdings"]["argalach castle"] + ([]);
+    snapshot["holdings"]["argalach castle"]["pending projects"] =
+        snapshot["holdings"]["argalach castle"]["pending projects"] + ([]);
+    snapshot["holdings"]["argalach castle"]["pending projects"]["keep"] =
+        snapshot["holdings"]["argalach castle"]["pending projects"]["keep"]
+            + ([]);
+    snapshot["holdings"]["argalach castle"]["pending projects"]["keep"]
+        ["construction completion"] = time() - 1;
+
+    RestoredPlayer =
+        clone_object("/lib/tests/support/services/mockPlayer.c");
+    RestoredPlayer.restoreDomainsForTest(snapshot);
+
+    mapping upgrades =
+        RestoredPlayer.getDomainUpgrades("argalach castle");
+    mapping roster = RestoredPlayer.getDomainUnitRoster("argalach castle");
+    ExpectEq("stone keep", upgrades["keep"]["name"]);
+    ExpectEq(([]),
+        RestoredPlayer.getPendingDomainProjects("argalach castle"));
+    ExpectEq(1,
+        RestoredPlayer.getDomainTopologyRevision("argalach castle"));
+    ExpectTrue(sizeof(roster) > 0);
+
+    snapshot = RestoredPlayer.snapshotDomainsForTest();
+    destruct(RestoredPlayer);
+    RestoredPlayer =
+        clone_object("/lib/tests/support/services/mockPlayer.c");
+    RestoredPlayer.restoreDomainsForTest(snapshot);
+
+    ExpectEq("stone keep",
+        RestoredPlayer.getDomainUpgrades("argalach castle")["keep"]["name"]);
+    ExpectEq(([]),
+        RestoredPlayer.getPendingDomainProjects("argalach castle"));
+    ExpectEq(1,
+        RestoredPlayer.getDomainTopologyRevision("argalach castle"));
+    ExpectEq(sizeof(roster),
+        sizeof(RestoredPlayer.getDomainUnitRoster("argalach castle")));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void BuildConfirmationRejectsStaleDraft()
+{
+    mapping completeDraft = completeBuildDraft();
+    DraftSelector = clone_object(
+        "/lib/modules/domains/buildComponentSelector.c");
+    DraftSelector->setLocation("argalach castle");
+    DraftSelector->setConstructionData(completeDraft);
+    move_object(DraftSelector, Player);
+
+    DraftSelector->initiateSelector(Player);
+    destruct(DraftMaterials[0]);
+    DraftMaterials[0] = 0;
+    command("5", Player);
+
+    ExpectFalse(member(Player->getDomainUpgrades("argalach castle"), "keep"));
+    ExpectTrue(sizeof(regexp(({ implode(Player->caughtMessages(), "") }),
+        "Construction could not be started")) > 0);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void AbortingWorkerDraftDoesNotHireTemporaryWorker()
+{
+    Player->Money(100000);
+    object workerSelector =
+        clone_object("/lib/modules/domains/workerSelector.c");
+    workerSelector->setLocation("argalach castle");
+    workerSelector->setWorkerType("stonemason");
+    workerSelector->setQuantityNeeded(1);
+    workerSelector->setDuration(10);
+    move_object(workerSelector, Player);
+
+    workerSelector->initiateSelector(Player);
+    command("1", Player);
+
+    ExpectEq(1, sizeof(workerSelector->Selections()));
+    ExpectEq(0, sizeof(Player->getHenchmen("stonemason")));
+    command("exit", Player);
+
+    ExpectEq(0, sizeof(Player->getHenchmen("stonemason")));
+    destruct(workerSelector);
 }

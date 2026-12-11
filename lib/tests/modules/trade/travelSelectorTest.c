@@ -65,8 +65,10 @@ void Setup()
     MockPort = clone_object(
         "/lib/tests/support/environment/mockTradePort.c");
     MockPort->setPortName("Eledhel");
-    MockPort->addTradeRoute("overland", "Hillgarath", 5);
-    MockPort->addTradeRoute("maritime", "Minlach", 3);
+    MockPort->setPortAnchor(
+        "/lib/tests/support/environment/mockTradePort.c");
+    MockPort->addTradeRoute("overland", "Ethyl-Tirath", 5);
+    MockPort->addTradeRoute("maritime", "Eledhel", 3);
 
     setupPlayerForTravel();
 
@@ -135,8 +137,8 @@ void TravelSelectorDisplaysAvailableRoutes()
 
     string message = Player->caughtMessage();
     ExpectSubStringMatch("Travel Planning", message);
-    ExpectSubStringMatch("Hillgarath.*overland", message);
-    ExpectSubStringMatch("Minlach.*maritime", message);
+    ExpectSubStringMatch("Ethyl-Tirath.*overland", message);
+    ExpectSubStringMatch("Eledhel.*maritime", message);
     ExpectSubStringMatch("Return to Previous Menu", message);
 }
 
@@ -147,8 +149,8 @@ void RoutesShowDestinations()
     TravelSelector->initiateSelector(Player);
 
     string message = Player->caughtMessage();
-    ExpectSubStringMatch("Hillgarath", message);
-    ExpectSubStringMatch("Minlach", message);
+    ExpectSubStringMatch("Ethyl-Tirath", message);
+    ExpectSubStringMatch("Eledhel", message);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -156,15 +158,41 @@ void ChoosingDestinationOpensConfirmation()
 {
     resetPlayerMessages();
     TravelSelector->initiateSelector(Player);
-    string option = findOptionByText("Hillgarath");
+    string option = findOptionByText("Ethyl-Tirath");
     resetPlayerMessages();
     command(option, Player);
 
     string message = Player->caughtMessage();
     ExpectSubStringMatch("Travel Confirmation", message);
-    ExpectSubStringMatch("Hillgarath", message);
+    ExpectSubStringMatch("Ethyl-Tirath", message);
     ExpectSubStringMatch("Confirm Travel", message);
     ExpectSubStringMatch("Cancel", message);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DirectDestinationOpensConfirmation()
+{
+    TravelSelector->setDestination("Ethyl-Tirath");
+    resetPlayerMessages();
+    TravelSelector->initiateSelector(Player);
+
+    string message = Player->caughtMessage();
+    ExpectSubStringMatch("Travel Confirmation", message);
+    ExpectSubStringMatch("Ethyl-Tirath", message);
+    ExpectSubStringMatch("Confirm Travel", message);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void TravelCommandDestinationOpensConfirmation()
+{
+    move_object(Player, MockPort);
+    resetPlayerMessages();
+    command("travel Ethyl-Tirath", Player);
+
+    string message = Player->caughtMessage();
+    ExpectSubStringMatch("Travel Confirmation", message);
+    ExpectSubStringMatch("Ethyl-Tirath", message);
+    ExpectSubStringMatch("Confirm Travel", message);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -180,14 +208,14 @@ void ExitReturnsToPreviousMenu()
 }
 
 /////////////////////////////////////////////////////////////////////////////
-void ConfirmTravelDeductsCostAndMovesVehicle()
+void ConfirmTravelChargesAndLeavesJourneyPending()
 {
     int initialCash = Player->getCash();
     resetPlayerMessages();
     TravelSelector->initiateSelector(Player);
-    string hillOption = findOptionByText("Hillgarath");
+    string ethylOption = findOptionByText("Ethyl-Tirath");
     resetPlayerMessages();
-    command(hillOption, Player);
+    command(ethylOption, Player);
 
     string confirmOption = findOptionByText("Confirm Travel");
     resetPlayerMessages();
@@ -195,13 +223,12 @@ void ConfirmTravelDeductsCostAndMovesVehicle()
 
     ExpectTrue(Player->getCash() < initialCash,
         "Cash should be deducted after travel");
-    ExpectEq("Hillgarath", Player->getCurrentLocation(),
-        "Player location should update to destination");
-
-    object *vehicles =
-        Player->getVehiclesAtLocation("Hillgarath");
-    ExpectTrue(sizeof(vehicles) > 0,
-        "Vehicle should be at the destination");
+    ExpectEq("Eledhel", Player->getCurrentLocation(),
+        "A five-day journey must not move the player immediately");
+    ExpectTrue(sizeof(getService("travel")->getPendingJourney(Player)) > 0,
+        "The journey should remain pending until its arrival time");
+    ExpectTrue(sizeof(Player->getVehiclesAtLocation("Eledhel")) > 0,
+        "The vehicle should remain at the origin while travel is pending");
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -209,20 +236,20 @@ void VehicleCargoSurvivesTravel()
 {
     resetPlayerMessages();
     TravelSelector->initiateSelector(Player);
-    string hillOption = findOptionByText("Hillgarath");
+    string ethylOption = findOptionByText("Ethyl-Tirath");
     resetPlayerMessages();
-    command(hillOption, Player);
+    command(ethylOption, Player);
 
     string confirmOption = findOptionByText("Confirm Travel");
     resetPlayerMessages();
     command(confirmOption, Player);
 
-    object *vehicles =
-        Player->getVehiclesAtLocation("Hillgarath");
+    object *vehicles = Player->getVehiclesAtLocation("Eledhel");
+    ExpectTrue(sizeof(vehicles) > 0,
+        "The vehicle should remain at the origin during its journey");
     if (sizeof(vehicles))
     {
-        int grainQty = vehicles[0]->getCargoQuantity("grain");
-        ExpectTrue(grainQty >= 0,
-            "Cargo quantity should be non-negative after travel");
+        ExpectEq(3, vehicles[0]->getCargoQuantity("grain"),
+            "Pending travel must not change cargo before an encounter");
     }
 }

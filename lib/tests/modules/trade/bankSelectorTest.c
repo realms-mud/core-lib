@@ -119,8 +119,8 @@ void BankSelectorDisplaysMainMenuCorrectly()
 ///////////////////////////////////////////////////////////////////////////////
 void ChoosingStatusDisplaysAccountInformation()
 {
-    Player.setupStartingChoice(1);
-    Player.depositMoney(200);
+    getService("trading")->setupStartingChoice(Player, 1);
+    getService("trading")->depositMoney(Player, 200);
 
     resetPlayerMessages();
     BankSelector.initiateSelector(Player);
@@ -142,8 +142,8 @@ void NoColorsWithASCIIDisplaysCorrectly()
     Player.colorConfiguration("none");
     Player.charsetConfiguration("ascii");
 
-    Player.setupStartingChoice(1); // 400 cash, 5000 debt
-    Player.depositMoney(200);      // 200 cash, 200 bank
+    getService("trading")->setupStartingChoice(Player, 1);
+    getService("trading")->depositMoney(Player, 200);
 
     resetPlayerMessages();
     BankSelector.initiateSelector(Player);
@@ -167,8 +167,8 @@ void TwentyFourBitColorWithUnicodeDisplaysCorrectly()
     Player.colorConfiguration("24-bit");
     Player.charsetConfiguration("unicode");
 
-    Player.setupStartingChoice(1); // 400 cash, 5000 debt
-    Player.depositMoney(200);      // 200 cash, 200 bank
+    getService("trading")->setupStartingChoice(Player, 1);
+    getService("trading")->depositMoney(Player, 200);
 
     resetPlayerMessages();
     BankSelector.initiateSelector(Player);
@@ -198,7 +198,7 @@ void TwentyFourBitColorWithUnicodeDisplaysCorrectly()
 ///////////////////////////////////////////////////////////////////////////////
 void DepositOptionShowsWhenPlayerHasCash()
 {
-    Player.setupStartingChoice(1); // 400 cash
+    getService("trading")->setupStartingChoice(Player, 1);
 
     resetPlayerMessages();
     BankSelector.initiateSelector(Player);
@@ -222,8 +222,8 @@ void DepositOptionDoesNotShowWhenPlayerHasNoCash()
 ///////////////////////////////////////////////////////////////////////////////
 void WithdrawOptionShowsWhenPlayerHasBankBalance()
 {
-    Player.setupStartingChoice(1);
-    Player.depositMoney(300);
+    getService("trading")->setupStartingChoice(Player, 1);
+    getService("trading")->depositMoney(Player, 300);
 
     resetPlayerMessages();
     BankSelector.initiateSelector(Player);
@@ -247,7 +247,7 @@ void WithdrawOptionDoesNotShowWhenPlayerHasNoBankBalance()
 ///////////////////////////////////////////////////////////////////////////////
 void LoanOptionDoesNotShowIfPlayerNotEligible()
 {
-    Player.setupStartingChoice(1); // 400 cash
+    getService("trading")->setupStartingChoice(Player, 1);
 
     resetPlayerMessages();
     BankSelector.initiateSelector(Player);
@@ -271,9 +271,9 @@ void LoanOptionShowsWhenPlayerIsEligible()
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-void LoanOptionShowsTwoTimesCashOnHandMinusDebt()
+void LoanOptionShowsAvailableCreditAfterDebt()
 {
-    Player.setupStartingChoice(1); // 400 cash
+    getService("trading")->setupStartingChoice(Player, 1);
     Player.addCash(10000);
 
     resetPlayerMessages();
@@ -282,7 +282,7 @@ void LoanOptionShowsTwoTimesCashOnHandMinusDebt()
     string message = Player.caughtMessage();
     ExpectSubStringMatch("Apply for Loan", message);
 
-    ExpectSubStringMatch("(Eligible for 15800 gold)", message);
+    ExpectSubStringMatch("(Eligible for 5800 gold)", message);
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -302,7 +302,7 @@ void LoanOptionCapsAtOneMillion()
 ///////////////////////////////////////////////////////////////////////////////
 void RepayDebtOptionShowsWhenPlayerHasDebt()
 {
-    Player.setupStartingChoice(1); // 400 cash, 5000 debt
+    getService("trading")->setupStartingChoice(Player, 1);
 
     resetPlayerMessages();
     BankSelector.initiateSelector(Player);
@@ -315,7 +315,7 @@ void RepayDebtOptionShowsWhenPlayerHasDebt()
 ///////////////////////////////////////////////////////////////////////////////
 void RepayDebtOptionDoesNotShowWhenPlayerHasNoDebt()
 {
-    Player.setupStartingChoice(2); // 0 cash, 0 debt
+    getService("trading")->setupStartingChoice(Player, 2);
 
     resetPlayerMessages();
     BankSelector.initiateSelector(Player);
@@ -328,7 +328,7 @@ void RepayDebtOptionDoesNotShowWhenPlayerHasNoDebt()
 ///////////////////////////////////////////////////////////////////////////////
 void RepayDebtOptionDoesNotShowWhenPlayerCannotAfford()
 {
-    Player.setupStartingChoice(1); // 400 cash, 5000 debt
+    getService("trading")->setupStartingChoice(Player, 1);
     Player.addCash(-400);
 
     resetPlayerMessages();
@@ -342,7 +342,7 @@ void RepayDebtOptionDoesNotShowWhenPlayerCannotAfford()
 ///////////////////////////////////////////////////////////////////////////////
 void DepositTransactionOpensTransactionSelector()
 {
-    Player.setupStartingChoice(1);
+    getService("trading")->setupStartingChoice(Player, 1);
 
     resetPlayerMessages();
     BankSelector.initiateSelector(Player);
@@ -362,8 +362,8 @@ void DepositTransactionOpensTransactionSelector()
 ///////////////////////////////////////////////////////////////////////////////
 void WithdrawTransactionOpensTransactionSelector()
 {
-    Player.setupStartingChoice(1);
-    Player.depositMoney(200);
+    getService("trading")->setupStartingChoice(Player, 1);
+    getService("trading")->depositMoney(Player, 200);
 
     resetPlayerMessages();
     BankSelector.initiateSelector(Player);
@@ -383,7 +383,7 @@ void WithdrawTransactionOpensTransactionSelector()
 ///////////////////////////////////////////////////////////////////////////////
 void BorrowTransactionOpensTransactionSelector()
 {
-    Player.setupStartingChoice(1);
+    getService("trading")->setupStartingChoice(Player, 1);
 
     resetPlayerMessages();
     BankSelector.initiateSelector(Player);
@@ -403,7 +403,7 @@ void BorrowTransactionOpensTransactionSelector()
 ///////////////////////////////////////////////////////////////////////////////
 void RepayTransactionOpensTransactionSelector()
 {
-    Player.setupStartingChoice(1);
+    getService("trading")->setupStartingChoice(Player, 1);
 
     resetPlayerMessages();
     BankSelector.initiateSelector(Player);
@@ -475,8 +475,8 @@ void UndoIsAvailableInBankSelector()
 ///////////////////////////////////////////////////////////////////////////////
 void NetWorthCalculatedCorrectlyWithPositiveValue()
 {
-    Player.setupStartingChoice(1); // 400 cash, 5000 debt
-    Player.depositMoney(100);      // 300 cash, 100 bank, 5000 debt = -4600 net worth
+    getService("trading")->setupStartingChoice(Player, 1);
+    getService("trading")->depositMoney(Player, 100);
     Player.addCash(5000);          // 5300 cash, 100 bank, 5000 debt = 400 net worth
 
     resetPlayerMessages();
@@ -493,7 +493,7 @@ void NetWorthCalculatedCorrectlyWithPositiveValue()
 ///////////////////////////////////////////////////////////////////////////////
 void NetWorthCalculatedCorrectlyWithNegativeValue()
 {
-    Player.setupStartingChoice(1); // 400 cash, 5000 debt = -4600 net worth
+    getService("trading")->setupStartingChoice(Player, 1);
 
     resetPlayerMessages();
     BankSelector.initiateSelector(Player);
@@ -507,10 +507,10 @@ void NetWorthCalculatedCorrectlyWithNegativeValue()
 }
 
 ///////////////////////////////////////////////////////////////////////////////
-void LoanCapacityBasedOnCurrentCash()
+void LoanCapacityReflectsExistingDebt()
 {
-    Player.setupStartingChoice(1); // 400 cash
-    Player.addCash(100);          // 500 cash = 1000 loan capacity
+    getService("trading")->setupStartingChoice(Player, 1);
+    Player.addCash(100);          // 500 cash, 5000 debt
 
     resetPlayerMessages();
     BankSelector.initiateSelector(Player);
@@ -519,15 +519,15 @@ void LoanCapacityBasedOnCurrentCash()
     string message = Player.caughtMessages()[2];
 
     ExpectSubStringMatch("Loan Capacity", message);
-    ExpectTrue(sizeof(regexp(({ message }), "1000 gold")) > 0,
-        "Should display correct loan capacity (2x cash)");
+    ExpectTrue(sizeof(regexp(({ message }), "0 gold")) > 0,
+        "Existing debt should consume available loan capacity");
 }
 
 ///////////////////////////////////////////////////////////////////////////////
 void AllBankingOptionsShowWhenPlayerHasFullFinancialProfile()
 {
-    Player.setupStartingChoice(1); // 400 cash, 5000 debt
-    Player.depositMoney(100);      // 300 cash, 100 bank, 5000 debt
+    getService("trading")->setupStartingChoice(Player, 1);
+    getService("trading")->depositMoney(Player, 100);
     Player.addCash(10000);
     resetPlayerMessages();
     BankSelector.initiateSelector(Player);

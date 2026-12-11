@@ -5,6 +5,32 @@
 virtual inherit "/lib/core/thing.c";
 #include "/lib/modules/secure/domains.h"
 
+private nosave mapping domainRegions = ([]);
+private nosave mapping domainRegionRevisions = ([]);
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int domainCampaignLocksHolding(string location)
+{
+    return member(holdings, location) &&
+        (stringp(holdings[location]["active domain campaign"]) ||
+            stringp(holdings[location]["defending domain campaign"]) ||
+            stringp(holdings[location]["active npc enclave campaign"]));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int domainHoldingHasPendingProjects(string location)
+{
+    return member(holdings, location) &&
+        mappingp(holdings[location]["pending projects"]) &&
+        sizeof(holdings[location]["pending projects"]) > 0;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask string *getPlayerHoldingLocations()
+{
+    return sort_array(m_indices(holdings), (: $1 > $2 :));
+}
+
 /////////////////////////////////////////////////////////////////////////////
 public nomask mapping getDomainUpgrades(string location)
 {
@@ -13,6 +39,208 @@ public nomask mapping getDomainUpgrades(string location)
     if (member(holdings, location) && member(holdings[location], "upgrades"))
     {
         ret = holdings[location]["upgrades"] + ([]);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getPendingDomainProjects(string location)
+{
+    mapping ret = ([]);
+
+    if (member(holdings, location) &&
+        member(holdings[location], "pending projects") &&
+        mappingp(holdings[location]["pending projects"]))
+    {
+        ret = copyDomainValue(holdings[location]["pending projects"]);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int getDomainTopologyRevision(string location)
+{
+    int ret = 0;
+
+    if (member(holdings, location) &&
+        member(holdings[location], "topology revision"))
+    {
+        ret = holdings[location]["topology revision"];
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getDomainCampaignDamagedEdges(string location)
+{
+    mapping ret = ([]);
+
+    if (member(holdings, location) &&
+        mappingp(holdings[location]["campaign damaged edges"]))
+    {
+        ret = copyDomainValue(
+            holdings[location]["campaign damaged edges"]);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void persistDomainFacilityState()
+{
+    if (member(({ "/lib/realizations/player.c",
+        "/lib/realizations/wizard.c" }), program_name(this_object())) > -1 &&
+        function_exists("savePlayerDomains", this_object()) &&
+        function_exists("Name", this_object()))
+    {
+        this_object()->savePlayerDomains(this_object()->Name(),
+            sendDomains());
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getDomainFacilityWorkOrder(string location)
+{
+    mapping ret = ([]);
+
+    if (member(holdings, location) &&
+        mappingp(holdings[location]["facility work orders"]) &&
+        mappingp(holdings[location]["facility work orders"]
+            ["mining company"]))
+    {
+        ret = copyDomainValue(holdings[location]
+            ["facility work orders"]["mining company"]);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getDomainResourceSiteWorkOrders(string location)
+{
+    mapping ret = ([]);
+
+    if (member(holdings, location) &&
+        mappingp(holdings[location]["resource site work orders"]))
+    {
+        ret = copyDomainValue(
+            holdings[location]["resource site work orders"]);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getDomainResourceSiteWorkOrder(string location,
+    string siteIdentity)
+{
+    mapping ret = ([]);
+    if (member(holdings, location) &&
+        mappingp(holdings[location]["resource site work orders"]) &&
+        mappingp(holdings[location]["resource site work orders"]
+            [siteIdentity]))
+    {
+        ret = copyDomainValue(holdings[location]
+            ["resource site work orders"][siteIdentity]);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping snapshotDomainDataForService()
+{
+    return sendDomains();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getDomainHoldingsForService()
+{
+    return holdings;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getDomainHenchmenForService()
+{
+    return henchmen;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void persistDomainFacilityStateForService()
+{
+    persistDomainFacilityState();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int persistDomainStockStateForService()
+{
+    int ret = 0;
+    if (function_exists("savePlayerDomains", this_object()) &&
+        function_exists("Name", this_object()))
+    {
+        mixed saveError = catch(this_object()->savePlayerDomains(
+            this_object()->Name(), sendDomains()); nolog);
+        ret = !saveError;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getDomainFacilityStock(string location)
+{
+    mapping ret = ([]);
+    mapping workOrder = getDomainFacilityWorkOrder(location);
+
+    if (sizeof(workOrder))
+    {
+        ret = ([
+            "product": workOrder["product"],
+            "stock": workOrder["stock"],
+            "capacity": workOrder["capacity"],
+            "source remaining": workOrder["source remaining"],
+            "source total": workOrder["source total"]
+        ]);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////
+protected nomask int setDomainFacilityProductionTimeForTesting(
+    string location, int timestamp)
+{
+    int ret = 0;
+
+    if (member(holdings, location) &&
+        mappingp(holdings[location]["facility work orders"]) &&
+        mappingp(holdings[location]["facility work orders"]
+            ["mining company"]))
+    {
+        holdings[location]["facility work orders"]["mining company"]
+            ["last processed"] = timestamp;
+        ret = 1;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+protected nomask int setDomainFacilityStockForTesting(string location,
+    int quantity)
+{
+    int ret = 0;
+
+    if (member(holdings, location) &&
+        mappingp(holdings[location]["facility work orders"]) &&
+        mappingp(holdings[location]["facility work orders"]
+            ["mining company"]))
+    {
+        mapping workOrder = holdings[location]["facility work orders"]
+            ["mining company"];
+        if (intp(quantity) && quantity >= 0 &&
+            quantity <= workOrder["capacity"])
+        {
+            workOrder["stock"] = quantity;
+            ret = 1;
+        }
     }
     return ret;
 }
@@ -29,23 +257,270 @@ public nomask string getDomainType(string location)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public nomask int buildDomainUpgrade(string location, string element, 
-    string upgrade)
+protected nomask int seedDomainResourceSiteWorkOrderForTesting(
+    string location, string siteIdentity, mapping workOrder)
 {
     int ret = 0;
-    object Service = getService("domain");
+    if (member(holdings, location) && stringp(siteIdentity) &&
+        sizeof(siteIdentity) && mappingp(workOrder))
+    {
+        if (!mappingp(holdings[location]["resource site work orders"]))
+        {
+            holdings[location]["resource site work orders"] = ([]);
+        }
+        holdings[location]["resource site work orders"][siteIdentity] =
+            copyDomainValue(workOrder);
+        ret = 1;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+protected nomask int setDomainResourceSiteProductionTimeForTesting(
+    string location, string siteIdentity, int timestamp)
+{
+    int ret = 0;
+    if (member(holdings, location) &&
+        mappingp(holdings[location]["resource site work orders"]) &&
+        mappingp(holdings[location]["resource site work orders"]
+            [siteIdentity]))
+    {
+        holdings[location]["resource site work orders"][siteIdentity]
+            ["last processed"] = timestamp;
+        ret = 1;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+protected nomask int seedDomainUpgradeForTesting(string location,
+    string element, string upgrade)
+{
+    int ret = 0;
+
     if (member(holdings, location))
     {
-        string type = getDomainType(location);
-
-        mapping builtElement = Service->build(
-            this_object(), location, type, element, upgrade);
-
-        if (mappingp(builtElement))
+        if (!member(holdings[location], "upgrades") ||
+            !mappingp(holdings[location]["upgrades"]))
         {
-            holdings[location]["upgrades"][element] = builtElement;
-            ret = 1;
+            holdings[location]["upgrades"] = ([]);
         }
+        holdings[location]["upgrades"][element] = ([
+            "name": upgrade,
+            "construction started": time(),
+            "construction duration": 0,
+            "construction completion": time()
+        ]);
+        if (!member(holdings[location], "topology revision"))
+        {
+            holdings[location]["topology revision"] = 0;
+        }
+        holdings[location]["topology revision"] =
+            to_int(holdings[location]["topology revision"]) + 1;
+        ret = 1;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+protected nomask int seedDomainCampaignProviderForTesting(string location,
+    string section, string blueprint)
+{
+    int ret = member(holdings, location) &&
+        stringp(section) && stringp(blueprint) && sizeof(blueprint);
+
+    if (ret)
+    {
+        if (!mappingp(holdings[location]["upgrades"]))
+        {
+            holdings[location]["upgrades"] = ([]);
+        }
+        holdings[location]["upgrades"][section] = ([
+            "name": blueprint,
+            "selected sections": ([ section: ([ "selection": blueprint ]) ])
+        ]);
+        ret = 1;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+protected nomask int makeDomainProjectDueForTesting(string location,
+    string element)
+{
+    int ret = member(holdings, location) &&
+        member(holdings[location], "pending projects") &&
+        member(holdings[location]["pending projects"], element);
+
+    if (ret)
+    {
+        mapping project =
+            holdings[location]["pending projects"][element];
+        project["construction completion"] = time() - 1;
+        getService("domain")->reconcilePendingDomainProjects(
+            this_object());
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask mapping getOrCreateDomainUnitRoster(string location)
+{
+    mapping ret = 0;
+
+    if (member(holdings, location))
+    {
+        object service = getService("domain");
+        if (!mappingp(holdings[location]["unit roster"]))
+        {
+            holdings[location]["unit roster"] =
+                service->createDomainUnitRoster();
+        }
+        ret = holdings[location]["unit roster"];
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getDomainUnitRoster(string location)
+{
+    mapping ret = ([]);
+    object service = getService("domain");
+    mapping roster = getOrCreateDomainUnitRoster(location);
+
+    if (objectp(service) && mappingp(roster))
+    {
+        ret = service->getDomainUnitRoster(roster);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getDomainUnitRosterForService(string location)
+{
+    return getOrCreateDomainUnitRoster(location);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getDomainUnitProviderGrantIssues(string location)
+{
+    mapping ret = ([]);
+    object service = getService("domain");
+    mapping roster = getOrCreateDomainUnitRoster(location);
+
+    if (objectp(service) && mappingp(roster))
+    {
+        ret = service->getDomainUnitProviderGrantIssues(roster);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getActiveDomainCampaign(string location)
+{
+    mapping ret = 0;
+    object service = getService("domain");
+    mapping roster = getOrCreateDomainUnitRoster(location);
+
+    if (objectp(service) && mappingp(roster))
+    {
+        ret = service->getActiveDomainCampaign(roster);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int addDomainUnit(string location, string unitId,
+    string troopType, mapping provider, int strength)
+{
+    int ret = 0;
+    object service = getService("domain");
+    mapping roster = getOrCreateDomainUnitRoster(location);
+
+    if (objectp(service) && mappingp(roster) &&
+        !domainCampaignLocksHolding(location) &&
+        service->isCommittedDomainUnitProvider(holdings, location, provider))
+    {
+        ret = service->addDomainUnit(roster, unitId, troopType, provider,
+            strength);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int stationDomainUnit(string location, string unitId,
+    mapping station)
+{
+    int ret = 0;
+    object service = getService("domain");
+    mapping roster = getOrCreateDomainUnitRoster(location);
+
+    if (objectp(service) && mappingp(roster) &&
+        !domainCampaignLocksHolding(location) &&
+        service->isCommittedDomainUnitProvider(holdings, location, station))
+    {
+        ret = service->stationDomainUnit(roster, unitId, station);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int musterDomainUnit(string location, string unitId,
+    string deploymentId)
+{
+    int ret = 0;
+    object service = getService("domain");
+    mapping roster = getOrCreateDomainUnitRoster(location);
+
+    if (objectp(service) && mappingp(roster) &&
+        !domainCampaignLocksHolding(location))
+    {
+        ret = service->musterDomainUnit(roster, unitId, deploymentId);
+        if (ret)
+        {
+            catch(this_object()->notifyCustomEvent(
+                "onDomainUnitMustered"); nolog);
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int recallDomainUnit(string location, string unitId,
+    string deploymentId)
+{
+    int ret = 0;
+    object service = getService("domain");
+    mapping roster = getOrCreateDomainUnitRoster(location);
+
+    if (objectp(service) && mappingp(roster) &&
+        !domainCampaignLocksHolding(location))
+    {
+        ret = service->recallDomainUnit(roster, unitId, deploymentId);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+protected nomask int resetNpcEnclaveForTesting()
+{
+    object service = getService("domain");
+    return objectp(service) && service->resetNpcEnclaveForTesting();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+protected nomask int seedDomainUnitForTesting(string location,
+    string unitId, string troopType, mapping provider, int strength)
+{
+    int ret = 0;
+    object service = getService("domain");
+    mapping roster = getOrCreateDomainUnitRoster(location);
+
+    if (objectp(service) && mappingp(roster) &&
+        !domainCampaignLocksHolding(location))
+    {
+        ret = service->addDomainUnit(roster, unitId, troopType, provider,
+            strength);
     }
     return ret;
 }
@@ -64,6 +539,8 @@ public nomask int addPlayerHolding(string location)
         if (mappingp(playerHolding))
         {
             holdings[location] = playerHolding;
+            holdings[location]["unit roster"] =
+                Service->createDomainUnitRoster();
             ret = 1;
         }
     }
@@ -71,16 +548,156 @@ public nomask int addPlayerHolding(string location)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask void clearDomainRegion(string location)
+{
+    if (member(domainRegions, location) &&
+        objectp(domainRegions[location]))
+    {
+        object region = domainRegions[location];
+        foreach (string segment in region->getDomainSegmentKeys())
+        {
+            object room = region->getEnvironment(segment);
+            if (objectp(room))
+            {
+                destruct(room);
+            }
+        }
+        destruct(region);
+    }
+    m_delete(domainRegions, location);
+    m_delete(domainRegionRevisions, location);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask int removePlayerHolding(string location)
 {
     int ret = 0;
+    int canRemove = 1;
 
-    if (member(holdings, location))
+    if (member(domainRegions, location) &&
+        objectp(domainRegions[location]))
     {
+        object current = environment(this_object());
+        canRemove = !objectp(current) ||
+            !function_exists("getRegion", current) ||
+            current->getRegion() != domainRegions[location];
+    }
+
+    if (member(holdings, location) && canRemove &&
+        !domainCampaignLocksHolding(location))
+    {
+        clearDomainRegion(location);
         m_delete(holdings, location);
         ret = 1;
     }
     return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void discardStaleDomainRegion(string location,
+    int topologyRevision)
+{
+    if (member(domainRegions, location) &&
+        objectp(domainRegions[location]) &&
+        (!member(domainRegionRevisions, location) ||
+            domainRegionRevisions[location] != topologyRevision))
+    {
+        object current = environment(this_object());
+        int isInsideDomain = objectp(current) &&
+            function_exists("getRegion", current) &&
+            current->getRegion() == domainRegions[location];
+        if (!isInsideDomain)
+        {
+            clearDomainRegion(location);
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask object createDomainRegion(string location, mapping holding,
+    int topologyRevision)
+{
+    object ret = 0;
+    string entryPoint = holding["entry point"];
+    string entryCoordinate = holding["entry coordinate"];
+    if (!stringp(entryPoint) || !stringp(entryCoordinate))
+    {
+        raise_error(sprintf("Domain '%s' has no valid entry point "
+            "or coordinate.\n", location));
+    }
+    object region = clone_object("/lib/environment/region.c");
+    region->loadDomain(this_object(), location);
+    object entryRoom = region->getEnvironment(entryCoordinate);
+    if (!objectp(entryRoom))
+    {
+        destruct(region);
+        raise_error(sprintf("Domain '%s' entry coordinate '%s' "
+            "is not mapped.\n", location, entryCoordinate));
+    }
+    entryRoom->setDomainReturnExit(entryPoint);
+    domainRegions[location] = region;
+    domainRegionRevisions[location] = topologyRevision;
+    ret = region;
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask object getOrCreateDomainRegion(string location,
+    mapping holding, int topologyRevision)
+{
+    object ret = 0;
+    discardStaleDomainRegion(location, topologyRevision);
+
+    if (!member(domainRegions, location) ||
+        !objectp(domainRegions[location]))
+    {
+        ret = createDomainRegion(location, holding, topologyRevision);
+    }
+    else
+    {
+        ret = domainRegions[location];
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask object getDomainRegion(string location)
+{
+    object ret = 0;
+    object service = getService("domain");
+    mapping holding = service->getPlayerHolding(this_object(), location);
+    int topologyRevision = getDomainTopologyRevision(location);
+
+    if (member(holdings, location) && mappingp(holding))
+    {
+        ret = getOrCreateDomainRegion(location, holding, topologyRevision);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void setDomainRegionRevisionForService(string location,
+    int revision)
+{
+    domainRegionRevisions[location] = revision;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int saveDomainCampaignSnapshot()
+{
+    mixed failure = catch(this_object()->save());
+    if (failure)
+    {
+        debug_message(sprintf("Could not save domain campaign snapshot: %s",
+            failure), 0x5);
+    }
+    return !failure;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int saveDomainCampaignSnapshotForService()
+{
+    return saveDomainCampaignSnapshot();
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -116,28 +733,53 @@ public nomask object addHenchman(string location, mapping data)
         {
             henchmen[location] = ([]);
         }
-        string key = data["name"];
-        if (member(data, "house"))
-        {
-            key += " " + data["house"];
-        }
 
         data["location"] = location;
         ret = Service->getHenchmanFromData(data, this_object());
 
-        henchmen[location][key] = ret;
+        if (objectp(ret))
+        {
+            string rosterId = newHenchmanRosterId();
+            ret->setRosterId(rosterId);
+            henchmen[location][rosterId] = ret;
+        }
     }
     return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public nomask int removeHenchman(string location, string key)
+public nomask object hireDomainHenchman(string location, string profession,
+    string rating)
 {
-    int ret = 0;
-    if (member(henchmen, location) && member(henchmen[location], key))
+    object ret = 0;
+    object service = getService("domain");
+    int cost = service->getDomainHenchmanHireCost(profession, rating);
+    int hasHiringResearch = this_object()->canApplyResearchBonus(
+        "/lib/instances/research/domains/hiring/basicHiring.c",
+        "persuasion");
+
+    if (member(holdings, location) && cost > 0 && hasHiringResearch &&
+        this_object()->Money() >= cost)
     {
-        m_delete(henchmen[location], key);
-        ret = 1;
+        mapping workerData = service->getRandomHenchman(profession, rating,
+            0, 0);
+        m_delete(workerData, "cost");
+        ret = addHenchman(location, workerData);
+
+        if (objectp(ret) && !this_object()->addMoney(-cost))
+        {
+            string rosterId = ret->rosterId();
+            service->removeHenchmanForPlayer(this_object(), location,
+                rosterId);
+            destruct(ret);
+            ret = 0;
+        }
+
+        if (objectp(ret))
+        {
+            catch(this_object()->notifyCustomEvent(
+                "onDomainHenchmanHired"); nolog);
+        }
     }
     return ret;
 }
@@ -170,7 +812,38 @@ public nomask varargs mapping getHenchmen(string type, string location)
 /////////////////////////////////////////////////////////////////////////////
 public nomask varargs object getHenchman(string name, string location)
 {
-    return this_object();
+    object ret = 0;
+    int matches = 0;
+
+    if (stringp(name) && sizeof(name) && sizeof(henchmen))
+    {
+        string *locations = stringp(location) && (location != "all") ?
+            ({ location }) : m_indices(henchmen);
+
+        foreach(string site in locations)
+        {
+            if (member(henchmen, site) && mappingp(henchmen[site]))
+            {
+                foreach(string key in m_indices(henchmen[site]))
+                {
+                    object worker = henchmen[site][key];
+                    if (objectp(worker) &&
+                        ((key == name) || (worker->short() == name)))
+                    {
+                        matches++;
+                        ret = worker;
+                    }
+                }
+            }
+        }
+
+        if (matches != 1)
+        {
+            ret = 0;
+        }
+    }
+
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -188,17 +861,11 @@ public nomask mapping getHenchmenAtLocation(string location)
 /////////////////////////////////////////////////////////////////////////////
 public nomask int setHenchmanActivity(string henchmanKey, string activity)
 {
-    int ret = 0;
-
-    foreach(string loc in m_indices(henchmen))
+    object worker = getHenchman(henchmanKey);
+    int ret = objectp(worker);
+    if (ret)
     {
-        if (member(henchmen[loc], henchmanKey) &&
-            objectp(henchmen[loc][henchmanKey]))
-        {
-            henchmen[loc][henchmanKey]->setActivity(activity);
-            ret = 1;
-            break;
-        }
+        worker->setActivity(activity);
     }
     return ret;
 }

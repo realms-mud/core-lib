@@ -901,14 +901,32 @@ public nomask void triggerConversation(string trigger,
 /////////////////////////////////////////////////////////////////////////////
 public nomask void registerConversationEvents(object owner)
 {
-    string *topicList = filter(m_indices(topics), 
-        (: member(topics[$1], "event") :));
-
-    if (sizeof(topicList))
+    string *events = ({});
+    foreach(string topic in m_indices(topics))
     {
-        foreach(string topic in topicList)
+        if (member(topics[topic], "event") &&
+            member(events, topics[topic]["event"]) < 0)
         {
-            owner->registerEventHandler(topics[topic]["event"]);
+            events += ({ topics[topic]["event"] });
         }
+        if (member(topics[topic], "responses"))
+        {
+            foreach(string response in
+                m_indices(topics[topic]["responses"]))
+            {
+                if (member(topics[topic]["responses"][response], "event") &&
+                    member(events,
+                        topics[topic]["responses"][response]["event"]) < 0)
+                {
+                    events += ({
+                        topics[topic]["responses"][response]["event"]
+                    });
+                }
+            }
+        }
+    }
+    foreach(string event in events)
+    {
+        owner->registerEventHandler(event);
     }
 }

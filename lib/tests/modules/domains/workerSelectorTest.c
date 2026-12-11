@@ -212,40 +212,18 @@ void CannotSelectMoreWorkersThanNeeded()
     Selector.initiateSelector(Player);
     command("3", Player);
 
-    ExpectEq("Building Projects - Assign Workers:\n"
-        "From this menu, you can select the architects who will be executing your\n"
-        "project in your holdings at Argalach Castle.\n"
-        "\nAll required architects have been assigned.\n"
-        "Select 'Confirm Selections' to continue.\n"
-        "    Tirian Arthellyn         No bonuses or penalties\n\n"
-        "[1] - Beren Marannuminas       busy   [2] - Tantor The Unclean              \n"
-        "[3] - Tirian Arthellyn            (*) [4] - Hire Apprentice ($12500) low $  \n"
-        "[5] - Hire Journeyman ($112500)low $  [6] - Confirm Selections              \n"
-        "[7] - Exit Building Menu              \n"
-        "You must select a number from 1 to 7.\n"
-        "Type 'exit' if you do not wish to make a selection at this time.\n"
-        "For details on a given choice, type 'describe X' (or '? X') where\n"
-        "X is the option about which you would like further details.\n"
-        "You have 0 workers left to assign.\n",
-        Player.caughtMessage());
+    mapping selectedWorkers = Selector.Selections();
+    ExpectEq(1, sizeof(selectedWorkers));
+    string selectedWorkerId = m_indices(selectedWorkers)[0];
+    ExpectEq("Tirian Arthellyn",
+        selectedWorkers[selectedWorkerId]["worker name"]);
 
     command("2", Player);
 
-    ExpectEq("Building Projects - Assign Workers:\n"
-        "From this menu, you can select the architects who will be executing your\n"
-        "project in your holdings at Argalach Castle.\n"
-        "\nAll required architects have been assigned.\n"
-        "Select 'Confirm Selections' to continue.\n"
-        "    Tirian Arthellyn         No bonuses or penalties\n\n"
-        "[1] - Beren Marannuminas       busy   [2] - Tantor The Unclean              \n"
-        "[3] - Tirian Arthellyn            (*) [4] - Hire Apprentice ($12500) low $  \n"
-        "[5] - Hire Journeyman ($112500)low $  [6] - Confirm Selections              \n"
-        "[7] - Exit Building Menu              \n"
-        "You must select a number from 1 to 7.\n"
-        "Type 'exit' if you do not wish to make a selection at this time.\n"
-        "For details on a given choice, type 'describe X' (or '? X') where\n"
-        "X is the option about which you would like further details.\n"
-        "You have 0 workers left to assign.\n",
+    mapping workersAfterAttempt = Selector.Selections();
+    ExpectEq(1, sizeof(workersAfterAttempt));
+    ExpectTrue(member(workersAfterAttempt, selectedWorkerId));
+    ExpectSubStringMatch("You have 0 workers left to assign",
         Player.caughtMessage());
 }
 

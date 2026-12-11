@@ -223,6 +223,18 @@ public varargs nomask int notifySynchronous(string event, mixed message)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask varargs int notifyCustomEvent(string event, mixed message)
+{
+    int ret = 0;
+    if (event && stringp(event))
+    {
+        registerEventHandler(event);
+        ret = notifySynchronous(event, message);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask varargs void processEventCallOut(object handler, string event,
     mixed message, int isGenericHandler)
 {

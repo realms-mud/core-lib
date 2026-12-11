@@ -19,4 +19,6 @@ protected void Setup()
         "/lib/instances/traits/background/human/eledhelean/noble/argalen.c");
     addConversation(
         "/areas/argalen-keep/characters/lord-argalen/startingConversation.c");
+    registerEvent(load_object(
+        "/areas/argalen-keep/quests/resident-events.c"));
 }

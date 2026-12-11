@@ -1,0 +1,440 @@
+//*****************************************************************************
+// Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
+//*****************************************************************************
+virtual inherit "/lib/services/domains/sub-services/core.c";
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask mixed copyConstructionValue(mixed value)
+{
+    mixed ret = value;
+
+    if (mappingp(value))
+    {
+        ret = ([]);
+        foreach (mixed key, mixed entry in value)
+        {
+            ret[key] = copyConstructionValue(entry);
+        }
+    }
+    else if (pointerp(value))
+    {
+        ret = allocate(sizeof(value));
+        for (int index = 0; index < sizeof(value); index++)
+        {
+            ret[index] = copyConstructionValue(value[index]);
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void restoreProjectWorkers(object player, string location,
+    string element, mapping project)
+{
+    if (mappingp(project["assigned workers"]))
+    {
+        string reference = member(project, "assignment reference") ?
+            project["assignment reference"] :
+            sprintf("%s:%s:%d", location, element,
+                project["construction started"]);
+
+        foreach (string workerType, mapping workers
+            in project["assigned workers"])
+        {
+            foreach (string rosterId, mapping selection in workers)
+            {
+                object worker = player->getHenchmanById(rosterId);
+                if (objectp(worker) &&
+                    !member(selection, "legacy unresolved"))
+                {
+                    worker->assignDuty("pending project", reference);
+                }
+            }
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int grantProjectUnitProviders(object domainService,
+    mapping roster, string location, string element, int started,
+    mapping sections)
+{
+    int ret = 1;
+    foreach (string section, mapping selection in sections)
+    {
+        if (mappingp(selection) && stringp(selection["selection"]))
+        {
+            string blueprint = selection["selection"];
+            mapping provider = ([
+                "type": "domain section",
+                "holding": location,
+                "section": element,
+                "blueprint": blueprint
+            ]);
+            string constructionId = sprintf("%s:%s:%d:%s", location,
+                element, started, section);
+            mapping report =
+                domainService->getTroopProviderGrantReport(blueprint);
+            if (mappingp(report) && !report["complete"])
+            {
+                ret &&= domainService->recordUnresolvedDomainUnitProvider(
+                    roster, constructionId, provider);
+            }
+            else
+            {
+                ret &&= domainService->grantDomainUnitProvider(roster,
+                    constructionId, provider);
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask string *activeProjectBlueprints(mapping project)
+{
+    string *ret = ({});
+    if (mappingp(project["selected sections"]))
+    {
+        foreach (string section, mapping selection
+            in project["selected sections"])
+        {
+            if (mappingp(selection) && stringp(selection["selection"]))
+            {
+                ret += ({ selection["selection"] });
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask mapping prepareProjectUnitRoster(object player,
+    mapping holding, string location, string element, int started,
+    mapping project, int isReplacement)
+{
+    mapping ret = 0;
+    object domainService = getService("domain");
+
+    if (objectp(domainService) && mappingp(project))
+    {
+        mapping roster = mappingp(holding["unit roster"]) ?
+            copyConstructionValue(holding["unit roster"]) :
+            domainService->createDomainUnitRoster();
+        int isValid = mappingp(roster);
+
+        if (isValid && isReplacement)
+        {
+            domainService->updateDomainUnitProvider(roster, location,
+                element, activeProjectBlueprints(project));
+        }
+        else if (isValid && mappingp(project["selected sections"]))
+        {
+            isValid = grantProjectUnitProviders(domainService, roster,
+                location, element, started, project["selected sections"]);
+        }
+        if (isValid)
+        {
+            ret = roster;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void releaseCompletedProjectWorkers(object player,
+    string location, string element, int started, mapping project)
+{
+    string reference = member(project, "assignment reference") ?
+        project["assignment reference"] :
+        sprintf("%s:%s:%d", location, element, started);
+
+    if (mappingp(project["assigned workers"]))
+    {
+        foreach (string workerType, mapping workers
+            in project["assigned workers"])
+        {
+            foreach (string rosterId, mapping selection in workers)
+            {
+                object worker = player->getHenchmanById(rosterId);
+                if (objectp(worker) &&
+                    !member(selection, "legacy unresolved"))
+                {
+                    worker->releaseDuty("pending project", reference);
+                }
+            }
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int promoteProject(object player, mapping holdings,
+    string location, string element, int started)
+{
+    int ret = 0;
+    mapping holding = mappingp(holdings) ? holdings[location] : 0;
+    mapping projects = mappingp(holding) ?
+        holding["pending projects"] : 0;
+    mapping project = mappingp(projects) ? projects[element] : 0;
+
+    if (mappingp(project) && project["construction started"] == started &&
+        project["construction completion"] <= time())
+    {
+        int replacing = mappingp(holding["upgrades"]) &&
+            member(holding["upgrades"], element);
+        mapping roster = prepareProjectUnitRoster(player, holding, location,
+            element, started, project, replacing);
+        if (!mappingp(roster))
+        {
+            raise_error(sprintf("Could not update troop providers for "
+                "completed domain project '%s' at '%s'.\n", element,
+                location));
+        }
+        if (!mappingp(holding["upgrades"]))
+        {
+            holding["upgrades"] = ([]);
+        }
+        holding["upgrades"][element] = project;
+        holding["unit roster"] = roster;
+        m_delete(projects, element);
+        holding["topology revision"] =
+            to_int(holding["topology revision"]) + 1;
+        releaseCompletedProjectWorkers(player, location, element, started,
+            project);
+        ret = 1;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void persistCompletedProjects(object player,
+    mapping holdings, int completed)
+{
+    if (completed)
+    {
+        object dueWork = getService("dueWork");
+        if (objectp(dueWork))
+        {
+            dueWork->initializeDomainFacilityWorkOrders(holdings, time());
+        }
+
+        if (member(({ "/lib/realizations/player.c",
+            "/lib/realizations/wizard.c" }), program_name(player)) > -1 &&
+            function_exists("savePlayerDomains", player) &&
+            function_exists("Name", player) &&
+            function_exists("snapshotDomainDataForService", player))
+        {
+            player->savePlayerDomains(player->Name(),
+                player->snapshotDomainDataForService());
+        }
+        for (int index = 0; index < completed; index++)
+        {
+            catch(player->notifyCustomEvent(
+                "onDomainProjectCompleted"); nolog);
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void completeDomainProject(object player, string location,
+    string element, int started)
+{
+    mapping holdings = objectp(player) ?
+        player->getDomainHoldingsForService() : 0;
+    mapping holding = mappingp(holdings) ? holdings[location] : 0;
+    mapping projects = mappingp(holding) ?
+        holding["pending projects"] : 0;
+    mapping project = mappingp(projects) ? projects[element] : 0;
+
+    if (mappingp(project) && project["construction started"] == started)
+    {
+        int remaining = project["construction completion"] - time();
+        if (remaining > 0)
+        {
+            call_out("completeDomainProject", remaining, player, location,
+                element, started);
+        }
+        else
+        {
+            persistCompletedProjects(player, holdings,
+                promoteProject(player, holdings, location, element,
+                    started));
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void scheduleDomainProjectCompletion(object player,
+    string location, string element, int started)
+{
+    mapping holdings = objectp(player) ?
+        player->getDomainHoldingsForService() : 0;
+    mapping holding = mappingp(holdings) ? holdings[location] : 0;
+    mapping projects = mappingp(holding) ?
+        holding["pending projects"] : 0;
+    mapping project = mappingp(projects) ? projects[element] : 0;
+
+    if (mappingp(project) && project["construction started"] == started)
+    {
+        call_out("completeDomainProject",
+            max(({ 0, project["construction completion"] - time() })),
+            player, location, element, started);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int reconcileDueProjects(object player, mapping holdings,
+    int processed)
+{
+    int completed = 0;
+    foreach (string location, mapping holding in holdings)
+    {
+        mapping projects = holding["pending projects"];
+        if (processed < 32 && mappingp(projects))
+        {
+            foreach (string element, mapping project in projects)
+            {
+                if (processed < 32 && mappingp(project) &&
+                    member(project, "construction started") &&
+                    member(project, "construction completion") &&
+                    project["construction completion"] <= time())
+                {
+                    processed++;
+                    completed += promoteProject(player, holdings, location,
+                        element, project["construction started"]);
+                }
+            }
+        }
+    }
+    if (processed == 32)
+    {
+        call_out("reconcilePendingDomainProjects", 1, player);
+    }
+    persistCompletedProjects(player, holdings, completed);
+    return completed;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void restorePendingProjectWorkers(object player,
+    mapping holdings)
+{
+    foreach (string location, mapping holding in holdings)
+    {
+        mapping projects = holding["pending projects"];
+        if (mappingp(projects))
+        {
+            foreach (string element, mapping project in projects)
+            {
+                if (mappingp(project) &&
+                    member(project, "construction started") &&
+                    member(project, "construction completion"))
+                {
+                    restoreProjectWorkers(player, location, element,
+                        project);
+                    if (project["construction completion"] > time())
+                    {
+                        scheduleDomainProjectCompletion(player, location,
+                            element, project["construction started"]);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int reconcilePendingDomainProjects(object player)
+{
+    int completed = 0;
+    int processed = 0;
+    mapping holdings = objectp(player) ?
+        player->getDomainHoldingsForService() : 0;
+
+    if (mappingp(holdings))
+    {
+        restorePendingProjectWorkers(player, holdings);
+        completed = reconcileDueProjects(player, holdings, processed);
+    }
+    return completed;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int canStartDomainUpgrade(object player, mapping holding,
+    mapping holdings, string element, mapping componentData)
+{
+    int campaignActive = mappingp(holding) &&
+        (stringp(holding["active domain campaign"]) ||
+            stringp(holding["defending domain campaign"]) ||
+            stringp(holding["active npc enclave campaign"]));
+    int projectActive = mappingp(holding) &&
+        mappingp(holding["pending projects"]) &&
+        member(holding["pending projects"], element);
+
+    return objectp(player) && mappingp(componentData) &&
+        mappingp(holding) && !campaignActive && !projectActive &&
+        domainProjectWorkersAreAvailable(player, componentData, holdings);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int commitStartedDomainUpgrade(object player,
+    mapping holding, string location, string element, mapping builtElement)
+{
+    int ret = 0;
+    builtElement["assignment reference"] =
+        domainProjectAssignmentReference(location, element, builtElement);
+
+    if (reserveDomainProjectWorkers(player, location, element, builtElement))
+    {
+        int materialsConsumed =
+            mappingp(builtElement["required materials"]) &&
+            consumeConstructionMaterials(player,
+                builtElement["required materials"]);
+
+        if (materialsConsumed)
+        {
+            if (!mappingp(holding["pending projects"]))
+            {
+                holding["pending projects"] = ([]);
+            }
+            holding["pending projects"][element] = builtElement;
+            scheduleDomainProjectCompletion(player, location, element,
+                builtElement["construction started"]);
+            ret = 1;
+        }
+        else
+        {
+            releaseDomainProjectWorkers(player, location, element,
+                builtElement);
+        }
+    }
+    else if (mappingp(builtElement["assigned workers"]))
+    {
+        releaseDomainProjectWorkers(player, location, element, builtElement);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int startDomainUpgrade(object player, mapping holdings,
+    string location, string element, string upgrade, mapping componentData)
+{
+    int ret = 0;
+    mapping holding = mappingp(holdings) ? holdings[location] : 0;
+
+    if (canStartDomainUpgrade(player, holding, holdings, element,
+        componentData))
+    {
+        mapping builtElement = build(player, location, holding["type"],
+            element, upgrade, componentData);
+
+        if (mappingp(builtElement) &&
+            member(builtElement, "construction started") &&
+            member(builtElement, "construction duration") &&
+            member(builtElement, "construction completion"))
+        {
+            ret = commitStartedDomainUpgrade(player, holding, location,
+                element, builtElement);
+        }
+    }
+    return ret;
+}

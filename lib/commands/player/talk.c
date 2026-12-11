@@ -9,9 +9,32 @@ inherit "/lib/commands/baseCommand.c";
 public nomask void SetupCommand()
 {
     CommandType = "Social";
-    addCommandTemplate("talk [##Target##]");
     addCommandTemplate("talk to [##Target##]");
+    addCommandTemplate("talk [##Target##]");
     addCommandTemplate("repeat [##Target##]");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void openDomainManagement(object initiator, string location)
+{
+    object selector =
+        clone_object("/lib/modules/domains/seneschalSelector.c");
+    selector->setLocation(location);
+    move_object(selector, initiator);
+    selector->registerEvent(this_object());
+    selector->initiateSelector(initiator);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void onSelectorCompleted(object caller)
+{
+    caller->cleanUp();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void onSelectorAborted(object caller)
+{
+    caller->cleanUp();
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -22,7 +45,20 @@ public nomask int execute(string command, object initiator)
     if (canExecuteCommand(command))
     {
         object target = getTarget(initiator, command);
-        if (target && target->canConverse(initiator))
+        int openedDomainManagement = target &&
+            function_exists("isRealizationOfSeneschal", target) &&
+            target->isRealizationOfSeneschal() &&
+            target->leaderName() == initiator->RealName() &&
+            stringp(target->location()) &&
+            initiator->getDomainType(target->location()) &&
+            environment(target) == environment(initiator);
+
+        if (openedDomainManagement)
+        {
+            openDomainManagement(initiator, target->location());
+            ret = 1;
+        }
+        else if (target && target->canConverse(initiator))
         {
             ret = target->beginConversation(initiator);
             if (!ret)

@@ -40,6 +40,10 @@ void Setup()
     MockPort = clone_object("/lib/tests/support/environment/mockTradePort.c");
 
     Player.addVehicle("wagon", MockPort->getPortName());
+    foreach (object vehicle in Player->getVehicles())
+    {
+        vehicle->setLocation(MockPort->getPortName());
+    }
     move_object(Player, MockPort);
     move_object(SellSelector, Player);
 }
@@ -114,6 +118,7 @@ private void setupPlayerWithCargo(string item, int quantity, object vehicle)
 {
     if (objectp(vehicle))
     {
+        vehicle->setLocation(MockPort->getPortName());
         vehicle.addCargo(item, quantity);
     }
 }
@@ -140,7 +145,7 @@ private void clearAllPlayerCargo()
 /////////////////////////////////////////////////////////////////////////////
 private void setupPlayerWithCash(int amount)
 {
-    Player.setupStartingChoice(1);
+    getService("trading")->setupStartingChoice(Player, 1);
     if (amount > 400)
     {
         Player.addCash(amount - 400);

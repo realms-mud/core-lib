@@ -1500,6 +1500,8 @@ void ArgalenKeepHasAccessibleGatedEntry()
     ExpectEq("/areas/argalen-keep/surrounding/12x8.c",
         region->entryPoint());
     ExpectEq("south", region->entryDirection());
+    ExpectEq("entry",
+        region->coordinateToMapping(5, 0)["room type"]);
 }
 
 /////////////////////////////////////////////////////////////////////////////

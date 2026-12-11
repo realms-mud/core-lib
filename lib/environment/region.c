@@ -95,16 +95,26 @@ public nomask object getEnvironment(string location)
     int y = to_int(regreplace(location, "[0-9]+x([0-9]+),*.*", "\\1", 1));
     object ret = 0;
 
-    // Check bounds, grid validity, and room existence
     if ((x >= 0 && y >= 0 && x < MaxX && y < MaxY) &&
-        (sizeof(grid) > x && sizeof(grid[x]) > y) &&
-        mappingp(grid[x][y]))
+        (sizeof(grid) > x && sizeof(grid[x]) > y))
     {
-        if (!objectp(grid[x][y]["environment"]))
+        if (isDomainRegion())
         {
-            generateRoomDetails(grid[x][y]);
+            if ((location == sprintf("%dx%d", x, y)) &&
+                isDomainSegment(location) && mappingp(grid[x][y]) &&
+                objectp(grid[x][y]["environment"]))
+            {
+                ret = grid[x][y]["environment"];
+            }
         }
-        ret = grid[x][y]["environment"];
+        else if (mappingp(grid[x][y]))
+        {
+            if (!objectp(grid[x][y]["environment"]))
+            {
+                generateRoomDetails(grid[x][y]);
+            }
+            ret = grid[x][y]["environment"];
+        }
     }
 
     return ret;

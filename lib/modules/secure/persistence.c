@@ -5,6 +5,9 @@
 virtual inherit "/lib/core/thing.c"; 
 
 private nosave object dataAccess;
+private nosave string uncertainLocalMarketSettlement = 0;
+private nosave string uncertainContractDelivery = 0;
+private int runtimeDomainRevision = 0;
 private string UserName = "";
 
 /////////////////////////////////////////////////////////////////////////////
@@ -18,6 +21,17 @@ private nomask object DataAccess()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask string getPlayerResourceSiteClaimOwner(string siteIdentity)
+{
+    string ret = 0;
+    if (stringp(siteIdentity) && sizeof(siteIdentity))
+    {
+        ret = DataAccess()->getResourceSiteClaimOwner(siteIdentity);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask mapping getPlayerInfo()
 {
     mapping ret = ([
@@ -28,7 +42,7 @@ private nomask mapping getPlayerInfo()
         "biological", "combat", "races", "guilds", "quests",
         "research", "skills", "traits", "factions",
         "settings", "wizard", "domains", "inventory",
-        "relationships"
+        "relationships", "trader"
     });
 
     foreach(string service in services)
@@ -40,6 +54,7 @@ private nomask mapping getPlayerInfo()
                 sprintf("send%s", capitalize(service)));
         }
     }
+    ret["runtime domain revision"] = runtimeDomainRevision;
     return ret;
 }
 
@@ -48,18 +63,233 @@ public nomask void save()
 {
     if (canAccessDatabase(previous_object()))
     {
-        mapping playerData = getPlayerInfo();
-        if (sizeof(playerData))
+        if (stringp(uncertainLocalMarketSettlement) ||
+            stringp(uncertainContractDelivery))
         {
-            DataAccess()->savePlayerData(playerData);
+            string uncertainOperation =
+                stringp(uncertainLocalMarketSettlement) ?
+                uncertainLocalMarketSettlement : uncertainContractDelivery;
+            raise_error(sprintf("Player save is blocked while settlement "
+                "%s has an unknown database outcome. Reconnect before saving "
+                "again.\n", uncertainOperation));
         }
-        this_object()->notify("onSaveSucceeded");
+        else
+        {
+            if (function_exists("getDomainHoldingsForService",
+                this_object()))
+            {
+                getService("dueWork")->reconcileDomainProductionForPlayer(
+                    this_object(), 0);
+            }
+            mapping playerData = getPlayerInfo();
+            if (sizeof(playerData))
+            {
+                DataAccess()->savePlayerData(playerData);
+                runtimeDomainRevision =
+                    to_int(playerData["runtime domain revision"]);
+            }
+            this_object()->notify("onSaveSucceeded");
+        }
     }
     else
     {
         write("This is where a stern message about trying to circumvent "
             "security should probably go: " + program_name(previous_object()) + "\n");
         destruct(this_object());
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public mapping queryLocalMarketSettlement(string quoteId)
+{
+    mapping ret = ([]);
+
+    if (program_name(previous_object()) !=
+        "/lib/services/tradingService.c")
+    {
+        raise_error("Unauthorized local market receipt query.\n");
+    }
+    else if (!stringp(quoteId) || !sizeof(quoteId))
+    {
+        raise_error("Invalid local market receipt query.\n");
+    }
+    else
+    {
+        mapping playerData = getPlayerInfo();
+        if (member(playerData, "name") &&
+            stringp(playerData["name"]) && sizeof(playerData["name"]))
+        {
+            ret = DataAccess()->queryLocalMarketSettlement(
+                playerData["name"], quoteId);
+        }
+        else
+        {
+            raise_error("Cannot query a market receipt without a player.\n");
+        }
+        if (mappingp(ret) && member(ret, "settled") && ret["settled"] &&
+            uncertainLocalMarketSettlement == quoteId)
+        {
+            uncertainLocalMarketSettlement = 0;
+        }
+        if (mappingp(ret) && member(ret, "runtime domain revision") &&
+            ret["settled"])
+        {
+            runtimeDomainRevision =
+                to_int(ret["runtime domain revision"]);
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public mapping settleContractDelivery(string operationId,
+    string contractId, int previousDelivered, int deliveredQuantity,
+    int resultingDelivered, int reward, int closed)
+{
+    mapping ret = ([]);
+
+    if (program_name(previous_object()) !=
+        "/lib/services/tradingService.c")
+    {
+        raise_error("Unauthorized contract delivery settlement request.\n");
+    }
+    else if (!stringp(operationId) || !sizeof(operationId) ||
+        !stringp(contractId) || !sizeof(contractId) ||
+        previousDelivered < 0 || deliveredQuantity <= 0 ||
+        resultingDelivered != previousDelivered + deliveredQuantity ||
+        reward < 0 || member(({ 0, 1 }), closed) < 0)
+    {
+        raise_error("Invalid contract delivery settlement request.\n");
+    }
+    else if (stringp(uncertainContractDelivery) ||
+        stringp(uncertainLocalMarketSettlement))
+    {
+        raise_error("A prior settlement outcome is still uncertain.\n");
+    }
+    else
+    {
+        mapping playerData = getPlayerInfo();
+        ret = DataAccess()->settleContractDelivery(playerData, operationId,
+            contractId, previousDelivered, deliveredQuantity,
+            resultingDelivered, reward, closed);
+        if (mappingp(ret) && ret["settled"])
+        {
+            runtimeDomainRevision =
+                to_int(ret["runtime domain revision"]);
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public mapping queryContractDeliverySettlement(string operationId)
+{
+    mapping ret = ([]);
+
+    if (program_name(previous_object()) !=
+        "/lib/services/tradingService.c")
+    {
+        raise_error("Unauthorized contract delivery receipt query.\n");
+    }
+    else if (!stringp(operationId) || !sizeof(operationId))
+    {
+        raise_error("Invalid contract delivery receipt query.\n");
+    }
+    else
+    {
+        mapping playerData = getPlayerInfo();
+        if (member(playerData, "name") &&
+            stringp(playerData["name"]) && sizeof(playerData["name"]))
+        {
+            ret = DataAccess()->queryContractDeliverySettlement(
+                playerData["name"], operationId);
+        }
+        else
+        {
+            raise_error("Cannot query a contract receipt without a "
+                "player.\n");
+        }
+        if (mappingp(ret) && ret["settled"] &&
+            uncertainContractDelivery == operationId)
+        {
+            uncertainContractDelivery = 0;
+        }
+        if (mappingp(ret) && ret["settled"] &&
+            member(ret, "runtime domain revision"))
+        {
+            runtimeDomainRevision =
+                to_int(ret["runtime domain revision"]);
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public void markContractDeliveryUncertain(string operationId)
+{
+    if (program_name(previous_object()) ==
+        "/lib/services/tradingService.c" &&
+        stringp(operationId) && sizeof(operationId))
+    {
+        uncertainContractDelivery = operationId;
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public mapping settleLocalMarketOrder(object port, string quoteId,
+    string item, string action, int quantity, int total,
+    int expectedRevision, int expectedStock, int expectedBudget, int target,
+    int newStock, int newBudget)
+{
+    mapping ret = ([]);
+
+    if (program_name(previous_object()) !=
+        "/lib/services/tradingService.c")
+    {
+        raise_error("Unauthorized local market settlement request.\n");
+    }
+    else if (!objectp(port) || !function_exists("isPort", port) ||
+        !port->isPort() || !stringp(quoteId) || !sizeof(quoteId) ||
+        !stringp(item) || !sizeof(item) ||
+        !stringp(action) || member(({ "buy", "sell" }), action) < 0 ||
+        quantity <= 0 ||
+        total <= 0 || expectedRevision < 0 || expectedStock < 0 ||
+        expectedBudget < 0 || target <= 0 || newStock < 0 ||
+        newBudget < 0)
+    {
+        raise_error("Invalid local market settlement request.\n");
+    }
+    else if (stringp(uncertainLocalMarketSettlement))
+    {
+        raise_error("A prior local market outcome is still uncertain.\n");
+    }
+    else
+    {
+        mapping playerData = getPlayerInfo();
+        ret = DataAccess()->settleLocalMarketOrder(playerData,
+            port->getPortName(), item, quoteId, action, quantity, total,
+            expectedRevision, expectedStock, expectedBudget, target,
+            newStock, newBudget);
+        if (ret["settled"])
+        {
+            runtimeDomainRevision =
+                to_int(ret["runtime domain revision"]);
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public void markLocalMarketSettlementUncertain(string quoteId)
+{
+    if (program_name(previous_object()) == "/lib/services/tradingService.c" &&
+        stringp(quoteId) && sizeof(quoteId))
+    {
+        uncertainLocalMarketSettlement = quoteId;
     }
 }
 
@@ -106,11 +336,13 @@ private nomask void setPlayerInfo(mapping playerData)
     string *services = ({ "materialAttributes", "attributes",
         "biological", "combat", "races", "guilds", "quests",
         "research", "skills", "traits", "factions",
-        "settings", "wizard", "domains", "inventory", "experiences",
-        "relationships"
+        "settings", "wizard", "trader", "domains", "inventory",
+        "experiences", "relationships"
     });
 
     UserName = extractSaveData("userName", playerData);
+    runtimeDomainRevision = member(playerData, "runtime domain revision") ?
+        to_int(playerData["runtime domain revision"]) : 0;
 
     foreach(string service in services)
     {
@@ -167,6 +399,16 @@ public nomask void restore(string name)
             this_object()->notifySynchronous("onRestoreFailed");
         }
         addUser(this_object());
+        if (interactive(this_object()) &&
+            member(inherit_list(this_object()),
+                "/lib/tests/support/services/mockPlayer.c") < 0)
+        {
+            object dueWork = getService("dueWork");
+            if (objectp(dueWork))
+            {
+                dueWork->start();
+            }
+        }
     }
     else
     {
@@ -271,7 +513,87 @@ public int playerExists(string name)
 /////////////////////////////////////////////////////////////////////////////
 public void savePlayerDomains(string player, mapping data)
 {
-    return DataAccess()->savePlayerDomains(player, data);
+    mapping snapshot = data + ([]);
+    snapshot["runtime domain revision"] = runtimeDomainRevision;
+    object traderModule = getModule("trader");
+    if (objectp(traderModule) &&
+        function_exists("sendTrader", traderModule))
+    {
+        mapping traderData = traderModule->sendTrader();
+        if (mappingp(traderData) && mappingp(traderData["trader"]))
+        {
+            snapshot["trader"] = traderData["trader"];
+        }
+    }
+    DataAccess()->savePlayerDomains(player, snapshot);
+    if (member(snapshot, "runtime domain revision"))
+    {
+        runtimeDomainRevision =
+            to_int(snapshot["runtime domain revision"]);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping persistDomainCampaignCompletion(string campaignId,
+    int expectedCampaignRevision, mapping payload)
+{
+    mapping ret = 0;
+
+    if (stringp(campaignId) && sizeof(campaignId) &&
+        expectedCampaignRevision >= 0 && mappingp(payload))
+    {
+        mapping playerData = getPlayerInfo();
+        ret = DataAccess()->completeSharedCampaignAndSaveRuntimeDomainSnapshot(
+            this_object()->RealName(), playerData, campaignId,
+            expectedCampaignRevision, payload);
+        if (mappingp(ret) && member(ret, "runtime domain revision"))
+        {
+            runtimeDomainRevision =
+                to_int(ret["runtime domain revision"]);
+        }
+        else
+        {
+            ret = 0;
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+protected int commitPlayerResourceSiteClaim(string player,
+    string siteIdentity, string resourceId, string holding, mapping snapshot)
+{
+    return DataAccess()->claimResourceSiteAndSaveRuntimeDomainSnapshot(
+        player, siteIdentity, resourceId, holding, snapshot);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int claimPlayerResourceSite(string player, string siteIdentity,
+    string resourceId, string holding, mapping data)
+{
+    int ret = 0;
+    mapping snapshot = mappingp(data) ? data + ([]) : ([]);
+    snapshot["runtime domain revision"] = runtimeDomainRevision;
+    object traderModule = getModule("trader");
+
+    if (objectp(traderModule) &&
+        function_exists("sendTrader", traderModule))
+    {
+        mapping traderData = traderModule->sendTrader();
+        if (mappingp(traderData) && mappingp(traderData["trader"]))
+        {
+            snapshot["trader"] = traderData["trader"];
+        }
+    }
+
+    ret = commitPlayerResourceSiteClaim(player, siteIdentity, resourceId,
+        holding, snapshot);
+    if (ret && member(snapshot, "runtime domain revision"))
+    {
+        runtimeDomainRevision = to_int(snapshot["runtime domain revision"]);
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////

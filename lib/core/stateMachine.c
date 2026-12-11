@@ -48,7 +48,7 @@ protected nomask varargs void onExit(string state, object initiator)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public nomask varargs void startStateMachine()
+public nomask varargs void startStateMachine(object initiator)
 {
     if (sizeof(stateTree))
     {
@@ -63,7 +63,7 @@ public nomask varargs void startStateMachine()
         }
     }
     CurrentState = InitialState;
-    onEnter(InitialState);
+    onEnter(InitialState, initiator);
     notify("onStateChanged", InitialState);
 }
 

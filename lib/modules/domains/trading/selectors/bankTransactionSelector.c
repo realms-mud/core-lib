@@ -16,9 +16,9 @@ public void setTransactionType(string type)
 /////////////////////////////////////////////////////////////////////////////
 private int getMaxAmount()
 {
-    int cash = User->getCash();
-    int bank = User->getBank();
-    int debt = User->getDebt();
+    int cash = getService("trading")->getTradingCash(User);
+    int bank = getService("trading")->getTradingBank(User);
+    int debt = getService("trading")->getTradingDebt(User);
 
     // Sanitize all values to be non-negative
     if (cash < 0) cash = 0;
@@ -37,11 +37,7 @@ private int getMaxAmount()
             break;
 
         case "borrow":
-            result = cash * 2;
-            if (result < 1000)
-            {
-                result = 1000;
-            }
+            result = getService("trading")->getMaximumLoan(User);
             break;
 
         case "repay":
@@ -66,58 +62,71 @@ private int getMaxAmount()
 private void executeTransaction(int amount)
 {
     string colorConfiguration = User->colorConfiguration();
+    string eventName = "onBankTransactionCompleted";
     object configuration = getService("configuration");
-    int success = 0;
+    int result = getService("trading")->executeBankTransaction(User,
+        transactionType, amount);
 
-    switch (transactionType)
+    if (result == 1)
     {
-        case "deposit":
-            success = User->depositMoney(amount);
-            if (success)
-            {
+        switch (transactionType)
+        {
+            case "deposit":
                 tell_object(User, configuration->decorate(
                     sprintf("You deposited %d gold into your bank account.", amount),
                     "success", "quests", colorConfiguration));
-            }
-            break;
+                break;
 
-        case "withdraw":
-            success = User->withdrawMoney(amount);
-            if (success)
-            {
+            case "withdraw":
                 tell_object(User, configuration->decorate(
                     sprintf("You withdrew %d gold from your bank account.", amount),
                     "success", "quests", colorConfiguration));
-            }
-            break;
+                break;
 
-        case "borrow":
-            success = User->borrowMoney(amount);
-            if (success)
-            {
+            case "borrow":
                 tell_object(User, configuration->decorate(
                     sprintf("You borrowed %d gold from the bank. Remember, loans accrue 10%% interest monthly.",
                         amount),
                     "success", "quests", colorConfiguration));
-            }
-            break;
+                break;
 
-        case "repay":
-            success = User->repayDebt(amount);
-            if (success)
-            {
+            case "repay":
                 tell_object(User, configuration->decorate(
                     sprintf("You repaid %d gold toward your debt.", amount),
                     "success", "quests", colorConfiguration));
-            }
-            break;
+                break;
+        }
     }
-
-    if (!success)
+    else if (result == 2)
+    {
+        tell_object(User, "The transaction could not be saved and was "
+            "reversed. No balance was changed.\n");
+    }
+    else
     {
         tell_object(User, configuration->decorate(
             sprintf("Unable to complete the %s transaction.", transactionType),
             "failure", "selector", colorConfiguration));
+    }
+
+    if (result == 1)
+    {
+        switch (transactionType)
+        {
+            case "deposit":
+                eventName = "onBankDepositCompleted";
+                break;
+            case "withdraw":
+                eventName = "onBankWithdrawalCompleted";
+                break;
+            case "borrow":
+                eventName = "onBankLoanTaken";
+                break;
+            case "repay":
+                eventName = "onBankDebtRepaid";
+                break;
+        }
+        catch(User->notifyCustomEvent(eventName); nolog);
     }
 }
 

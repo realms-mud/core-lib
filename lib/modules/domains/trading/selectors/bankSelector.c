@@ -35,9 +35,9 @@ private void displayAccountStatus()
         sprintf("%s Bank Account", User->getFirmName()));
     int bannerWidth = textWidth(accountDisplay) - 4;
 
-    int cash = User->getCash();
-    int bank = User->getBank();
-    int debt = User->getDebt();
+    int cash = TradingService->getTradingCash(User);
+    int bank = TradingService->getTradingBank(User);
+    int debt = TradingService->getTradingDebt(User);
     int netWorth = cash + bank - debt;
     int loanCapacity = cash * 2;
 
@@ -104,20 +104,22 @@ protected nomask void setUpUserForSelection()
         "canShow" : 1
     ]);
 
-    if (User->getCash() > 0)
+    if (TradingService->getTradingCash(User) > 0)
     {
         Data[to_string(counter++)] = ([
-            "name": sprintf("Deposit Money (You have %d gold)", User->getCash()),
+            "name": sprintf("Deposit Money (You have %d gold)",
+                TradingService->getTradingCash(User)),
             "type": "deposit",
             "description": "Transfer cash from your purse to your bank account for safekeeping.",
             "canShow" : 1
         ]);
     }
 
-    if (User->getBank() > 0)
+    if (TradingService->getTradingBank(User) > 0)
     {
         Data[to_string(counter++)] = ([
-            "name":sprintf("Withdraw Money (Bank: %d gold)", User->getBank()),
+            "name":sprintf("Withdraw Money (Bank: %d gold)",
+                TradingService->getTradingBank(User)),
             "type" : "withdraw",
             "description" : "Withdraw cash from your bank account to your purse.",
             "canShow" : 1
@@ -137,19 +139,20 @@ protected nomask void setUpUserForSelection()
         ]);
     }
 
-    if (User->getDebt() > 0)
+    if (TradingService->getTradingDebt(User) > 0)
     {
-        int canRepay = (User->getCash() < User->getDebt()) ?
-            User->getCash() : User->getDebt();
+        int cash = TradingService->getTradingCash(User);
+        int debt = TradingService->getTradingDebt(User);
+        int canRepay = (cash < debt) ? cash : debt;
 
         if (canRepay > 0)
         {
             Data[to_string(counter++)] = ([
-                "name":sprintf("Repay Debt (Owe %d gold)", User->getDebt()),
+                "name":sprintf("Repay Debt (Owe %d gold)", debt),
                 "type" : "repay",
                 "max repay" : canRepay,
                 "description" : sprintf("Repay outstanding debt. You owe %d gold and can pay up to %d gold.",
-                    User->getDebt(), canRepay),
+                    debt, canRepay),
                 "canShow" : 1
             ]);
         }

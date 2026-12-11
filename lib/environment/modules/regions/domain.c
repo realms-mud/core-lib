@@ -5,11 +5,42 @@
 virtual inherit "/lib/environment/modules/regions/core.c";
 
 private mapping mapIcons = ([]);
+private mapping authoredEdges = ([]);
+private string authoredRegionPath;
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void setAuthoredRegionIdentity(string regionPath)
+{
+    if (stringp(regionPath) && strstr(regionPath, "/areas/") == 0 &&
+        sizeof(regexp(({ regionPath }), "/region\\.c$")))
+    {
+        authoredRegionPath = regionPath;
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask string authoredRegionIdentity()
+{
+    return stringp(authoredRegionPath) ? authoredRegionPath :
+        program_name(this_object());
+}
 
 /////////////////////////////////////////////////////////////////////////////
 public nomask int isDomainRegion()
 {
     return sizeof(mapIcons) > 0;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask string *getDomainSegmentKeys()
+{
+    return sort_array(m_indices(mapIcons), (: $1 > $2 :));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int isDomainSegment(string location)
+{
+    return member(mapIcons, location);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -43,31 +74,56 @@ private nomask string *getLayoutRow(string row)
 /////////////////////////////////////////////////////////////////////////////
 private nomask void generateIconsForDomain(mapping domainInfo)
 {
+    mapIcons = ([]);
+
     if (member(domainInfo, "layout") && sizeof(domainInfo["layout"]))
     {
         int yDimension = sizeof(domainInfo["layout"]);
-        int xDimension;
+        int xDimension = 0;
 
-        string emptyRow = sprintf("%51s", "");
+        foreach (string row in domainInfo["layout"])
+        {
+            string *layoutRow = getLayoutRow(row);
+            if (sizeof(layoutRow) > xDimension)
+            {
+                xDimension = sizeof(layoutRow);
+            }
+        }
+        xDimension = ((xDimension + 2) / 3) * 3;
 
         for (int y = 0; y < yDimension; y += 3)
         {
             string *row0 = getLayoutRow(domainInfo["layout"][y]);
-            xDimension = sizeof(row0);
-
-            string *row1 = getLayoutRow(((y + 1) < yDimension) ? 
-                    domainInfo["layout"][y + 1] : emptyRow);
-
-            string *row2 = getLayoutRow(((y + 2) < yDimension) ?
-                domainInfo["layout"][y + 2] : emptyRow);
+            string *row1 = (y + 1) < yDimension ?
+                getLayoutRow(domainInfo["layout"][y + 1]) : ({});
+            string *row2 = (y + 2) < yDimension ?
+                getLayoutRow(domainInfo["layout"][y + 2]) : ({});
 
             for (int x = 0; x < xDimension; x += 3)
             {
+                string *tileRow0 = ({ " ", " ", " " });
+                string *tileRow1 = ({ " ", " ", " " });
+                string *tileRow2 = ({ " ", " ", " " });
+
+                for (int i = 0; i < 3; i++)
+                {
+                    if ((x + i) < sizeof(row0))
+                    {
+                        tileRow0[i] = row0[x + i];
+                    }
+                    if ((x + i) < sizeof(row1))
+                    {
+                        tileRow1[i] = row1[x + i];
+                    }
+                    if ((x + i) < sizeof(row2))
+                    {
+                        tileRow2[i] = row2[x + i];
+                    }
+                }
+
                 mapIcons[sprintf("%dx%d", (x / 3) + domainInfo["x-offset"], 
                     ((yDimension - y) / 3) + domainInfo["y-offset"])] = ({
-                    ({ row0[x], row0[x + 1], row0[x + 2] }),
-                    ({ row1[x], row1[x + 1], row1[x + 2] }),
-                    ({ row2[x], row2[x + 1], row2[x + 2] }),
+                    tileRow0, tileRow1, tileRow2
                 });
             }
         }
@@ -75,40 +131,340 @@ private nomask void generateIconsForDomain(mapping domainInfo)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public nomask void loadDomain(object user, string domainName)
+private nomask void loadAuthoredDomain(string regionPath)
 {
-    MaxX = 25;
-    MaxY = 10;
-
-    object domainService = getService("domain");
-
-    mapping domainInfo = domainService->getPlayerDomain(
-        user, domainName, user->getDomainType(domainName));
-
-    generateIconsForDomain(domainInfo);
-
-    for (int i = 0; i < MaxX; i++)
+    object authoredRegion = load_object(regionPath);
+    if (!objectp(authoredRegion) ||
+        !function_exists("coordinateToMapping", authoredRegion))
     {
-        grid[i] = ([]);
-        for (int j = 0; j < MaxY; j++)
+        raise_error(sprintf("Domain region: '%s' is not a valid authored "
+            "region.\n", regionPath));
+    }
+    setAuthoredRegionIdentity(regionPath);
+
+    MaxX = authoredRegion->xDimension();
+    MaxY = authoredRegion->yDimension();
+    RegionName = authoredRegion->regionName();
+    RegionType = authoredRegion->regionType();
+    grid = ([]);
+    mapIcons = ([]);
+    authoredEdges = ([]);
+    rooms = ({});
+    entry = ({});
+
+    mapping pathCoordinates = ([]);
+    for (int x = 0; x < MaxX; x++)
+    {
+        grid[x] = ([]);
+        for (int y = 0; y < MaxY; y++)
         {
-            string location = sprintf("%dx%d", i, j);
-            grid[i][j] = ([
-                "x": i,
-                "y": j,
+            mapping sourceCell = authoredRegion->coordinateToMapping(x, y);
+            string coordinate = sprintf("%dx%d", x, y);
+            grid[x][y] = ([
+                "x": x,
+                "y": y,
                 "room type": "none",
                 "is placed": 0,
                 "exits": ([]),
                 "environment": 0
             ]);
 
-            if (member(mapIcons, location))
+            if (mappingp(sourceCell) && sourceCell["is placed"] &&
+                objectp(sourceCell["environment"]))
             {
-                grid[i][j]["room type"] = location;
-                grid[i][j]["is placed"] = 1;
-                grid[i][j]["environment"] =
-                    clone_object("/lib/environment/generatedEnvironment");
-                grid[i][j]["environment"]->addDecorator(location);
+                string roomPath = program_name(sourceCell["environment"]);
+                pathCoordinates[roomPath] = coordinate;
+                grid[x][y]["room type"] = sourceCell["room type"];
+                grid[x][y]["is placed"] = 1;
+                grid[x][y]["room path"] = roomPath;
+                if (sourceCell["room type"] == "entry")
+                {
+                    entry = ({ x, y });
+                }
+                mapIcons[coordinate] = ({
+                    ({ " ", " ", " " }),
+                    ({ " ", "#", " " }),
+                    ({ " ", " ", " " })
+                });
+            }
+        }
+    }
+
+    for (int x = 0; x < MaxX; x++)
+    {
+        for (int y = 0; y < MaxY; y++)
+        {
+            mapping cell = grid[x][y];
+            if (cell["is placed"])
+            {
+                string roomPath = cell["room path"];
+                object sourceRoom = load_object(roomPath);
+                object domainRoom = clone_object(roomPath);
+                mapping segmentExits = sourceRoom->getExitDirections();
+                string coordinate = sprintf("%dx%d", x, y);
+                authoredEdges[coordinate] = ([]);
+                foreach (string state, mapping stateExits in segmentExits)
+                {
+                    foreach (string direction, mixed destination
+                        in stateExits)
+                    {
+                        if (stringp(destination) &&
+                            member(pathCoordinates, destination))
+                        {
+                            authoredEdges[coordinate][direction] = 1;
+                        }
+                    }
+                }
+
+                domainRoom->configureAuthoredDomainSegment(this_object(),
+                    x, y, segmentExits, pathCoordinates);
+                cell["environment"] = domainRoom;
+                cell["state exits"] = domainRoom->getExitDirections();
+            }
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask mapping getDomainExits(int x, int y)
+{
+    mapping ret = ([]);
+    string north = sprintf("%dx%d", x, y + 1);
+    string south = sprintf("%dx%d", x, y - 1);
+    string east = sprintf("%dx%d", x + 1, y);
+    string west = sprintf("%dx%d", x - 1, y);
+
+    if (member(mapIcons, north))
+    {
+        ret["north"] = north;
+    }
+    if (member(mapIcons, south))
+    {
+        ret["south"] = south;
+    }
+    if (member(mapIcons, east))
+    {
+        ret["east"] = east;
+    }
+    if (member(mapIcons, west))
+    {
+        ret["west"] = west;
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask mapping copyDomainExitDirections(mapping exitDirections)
+{
+    mapping ret = ([]);
+    if (mappingp(exitDirections))
+    {
+        foreach (string direction, mixed exit in exitDirections)
+        {
+            if (member(({ "north", "south", "east", "west" }),
+                direction) >= 0 && mappingp(exit) &&
+                member(exit, "region") && exit["region"] == this_object())
+            {
+                ret[direction] = exit["destination"];
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int validStoredCampaignEdge(mapping edge)
+{
+    mapping offsets = ([
+        "north": ({ 0, 1 }),
+        "south": ({ 0, -1 }),
+        "east": ({ 1, 0 }),
+        "west": ({ -1, 0 })
+    ]);
+    int ret = mappingp(edge) && stringp(edge["segment"]) &&
+        stringp(edge["direction"]) && stringp(edge["destination"]) &&
+        member(offsets, edge["direction"]);
+
+    if (ret)
+    {
+        int x = to_int(regreplace(edge["segment"], "x[0-9]+$", "", 1));
+        int y = to_int(regreplace(edge["segment"], "^[0-9]+x", "", 1));
+        int *offset = offsets[edge["direction"]];
+        ret = edge["destination"] == sprintf("%dx%d", x + offset[0],
+            y + offset[1]);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void setDomainEdge(string segment, string direction, int isOpen)
+{
+    mapping directionOffsets = ([
+        "north": ({ 0, 1 }),
+        "south": ({ 0, -1 }),
+        "east": ({ 1, 0 }),
+        "west": ({ -1, 0 })
+    ]);
+    mapping reverseDirections = ([
+        "north": "south",
+        "south": "north",
+        "east": "west",
+        "west": "east"
+    ]);
+
+    if (!isDomainSegment(segment) || !member(directionOffsets, direction))
+    {
+        raise_error("Domain region: the segment or edge direction is "
+            "invalid.\n");
+    }
+
+    int x = to_int(regreplace(segment, "x[0-9]+$", "", 1));
+    int y = to_int(regreplace(segment, "^[0-9]+x", "", 1));
+    int *offset = directionOffsets[direction];
+    int neighborX = x + offset[0];
+    int neighborY = y + offset[1];
+    string neighbor = sprintf("%dx%d", neighborX, neighborY);
+
+    if (!isDomainSegment(neighbor) ||
+        (member(authoredEdges, segment) &&
+            (!member(authoredEdges[segment], direction) ||
+             !member(authoredEdges[neighbor],
+                reverseDirections[direction]))))
+    {
+        raise_error(sprintf("Domain region: '%s' has no authored edge to "
+            "the %s.\n", segment, direction));
+    }
+
+    object room = mappingp(grid[x][y]) ?
+        grid[x][y]["environment"] : 0;
+    object neighborRoom = mappingp(grid[neighborX][neighborY]) ?
+        grid[neighborX][neighborY]["environment"] : 0;
+    if (!objectp(room) || !objectp(neighborRoom))
+    {
+        raise_error("Domain region: both edge endpoints must be "
+            "materialized.\n");
+    }
+
+    mapping roomDirections = room->getExitDirections();
+    mapping neighborDirections = neighborRoom->getExitDirections();
+    mapping roomExits = copyDomainExitDirections(
+        roomDirections["default"]);
+    mapping neighborExits = copyDomainExitDirections(
+        neighborDirections["default"]);
+
+    if (isOpen)
+    {
+        roomExits[direction] = neighbor;
+        neighborExits[reverseDirections[direction]] = segment;
+    }
+    else
+    {
+        m_delete(roomExits, direction);
+        m_delete(neighborExits, reverseDirections[direction]);
+    }
+
+    room->setDomainSegmentExits(roomExits);
+    neighborRoom->setDomainSegmentExits(neighborExits);
+    grid[x][y]["state exits"] = room->getExitDirections();
+    grid[neighborX][neighborY]["state exits"] =
+        neighborRoom->getExitDirections();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void loadDomain(object user, string domainName)
+{
+    object domainService = getService("domain");
+
+    mapping holding = domainService->getPlayerHolding(user, domainName);
+    mapping campaignDamagedEdges =
+        user->getDomainCampaignDamagedEdges(domainName);
+    mapping domainInfo = domainService->getPlayerDomain(
+        user, domainName, user->getDomainType(domainName));
+
+    if (mappingp(holding) && stringp(holding["authored region"]))
+    {
+        loadAuthoredDomain(holding["authored region"]);
+    }
+    else
+    {
+        generateIconsForDomain(domainInfo);
+
+        MaxX = 0;
+        MaxY = 0;
+        rooms = ({});
+        foreach (string location in m_indices(mapIcons))
+        {
+            int x = to_int(regreplace(location, "x[0-9]+$", "", 1));
+            int y = to_int(regreplace(location, "^[0-9]+x", "", 1));
+            if (x + 1 > MaxX)
+            {
+                MaxX = x + 1;
+            }
+            if (y + 1 > MaxY)
+            {
+                MaxY = y + 1;
+            }
+        }
+
+        grid = ([]);
+        for (int i = 0; i < MaxX; i++)
+        {
+            grid[i] = ([]);
+            for (int j = 0; j < MaxY; j++)
+            {
+                string location = sprintf("%dx%d", i, j);
+                grid[i][j] = ([
+                    "x": i,
+                    "y": j,
+                    "room type": "none",
+                    "is placed": 0,
+                    "exits": ([]),
+                    "environment": 0
+                ]);
+
+                if (member(mapIcons, location))
+                {
+                    grid[i][j]["room type"] = location;
+                    grid[i][j]["is placed"] = 1;
+                    grid[i][j]["environment"] =
+                        clone_object("/lib/environment/environment.c");
+                    grid[i][j]["environment"]->configureDomainSegment(
+                        this_object(), i, j, location,
+                        getDomainExits(i, j));
+                    grid[i][j]["state exits"] =
+                        grid[i][j]["environment"]->getExitDirections();
+                }
+            }
+        }
+
+    }
+
+    if (mappingp(campaignDamagedEdges))
+    {
+        foreach (string edgeId, mapping edge in campaignDamagedEdges)
+        {
+            if (validStoredCampaignEdge(edge) &&
+                isDomainSegment(edge["segment"]) &&
+                isDomainSegment(edge["destination"]))
+            {
+                object room =
+                    this_object()->getEnvironment(edge["segment"]);
+                mapping directions = objectp(room) ?
+                    room->getExitDirections() : 0;
+                mapping exits = mappingp(directions) &&
+                    mappingp(directions["default"]) ?
+                    directions["default"] : 0;
+                mapping currentExit = mappingp(exits) &&
+                    member(exits, edge["direction"]) ?
+                    exits[edge["direction"]] : 0;
+
+                if (mappingp(currentExit) &&
+                    currentExit["region"] == this_object() &&
+                    currentExit["destination"] == edge["destination"])
+                {
+                    setDomainEdge(edge["segment"], edge["direction"], 0);
+                }
             }
         }
     }
