@@ -6,6 +6,7 @@ inherit "/lib/modules/research/persistedRitualResearchItem.c";
 
 private int useRitual;
 
+/////////////////////////////////////////////////////////////////////////////
 public void TogglePerformRitual()
 {
     useRitual = !useRitual;

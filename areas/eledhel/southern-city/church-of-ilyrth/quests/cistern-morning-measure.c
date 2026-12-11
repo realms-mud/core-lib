@@ -3,6 +3,7 @@
 //*****************************************************************************
 inherit "/areas/minlach/quests/local-quest.c";
 
+/////////////////////////////////////////////////////////////////////////////
 public void rewardLocalWork(object player)
 {
     player->addExperience(50);

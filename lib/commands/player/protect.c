@@ -4,12 +4,14 @@
 //*****************************************************************************
 inherit "/lib/commands/baseCommand.c";
 
+/////////////////////////////////////////////////////////////////////////////
 public nomask void SetupCommand()
 {
     CommandType = "Interactions";
     addCommandTemplate("protect ##Target##");
 }
 
+/////////////////////////////////////////////////////////////////////////////
 public nomask int execute(string command, object initiator)
 {
     int ret = 0;

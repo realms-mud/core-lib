@@ -3,6 +3,7 @@
 //*****************************************************************************
 inherit "/lib/environment/region.c";
 
+/////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
     setWeatherLocation("eledhel-south-route-13", "temperate",

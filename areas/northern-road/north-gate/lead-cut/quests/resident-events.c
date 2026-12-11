@@ -10,6 +10,7 @@ private string Quest =
     "/areas/northern-road/north-gate/lead-cut/quests/"
     "lead-on-the-roofs.c";
 
+/////////////////////////////////////////////////////////////////////////////
 public varargs int receiveEvent(object resident, string event, object player)
 {
     int handled = 0;

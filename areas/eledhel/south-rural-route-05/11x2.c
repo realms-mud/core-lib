@@ -3,6 +3,7 @@
 //*****************************************************************************
 inherit "/lib/environment/environment.c";
 
+/////////////////////////////////////////////////////////////////////////////
 public int investigate(string subject)
 {
     int handled = 0;
@@ -19,12 +20,14 @@ public int investigate(string subject)
     return handled;
 }
 
+/////////////////////////////////////////////////////////////////////////////
 public void init()
 {
     environment::init();
     add_action("investigate", "investigate");
 }
 
+/////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/farmland.c");

@@ -3,6 +3,7 @@
 //*****************************************************************************
 inherit "/areas/northern-road/north-gate/lead-cut/investigation-room.c";
 
+/////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
     setInterior("/lib/environment/interiors/ruin-hallway.c");

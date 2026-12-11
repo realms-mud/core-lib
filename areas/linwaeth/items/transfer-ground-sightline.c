@@ -3,6 +3,7 @@
 //*****************************************************************************
 inherit "/lib/environment/items/baseItem.c";
 
+/////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
     Name("sightline to Kell's transfer ground");

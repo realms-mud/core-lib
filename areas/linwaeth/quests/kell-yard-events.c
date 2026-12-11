@@ -19,6 +19,7 @@ private int progressQuest(object player, string event)
     return progressed;
 }
 
+/////////////////////////////////////////////////////////////////////////////
 public varargs int receiveEvent(object resident, string event, object player)
 {
     int handled = 0;

@@ -4,6 +4,7 @@
 //*****************************************************************************
 inherit "/secure/simulated-efuns/database.c";
 
+/////////////////////////////////////////////////////////////////////////////
 public void replayObservationMigration()
 {
     if (RealmsDatabase() != "RealmsQA" ||

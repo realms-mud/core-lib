@@ -4,6 +4,7 @@
 //*****************************************************************************
 inherit "/lib/modules/research/knowledgeResearchItem.c";
 
+/////////////////////////////////////////////////////////////////////////////
 public int TestAddSpecification(string key, mixed value)
 {
     return addSpecification(key, value);

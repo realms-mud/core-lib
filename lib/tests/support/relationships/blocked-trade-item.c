@@ -13,6 +13,7 @@ protected void Setup()
     set("weight", 1);
 }
 
+/////////////////////////////////////////////////////////////////////////////
 public varargs int drop(int silently)
 {
     if (ThrowOnDrop)
@@ -22,6 +23,7 @@ public varargs int drop(int silently)
     return 1;
 }
 
+/////////////////////////////////////////////////////////////////////////////
 public void testThrowOnDrop()
 {
     ThrowOnDrop = 1;

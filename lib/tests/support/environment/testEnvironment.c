@@ -24,6 +24,7 @@ public void testAddFeature(string feature, string location)
     addFeature(feature, location);
 }
 
+/////////////////////////////////////////////////////////////////////////////
 public void testAddFeatureWithWeatherExposure(string feature, mixed location,
     string exposure)
 {
@@ -36,6 +37,7 @@ public void testAddItem(string feature, string location)
     addItem(feature, location);
 }
 
+/////////////////////////////////////////////////////////////////////////////
 public void testAddItemWithWeatherExposure(string item, mixed location,
     string exposure)
 {

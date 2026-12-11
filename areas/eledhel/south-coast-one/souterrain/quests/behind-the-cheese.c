@@ -12,6 +12,7 @@ private void giveCheese(object player)
     move_object(cheese, player);
 }
 
+/////////////////////////////////////////////////////////////////////////////
 public void rewardSealedNiche(object player)
 {
     giveCheese(player);
@@ -19,6 +20,7 @@ public void rewardSealedNiche(object player)
         "cheese for leaving the niche undisturbed.\n");
 }
 
+/////////////////////////////////////////////////////////////////////////////
 public void rewardOpenedNiche(object player)
 {
     object stick = clone_object(

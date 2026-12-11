@@ -3,6 +3,7 @@
 //*****************************************************************************
 inherit "/lib/environment/region.c";
 
+/////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
     setWeatherLocation("minlach-coastal-forest", "temperate",

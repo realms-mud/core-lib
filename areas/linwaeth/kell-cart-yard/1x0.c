@@ -3,6 +3,7 @@
 //*****************************************************************************
 inherit "/lib/environment/investigationRoom.c";
 
+/////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
     setInterior("/lib/environment/interiors/wood-interior.c");

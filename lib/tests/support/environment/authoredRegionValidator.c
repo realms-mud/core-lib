@@ -3,6 +3,7 @@
 //                      the accompanying LICENSE file for details.
 //*****************************************************************************
 
+/////////////////////////////////////////////////////////////////////////////
 public string *validateRegions(string *regionPaths)
 {
     string *errors = ({});

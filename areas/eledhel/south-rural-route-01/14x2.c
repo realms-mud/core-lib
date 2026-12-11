@@ -3,6 +3,7 @@
 //*****************************************************************************
 inherit "/lib/environment/environment.c";
 
+/////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/plains.c");
@@ -16,6 +17,7 @@ public void Setup()
     addExit("east", "/areas/eledhel/south-rural-route-01/15x2.c");
 }
 
+/////////////////////////////////////////////////////////////////////////////
 public int investigate(string subject)
 {
     int handled = 0;
@@ -34,6 +36,7 @@ public int investigate(string subject)
     return handled;
 }
 
+/////////////////////////////////////////////////////////////////////////////
 public void init()
 {
     environment::init();

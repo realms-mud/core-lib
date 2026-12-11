@@ -3,6 +3,7 @@
 //*****************************************************************************
 inherit "/lib/environment/environment.c";
 
+/////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
     addDecorator("hill trail north-east bend");

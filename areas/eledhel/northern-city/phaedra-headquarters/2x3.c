@@ -7,6 +7,7 @@ private string HiddenRoom =
     "/areas/eledhel/northern-city/phaedra-headquarters/1x3.c";
 private mapping openedHiddenRooms = ([]);
 
+/////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
     setInterior("/lib/environment/interiors/stone-keep.c");

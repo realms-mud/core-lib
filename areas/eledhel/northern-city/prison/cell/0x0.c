@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 private string CellPassage =
     "/areas/eledhel/northern-city/prison/2x2.c";
 
+/////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
     setInterior("/lib/environment/interiors/prison-cell.c");

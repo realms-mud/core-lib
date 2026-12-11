@@ -4,6 +4,7 @@
 //*****************************************************************************
 inherit "/lib/commands/baseCommand.c";
 
+/////////////////////////////////////////////////////////////////////////////
 public nomask void SetupCommand()
 {
     CommandType = "Interactions";
@@ -12,6 +13,7 @@ public nomask void SetupCommand()
     addCommandTemplate("decline trade from ##Target##");
 }
 
+/////////////////////////////////////////////////////////////////////////////
 public nomask int execute(string command, object initiator)
 {
     int ret = 0;

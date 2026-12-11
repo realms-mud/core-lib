@@ -3,6 +3,7 @@
 //*****************************************************************************
 inherit "/lib/environment/region.c";
 
+/////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
     setWeatherLocation("minlach-salt-meadows", "temperate", 1495, 240, 10, 1);

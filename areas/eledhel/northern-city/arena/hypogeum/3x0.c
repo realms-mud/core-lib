@@ -3,6 +3,7 @@
 //*****************************************************************************
 inherit "/areas/eledhel/northern-city/arena/arena-room.c";
 
+/////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
     setInterior("/lib/environment/interiors/stone-keep.c");

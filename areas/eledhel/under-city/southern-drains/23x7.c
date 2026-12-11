@@ -20,6 +20,7 @@ public void Setup()
     addExit("east", "/areas/eledhel/under-city/southern-drains/24x7.c");
 }
 
+/////////////////////////////////////////////////////////////////////////////
 public int moveFromIsAllowed(object user, object fromLocation)
 {
     object tideSchedule = load_object(

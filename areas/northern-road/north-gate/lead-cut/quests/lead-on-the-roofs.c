@@ -9,6 +9,7 @@ protected void advanceState(object player, string state)
     player->onStateChanged(this_object(), state);
 }
 
+/////////////////////////////////////////////////////////////////////////////
 public void rewardLeadReport(object player)
 {
     player->addExperience(75);
@@ -16,6 +17,7 @@ public void rewardLeadReport(object player)
         "Cut report.\n");
 }
 
+/////////////////////////////////////////////////////////////////////////////
 public void rewardBuyerName(object player)
 {
     player->addExperience(100);

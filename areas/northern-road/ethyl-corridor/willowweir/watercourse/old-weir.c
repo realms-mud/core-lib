@@ -3,6 +3,7 @@
 //*****************************************************************************
 inherit "/areas/northern-road/ethyl-corridor/willowweir/investigation-room.c";
 
+/////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
     setTerrain("/lib/environment/terrain/rocky-shoreline.c");

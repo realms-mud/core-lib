@@ -35,6 +35,7 @@ protected nomask void setWeatherProfile(string profile)
     }
 }
 
+/////////////////////////////////////////////////////////////////////////////
 public nomask string weatherProfile()
 {
     return WeatherProfile;

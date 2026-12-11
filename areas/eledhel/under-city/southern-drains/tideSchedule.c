@@ -13,6 +13,7 @@ private mapping WestIngress = ([
         "/areas/eledhel/under-city/southern-drains/23x7.c"
 ]);
 
+/////////////////////////////////////////////////////////////////////////////
 public string stateAt(int timestamp)
 {
     int phase = (timestamp / PhaseDuration) % sizeof(TidePhases);
@@ -21,6 +22,7 @@ public string stateAt(int timestamp)
     return ret;
 }
 
+/////////////////////////////////////////////////////////////////////////////
 public int isHighWaterAt(int timestamp)
 {
     int ret = (stateAt(timestamp) == "high");
@@ -28,6 +30,7 @@ public int isHighWaterAt(int timestamp)
     return ret;
 }
 
+/////////////////////////////////////////////////////////////////////////////
 public int secondsUntilNextPhaseAt(int timestamp)
 {
     int ret = PhaseDuration - (timestamp % PhaseDuration);
@@ -35,6 +38,7 @@ public int secondsUntilNextPhaseAt(int timestamp)
     return ret;
 }
 
+/////////////////////////////////////////////////////////////////////////////
 public string statusAt(int timestamp)
 {
     string phase = stateAt(timestamp);
@@ -48,6 +52,7 @@ public string statusAt(int timestamp)
     return ret;
 }
 
+/////////////////////////////////////////////////////////////////////////////
 public int allowsEntryAt(string destination, string source, int timestamp)
 {
     int ret = 1;

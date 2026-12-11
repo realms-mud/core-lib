@@ -6,6 +6,7 @@ inherit "/lib/environment/environment.c";
 private string EscapeQuest =
     "/areas/eledhel/under-city/escapeQuest.c";
 
+/////////////////////////////////////////////////////////////////////////////
 public int moveFromIsAllowed(object user, object fromLocation)
 {
     int ret = 0;

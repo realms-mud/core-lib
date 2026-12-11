@@ -9,6 +9,7 @@ protected void advanceState(object player, string state)
     player->onStateChanged(this_object(), state);
 }
 
+/////////////////////////////////////////////////////////////////////////////
 public void rewardCampWork(object player)
 {
     player->addExperience(50);

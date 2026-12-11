@@ -3,6 +3,7 @@
 //*****************************************************************************
 inherit "/lib/environment/region.c";
 
+/////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
     setWeatherLocation("linwaeth-outcast-camp", "temperate",

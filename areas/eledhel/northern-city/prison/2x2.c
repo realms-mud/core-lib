@@ -9,6 +9,7 @@ private string CellRoom =
     "/areas/eledhel/northern-city/prison/cell/0x0.c";
 private mapping cellsOpenedFor = ([]);
 
+/////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
     setInterior("/lib/environment/interiors/stone-keep.c");

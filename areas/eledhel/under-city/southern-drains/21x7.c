@@ -18,6 +18,7 @@ public void Setup()
     addExit("east", "/areas/eledhel/under-city/southern-drains/22x7.c");
 }
 
+/////////////////////////////////////////////////////////////////////////////
 public void init()
 {
     environment::init();
