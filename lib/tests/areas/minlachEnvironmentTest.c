@@ -93,6 +93,51 @@ void NorthGateConnectsMinlachToTheEthylTirathCorridor()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void LandingBeachConnectsToTheAnchoredMinlachPort()
+{
+    object port = load_object(
+        "/lib/modules/domains/trading/ports/minlach.c");
+    object beach = load_object("/areas/minlach/shore/1x3.c");
+    object trading = getService("trading");
+    object eledhel = trading->getPort("Eledhel");
+    object ethylTirath = trading->getPort("Ethyl-Tirath");
+    string iron =
+        "/lib/instances/items/materials/metal-ores/iron.c";
+
+    ExpectEq("/lib/modules/domains/trading/ports/minlach.c",
+        port->getPortAnchor());
+    ExpectEq("/lib/modules/domains/trading/ports/minlach.c",
+        beach->getExitDirections()["default"]["north"]);
+    ExpectEq("/areas/minlach/shore/1x3.c",
+        port->getExitDirections()["default"]["south"]);
+    ExpectTrue(port->hasLocalMarket(),
+        "Minlach should have a local market");
+    ExpectTrue(port->supportsLocalMarketItem(iron),
+        "Minlach should buy iron ore");
+    ExpectTrue(port->supportsLocalMarketItem(
+        "/lib/instances/items/materials/wood/oak.c"),
+        "Minlach should buy oak");
+    ExpectTrue(port->previewLocalMarketOrder(iron, 1, "sell")["valid"],
+        "The iron market should quote a valid sale");
+    ExpectTrue(member(port->getScheduledLocalMarketItems(), iron) >= 0,
+        "Minlach should schedule iron-market activity");
+
+    mapping eledhelRoutes = eledhel->getTradeRoutes();
+    mapping ethylRoutes = ethylTirath->getTradeRoutes();
+    mapping minlachRoutes = port->getTradeRoutes();
+    ExpectEq("/lib/modules/domains/trading/ports/minlach.c",
+        eledhelRoutes["Minlach"]["destination anchor"]);
+    ExpectEq("/lib/modules/domains/trading/ports/minlach.c",
+        ethylRoutes["Minlach"]["destination anchor"]);
+    ExpectEq("maritime", minlachRoutes["Eledhel"]["type"]);
+    ExpectEq("maritime", minlachRoutes["Ethyl-Tirath"]["type"]);
+    ExpectEq(3, eledhelRoutes["Minlach"]["days"]);
+    ExpectEq(3, minlachRoutes["Eledhel"]["days"]);
+    ExpectEq(3, minlachRoutes["Ethyl-Tirath"]["days"]);
+    ExpectEq(3, ethylRoutes["Minlach"]["days"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void BuildingRoomsExposeDoorsAndReciprocalExits()
 {
     mapping opposite = ([

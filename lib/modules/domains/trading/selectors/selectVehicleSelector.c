@@ -7,11 +7,18 @@ inherit "/lib/core/baseSelector.c";
 private object Port;
 private object *Vehicles = ({});
 private object SelectedVehicle;
+private string RouteType;
 
 /////////////////////////////////////////////////////////////////////////////
 public void setPort(object port)
 {
     Port = port;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public void setRouteType(string routeType)
+{
+    RouteType = routeType;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -29,7 +36,12 @@ protected nomask void setUpUserForSelection()
 {
     Data = ([]);
     Vehicles = User->getVehicles();
-    string portRouteType = (Port && function_exists("getRouteType", Port)) ? Port->getRouteType() : 0;
+    string portRouteType = RouteType;
+    if (!stringp(portRouteType) && Port &&
+        function_exists("getRouteType", Port))
+    {
+        portRouteType = Port->getRouteType();
+    }
     int counter = 1;
 
     foreach(object vehicle in Vehicles)

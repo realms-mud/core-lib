@@ -61,6 +61,10 @@ protected void Setup()
         "selector. The stock must be stored successfully.");
     addState("warehouse withdrawal", "Load the stored commodity back into "
         "a local vehicle through the normal warehouse transfer selector.");
+    addState("trade shipment", "Use the travel selector to dispatch a "
+        "player-led sale shipment to a port that buys the commodity. The "
+        "lesson advances only after the journey arrives and the market sale "
+        "is saved.");
     addState("mining production", "Complete a mining company in an owned "
         "holding, recruit an apprentice miner and foreman, and assign both "
         "through the normal task menu to start its finite production order.");
@@ -99,8 +103,8 @@ protected void Setup()
         "normal vehicle and cargo consequences.");
     addState("completed", "You have managed a domain, hired, assigned, "
         "released, and reassigned staff, completed research and trade, "
-        "stored and retrieved warehouse cargo, produced and hauled mine "
-        "stock, captured, staffed, and hauled a finite resource site, "
+        "stored, retrieved, and shipped warehouse cargo, produced and hauled "
+        "mine stock, captured, staffed, and hauled a finite resource site, "
         "assigned vehicle crew, "
         "mustered troops, won a "
         "campaign, and resolved a vehicle encounter.", 0, "success");
@@ -124,8 +128,10 @@ protected void Setup()
         "onBankDebtRepaid");
     addTransition("warehouse storage", "warehouse withdrawal",
         "onWarehouseStockStored");
-    addTransition("warehouse withdrawal", "mining production",
+    addTransition("warehouse withdrawal", "trade shipment",
         "onWarehouseStockLoaded");
+    addTransition("trade shipment", "mining production",
+        "onHaulingOrderCompleted");
     addTransition("mining production", "mining logistics",
         "onMiningWorkOrderStarted");
     addTransition("mining logistics", "resource site capture",

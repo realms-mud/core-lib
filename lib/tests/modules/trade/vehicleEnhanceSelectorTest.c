@@ -244,13 +244,32 @@ void SelectingSlotShowsAvailableComponents()
 void InstalledComponentUpdatesSlotDisplay()
 {
     Wagon->installComponent("cargo1", "wagon cargo bed");
-
     resetPlayerMessages();
     Selector->initiateSelector(Player);
 
     string message = stripColors(Player->caughtMessage());
     ExpectTrue(strstr(message, "Upgrade Cargo1") >= 0);
     ExpectTrue(strstr(message, "Upgrade Cargo2") >= 0);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ReopeningEnhancementCompletesDueComponentConstruction()
+{
+    Wagon->set("pending construction", ([
+        "cargo1": ([
+            "component": "wagon cargo bed",
+            "construction started": time() - 10,
+            "construction completion": time() - 1,
+            "materials": ([ "wood": "oak" ]),
+            "workers": ([])
+        ])
+    ]));
+
+    Selector->initiateSelector(Player);
+
+    ExpectEq("wagon cargo bed", Wagon->getComponents()["cargo1"]);
+    ExpectEq("oak", Wagon->getComponentMaterials("cargo1")["wood"]);
+    ExpectEq(([]), Wagon->query("pending construction"));
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -283,6 +302,115 @@ void InvalidWorkerInputDoesNotChangeRosterOrVehicle()
     ExpectEq(initialWorkers, sizeof(
         Player->getHenchmenAtLocation("eledhel trading post")));
     ExpectEq(before["cargo1"], Wagon->getComponents()["cargo1"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void CancelingHireConfirmationHasNoRosterOrCashSideEffects()
+{
+    Player->addCash(10000);
+    object selector = clone_object(
+        "/lib/modules/domains/trading/selectors/"
+        "vehicleWorkerDetailSelector.c");
+    selector->setLocation("eledhel trading post");
+    selector->setWorkerType("sailor");
+    selector->setQuantityNeeded(1);
+    selector->setDuration(100);
+    move_object(selector, Player);
+
+    int startingCash = Player->getCash();
+    int startingWorkers = sizeof(
+        Player->getHenchmenAtLocation("eledhel trading post"));
+
+    selector->initiateSelector(Player);
+    command("1", Player);
+
+    ExpectEq(startingCash, Player->getCash());
+    ExpectEq(startingWorkers,
+        sizeof(Player->getHenchmenAtLocation("eledhel trading post")));
+    ExpectSubStringMatch("Confirm Hiring Sailor",
+        Player->caughtMessage());
+
+    command("2", Player);
+    ExpectEq(startingCash, Player->getCash());
+    ExpectEq(startingWorkers,
+        sizeof(Player->getHenchmenAtLocation("eledhel trading post")));
+
+    destruct(selector);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ConfirmedWorkerHireIsExplicitAndSurvivesAssignmentExit()
+{
+    Player->addCash(10000);
+    object selector = clone_object(
+        "/lib/modules/domains/trading/selectors/"
+        "vehicleWorkerDetailSelector.c");
+    selector->setLocation("eledhel trading post");
+    selector->setWorkerType("sailor");
+    selector->setQuantityNeeded(1);
+    selector->setDuration(100);
+    move_object(selector, Player);
+
+    int startingCash = Player->getCash();
+    int startingWorkers = sizeof(
+        Player->getHenchmenAtLocation("eledhel trading post"));
+
+    selector->initiateSelector(Player);
+    command("1", Player);
+    command("1", Player);
+
+    ExpectEq(startingCash - 550, Player->getCash());
+    ExpectEq(startingWorkers + 1,
+        sizeof(Player->getHenchmenAtLocation("eledhel trading post")));
+    ExpectSubStringMatch("You hired",
+        implode(Player->caughtMessages(), ""));
+
+    command("exit", Player);
+    ExpectEq(startingCash - 550, Player->getCash());
+    ExpectEq(startingWorkers + 1,
+        sizeof(Player->getHenchmenAtLocation("eledhel trading post")));
+
+    destruct(selector);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FailedWorkerHireSaveRestoresCashAndRoster()
+{
+    Player->addCash(10000);
+    Player->failPersonalWarehouseTransferPersistenceForTest(1);
+    object selector = clone_object(
+        "/lib/modules/domains/trading/selectors/"
+        "vehicleWorkerDetailSelector.c");
+    selector->setLocation("eledhel trading post");
+    selector->setWorkerType("sailor");
+    selector->setQuantityNeeded(1);
+    selector->setDuration(100);
+    move_object(selector, Player);
+
+    int startingCash = Player->getCash();
+    int startingWorkers = sizeof(
+        Player->getHenchmenAtLocation("eledhel trading post"));
+
+    selector->initiateSelector(Player);
+    command("1", Player);
+    command("1", Player);
+
+    ExpectEq(startingCash, Player->getCash());
+    ExpectEq(startingWorkers,
+        sizeof(Player->getHenchmenAtLocation("eledhel trading post")));
+    ExpectSubStringMatch("could not be saved",
+        implode(Player->caughtMessages(), ""));
+
+    mapping retry = getService("vehicleManagement")->
+        hireConstructionWorker(Player, "eledhel trading post", "sailor",
+            100);
+    ExpectFalse(retry["success"]);
+    ExpectSubStringMatch("Reconnect", retry["reason"]);
+    ExpectEq(startingCash, Player->getCash());
+    ExpectEq(startingWorkers,
+        sizeof(Player->getHenchmenAtLocation("eledhel trading post")));
+
+    destruct(selector);
 }
 
 /////////////////////////////////////////////////////////////////////////////

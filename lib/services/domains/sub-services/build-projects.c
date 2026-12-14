@@ -5,6 +5,8 @@ virtual inherit "/lib/services/domains/sub-services/core.c";
 virtual inherit "/lib/services/domains/sub-services/project-workers.c";
 virtual inherit "/lib/services/domains/sub-services/build-construction.c";
 
+#define MAX_OFFLINE_DOMAIN_PROJECTS 32
+
 /////////////////////////////////////////////////////////////////////////////
 private nomask mixed copyConstructionValue(mixed value)
 {
@@ -111,8 +113,8 @@ private nomask string *activeProjectBlueprints(mapping project)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask mapping prepareProjectUnitRoster(object player,
-    mapping holding, string location, string element, int started,
+private nomask mapping prepareProjectUnitRoster(mapping holding,
+    string location, string element, int started,
     mapping project, int isReplacement)
 {
     mapping ret = 0;
@@ -144,9 +146,11 @@ private nomask mapping prepareProjectUnitRoster(object player,
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask void releaseCompletedProjectWorkers(object player,
-    string location, string element, int started, mapping project)
+private nomask int releaseCompletedProjectWorkers(object player,
+    string location, string element, int started, mapping project,
+    mapping domainData)
 {
+    int ret = 1;
     string reference = member(project, "assignment reference") ?
         project["assignment reference"] :
         sprintf("%s:%s:%d", location, element, started);
@@ -158,20 +162,46 @@ private nomask void releaseCompletedProjectWorkers(object player,
         {
             foreach (string rosterId, mapping selection in workers)
             {
-                object worker = player->getHenchmanById(rosterId);
-                if (objectp(worker) &&
-                    !member(selection, "legacy unresolved"))
+                if (!member(selection, "legacy unresolved"))
                 {
-                    worker->releaseDuty("pending project", reference);
+                    if (objectp(player))
+                    {
+                        object worker = player->getHenchmanById(rosterId);
+                        if (objectp(worker))
+                        {
+                            worker->releaseDuty("pending project",
+                                reference);
+                        }
+                    }
+                    else
+                    {
+                        object dueWork = getService("dueWork");
+                        if (objectp(dueWork))
+                        {
+                            int released = dueWork->releaseSavedWorkerDuty(
+                                domainData, rosterId, "pending project",
+                                reference);
+                            if (!released)
+                            {
+                                ret = 0;
+                            }
+                        }
+                        else
+                        {
+                            ret = 0;
+                        }
+                    }
                 }
             }
         }
     }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
 private nomask int promoteProject(object player, mapping holdings,
-    string location, string element, int started)
+    string location, string element, int started, mapping domainData,
+    int now)
 {
     int ret = 0;
     mapping holding = mappingp(holdings) ? holdings[location] : 0;
@@ -180,15 +210,22 @@ private nomask int promoteProject(object player, mapping holdings,
     mapping project = mappingp(projects) ? projects[element] : 0;
 
     if (mappingp(project) && project["construction started"] == started &&
-        project["construction completion"] <= time())
+        project["construction completion"] <= now)
     {
         int replacing = mappingp(holding["upgrades"]) &&
             member(holding["upgrades"], element);
-        mapping roster = prepareProjectUnitRoster(player, holding, location,
+        mapping roster = prepareProjectUnitRoster(holding, location,
             element, started, project, replacing);
         if (!mappingp(roster))
         {
             raise_error(sprintf("Could not update troop providers for "
+                "completed domain project '%s' at '%s'.\n", element,
+                location));
+        }
+        if (!releaseCompletedProjectWorkers(player, location, element,
+            started, project, domainData))
+        {
+            raise_error(sprintf("Could not release saved workers for "
                 "completed domain project '%s' at '%s'.\n", element,
                 location));
         }
@@ -201,8 +238,6 @@ private nomask int promoteProject(object player, mapping holdings,
         m_delete(projects, element);
         holding["topology revision"] =
             to_int(holding["topology revision"]) + 1;
-        releaseCompletedProjectWorkers(player, location, element, started,
-            project);
         ret = 1;
     }
     return ret;
@@ -260,7 +295,7 @@ public nomask void completeDomainProject(object player, string location,
         {
             persistCompletedProjects(player, holdings,
                 promoteProject(player, holdings, location, element,
-                    started));
+                    started, 0, time()));
         }
     }
 }
@@ -358,7 +393,8 @@ private nomask int reconcileDueProjects(object player, mapping holdings,
                 {
                     processed++;
                     completed += promoteProject(player, holdings, location,
-                        element, project["construction started"]);
+                        element, project["construction started"], 0,
+                        time());
                 }
             }
         }
@@ -413,6 +449,73 @@ public nomask int reconcilePendingDomainProjects(object player)
         completed = reconcileDueProjects(player, holdings, processed);
     }
     return completed;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping processOfflineDomainProjects(mapping domainData,
+    int now)
+{
+    mapping ret = ([ "success": 1, "changed": 0, "processed": 0,
+        "error": "" ]);
+    mapping holdings = mappingp(domainData) ?
+        domainData["holdings"] : 0;
+
+    if (mappingp(holdings) && intp(now) && now > 0)
+    {
+        string *locations = sort_array(m_indices(holdings),
+            (: $1 > $2 :));
+        int failed = 0;
+
+        foreach (string location in locations)
+        {
+            mapping holding = holdings[location];
+            mapping projects = mappingp(holding) ?
+                holding["pending projects"] : 0;
+            string *elements = mappingp(projects) ?
+                sort_array(m_indices(projects), (: $1 > $2 :)) : ({});
+
+            foreach (string element in elements)
+            {
+                mapping project = projects[element];
+                if (!failed &&
+                    ret["processed"] < MAX_OFFLINE_DOMAIN_PROJECTS &&
+                    mappingp(project) &&
+                    intp(project["construction started"]) &&
+                    intp(project["construction completion"]) &&
+                    project["construction completion"] <= now)
+                {
+                    mixed errors = catch(
+                        ret["changed"] = promoteProject(0, holdings,
+                            location, element,
+                            project["construction started"], domainData,
+                            now); nolog);
+
+                    if (errors || !ret["changed"])
+                    {
+                        failed = 1;
+                        ret["success"] = 0;
+                        ret["error"] = sprintf(
+                            "Could not safely complete domain project "
+                            "'%s' at '%s'.", element, location);
+                    }
+                    else
+                    {
+                        ret["processed"]++;
+                    }
+                }
+            }
+        }
+
+        if (ret["changed"])
+        {
+            object dueWork = getService("dueWork");
+            if (objectp(dueWork))
+            {
+                dueWork->initializeDomainFacilityWorkOrders(holdings, now);
+            }
+        }
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////

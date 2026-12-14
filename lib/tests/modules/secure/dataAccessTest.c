@@ -5,6 +5,7 @@
 inherit "/lib/tests/framework/testFixture.c";
 
 object DataAccess;
+object DueWorkRunner;
 object Database;
 
 /////////////////////////////////////////////////////////////////////////////
@@ -196,7 +197,8 @@ void Init()
         "saveDueWorkTestOwners", "dueWorkBatchContains",
         "dueWorkOwnerSnapshot", "assertDueWorkPrecommitReplay",
         "assertDueWorkTestOwnerState", "assertDueWorkTestWorkerReleased",
-        "restoreDueWorkTestOwners" });
+        "assertDueWorkTestDomainProjectWorkerReleased",
+        "assertDueWorkTestVehicleComponent", "restoreDueWorkTestOwners" });
 
     setRestoreCaller(this_object());
     Database = clone_object("/lib/tests/modules/secure/fakeDatabase.c");
@@ -223,6 +225,10 @@ void Setup()
 /////////////////////////////////////////////////////////////////////////////
 void CleanUp()
 {
+    if (objectp(DueWorkRunner))
+    {
+        destruct(DueWorkRunner);
+    }
     destruct(DataAccess);
 }
 
@@ -312,6 +318,27 @@ private void seedDueWorkTestHullAndJourney(mapping snapshot,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private void assertDueWorkTestVehicleComponent(mixed *vehicles)
+{
+    if (pointerp(vehicles) && sizeof(vehicles) && mappingp(vehicles[0]))
+    {
+        mapping record = vehicles[0];
+        object vehicle = clone_object("/lib/items/vehicle.c");
+        vehicle->set("all", record["item data"]);
+        vehicle->set("current structure", record["current structure"]);
+        ExpectEq("wagon cargo bed", vehicle->getComponents()["cargo1"]);
+        ExpectEq("oak",
+            vehicle->getComponentMaterials("cargo1")["wood"]);
+        ExpectEq(0, sizeof(vehicle->query("pending construction")));
+        destruct(vehicle);
+    }
+    else
+    {
+        ExpectTrue(0, "Due vehicle component record must be persisted.");
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private mapping createDueWorkTestSnapshot(string name, string requestId,
     string siteIdentity)
 {
@@ -320,6 +347,17 @@ private mapping createDueWorkTestSnapshot(string name, string requestId,
         random(1000000000)));
     owner->addPlayerHolding("eledhel trading post");
     owner->initializeTrader();
+    object vehicle = owner->addVehicle("wagon", "eledhel trading post");
+    vehicle->initializeVehicle(
+        getService("vehicle")->queryVehicleBlueprint("wagon"));
+    vehicle->set("pending construction", ([
+        "cargo1": ([
+            "component": "wagon cargo bed",
+            "construction started": time() - 600,
+            "construction completion": time() - 1,
+            "materials": ([ "wood": "oak" ])
+        ])
+    ]));
     seedDueWorkTestSite(owner, siteIdentity);
     object carpenter = owner->addHenchman("eledhel trading post", ([
         "name": "Restart Test Carpenter",
@@ -328,8 +366,17 @@ private mapping createDueWorkTestSnapshot(string name, string requestId,
         "level": 5,
         "activity": "idle"
     ]));
+    object mason = owner->addHenchman("eledhel trading post", ([
+        "name": "Restart Test Mason",
+        "type": "stonemason",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
     string reference = "hull construction:" + requestId;
     carpenter->assignDuty("hull construction", reference);
+    string projectReference = "domain project:" + requestId;
+    mason->assignDuty("pending project", projectReference);
 
     mapping snapshot = dueWorkTestBaseline(name);
     mapping domains = owner->snapshotDomainsForTest();
@@ -338,6 +385,19 @@ private mapping createDueWorkTestSnapshot(string name, string requestId,
     snapshot["henchmen"] = domains["henchmen"];
     snapshot["trader"] = trader;
     seedDueWorkTestHullAndJourney(snapshot, requestId, carpenter);
+    snapshot["holdings"]["eledhel trading post"]["pending projects"] =
+        ([ "storehouse": ([
+            "construction started": time() - 600,
+            "construction completion": time() - 1,
+            "assignment reference": projectReference,
+            "assigned workers": ([
+                "stonemason": ([
+                    mason->rosterId(): ([
+                        "worker id": mason->rosterId()
+                    ])
+                ])
+            ])
+        ]) ]);
     destruct(owner);
     return snapshot;
 }
@@ -383,6 +443,22 @@ private mapping dueWorkOwnerSnapshot(mixed *batch, string name)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private void assertDueWorkTestDomainProjectWorkerReleased(mapping data)
+{
+    mapping project = data["holdings"]["eledhel trading post"]
+        ["upgrades"]["storehouse"];
+    string workerId = m_indices(project["assigned workers"]
+        ["stonemason"])[0];
+    object recovered = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    recovered->addPlayerHolding("eledhel trading post");
+    recovered->restoreDomainsForTest(data);
+    ExpectEq("idle",
+        recovered->getHenchmanById(workerId)->activity());
+    destruct(recovered);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private void assertDueWorkPrecommitReplay(mixed *batch, string name)
 {
     mapping snapshot = dueWorkOwnerSnapshot(batch, name);
@@ -398,12 +474,22 @@ private void assertDueWorkPrecommitReplay(mixed *batch, string name)
 
     ExpectTrue(first["success"]);
     ExpectTrue(replay["success"]);
+    ExpectTrue(member(firstData["holdings"]["eledhel trading post"]
+        ["upgrades"], "storehouse"));
+    ExpectFalse(member(firstData["holdings"]["eledhel trading post"]
+        ["pending projects"], "storehouse"));
+    ExpectTrue(member(replayData["holdings"]["eledhel trading post"]
+        ["upgrades"], "storehouse"));
+    assertDueWorkTestDomainProjectWorkerReleased(firstData);
+    assertDueWorkTestDomainProjectWorkerReleased(replayData);
     ExpectEq(firstData["holdings"]["eledhel trading post"]
         ["resource site work orders"][siteIdentity]["stock"],
         replayData["holdings"]["eledhel trading post"]
         ["resource site work orders"][siteIdentity]["stock"]);
-    ExpectEq(1, sizeof(firstData["trader"]["vehicles"]));
-    ExpectEq(1, sizeof(replayData["trader"]["vehicles"]));
+    assertDueWorkTestVehicleComponent(firstData["trader"]["vehicles"]);
+    assertDueWorkTestVehicleComponent(replayData["trader"]["vehicles"]);
+    ExpectEq(2, sizeof(firstData["trader"]["vehicles"]));
+    ExpectEq(2, sizeof(replayData["trader"]["vehicles"]));
     ExpectEq(1, sizeof(firstData["trader"]["company"]
         ["hull completion receipts"]));
     ExpectEq(1, sizeof(replayData["trader"]["company"]
@@ -421,6 +507,10 @@ private void assertDueWorkPrecommitReplay(mixed *batch, string name)
             ["hull projects"])[0]]["status"]);
     ExpectEq("departed",
         persisted["trader"]["company"]["journey"]["status"]);
+    ExpectTrue(member(persisted["holdings"]["eledhel trading post"]
+        ["pending projects"], "storehouse"));
+    ExpectFalse(member(persisted["holdings"]["eledhel trading post"]
+        ["upgrades"], "storehouse"));
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -456,9 +546,13 @@ private void assertDueWorkTestOwnerState(string name, int expectedStock,
     ExpectEq(20 - expectedStock, order["source remaining"]);
     ExpectEq(completed ? "complete" : "in progress",
         company["hull projects"][requestId]["status"]);
-    ExpectEq(completed ? 1 : 0, sizeof(data["trader"]["vehicles"]));
+    ExpectEq(completed ? 2 : 1, sizeof(data["trader"]["vehicles"]));
     ExpectEq(completed ? "ready" : "departed",
         company["journey"]["status"]);
+    mapping holding = data["holdings"]["eledhel trading post"];
+    ExpectEq(commits > 0, member(holding["upgrades"], "storehouse"));
+    ExpectEq(commits == 0,
+        member(holding["pending projects"], "storehouse"));
     if (completed)
     {
         ExpectEq("hull-complete:" + requestId,
@@ -467,6 +561,8 @@ private void assertDueWorkTestOwnerState(string name, int expectedStock,
         ExpectEq("journey-ready:journey-" + requestId,
             company["journey"]["arrival ready receipt"]);
         assertDueWorkTestWorkerReleased(data);
+        assertDueWorkTestDomainProjectWorkerReleased(data);
+        assertDueWorkTestVehicleComponent(data["trader"]["vehicles"]);
     }
 }
 
@@ -674,6 +770,45 @@ void OfflineDueWorkBatchReplaysBoundedProgressWithoutDuplicateEffects()
     assertDueWorkTestOwnerState("maeglin", 0, 0,
         startingRevisions["maeglin"], 0);
     restoreDueWorkTestOwners(owners);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void OfflineDueWorkDoesNotRepeatAfterRunnerRecreation()
+{
+    string ownerName = "gorthaur";
+    string requestId = sprintf("runner-recreate-%d-%d", time(),
+        random(1000000000));
+    string siteIdentity = sprintf(
+        "/areas/due-work-restart-test/region.c|%s|coppice|wood",
+        ownerName);
+    mapping snapshot = createDueWorkTestSnapshot(ownerName, requestId,
+        siteIdentity);
+    snapshot["holdings"]["eledhel trading post"]
+        ["resource site work orders"][siteIdentity]["last processed"] =
+        time();
+    DataAccess->savePlayerData(snapshot);
+    int startingRevision = to_int(
+        DataAccess->getPlayerData(ownerName)["runtime domain revision"]);
+
+    DueWorkRunner = clone_object("/lib/services/dueWorkService.c");
+    DueWorkRunner->runDueWorkBatchForTesting(({}));
+    destruct(DueWorkRunner);
+    DueWorkRunner = 0;
+
+    mapping first = DataAccess->getPlayerData(ownerName);
+    assertDueWorkTestOwnerState(ownerName, 0, 1, startingRevision, 1);
+    assertDueWorkTestVehicleComponent(first["trader"]["vehicles"]);
+
+    DueWorkRunner = clone_object("/lib/services/dueWorkService.c");
+    DueWorkRunner->runDueWorkBatchForTesting(({}));
+    destruct(DueWorkRunner);
+    DueWorkRunner = 0;
+
+    mapping replay = DataAccess->getPlayerData(ownerName);
+    assertDueWorkTestOwnerState(ownerName, 0, 1, startingRevision, 1);
+    ExpectEq(first["trader"]["vehicles"][0]["item data"],
+        replay["trader"]["vehicles"][0]["item data"]);
+    restoreDueWorkTestOwners(({ ownerName }));
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -1106,6 +1241,88 @@ void OfflineDueHullCompletionPersistsOneDeliveryAndReleasesWorkers()
         m_delete(restore, "trader");
     }
     DataAccess.savePlayerData(restore);
+    destruct(recovered);
+    destruct(owner);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void OfflineDueDomainProjectPersistsUpgradeAndReleasesWorker()
+{
+    mapping before = DataAccess.getPlayerData("maeglin");
+    object owner = clone_object("/lib/tests/support/services/mockPlayer.c");
+    owner->Name(sprintf("offlinedomain%d%d", time(),
+        random(1000000000)));
+    owner->addPlayerHolding("eledhel trading post");
+    object worker = owner->addHenchman("eledhel trading post", ([
+        "name": "Persisted Construction Mason",
+        "type": "stonemason",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    string element = "storehouse";
+    string reference = "eledhel trading post:" + element + ":offline";
+    worker->assignDuty("pending project", reference);
+
+    mapping domains = owner->snapshotDomainsForTest();
+    mapping snapshot = before + ([]);
+    snapshot["holdings"] = domains["holdings"];
+    snapshot["henchmen"] = domains["henchmen"];
+    snapshot["trader"] = ([]);
+    snapshot["runtime domain revision"] =
+        before["runtime domain revision"];
+    snapshot["holdings"]["eledhel trading post"]["pending projects"] =
+        ([ element: ([
+            "construction started": time() - 600,
+            "construction completion": time() - 1,
+            "assignment reference": reference,
+            "assigned workers": ([
+                "stonemason": ([
+                    worker->rosterId(): ([
+                        "worker id": worker->rosterId()
+                    ])
+                ])
+            ])
+        ]) ]);
+
+    mapping processed = getService("dueWork")->
+        processDueWorkSnapshotForTesting(snapshot,
+            getService("environment")->worldMinute());
+    ExpectTrue(processed["success"]);
+    ExpectTrue(processed["changed"]);
+    ExpectTrue(getService("dueWork")->saveDueWorkSnapshotForTesting(
+        "maeglin", processed["data"]));
+
+    mapping persisted = DataAccess.getPlayerData("maeglin");
+    ExpectTrue(member(persisted["holdings"]["eledhel trading post"]
+        ["upgrades"], element));
+    ExpectFalse(member(persisted["holdings"]["eledhel trading post"]
+        ["pending projects"], element));
+    mapping retry = getService("dueWork")->
+        processDueWorkSnapshotForTesting(persisted,
+            getService("environment")->worldMinute());
+    ExpectTrue(retry["success"]);
+    ExpectFalse(retry["changed"]);
+
+    object recovered = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    recovered->addPlayerHolding("eledhel trading post");
+    recovered->restoreDomainsForTest(persisted);
+    ExpectEq("idle",
+        recovered->getHenchmanById(worker->rosterId())->activity());
+
+    mapping restore = DataAccess.getPlayerData("maeglin");
+    restore["holdings"] = before["holdings"];
+    restore["henchmen"] = before["henchmen"];
+    if (member(before, "trader"))
+    {
+        restore["trader"] = before["trader"];
+    }
+    else
+    {
+        m_delete(restore, "trader");
+    }
+    DataAccess->savePlayerData(restore);
     destruct(recovered);
     destruct(owner);
 }

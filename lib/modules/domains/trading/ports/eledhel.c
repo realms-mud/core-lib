@@ -34,9 +34,22 @@ public void Setup()
         1000000, 250);
     configureLocalMarketSchedule(
         "/lib/instances/items/materials/wood/oak.c", 1, 2, 21600);
+    string *metalCommodities = ({
+        "/lib/instances/items/materials/metal-ores/iron.c",
+        "/lib/instances/items/materials/metal-ores/copper.c",
+        "/lib/instances/items/materials/metal-ores/tin.c",
+        "/lib/instances/items/materials/stone/coal.c"
+    });
+    foreach (string item in metalCommodities)
+    {
+        configureLocalMarketItemWithSpreadAndBudget(item, 1.25, 6, 20, 0,
+            1000000, 250);
+        configureLocalMarketSchedule(item, 1, 2, 21600);
+    }
     
     // Trade routes
     addTradeRoute("maritime", "Ethyl-Tirath", 6);
+    addTradeRoute("maritime", "Minlach", 3);
     addTradeRoute("maritime", "Orothysse", 3);
     addTradeRoute("overland", "Hillgarath", 5);
     addTradeRoute("overland", "Naecis", 7);

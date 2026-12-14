@@ -190,6 +190,42 @@ void CorrectlyDisplaysVehicleManagementMenu()
 }
 
 ///////////////////////////////////////////////////////////////////////////////
+void DiscardCargoIsReachableAndRequiresConfirmation()
+{
+    object wagon = getFirstVehicleOfType("wagon");
+    ExpectTrue(objectp(wagon));
+    ExpectEq(5, wagon->getCargoQuantity("grain"));
+
+    navigateToVehicleMenu();
+    string discardOption = findOptionByText("Discard Cargo");
+    ExpectTrue(discardOption != "0");
+    command(discardOption, Player);
+    ExpectSubStringMatch("grain x5", Player->caughtMessage());
+    command(findOptionByText("grain x5"), Player);
+    command("2", Player);
+    ExpectEq(5, wagon->getCargoQuantity("grain"));
+
+    command(findOptionByText("Confirm Permanent Discard"), Player);
+
+    ExpectEq(3, wagon->getCargoQuantity("grain"));
+    ExpectSubStringMatch("You permanently discarded 2 grain",
+        implode(Player->caughtMessages(), "\n"));
+}
+
+///////////////////////////////////////////////////////////////////////////////
+void DiscardCargoIsHiddenWhenLocalFleetIsEmpty()
+{
+    object wagon = getFirstVehicleOfType("wagon");
+    ExpectTrue(objectp(wagon));
+    wagon->set("cargo", ([]));
+
+    navigateToVehicleMenu();
+
+    ExpectEq(0, sizeof(regexp(({ Player->caughtMessage() }),
+        "Discard Cargo")));
+}
+
+///////////////////////////////////////////////////////////////////////////////
 //void PurchaseVehicleMenuDisplaysCorrectly()
 //{
 //    navigateToVehicleMenu();
@@ -378,30 +414,34 @@ void VehicleCommittedToPendingJourneyCannotBeSold()
     object handcart = getFirstVehicleOfType("handcart");
     object wagon = getFirstVehicleOfType("wagon");
     object vehicleManagement = getService("vehicleManagement");
+    int vehicleIndex = member(Player->getVehicles(), handcart);
     handcart->takeDamage(1);
     int structureBeforeDeparture = handcart->getCurrentStructure();
     int cashBeforeDeparture = Player->getCash();
-    mapping eventData = ([
-        "type": "storm",
-        "damage": 1,
-        "loot": 0,
-        "bribe cost": 0
-    ]);
+    handcart->addCargo("grain", 1);
+    Player->setTravelJourneyState(([
+        "request id": "journey-vehicle-lock",
+        "status": "departed",
+        "origin": "eledhel",
+        "destination": "Hillgarath",
+        "route info": ([ "type": "overland", "days": 1, "danger": 100 ]),
+        "vehicle id": sprintf("vehicle-%d", vehicleIndex),
+        "travel cost": 50
+    ]));
 
-    ExpectTrue(getService("travel")->beginJourney(Player,
-        "journey-vehicle-lock",
-        "eledhel", "Hillgarath",
-        ([ "type": "overland", "days": 1, "danger": 100 ]),
-        50, handcart, eventData));
-    int cashAfterDeparture = Player->getCash();
+    ExpectTrue(getService("travel")->isVehicleOnPendingJourney(Player,
+        handcart));
     ExpectFalse(Player->removeVehicle(handcart));
     ExpectFalse(Player->removeVehicle(wagon));
+    ExpectFalse(vehicleManagement->discardVehicleCargo(Player, handcart,
+        "eledhel", "grain", 1));
+    ExpectEq(1, handcart->getCargoQuantity("grain"));
     ExpectTrue(getService("travel")->getJourneyVehicle(Player,
         "journey-vehicle-lock") == handcart);
     ExpectFalse(vehicleManagement->repairVehicle(Player, handcart,
         "eledhel"));
     ExpectEq(structureBeforeDeparture, handcart->getCurrentStructure());
-    ExpectEq(cashBeforeDeparture - 50, cashAfterDeparture);
+    ExpectEq(cashBeforeDeparture, Player->getCash());
     ExpectTrue(member(Player->getVehicles(), handcart) >= 0);
 
     object restoredPlayer =
@@ -421,6 +461,6 @@ void VehicleCommittedToPendingJourneyCannotBeSold()
     ExpectTrue(sellOption != "0");
     command(sellOption, Player);
 
-    ExpectEq(cashAfterDeparture, Player->getCash());
+    ExpectEq(cashBeforeDeparture, Player->getCash());
     ExpectTrue(member(Player->getVehicles(), handcart) >= 0);
 }

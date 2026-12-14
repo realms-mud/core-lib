@@ -759,6 +759,21 @@ private nomask int persistJourneyCompletion(object user, mapping journey,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask void notifyHaulingOrderCompleted(object user)
+{
+    mapping journey = journeyForOwner(user);
+    mapping order = mappingp(journey) &&
+        mappingp(journey["hauling order"]) ?
+        journey["hauling order"] : ([]);
+
+    if (objectp(user) && journey["status"] == "arrived" &&
+        order["status"] == "complete")
+    {
+        catch(user->notifyCustomEvent("onHaulingOrderCompleted"); nolog);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask int completeJourney(object user, string requestId, int arrived)
 {
     int ret = 0;
@@ -777,6 +792,10 @@ public nomask int completeJourney(object user, string requestId, int arrived)
         {
             ret = persistJourneyCompletion(user, journeyForOwner(user),
                 arrived);
+            if (ret > 0 && arrived)
+            {
+                notifyHaulingOrderCompleted(user);
+            }
         }
     }
     return ret;
@@ -799,6 +818,10 @@ public nomask int retryHaulingOrder(object user)
         settleHaulingOrderAtArrival(user, journey, vehicle))
     {
         ret = persistJourneyOwner(user);
+        if (ret > 0)
+        {
+            notifyHaulingOrderCompleted(user);
+        }
     }
     return ret;
 }

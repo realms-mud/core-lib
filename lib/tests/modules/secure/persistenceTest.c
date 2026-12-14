@@ -743,6 +743,15 @@ void NormalPlayerSaveAndRestoreRoundTripsTradingState()
             "cargo1": "wagon cargo bed",
             "cargo2": "unbuilt cargo"
         ]));
+        vehicle->set("pending construction", ([
+            "cargo2": ([
+                "component": "wagon cargo bed",
+                "construction started": time() - 30,
+                "construction completion": time() + 3600,
+                "materials": ([ "wood": "oak" ]),
+                "workers": ([])
+            ])
+        ]));
         vehicle->addCargo("grain", 3);
         vehicle->assignHenchman("driver", "worker-roster-7");
         vehicle->takeDamage(2);
@@ -772,6 +781,8 @@ void NormalPlayerSaveAndRestoreRoundTripsTradingState()
     mapping contracts = Player.getActiveContracts();
     mapping components = objectp(vehicle) ?
         vehicle->getComponents() : ([]);
+    mapping pendingConstruction = objectp(vehicle) ?
+        vehicle->query("pending construction") : ([]);
     mapping crew = objectp(vehicle) ? vehicle->getCrew() : ([]);
     ExpectEq("Normal Trading Co", Player.getFirmName());
     ExpectEq(225, Player.getCash());
@@ -782,6 +793,12 @@ void NormalPlayerSaveAndRestoreRoundTripsTradingState()
     ExpectTrue(warehouse["rent paid"] > time(),
         "The paid warehouse expiry should survive trader restore.");
     ExpectEq("unbuilt cargo", components["cargo2"]);
+    ExpectTrue(mappingp(pendingConstruction["cargo2"]),
+        "Pending vehicle construction should survive rehydration.");
+    ExpectEq("wagon cargo bed",
+        pendingConstruction["cargo2"]["component"]);
+    ExpectEq("oak",
+        pendingConstruction["cargo2"]["materials"]["wood"]);
     ExpectEq(3, objectp(vehicle) ?
         vehicle->getCargoQuantity("grain") : 0);
     ExpectFalse(member(crew, "driver"));

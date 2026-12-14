@@ -164,6 +164,13 @@ void HullQuotesUseExactBlueprintAndEligibleYard()
     ExpectTrue(member(invalidId["blockers"],
         "unknown hull blueprint ID") > -1);
 
+    mapping unsupportedSiegeAsset = Service->getHullConstructionQuote(Player,
+        "catapult", Wainwright, "eledhel trading post",
+        ([ "wood": 3, "metal": 1 ]), AssignedWorkers);
+    ExpectFalse(unsupportedSiegeAsset["requirements met"]);
+    ExpectTrue(member(unsupportedSiegeAsset["blockers"],
+        "unknown hull blueprint ID") > -1);
+
     mapping unavailableHull = Service->getHullConstructionQuote(Player,
         "wagon", Wainwright, "eledhel trading post",
         ([ "wood": 12, "metal": 2, "leather": 1 ]), AssignedWorkers);
@@ -274,13 +281,34 @@ void WorkshopSiegeEquipmentModifierProducesAMobileSiegeWagon()
         "eledhel trading post")),
         "A quote does not create the mobile asset");
 
-    mapping commissioned = Service->commissionHull(Player, "siege wagon",
-        Wainwright, "eledhel trading post", "siege-wagon-workshop-test");
-    ExpectTrue(commissioned["success"],
-        sprintf("Hull commissioning failed: %O",
-            commissioned["quote"]["blockers"]));
-    mapping project = Player->getHullConstructionProject(
-        "siege-wagon-workshop-test");
+    Player->addCommands();
+    object vehicleSelector = clone_object(
+        "/lib/modules/domains/trading/selectors/vehicleSelector.c");
+    vehicleSelector->setLocation("eledhel trading post");
+    move_object(vehicleSelector, Player);
+    vehicleSelector->initiateSelector(Player);
+
+    string fabricationOption = findOptionByText("Commission a Hull");
+    ExpectTrue(fabricationOption != "0");
+    command(fabricationOption, Player);
+    string reviewOption = findOptionByText(
+        "Review Siege Wagon Commission");
+    ExpectTrue(reviewOption != "0",
+        "Siege wagon should be offered through the hull selector");
+    command(reviewOption, Player);
+    string confirmOption = findOptionByText("Confirm Hull Commission");
+    ExpectTrue(confirmOption != "0");
+    command(confirmOption, Player);
+
+    mapping projects =
+        Player->getHullConstructionProjects("eledhel trading post");
+    ExpectEq(1, sizeof(projects));
+    string requestId = m_indices(projects)[0];
+    mapping project = projects[requestId];
+    ExpectEq("siege wagon", project["blueprint"]);
+    ExpectEq(0, sizeof(Player->getVehiclesAtLocation(
+        "eledhel trading post")),
+        "The mobile asset is unavailable until construction completes");
     ExpectEq(1620, project["duration"]);
     ExpectEq("hull construction", Carpenter->activity());
     mapping inventory =
@@ -294,19 +322,38 @@ void WorkshopSiegeEquipmentModifierProducesAMobileSiegeWagon()
 
     int started = project["construction started"];
     project["construction completion"] = time() - 1;
-    Player->updateHullConstructionProject("siege-wagon-workshop-test",
-        project);
+    Player->updateHullConstructionProject(requestId, project);
     ExpectTrue(Service->completeHullConstruction(Player,
-        "siege-wagon-workshop-test", started));
+        requestId, started));
     ExpectFalse(Service->completeHullConstruction(Player,
-        "siege-wagon-workshop-test", started));
+        requestId, started));
 
     object *fleet = Player->getVehiclesAtLocation("eledhel trading post");
     ExpectEq(1, sizeof(fleet));
     ExpectEq("siege wagon", fleet[0]->query("vehicle type"));
-    ExpectEq("complete", Player->getHullConstructionProject(
-        "siege-wagon-workshop-test")["status"]);
+    mapping vehicleBlueprint = fleet[0]->getBlueprint();
+    ExpectEq("wagon", vehicleBlueprint["type"]);
+    ExpectEq("overland", vehicleBlueprint["route type"]);
+    ExpectEq(12, vehicleBlueprint["capacity"]);
+    ExpectFalse(member(vehicleBlueprint, "emplacement type"));
+    ExpectEq("complete",
+        Player->getHullConstructionProject(requestId)["status"]);
     ExpectEq("idle", Carpenter->activity());
+
+    mapping savedTrader = Player->snapshotTraderForTest();
+    object restored = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    restored->restoreTraderForTest(savedTrader);
+    object *restoredFleet =
+        restored->getVehiclesAtLocation("eledhel trading post");
+    ExpectEq(1, sizeof(restoredFleet));
+    ExpectEq("siege wagon", restoredFleet[0]->query("vehicle type"));
+    ExpectEq("eledhel trading post", restoredFleet[0]->getLocation());
+    ExpectEq("overland",
+        restoredFleet[0]->getBlueprint()["route type"]);
+    ExpectEq("complete",
+        restored->getHullConstructionProject(requestId)["status"]);
+    destruct(restored);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -391,6 +438,11 @@ void HullSelectorDisplaysLockedBlueprints()
     ExpectSubStringMatch(
         "\x01selector.choice disabled\x02Review Handcart Commission",
         message);
+    ExpectSubStringMatch(
+        "\x01selector.choice disabled\x02Review Siege Wagon Commission",
+        message);
+    ExpectFalse(sizeof(regexp(({ message }),
+        "Review (Ballista|Catapult|Trebuchet) Commission")) > 0);
     command("1", novice);
     ExpectFalse(sizeof(regexp(({ novice->caughtMessage() }),
         "Confirm Hull Commission")) > 0);
@@ -437,6 +489,48 @@ void FleetMenuCanCommissionHullThroughEligibleYard()
         "/lib/instances/items/materials/wood/oak.c"]);
     ExpectTrue(member(project["assigned workers"]["carpenter"],
         Carpenter->rosterId()) >= 0);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FleetMenuCanCommissionWaterHullThroughEligibleShipyard()
+{
+    destruct(Wainwright);
+    Wainwright = 0;
+    move_object(Shipyard, YardRoom);
+    stockRowboatMaterials(Player);
+    Player->addCommands();
+    object vehicleSelector = clone_object(
+        "/lib/modules/domains/trading/selectors/vehicleSelector.c");
+    vehicleSelector->setLocation("eledhel trading post");
+    move_object(vehicleSelector, Player);
+    vehicleSelector->initiateSelector(Player);
+
+    string fabricationOption = findOptionByText("Commission a Hull");
+    ExpectTrue(fabricationOption != "0",
+        "The shipyard should expose hull fabrication in fleet management");
+    command(fabricationOption, Player);
+
+    string reviewOption = findOptionByText("Review Rowboat Commission");
+    ExpectTrue(reviewOption != "0",
+        "The hull selector should offer the eligible rowboat recipe");
+    command(reviewOption, Player);
+
+    string confirmOption = findOptionByText("Confirm Hull Commission");
+    ExpectTrue(confirmOption != "0",
+        "The rowboat commission should require explicit confirmation");
+    command(confirmOption, Player);
+
+    mapping projects =
+        Player->getHullConstructionProjects("eledhel trading post");
+    ExpectEq(1, sizeof(projects));
+    mapping project = projects[m_indices(projects)[0]];
+    ExpectEq("rowboat", project["blueprint"]);
+    ExpectEq("in progress", project["status"]);
+    ExpectEq(0, sizeof(Player->getVehiclesAtLocation(
+        "eledhel trading post")));
+    ExpectTrue(member(project["assigned workers"]["carpenter"],
+        Carpenter->rosterId()) >= 0);
+    ExpectEq("hull construction", Carpenter->activity());
 }
 
 /////////////////////////////////////////////////////////////////////////////

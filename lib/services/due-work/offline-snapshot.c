@@ -3,6 +3,7 @@
 //*****************************************************************************
 virtual inherit "/lib/services/due-work/offline-resource-sites.c";
 virtual inherit "/lib/services/due-work/offline-hull-work.c";
+virtual inherit "/lib/services/due-work/offline-vehicle-components.c";
 
 #define MAX_HULL_WORK_PER_OWNER 16
 
@@ -165,11 +166,21 @@ protected nomask mapping processSnapshot(mapping source, int worldMinute)
     {
         mapping data = copyDueWorkValue(source);
         int processed = processOfflineResourceSites(data, time());
+        mapping domainResult = getService("domain")->
+            processOfflineDomainProjects(data, time());
         mapping trader = mappingp(data["trader"]) ? data["trader"] : ([]);
         mapping company = mappingp(trader["company"]) ?
             trader["company"] : ([]);
-        mapping hullResult = processOfflineHullProjects(data, company,
-            trader);
+        mapping componentResult = processOfflineVehicleComponents(trader,
+            time());
+        processed += componentResult["processed"];
+        mapping hullResult = domainResult["success"] &&
+            componentResult["success"] ?
+            processOfflineHullProjects(data, company, trader) :
+            ([ "success": 0, "processed": 0,
+                "error": domainResult["success"] ?
+                    componentResult["error"] : domainResult["error"] ]);
+        processed += domainResult["processed"];
         processed += hullResult["processed"];
 
         if (hullResult["success"])

@@ -8,8 +8,8 @@ private string Location;
 private string WorkerType;
 private int QuantityNeeded;
 private int Duration;
-private int CurrentCost = 0;
 private mapping Selections = ([]);
+private mapping PendingHire = 0;
 
 /////////////////////////////////////////////////////////////////////////////
 public nomask void setLocation(string location)
@@ -62,87 +62,111 @@ public nomask void InitializeSelector()
 /////////////////////////////////////////////////////////////////////////////
 protected nomask void setUpUserForSelection()
 {
-    Description = "Assign Workers:\n" +
-        configuration->decorate(
-            format(sprintf("From this menu, you can select the "
-                "%s who will be working on your vehicle "
-                "construction project%s.",
-                WorkerType,
-                Location ? sprintf(" at %s", Location) : ""), 78),
-            "description", "selector", colorConfiguration);
-
-    Data = ([]);
-    int counter = 1;
-
-    if (Location)
+    if (mappingp(PendingHire))
     {
-        mapping localHenchmen = User->getHenchmenAtLocation(Location);
-        if (mappingp(localHenchmen))
-        {
-            foreach (string name in m_indices(localHenchmen))
-            {
-                object henchman = localHenchmen[name];
-                if (objectp(henchman))
-                {
-                    string henchType = henchman->query("type") ||
-                        henchman->Title() || "laborer";
-                    int isCorrectType =
-                        (lower_case(henchType) == lower_case(WorkerType));
-                    int isBusy =
-                        (henchman->activity() != "idle");
-                    int isSelected =
-                        member(Selections, name);
+        Description = sprintf("Confirm Hiring %s:\n"
+            "Hire a new %s for %d gold? This hire is a separate paid "
+            "action and remains in your roster if you leave worker "
+            "assignment.",
+            capitalize(WorkerType), WorkerType, PendingHire["cost"]);
+        Data = ([
+            "1": ([
+                "name": "Confirm Hire",
+                "type": "confirm hire",
+                "canShow": 1
+            ]),
+            "2": ([
+                "name": "Cancel Hire",
+                "type": "cancel hire",
+                "canShow": 1
+            ])
+        ]);
+    }
+    else
+    {
+        Description = "Assign Workers:\n" +
+            configuration->decorate(
+                format(sprintf("From this menu, you can select the "
+                    "%s who will be working on your vehicle "
+                    "construction project%s.",
+                    WorkerType,
+                    Location ? sprintf(" at %s", Location) : ""), 78),
+                "description", "selector", colorConfiguration);
 
-                    if (isCorrectType)
+        Data = ([]);
+        int counter = 1;
+
+        if (Location)
+        {
+            mapping localHenchmen = User->getHenchmenAtLocation(Location);
+            if (mappingp(localHenchmen))
+            {
+                foreach (string name in m_indices(localHenchmen))
+                {
+                    object henchman = localHenchmen[name];
+                    if (objectp(henchman))
                     {
-                        Data[to_string(counter++)] = ([
-                            "name": sprintf("%-25s", henchman->short()),
-                            "type": name,
-                            "data": henchman,
-                            "is disabled": isBusy &&
-                                !isSelected,
-                            "is remote": 0,
-                            "cost": 0,
-                            "description": sprintf("Assign %s to "
-                                "this construction project.\n",
-                                henchman->short()),
-                            "canShow": 1
-                        ]);
+                        string henchType = henchman->query("type") ||
+                            henchman->Title() || "laborer";
+                        int isCorrectType =
+                            (lower_case(henchType) ==
+                                lower_case(WorkerType));
+                        int isBusy =
+                            (henchman->activity() != "idle");
+                        int isSelected =
+                            member(Selections, name);
+
+                        if (isCorrectType)
+                        {
+                            Data[to_string(counter++)] = ([
+                                "name": sprintf("%-25s",
+                                    henchman->short()),
+                                "type": name,
+                                "data": henchman,
+                                "is disabled": isBusy && !isSelected,
+                                "is remote": 0,
+                                "cost": 0,
+                                "description": sprintf("Assign %s to "
+                                    "this construction project.\n",
+                                    henchman->short()),
+                                "canShow": 1
+                            ]);
+                        }
                     }
                 }
             }
         }
+
+        int hireCost = 500 + (Duration / 2);
+        Data[to_string(counter++)] = ([
+            "name": sprintf("%-25s",
+                sprintf("Hire %s (%d gold)",
+                    capitalize(WorkerType), hireCost)),
+            "type": "hire worker",
+            "cost": hireCost,
+            "duration": Duration,
+            "is disabled": getService("trading")->getTradingCash(User) <
+                hireCost,
+            "description": sprintf("Hire a new %s for %d gold.\n",
+                WorkerType, hireCost),
+            "canShow": 1
+        ]);
+
+        Data[to_string(counter++)] = ([
+            "name": sprintf("%-25s", "Confirm Selections"),
+            "type": "confirm",
+            "is disabled": sizeof(Selections) < QuantityNeeded,
+            "description": "Confirm worker selections and return.\n",
+            "canShow": 1
+        ]);
+
+        Data[to_string(counter++)] = ([
+            "name": sprintf("%-25s", "Exit Worker Selection"),
+            "type": "exit",
+            "description": "Return without making changes.\n",
+            "canShow": 1
+        ]);
     }
-
-    int hireCost = 500 + (Duration / 2);
-    Data[to_string(counter++)] = ([
-        "name": sprintf("%-25s",
-            sprintf("Hire %s (%d gold)",
-                capitalize(WorkerType), hireCost)),
-        "type": "hire worker",
-        "cost": hireCost,
-        "duration": Duration,
-        "is disabled": getService("trading")->getTradingCash(User) <
-            hireCost,
-        "description": sprintf("Hire a new %s for %d gold.\n",
-            WorkerType, hireCost),
-        "canShow": 1
-    ]);
-
-    Data[to_string(counter++)] = ([
-        "name": sprintf("%-25s", "Confirm Selections"),
-        "type": "confirm",
-        "is disabled": sizeof(Selections) < QuantityNeeded,
-        "description": "Confirm worker selections and return.\n",
-        "canShow": 1
-    ]);
-
-    Data[to_string(counter++)] = ([
-        "name": sprintf("%-25s", "Exit Worker Selection"),
-        "type": "exit",
-        "description": "Return without making changes.\n",
-        "canShow": 1
-    ]);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -208,30 +232,50 @@ protected string choiceFormatter(string choice)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask void setupHireling(string selection)
+private nomask void prepareHireConfirmation(string selection)
 {
     int cost = Data[selection]["cost"];
 
     if (getService("trading")->getTradingCash(User) >= cost)
     {
-        mapping henchmanData = ([
-            "type": WorkerType,
-            "activity": "idle"
+        PendingHire = ([
+            "cost": cost,
+            "duration": Duration
         ]);
-        object worker = User->addHenchman(Location, henchmanData);
+    }
+}
 
-        if (objectp(worker))
-        {
-            User->addCash(-cost);
-            CurrentCost += cost;
-            string rosterId = worker->rosterId();
-            Selections[rosterId] = ([
-                "object": worker,
-                "worker id": rosterId,
-                "worker name": worker->short(),
-                "level": 1
-            ]);
-        }
+/////////////////////////////////////////////////////////////////////////////
+private nomask void confirmHire()
+{
+    mapping result = getService("vehicleManagement")->
+        hireConstructionWorker(User, Location, WorkerType,
+            PendingHire["duration"]);
+    PendingHire = 0;
+
+    if (mappingp(result) && result["success"] &&
+        objectp(result["worker"]))
+    {
+        object worker = result["worker"];
+        string rosterId = worker->rosterId();
+        Selections[rosterId] = ([
+            "object": worker,
+            "worker id": rosterId,
+            "worker name": worker->short(),
+            "level": 1
+        ]);
+        tell_object(User, configuration->decorate(
+            sprintf("You hired %s for %d gold.\n", worker->short(),
+                result["cost"]),
+            "success", "quests", colorConfiguration));
+    }
+    else
+    {
+        tell_object(User, configuration->decorate(
+            mappingp(result) && stringp(result["reason"]) ?
+                result["reason"] :
+                "The worker could not be hired.\n",
+            "failure", "selector", colorConfiguration) + "\n");
     }
 }
 
@@ -246,7 +290,20 @@ protected nomask int processSelection(string selection)
 
         if (ret)
         {
+            PendingHire = 0;
             Selections = ([]);
+        }
+        else if (Data[selection]["type"] == "cancel hire")
+        {
+            PendingHire = 0;
+            setUpUserForSelection();
+            tell_object(User, displayMessage());
+        }
+        else if (Data[selection]["type"] == "confirm hire")
+        {
+            confirmHire();
+            setUpUserForSelection();
+            tell_object(User, displayMessage());
         }
         else
         {
@@ -260,7 +317,12 @@ protected nomask int processSelection(string selection)
                 if ((Data[selection]["type"] == "hire worker") &&
                     (QuantityNeeded > sizeof(Selections)))
                 {
-                    setupHireling(selection);
+                    prepareHireConfirmation(selection);
+                    if (mappingp(PendingHire))
+                    {
+                        setUpUserForSelection();
+                        tell_object(User, displayMessage());
+                    }
                 }
                 else if (!member(Selections,
                     Data[selection]["type"]) &&
@@ -276,12 +338,6 @@ protected nomask int processSelection(string selection)
                 }
                 else
                 {
-                    if (Data[selection]["cost"])
-                    {
-                        CurrentCost -= Data[selection]["cost"];
-                        getService("domain")->removeHenchmanForPlayer(User,
-                            Location, Data[selection]["type"]);
-                    }
                     m_delete(Selections,
                         Data[selection]["type"]);
                 }

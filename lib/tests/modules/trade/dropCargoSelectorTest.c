@@ -74,6 +74,7 @@ private void navigateToDropCargoSelector(string item)
     if (objectp(DropCargoSelector)) destruct(DropCargoSelector);
     DropCargoSelector = clone_object("/lib/modules/domains/trading/selectors/dropCargoSelector.c");
     DropCargoSelector.setItem(item);
+    DropCargoSelector.setLocation("TestPort");
     move_object(DropCargoSelector, Player);
     DropCargoSelector.initiateSelector(Player);
 }
@@ -103,9 +104,9 @@ void DropCargoSelectorDisplaysMenuCorrectly()
     navigateToDropCargoSelector("/lib/instances/items/materials/metal/iron");
     string message = Player.caughtMessage();
 
-    ExpectSubStringMatch("Drop Iron", message);
+    ExpectSubStringMatch("Select local vehicle cargo", message);
     ExpectSubStringMatch("Cancel", message);
-    ExpectSubStringMatch("Wagon Alpha", message);
+    ExpectSubStringMatch("Iron x5 from Wagon Alpha", message);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -116,8 +117,7 @@ void DropCargoSelectorShowsNoCargoMessage()
     navigateToDropCargoSelector("/lib/instances/items/materials/metal/iron");
     string message = Player.caughtMessage();
 
-    ExpectSubStringMatch("Drop Iron", message);
-    ExpectSubStringMatch("Drop All .0 units.", message);
+    ExpectSubStringMatch("No Cargo Available", message);
     ExpectSubStringMatch("Cancel", message);
 }
 
@@ -147,7 +147,7 @@ void SelectingVehiclePromptsForQuantity()
     command(option, Player);
 
     string prompt = Player.caughtMessage();
-    ExpectSubStringMatch("How much", prompt);
+    ExpectSubStringMatch("How many", prompt);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -161,8 +161,14 @@ void DroppingCargoRemovesItFromCorrectVehicle()
     command(v1Option, Player);
     command("3", Player);
 
+    ExpectEq(5, getVehicleCargoQuantity(Vehicle1,
+        "/lib/instances/items/materials/metal/iron"));
+    string confirmOption = findMenuOption("Confirm Permanent Discard");
+    ExpectTrue(confirmOption != "0");
+    command(confirmOption, Player);
+
     string result = Player.caughtMessage();
-    ExpectSubStringMatch("You dropped 3", result);
+    ExpectSubStringMatch("You permanently discarded 3", result);
 
     int remaining1 = getVehicleCargoQuantity(Vehicle1, "/lib/instances/items/materials/metal/iron");
     int remaining2 = getVehicleCargoQuantity(Vehicle2, "/lib/instances/items/materials/metal/iron");
@@ -188,6 +194,62 @@ void DropCargoSelectorPreventsOverspill()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void CancellingConfirmationKeepsCargo()
+{
+    setupVehicleWithCargo(Vehicle1,
+        "/lib/instances/items/materials/metal/iron", 5);
+    navigateToDropCargoSelector("/lib/instances/items/materials/metal/iron");
+
+    command(findMenuOption("Wagon Alpha"), Player);
+    command("3", Player);
+    command("2", Player);
+
+    ExpectEq(5, getVehicleCargoQuantity(Vehicle1,
+        "/lib/instances/items/materials/metal/iron"));
+    ExpectSubStringMatch("Iron x5 from Wagon Alpha",
+        Player.caughtMessage());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FailedDiscardSaveRestoresVehicleCargo()
+{
+    setupVehicleWithCargo(Vehicle1,
+        "/lib/instances/items/materials/metal/iron", 5);
+    Player->failPersonalWarehouseTransferPersistenceForTest(1);
+    navigateToDropCargoSelector("/lib/instances/items/materials/metal/iron");
+
+    command(findMenuOption("Wagon Alpha"), Player);
+    command("3", Player);
+    command(findMenuOption("Confirm Permanent Discard"), Player);
+
+    ExpectEq(5, getVehicleCargoQuantity(Vehicle1,
+        "/lib/instances/items/materials/metal/iron"));
+    ExpectTrue(Player->personalWarehouseTransferNeedsReconnect());
+    ExpectSubStringMatch("Cargo was not discarded",
+        Player.caughtMessage());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DropCargoSelectorOnlyListsVehiclesAtItsLocation()
+{
+    setupVehicleWithCargo(Vehicle1,
+        "/lib/instances/items/materials/metal/iron", 5);
+    setupVehicleWithCargo(Vehicle2,
+        "/lib/instances/items/materials/metal/iron", 3);
+    Vehicle2->setLocation("OtherPort");
+    navigateToDropCargoSelector("/lib/instances/items/materials/metal/iron");
+
+    string message = Player.caughtMessage();
+    ExpectSubStringMatch("Wagon Alpha", message);
+    ExpectEq(0, sizeof(regexp(({ message }), "Wagon Beta")));
+    ExpectFalse(getService("vehicleManagement")->discardVehicleCargo(
+        Player, Vehicle2, "TestPort",
+        "/lib/instances/items/materials/metal/iron", 1));
+    ExpectEq(3, getVehicleCargoQuantity(Vehicle2,
+        "/lib/instances/items/materials/metal/iron"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void DropCargoSelectorAllowsCancel()
 {
     setupVehicleWithCargo(Vehicle1, "/lib/instances/items/materials/metal/iron", 5);
@@ -208,7 +270,7 @@ void DropCargoSelectorHandlesInvalidInput()
 
     command("999", Player);
     string result = Player.caughtMessage();
-    ExpectSubStringMatch("Drop Iron", result);
+    ExpectSubStringMatch("Discard Cargo", result);
 }
 
 /////////////////////////////////////////////////////////////////////////////

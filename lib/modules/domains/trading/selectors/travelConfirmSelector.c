@@ -15,6 +15,7 @@ private mapping encounterRollOverrides = ([]);
 private string JourneyId;
 private mapping PendingJourney = ([]);
 private int journeyArrived;
+private mapping HaulingPolicy = ([]);
 
 /////////////////////////////////////////////////////////////////////////////
 public nomask void setDestination(string dest)
@@ -70,6 +71,7 @@ public nomask void InitializeSelector()
     Type = "Travel";
     Data = ([]);
     journeyArrived = 0;
+    HaulingPolicy = ([]);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -153,29 +155,122 @@ protected nomask void setUpUserForSelection()
         SelectedVehicle = 0;
     }
 
+    string haulingDescription = "";
+    if (mappingp(HaulingPolicy) && sizeof(HaulingPolicy))
+    {
+        haulingDescription = sprintf("\nSale shipment: %d units of %s; "
+            "minimum price %d per unit. Unsold cargo remains aboard.",
+            HaulingPolicy["max batch"], HaulingPolicy["item"],
+            HaulingPolicy["minimum sell price"]);
+    }
+
     Description = sprintf("Travel Confirmation:\n") +
         configuration->decorate(
             format(sprintf("Travel from %s to %s via %s route. "
                 "The journey will take %d days and cost %d gold. "
-                "Danger level: %d%%.\nVehicle: %s",
+                "Danger level: %d%%.\nVehicle: %s%s",
                 capitalize(User->getCurrentLocation()),
                 capitalize(Destination),
                 RouteInfo["type"],
                 RouteInfo["days"],
                 TravelCost,
                 RouteInfo["danger"],
-                vehicleDesc), 78),
+                vehicleDesc, haulingDescription), 78),
             "description", "selector", colorConfiguration);
 
     Data[to_string(counter++)] = ([
-        "name": sprintf("Confirm Travel to %s", capitalize(Destination)),
+        "name": sizeof(HaulingPolicy) ?
+            sprintf("Confirm Shipment to %s", capitalize(Destination)) :
+            sprintf("Confirm Travel to %s", capitalize(Destination)),
         "type": "confirm",
-        "description": sprintf("Begin the journey to %s. This will cost %d gold "
-            "and take %d days.", capitalize(Destination), TravelCost,
-            RouteInfo["days"]),
+        "description": sizeof(HaulingPolicy) ?
+            sprintf("Dispatch the approved sale shipment to %s. Cargo will "
+                "only sell at or above %d per unit.",
+                capitalize(Destination),
+                HaulingPolicy["minimum sell price"]) :
+            sprintf("Begin the journey to %s. This will cost %d gold and "
+                "take %d days.", capitalize(Destination), TravelCost,
+                RouteInfo["days"]),
         "canShow": (sizeof(compatible) > 0 &&
             getService("trading")->getTradingCash(User) >= TravelCost)
     ]);
+
+    if (objectp(SelectedVehicle) &&
+        function_exists("getCargo", SelectedVehicle))
+    {
+        object destinationPort = getService("trading")->getPort(Destination);
+        object warehouseService = getService("warehouse");
+        mapping cargo = SelectedVehicle->getCargo();
+        if (objectp(destinationPort) && mappingp(cargo))
+        {
+            foreach (string item, int quantity in cargo)
+            {
+                mapping quote = destinationPort->previewLocalMarketOrder(
+                    item, 1, "sell");
+                if (intp(quantity) && quantity > 0 &&
+                    mappingp(quote) && quote["valid"] &&
+                    intp(quote["last unit price"]) &&
+                    quote["last unit price"] > 0)
+                {
+                    Data[to_string(counter++)] = ([
+                        "name": sprintf("Ship %d units of %s (minimum %d "
+                            "per unit)", quantity, item,
+                            quote["last unit price"]),
+                        "type": "select hauling item",
+                        "item": item,
+                        "quantity": quantity,
+                        "minimum sell price": quote["last unit price"],
+                        "canShow": 1
+                    ]);
+                }
+            }
+        }
+
+        mapping lease = objectp(warehouseService) ?
+            warehouseService->getWarehouseLeaseStatus(User, Origin) : ([]);
+        mapping warehouse = function_exists("getWarehouse", User) ?
+            User->getWarehouse(Origin) : ([]);
+        mapping inventory = mappingp(warehouse) &&
+            mappingp(warehouse["inventory"]) ?
+            warehouse["inventory"] : ([]);
+        int freeSpace = SelectedVehicle->getFreeSpace();
+        if (objectp(destinationPort) && mappingp(lease) &&
+            lease["active"] && freeSpace > 0)
+        {
+            foreach (string item, int stock in inventory)
+            {
+                int quantity = stock < freeSpace ? stock : freeSpace;
+                mapping quote = destinationPort->previewLocalMarketOrder(
+                    item, 1, "sell");
+                if (intp(stock) && stock > 0 && quantity > 0 &&
+                    mappingp(quote) && quote["valid"] &&
+                    intp(quote["last unit price"]) &&
+                    quote["last unit price"] > 0)
+                {
+                    Data[to_string(counter++)] = ([
+                        "name": sprintf("Load %d units of %s from warehouse "
+                            "(minimum %d per unit)", quantity, item,
+                            quote["last unit price"]),
+                        "type": "select warehouse hauling item",
+                        "item": item,
+                        "quantity": quantity,
+                        "reserve floor":
+                            SelectedVehicle->getCargoQuantity(item),
+                        "minimum sell price": quote["last unit price"],
+                        "canShow": 1
+                    ]);
+                }
+            }
+        }
+    }
+    if (sizeof(HaulingPolicy))
+    {
+        Data[to_string(counter++)] = ([
+            "name": "Travel without a sale shipment",
+            "type": "clear hauling item",
+            "canShow": 1
+        ]);
+    }
 
     if (sizeof(compatible) > 1)
     {
@@ -528,6 +623,9 @@ private nomask int resumePendingJourney()
 private nomask int executeTravel()
 {
     int ret = 0;
+    int loadedFromWarehouse = 0;
+    int shipmentLoaded = 1;
+    int journeyStarted = 0;
     object configDict = getService("configuration");
     string colorConfig = User->colorConfiguration();
     int dangerRoll = random(100);
@@ -553,17 +651,61 @@ private nomask int executeTravel()
     }
 
     User->initializeTrader();
-    if (!getService("travel")->beginJourney(User, JourneyId, Origin,
-        Destination, RouteInfo, TravelCost, SelectedVehicle, eventData))
+    if (sizeof(HaulingPolicy) &&
+        HaulingPolicy["source"] == "warehouse")
+    {
+        shipmentLoaded = getService("warehouse")->
+            transferWarehouseToVehicle(User, HaulingPolicy["item"],
+                HaulingPolicy["max batch"],
+                HaulingPolicy["warehouse location"], SelectedVehicle);
+        loadedFromWarehouse = shipmentLoaded;
+    }
+
+    if (shipmentLoaded)
+    {
+        journeyStarted = sizeof(HaulingPolicy) ?
+            getService("travel")->beginHaulingJourney(User, JourneyId, Origin,
+            Destination, RouteInfo, TravelCost, SelectedVehicle, eventData,
+            HaulingPolicy) :
+            getService("travel")->beginJourney(User, JourneyId, Origin,
+                Destination, RouteInfo, TravelCost, SelectedVehicle,
+                eventData);
+    }
+
+    if (!shipmentLoaded || !journeyStarted)
     {
         if (objectp(eventSelector))
         {
             destruct(eventSelector);
         }
-        tell_object(User, configuration->decorate(
-            "The journey could not be started; your cash and vehicle were "
-            "not changed.",
-            "failure", "selector", colorConfiguration) + "\n");
+        if (!shipmentLoaded)
+        {
+            tell_object(User, configuration->decorate(
+                "The warehouse stock, lease or vehicle capacity changed. "
+                "The shipment was not loaded and the journey was not "
+                "started.",
+                "failure", "selector", colorConfiguration) + "\n");
+        }
+        else
+        {
+            int restored = 1;
+            if (loadedFromWarehouse)
+            {
+                restored = getService("warehouse")->
+                    transferVehicleToWarehouse(User, HaulingPolicy["item"],
+                        HaulingPolicy["max batch"],
+                        HaulingPolicy["warehouse location"],
+                        SelectedVehicle);
+            }
+            tell_object(User, configuration->decorate(
+                restored ?
+                    "The journey could not be started; your cash and "
+                        "vehicle cargo were not changed." :
+                    "The journey could not be started, and the loaded "
+                        "shipment could not be returned to its warehouse. "
+                        "Contact an administrator before changing cargo.",
+                "failure", "selector", colorConfiguration) + "\n");
+        }
     }
     else
     {
@@ -621,6 +763,46 @@ protected nomask int processSelection(string selection)
                 case "select vehicle":
                 {
                     SelectedVehicle = Data[selection]["vehicle"];
+                    HaulingPolicy = ([]);
+                    setUpUserForSelection();
+                    tell_object(User, displayMessage());
+                    break;
+                }
+                case "select hauling item":
+                {
+                    HaulingPolicy = ([
+                        "item": Data[selection]["item"],
+                        "max batch": Data[selection]["quantity"],
+                        "reserve floor": 0,
+                        "minimum sell price":
+                            Data[selection]["minimum sell price"],
+                        "allow partial fill": 1,
+                        "failure policy": "pause"
+                    ]);
+                    setUpUserForSelection();
+                    tell_object(User, displayMessage());
+                    break;
+                }
+                case "select warehouse hauling item":
+                {
+                    HaulingPolicy = ([
+                        "item": Data[selection]["item"],
+                        "max batch": Data[selection]["quantity"],
+                        "reserve floor": Data[selection]["reserve floor"],
+                        "minimum sell price":
+                            Data[selection]["minimum sell price"],
+                        "allow partial fill": 1,
+                        "failure policy": "pause",
+                        "source": "warehouse",
+                        "warehouse location": Origin
+                    ]);
+                    setUpUserForSelection();
+                    tell_object(User, displayMessage());
+                    break;
+                }
+                case "clear hauling item":
+                {
+                    HaulingPolicy = ([]);
                     setUpUserForSelection();
                     tell_object(User, displayMessage());
                     break;

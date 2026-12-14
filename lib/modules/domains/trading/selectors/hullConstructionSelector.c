@@ -94,7 +94,9 @@ private void addHullOptions()
     object service = getService("vehicleHull");
     int counter = 1;
 
-    foreach (string blueprintId in ({ "handcart", "rowboat" }))
+    foreach (string blueprintId in ({
+        "handcart", "rowboat", "siege wagon"
+    }))
     {
         mapping quote = objectp(service) && objectp(Yard) ?
             service->getHullConstructionQuoteForYard(User, blueprintId,

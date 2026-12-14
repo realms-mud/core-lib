@@ -7,8 +7,10 @@ private string Location;
 private string direction;
 private string selectedBlueprint;
 private string selectedOperationId;
+private string selectedPortName;
 private int maximumQuantity;
 private int awaitingCustomQuantity;
+private int mode;
 
 /////////////////////////////////////////////////////////////////////////////
 public nomask void setLocation(string location)
@@ -68,6 +70,119 @@ private void addCancelOption(int counter)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private mapping availablePortNames()
+{
+    mapping ret = ([]);
+    object tradingService = getService("trading");
+    object warehouseService = getService("warehouse");
+
+    if (User && objectp(tradingService) && objectp(warehouseService))
+    {
+        foreach (object port in tradingService->getAvailablePorts())
+        {
+            if (objectp(port) && port->isPort() &&
+                stringp(port->getPortName()) &&
+                stringp(port->getPortAnchor()) &&
+                sizeof(port->getPortAnchor()) &&
+                warehouseService->hasWarehouseAtLocation(User,
+                    port->getPortName()) &&
+                warehouseService->getWarehouseLeaseStatus(User,
+                    port->getPortName())["active"])
+            {
+                ret[port->getPortName()] = 1;
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private int availablePortCapacity(string portName)
+{
+    int ret = 0;
+    object warehouseService = getService("warehouse");
+
+    if (member(availablePortNames(), portName) &&
+        warehouseService->hasWarehouseAtLocation(User, portName))
+    {
+        mapping warehouse = User->getWarehouse(portName);
+        mapping inventory = mappingp(warehouse["inventory"]) ?
+            warehouse["inventory"] : ([]);
+        int used = storehouseUsedSpace(inventory);
+        if (intp(warehouse["capacity"]) &&
+            warehouse["capacity"] > used)
+        {
+            ret = warehouse["capacity"] - used;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void setupPortChoices()
+{
+    Description = "Select an existing, leased, authored port warehouse.";
+    int counter = 1;
+    foreach (string portName in sort_array(
+        m_indices(availablePortNames()), (: $1 > $2 :)))
+    {
+        Data[to_string(counter++)] = ([
+            "name": portName,
+            "type": "port",
+            "port": portName,
+            "description": sprintf("Link this storehouse to %s.",
+                portName),
+            "canShow": 1
+        ]);
+    }
+    if (counter == 1)
+    {
+        Description = "No authorized port warehouses are available. "
+            "Lease a warehouse at an authored port first.";
+    }
+    addCancelOption(counter);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void setupPortTransferItems()
+{
+    mapping inventory = storehouse()["inventory"];
+    int free = availablePortCapacity(selectedPortName);
+    int counter = 1;
+
+    Description = sprintf("Select stored materials to transfer to %s. "
+        "This moves ledger stock only; it does not dispatch cargo.",
+        selectedPortName);
+    foreach (string blueprint, mixed available in inventory)
+    {
+        int maxQuantity = intp(available) && available > 0 ?
+            available : 0;
+        if (maxQuantity > free)
+        {
+            maxQuantity = free;
+        }
+        if (maxQuantity > 0 &&
+            getService("warehouse")->isRegisteredWarehouseCommodity(User,
+                blueprint))
+        {
+            object item = load_object(blueprint);
+            string itemName = objectp(item) ?
+                item->query("name") : blueprint;
+            Data[to_string(counter++)] = ([
+                "name": itemName,
+                "type": "item",
+                "blueprint": blueprint,
+                "maxQuantity": maxQuantity,
+                "description": sprintf("Transfer up to %d units of %s.",
+                    maxQuantity, itemName),
+                "canShow": 1
+            ]);
+        }
+    }
+    addCancelOption(counter);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private void setupDirectionChoices()
 {
     mapping state = storehouse();
@@ -105,6 +220,8 @@ private void setupDirectionChoices()
                 "be withdrawn, but new deposits are unavailable.",
                 Location, storehouseUsedSpace(inventory),
                 storehouseUsedSpace(inventory) == 1 ? "" : "s");
+        Description += sprintf(" Linked port warehouse: %s.",
+            stringp(state["port link"]) ? state["port link"] : "none");
         if (uncertain)
         {
             Description += " Save outcome is uncertain; reconnect before "
@@ -123,7 +240,24 @@ private void setupDirectionChoices()
             "description": "Move stored materials into personal inventory.",
             "canShow": !uncertain && hasItems(inventory)
         ]);
-        addCancelOption(3);
+        Data["3"] = ([
+            "name": "Configure Port Warehouse Link",
+            "type": "configure port",
+            "description": "Link this storehouse to an existing, leased "
+                "warehouse at an authored port.",
+            "canShow": state["active"] && !uncertain
+        ]);
+        Data["4"] = ([
+            "name": "Transfer Materials to Port Warehouse",
+            "type": "port transfer",
+            "description": "Transfer ledger stock to the linked port "
+                "warehouse; no cargo is hauled.",
+            "canShow": state["active"] && !uncertain &&
+                stringp(state["port link"]) &&
+                availablePortCapacity(state["port link"]) > 0 &&
+                hasItems(inventory)
+        ]);
+        addCancelOption(5);
     }
 }
 
@@ -211,6 +345,14 @@ protected nomask void setUpUserForSelection()
     {
         setupQuantityChoices();
     }
+    else if (mode == 1)
+    {
+        setupPortChoices();
+    }
+    else if (mode == 2)
+    {
+        setupPortTransferItems();
+    }
     else if (direction == "deposit" || direction == "withdraw")
     {
         setupItemChoices();
@@ -243,6 +385,12 @@ private nomask int completeTransfer(int quantity, string operationId)
         ret = service->transferDomainStorehouseToPersonalInventory(User,
             selectedBlueprint, quantity, Location, operationId);
     }
+    else if (direction == "port transfer")
+    {
+        ret = service->transferDomainStorehouseToPortForPlayer(User,
+            selectedBlueprint, quantity, Location, operationId,
+            selectedPortName);
+    }
 
     if (ret)
     {
@@ -260,9 +408,15 @@ private nomask int completeTransfer(int quantity, string operationId)
     else if (ret)
     {
         tell_object(User, configuration->decorate(
-            sprintf("Transferred %d unit%s of %s %s the domain storehouse.",
-                quantity, quantity == 1 ? "" : "s", selectedBlueprint,
-                direction == "deposit" ? "into" : "out of"),
+            direction == "port transfer" ?
+                sprintf("Transferred %d unit%s of %s from the domain "
+                    "storehouse to %s. No cargo was hauled.",
+                    quantity, quantity == 1 ? "" : "s", selectedBlueprint,
+                    selectedPortName) :
+                sprintf("Transferred %d unit%s of %s %s the domain "
+                    "storehouse.", quantity, quantity == 1 ? "" : "s",
+                    selectedBlueprint,
+                    direction == "deposit" ? "into" : "out of"),
             "success", "quests", User->colorConfiguration()));
     }
     else if (service->domainStorehouseTransferNeedsReconnect(User))
@@ -287,12 +441,14 @@ private nomask int recoverTransfer(mapping action)
     int ret = 0;
     if (mappingp(action) &&
         (action["direction"] == "deposit" ||
-            action["direction"] == "withdraw") &&
+            action["direction"] == "withdraw" ||
+            action["direction"] == "port transfer") &&
         stringp(action["item"]) && intp(action["quantity"]))
     {
         direction = action["direction"];
         selectedBlueprint = action["item"];
         selectedOperationId = action["operation id"];
+        selectedPortName = action["port"];
         ret = completeTransfer(action["quantity"], selectedOperationId);
     }
     return ret;
@@ -309,8 +465,10 @@ public nomask void InitializeSelector()
     direction = "";
     selectedBlueprint = "";
     selectedOperationId = "";
+    selectedPortName = "";
     maximumQuantity = 0;
     awaitingCustomQuantity = 0;
+    mode = 0;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -356,11 +514,45 @@ protected nomask int processSelection(string selection)
                 selectedOperationId = "";
                 setUpUserForSelection();
             }
+            else if (type == "configure port")
+            {
+                mode = 1;
+                setUpUserForSelection();
+            }
+            else if (type == "port transfer")
+            {
+                mode = 2;
+                selectedPortName = storehouse()["port link"];
+                setUpUserForSelection();
+            }
+            else if (type == "port")
+            {
+                if (member(availablePortNames(), Data[selection]["port"]) &&
+                    getService("domain")->
+                        configureDomainStorehousePortForPlayer(User,
+                            Location, Data[selection]["port"]))
+                {
+                    tell_object(User, sprintf("Linked this storehouse to "
+                        "the %s port warehouse.\n",
+                        Data[selection]["port"]));
+                }
+                else
+                {
+                    tell_object(User, "That port warehouse is not "
+                        "authorized or could not be saved.\n");
+                }
+                mode = 0;
+                setUpUserForSelection();
+            }
             else if (type == "item")
             {
                 selectedBlueprint = Data[selection]["blueprint"];
                 selectedOperationId = "";
                 maximumQuantity = Data[selection]["maxQuantity"];
+                if (mode == 2)
+                {
+                    direction = "port transfer";
+                }
                 setUpUserForSelection();
             }
             else if (type == "quantity")

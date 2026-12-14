@@ -72,6 +72,18 @@ private nomask int moveToDestination(object player, string direction,
 
         if (canMove)
         {
+            if (!objectp(region) &&
+                function_exists("getDomainProjectionEntry", player))
+            {
+                mapping projection =
+                    player->getDomainProjectionEntry(destination);
+                if (mappingp(projection))
+                {
+                    destination = projection["destination"];
+                    region = projection["region"];
+                }
+            }
+
             this_player()->move(destination, direction, objectp(door), region);
 
             object party = this_player()->getParty();

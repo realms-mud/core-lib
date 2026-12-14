@@ -25,6 +25,7 @@ public nomask void InitializeSelector()
 {
     AllowUndo = 1;
     AllowAbort = 1;
+    Mode = 0;
     Description = stringp(SiteIdentity) ?
         "Resource Site Stock Management" : "Mining Company Stock Management";
     Type = stringp(SiteIdentity) ?
@@ -127,6 +128,37 @@ private int transferCapacity(string portName, mapping order)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private int storehouseTransferCapacity(mapping order)
+{
+    int ret = 0;
+    mapping storehouse =
+        getService("domain")->getDomainStorehouse(User, Location);
+    if (mappingp(order) && intp(order["stock"]) &&
+        order["stock"] > 0 && mappingp(storehouse) &&
+        storehouse["active"] && intp(storehouse["capacity"]) &&
+        mappingp(storehouse["inventory"]) &&
+        getService("warehouse")->isRegisteredWarehouseCommodity(User,
+            order["product"]))
+    {
+        int used = 0;
+        foreach (string blueprint, mixed quantity
+            in storehouse["inventory"])
+        {
+            if (intp(quantity) && quantity > 0)
+            {
+                used += quantity;
+            }
+        }
+        ret = storehouse["capacity"] - used;
+        if (ret > order["stock"])
+        {
+            ret = order["stock"];
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 protected nomask void setUpUserForSelection()
 {
     Data = ([]);
@@ -220,6 +252,35 @@ protected nomask void setUpUserForSelection()
             "canShow": 1
         ]);
     }
+    else if (Mode == 3)
+    {
+        int maxQuantity = storehouseTransferCapacity(order);
+        Description = "Choose a quantity to transfer into the completed "
+            "domain storehouse.";
+        int counter = 1;
+        int *quantities = sort_array(m_indices(mkmapping(
+            ({ 1, 5, 10, maxQuantity }))), (: $1 > $2 :));
+        foreach (int quantity in quantities)
+        {
+            if (quantity > 0 && quantity <= maxQuantity)
+            {
+                Data[to_string(counter++)] = ([
+                    "name": sprintf("%d unit%s", quantity,
+                        quantity == 1 ? "" : "s"),
+                    "type": "storehouse quantity",
+                    "quantity": quantity,
+                    "description": sprintf("Transfer %d units.", quantity),
+                    "canShow": 1
+                ]);
+            }
+        }
+        Data[to_string(counter)] = ([
+            "name": "Cancel",
+            "type": "cancel",
+            "description": "Return to stock management.",
+            "canShow": 1
+        ]);
+    }
     else
     {
         Description = sprintf("%s stock at %s.",
@@ -252,6 +313,13 @@ protected nomask void setUpUserForSelection()
                 "canShow": transferCapacity(portName, order)
             ]);
             Data["4"] = ([
+                "name": "Transfer Stock to Domain Storehouse",
+                "type": "storehouse transfer",
+                "description": "Move this stock into the completed "
+                    "holding storehouse.",
+                "canShow": storehouseTransferCapacity(order) > 0
+            ]);
+            Data["5"] = ([
                 "name": "Return to Staff Duties",
                 "type": "exit",
                 "description": "Return to the holding task menu.",
@@ -313,6 +381,11 @@ protected nomask int processSelection(string selection)
                 Mode = 2;
                 setUpUserForSelection();
             }
+            else if (type == "storehouse transfer")
+            {
+                Mode = 3;
+                setUpUserForSelection();
+            }
             else if (type == "port")
             {
                 if (member(availablePortNames(),
@@ -345,6 +418,33 @@ protected nomask int processSelection(string selection)
                         requestId, SiteIdentity);
                 showTransferResult(transferred,
                     mappingp(order) ? order["product"] : "", quantity);
+                if (transferred)
+                {
+                    string eventName = stringp(SiteIdentity) ?
+                        "onResourceSiteStockTransferred" :
+                        "onMiningStockTransferred";
+                    catch(User->notifyCustomEvent(eventName); nolog);
+                }
+                Mode = 0;
+                setUpUserForSelection();
+            }
+            else if (type == "storehouse quantity")
+            {
+                mapping order = workOrder();
+                string requestId = sprintf("domain-stock:%s:%d:%d",
+                    Location, time(), random(1000000000));
+                int quantity = Data[selection]["quantity"];
+                int transferred = mappingp(order) &&
+                    getService("domain")->
+                        transferDomainFacilityStockToStorehouseForPlayer(
+                            User, Location, order["product"], quantity,
+                            requestId, SiteIdentity);
+                string item = mappingp(order) ? order["product"] : "";
+                tell_object(User, transferred ?
+                    sprintf("Transferred %d units of %s to the domain "
+                        "storehouse.\n", quantity, item) :
+                    "The stock transfer could not be completed; no stock "
+                    "was moved.\n");
                 if (transferred)
                 {
                     string eventName = stringp(SiteIdentity) ?

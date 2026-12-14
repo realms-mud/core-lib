@@ -138,6 +138,43 @@ void EthylTirathPortCanBeReachedAndExitedThroughItsAuthoredOffice()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void AuthoredPortsQuoteScheduledWoodAndMetalCommodities()
+{
+    string *commodities = ({
+        "/lib/instances/items/materials/wood/oak.c",
+        "/lib/instances/items/materials/metal-ores/iron.c",
+        "/lib/instances/items/materials/metal-ores/copper.c",
+        "/lib/instances/items/materials/metal-ores/tin.c",
+        "/lib/instances/items/materials/stone/coal.c"
+    });
+    object *ports = ({
+        load_object("/lib/modules/domains/trading/ports/eledhel.c"),
+        load_object("/lib/modules/domains/trading/ports/ethyl-tirath.c")
+    });
+
+    foreach (object port in ports)
+    {
+        foreach (string item in commodities)
+        {
+            ExpectTrue(port->supportsLocalMarketItem(item),
+                sprintf("%s should quote %s", port->getPortName(), item));
+            ExpectTrue(member(port->getScheduledLocalMarketItems(), item) >=
+                0, sprintf("%s should schedule %s",
+                    port->getPortName(), item));
+            mapping quote = port->previewLocalMarketOrder(item, 1, "buy");
+            ExpectTrue(quote["valid"],
+                sprintf("%s should have executable stock for %s",
+                    port->getPortName(), item));
+            ExpectEq(250, quote["spread basis points"]);
+            mapping sale = port->previewLocalMarketOrder(item, 1, "sell");
+            ExpectTrue(sale["valid"],
+                sprintf("%s should have capacity and funds for %s",
+                    port->getPortName(), item));
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void TradeRoutesOnlyExposeRegisteredDestinations()
 {
     object tradingService = getService("trading");

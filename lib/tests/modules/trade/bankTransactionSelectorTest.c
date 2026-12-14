@@ -327,6 +327,28 @@ void BorrowMenuUsesAvailableCredit()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void MaximumLoanIncludesBankedFundsAndExistingDebt()
+{
+    object trading = getService("trading");
+
+    ExpectTrue(trading->depositMoney(Player, 1000));
+    ExpectEq(2000, trading->getMaximumLoan(Player));
+    ExpectTrue(trading->borrowMoney(Player, 1000));
+    ExpectEq(1000, trading->getMaximumLoan(Player));
+    ExpectTrue(trading->borrowMoney(Player, 1000));
+    ExpectEq(0, trading->getMaximumLoan(Player));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void OverdraftClampsCashAndReturnsTheResultingBalance()
+{
+    ExpectEq(0, Player.addCash(-2000));
+    ExpectEq(0, Player.getCash());
+    ExpectEq(0, Player.addCash(-1));
+    ExpectEq(0, Player.getCash());
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void RepayTransactionExecutesSuccessfully()
 {
     Player.addCash(-1000);

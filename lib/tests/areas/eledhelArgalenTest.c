@@ -21,8 +21,102 @@ void RunSelectedTests()
         "ArgalenVillageShopsHaveReciprocalPlankDoors",
         "ArgalenKeepHouseholdAndRavenQuestArePlayable",
         "ArgalenDataFixesPreserveTheExistingFootprints",
-        "ArgalenKeepIsReachedThroughAuthoredMovement"
+        "ArgalenKeepIsReachedThroughAuthoredMovement",
+        "HoldingProjectionUsesAuthoredEntryAndReturnExits",
+        "LockedAuthoredDoorBlocksDomainProjectionRedirect",
+        "LockedAuthoredDoorBlocksProjectedDomainSegment"
     }));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void LockedAuthoredDoorBlocksProjectedDomainSegment()
+{
+    string targetPath =
+        "/areas/argalen-keep/keep-interior/5x6.c";
+    Player->addPlayerHolding("argalen keep");
+    object region = Player->getDomainRegion("argalen keep");
+    object room = clone_object(
+        "/lib/tests/support/environment/lockedDomainRoom.c");
+
+    room->configureAuthoredDomainSegment(region, 4, 6,
+        room->getExitDirections(), ([ targetPath: "5x6" ]));
+    move_object(Player, room);
+    command("east", Player);
+
+    ExpectEq(room, environment(Player),
+        "A locked door remains effective after its authored exit is "
+        "remapped to a domain-region coordinate");
+
+    move_object(Player, load_object(
+        "/areas/argalen-keep/surrounding/12x8.c"));
+    destruct(room);
+    Player->removePlayerHolding("argalen keep");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void LockedAuthoredDoorBlocksDomainProjectionRedirect()
+{
+    object gate = clone_object(
+        "/lib/tests/support/environment/lockedDomainEntry.c");
+    Player->addPlayerHolding("argalen keep");
+    move_object(Player, gate);
+
+    command("north", Player);
+
+    ExpectEq(gate, environment(Player),
+        "A locked authored door must block movement before the holding "
+        "projection redirect");
+
+    move_object(Player, load_object(
+        "/areas/argalen-keep/surrounding/12x7.c"));
+    destruct(gate);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void HoldingProjectionUsesAuthoredEntryAndReturnExits()
+{
+    string location = "argalen keep";
+    string exterior = "/areas/argalen-keep/surrounding/12x8.c";
+    object secondOwner =
+        clone_object("/lib/tests/support/services/mockPlayer.c");
+
+    Player->addPlayerHolding(location);
+    Player->move("/areas/argalen-keep/surrounding/12x7.c");
+    secondOwner->Name("alice");
+    secondOwner->addCommands();
+    secondOwner->colorConfiguration("none");
+    secondOwner->charsetConfiguration("ascii");
+    secondOwner->addPlayerHolding(location);
+    secondOwner->move("/areas/argalen-keep/surrounding/12x7.c");
+
+    command("north", Player);
+    command("north", secondOwner);
+    ExpectEq(exterior, program_name(environment(Player)));
+    ExpectEq(exterior, program_name(environment(secondOwner)));
+
+    command("north", Player);
+    object firstEntry = environment(Player);
+    object firstRegion = Player->getDomainRegion(location);
+    ExpectEq(firstRegion->getEnvironment("5x0"), firstEntry,
+        "The authored gate exit enters the owner's projected entry room");
+
+    command("north", secondOwner);
+    object secondEntry = environment(secondOwner);
+    object secondRegion = secondOwner->getDomainRegion(location);
+    ExpectEq(secondRegion->getEnvironment("5x0"), secondEntry);
+    ExpectTrue(firstRegion != secondRegion);
+    ExpectTrue(firstEntry != secondEntry);
+    ExpectEq(firstEntry, environment(Player),
+        "Entering the second owner's holding does not move the first");
+
+    command("out", Player);
+    ExpectEq(exterior, program_name(environment(Player)),
+        "The projected room returns through its out exit");
+    ExpectEq(secondEntry, environment(secondOwner));
+
+    command("out", secondOwner);
+    ExpectEq(exterior, program_name(environment(secondOwner)));
+    destruct(secondOwner);
 }
 
 /////////////////////////////////////////////////////////////////////////////

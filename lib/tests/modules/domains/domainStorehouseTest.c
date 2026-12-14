@@ -17,7 +17,8 @@ private string iron =
 void Init()
 {
     ignoreList += ({ "findTaskOption", "findStorehouseOption", "addMaterial",
-        "completeWarehouseConstruction", "operationId", "addMaterialTo" });
+        "completeWarehouseConstruction", "operationId", "addMaterialTo",
+        "leasePortWarehouse", "seedStorehouseStock" });
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -119,6 +120,14 @@ private object addMaterial(string blueprint, int quantity)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private int leasePortWarehouse(string portName)
+{
+    Player->initializeTrader();
+    Player->addCash(2000);
+    return getService("warehouse")->leaseWarehouse(Player, portName);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private void completeWarehouseConstruction()
 {
     mapping holding =
@@ -134,6 +143,23 @@ private void completeWarehouseConstruction()
             "storage floorplan": ([ "selection": "warehouse" ])
         ])
     ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private int seedStorehouseStock(string blueprint, int quantity, int sequence)
+{
+    int ret = 0;
+    completeWarehouseConstruction();
+    addMaterial(blueprint, quantity);
+    ret = getService("domain")->transferPersonalInventoryToDomainStorehouse(
+        Player, blueprint, quantity, "argalach castle",
+        operationId(sequence));
+    if (ret)
+    {
+        ret = getService("domain")->acknowledgeDomainStorehouseTransfer(
+            Player, "argalach castle", operationId(sequence));
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -388,6 +414,211 @@ void DomainStorehouseTransfersRequireTheHoldingOwner()
             "argalach castle", operationId(1)));
     ExpectEq(1, material->query("quantity"));
     destruct(otherPlayer);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void StorehousePortLinkRejectsUnauthorizedUnanchoredAndUnleasedTargets()
+{
+    ExpectTrue(seedStorehouseStock(iron, 1, 55));
+    Player->initializeTrader();
+    Player->addCash(2000);
+    object warehouseService = getService("warehouse");
+    object service = getService("domain");
+
+    ExpectFalse(service->configureDomainStorehousePortForPlayer(Player,
+        "argalach castle", "Eledhel"),
+        "An authored warehouse cannot be linked before its lease is active");
+    ExpectFalse(service->transferDomainStorehouseToPortForPlayer(Player,
+        iron, 1, "argalach castle", operationId(56), "Eledhel"),
+        "An unleased warehouse cannot receive a transfer");
+    ExpectFalse(service->configureDomainStorehousePortForPlayer(Player,
+        "argalach castle", "Unknown Port"),
+        "A warehouse outside the authored port registry is unauthorized");
+    ExpectFalse(service->transferDomainStorehouseToPortForPlayer(Player,
+        iron, 1, "argalach castle", operationId(57), "Unknown Port"));
+
+    ExpectTrue(warehouseService->leaseWarehouse(Player, "Adurin"));
+    ExpectFalse(service->configureDomainStorehousePortForPlayer(Player,
+        "argalach castle", "Adurin"),
+        "A leased but unanchored port is not a valid destination");
+    ExpectFalse(service->transferDomainStorehouseToPortForPlayer(Player,
+        iron, 1, "argalach castle", operationId(58), "Adurin"));
+
+    ExpectTrue(warehouseService->leaseWarehouse(Player, "Eledhel"));
+    ExpectTrue(service->configureDomainStorehousePortForPlayer(Player,
+        "argalach castle", "Eledhel"));
+    mapping warehouse = Player->getWarehouseState("Eledhel");
+    warehouse["rent paid"] = time() - 1;
+    ExpectTrue(Player->setWarehouseState("Eledhel", warehouse));
+    ExpectFalse(service->configureDomainStorehousePortForPlayer(Player,
+        "argalach castle", "Eledhel"),
+        "An expired lease cannot be linked");
+    ExpectFalse(service->transferDomainStorehouseToPortForPlayer(Player,
+        iron, 1, "argalach castle", operationId(59), "Eledhel"),
+        "An expired lease cannot receive a transfer");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void StorehousePortTransferPreservesCommodityIdentityAndReceiptTerms()
+{
+    ExpectTrue(seedStorehouseStock(iron, 5, 60));
+    ExpectTrue(leasePortWarehouse("Eledhel"));
+    object service = getService("domain");
+    ExpectTrue(service->configureDomainStorehousePortForPlayer(Player,
+        "argalach castle", "Eledhel"));
+
+    string request = operationId(61);
+    ExpectTrue(service->transferDomainStorehouseToPortForPlayer(Player,
+        iron, 3, "argalach castle", request, "Eledhel"));
+    ExpectTrue(service->transferDomainStorehouseToPortForPlayer(Player,
+        iron, 3, "argalach castle", request, "Eledhel"),
+        "Replaying an identical receipt must not transfer stock twice");
+    ExpectFalse(service->transferDomainStorehouseToPortForPlayer(Player,
+        iron, 4, "argalach castle", request, "Eledhel"),
+        "A receipt cannot be replayed with a different quantity");
+    ExpectFalse(service->transferDomainStorehouseToPortForPlayer(Player,
+        iron, 3, "argalach castle", request, "Adurin"),
+        "A receipt cannot be replayed against a different port");
+
+    mapping state = service->getDomainStorehouse(Player,
+        "argalach castle");
+    mapping warehouse = Player->getWarehouse("Eledhel");
+    mapping receipt = state["transfer receipts"][request];
+    ExpectEq(2, state["inventory"][iron]);
+    ExpectEq(3, warehouse["inventory"][iron]);
+    ExpectEq(iron, receipt["item"]);
+    ExpectEq("Eledhel", receipt["port"]);
+    ExpectEq("port transfer", receipt["direction"]);
+    ExpectEq("Eledhel",
+        state["pending selector action"]["port"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void StorehousePortTransferEnforcesWarehouseCapacity()
+{
+    ExpectTrue(seedStorehouseStock(iron, 2, 70));
+    ExpectTrue(leasePortWarehouse("Eledhel"));
+    ExpectTrue(getService("warehouse")->storeInWarehouse(Player, iron,
+        10000, "Eledhel"));
+    object service = getService("domain");
+    ExpectTrue(service->configureDomainStorehousePortForPlayer(Player,
+        "argalach castle", "Eledhel"));
+
+    ExpectFalse(service->transferDomainStorehouseToPortForPlayer(Player,
+        iron, 1, "argalach castle", operationId(71), "Eledhel"));
+    ExpectEq(2, service->getDomainStorehouse(Player,
+        "argalach castle")["inventory"][iron]);
+    ExpectEq(10000,
+        Player->getWarehouse("Eledhel")["inventory"][iron]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void StorehousePortTransferSaveFailureRestoresBothLedgers()
+{
+    ExpectTrue(seedStorehouseStock(iron, 5, 80));
+    ExpectTrue(leasePortWarehouse("Eledhel"));
+    ExpectTrue(getService("warehouse")->storeInWarehouse(Player, iron, 2,
+        "Eledhel"));
+    object service = getService("domain");
+    ExpectTrue(service->configureDomainStorehousePortForPlayer(Player,
+        "argalach castle", "Eledhel"));
+
+    string request = operationId(81);
+    mapping storehouse;
+    mapping receipts;
+    Player->failPersonalWarehouseTransferPersistenceForTest(1);
+    ExpectFalse(service->transferDomainStorehouseToPortForPlayer(Player,
+        iron, 3, "argalach castle", request, "Eledhel"));
+    ExpectEq(5, service->getDomainStorehouse(Player,
+        "argalach castle")["inventory"][iron]);
+    ExpectEq(2,
+        Player->getWarehouse("Eledhel")["inventory"][iron]);
+    storehouse = service->getDomainStorehouse(Player, "argalach castle");
+    receipts = mappingp(storehouse["transfer receipts"]) ?
+        storehouse["transfer receipts"] : ([]);
+    ExpectFalse(member(receipts, request));
+    ExpectTrue(service->domainStorehouseTransferNeedsReconnect(Player));
+
+    Player->resetPlayerSaveOutcomeForTest();
+    ExpectTrue(service->transferDomainStorehouseToPortForPlayer(Player,
+        iron, 3, "argalach castle", request, "Eledhel"));
+    ExpectEq(2, service->getDomainStorehouse(Player,
+        "argalach castle")["inventory"][iron]);
+    ExpectEq(5,
+        Player->getWarehouse("Eledhel")["inventory"][iron]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void StorehouseSelectorExposesPortLinkAndLedgerTransferActions()
+{
+    ExpectTrue(seedStorehouseStock(iron, 2, 90));
+    ExpectTrue(leasePortWarehouse("Eledhel"));
+    string option = findTaskOption(getService("domain")->getTaskMenu(Player,
+        "argalach castle"), "domain storehouse");
+    TaskSelector->initiateSelector(Player);
+    command(option, Player);
+
+    foreach (object item in all_inventory(Player))
+    {
+        if (program_name(item) ==
+            "/lib/modules/domains/domainStorehouseSelector.c")
+        {
+            StorehouseSelector = item;
+        }
+    }
+    ExpectTrue(objectp(StorehouseSelector));
+    StorehouseSelector->applySelection(
+        findStorehouseOption("Configure Port Warehouse Link"));
+    StorehouseSelector->applySelection(findStorehouseOption("Eledhel"));
+    ExpectEq("Eledhel", getService("domain")->getDomainStorehouse(Player,
+        "argalach castle")["port link"]);
+
+    StorehouseSelector->applySelection(
+        findStorehouseOption("Transfer Materials to Port Warehouse"));
+    StorehouseSelector->applySelection(findStorehouseOption("Iron"));
+    StorehouseSelector->applySelection(findStorehouseOption("2 units"));
+    ExpectFalse(member(getService("domain")->getDomainStorehouse(Player,
+        "argalach castle")["inventory"], iron));
+    ExpectEq(2, Player->getWarehouse("Eledhel")["inventory"][iron]);
+    ExpectSubStringMatch("No cargo was hauled",
+        implode(Player->caughtMessages(), "\n"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void StorehousePortTransferRecoveryReplaysReceiptWithoutMovingStockAgain()
+{
+    ExpectTrue(seedStorehouseStock(iron, 2, 100));
+    ExpectTrue(leasePortWarehouse("Eledhel"));
+    object service = getService("domain");
+    ExpectTrue(service->configureDomainStorehousePortForPlayer(Player,
+        "argalach castle", "Eledhel"));
+    string request = operationId(101);
+    ExpectTrue(service->transferDomainStorehouseToPortForPlayer(Player,
+        iron, 2, "argalach castle", request, "Eledhel"));
+
+    object restored = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    restored->addPlayerHolding("argalach castle");
+    restored->restoreDomainsForTest(Player->snapshotDomainsForTest());
+    restored->restoreTraderForTest(Player->snapshotTraderForTest());
+    StorehouseSelector = clone_object(
+        "/lib/modules/domains/domainStorehouseSelector.c");
+    StorehouseSelector->setLocation("argalach castle");
+    move_object(StorehouseSelector, restored);
+    StorehouseSelector->initiateSelector(restored);
+
+    string recoveryOption =
+        findStorehouseOption("Recover Previous Transfer");
+    ExpectTrue(recoveryOption != "0");
+    StorehouseSelector->applySelection(recoveryOption);
+    ExpectFalse(member(service->getDomainStorehouse(restored,
+        "argalach castle")["inventory"], iron));
+    ExpectEq(2, restored->getWarehouse("Eledhel")["inventory"][iron]);
+    ExpectFalse(member(service->getDomainStorehouse(restored,
+        "argalach castle"), "pending selector action"));
+
+    destruct(StorehouseSelector);
+    destruct(restored);
 }
 
 /////////////////////////////////////////////////////////////////////////////

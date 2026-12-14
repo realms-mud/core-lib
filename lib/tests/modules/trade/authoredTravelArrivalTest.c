@@ -104,6 +104,86 @@ void EledhelEthylTirathArrivalMovesToTheAuthoredPort()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void MinlachArrivalUsesItsAuthoredPortAndReturnsToTheLandingBeach()
+{
+    setupPlayer("caravel");
+    object destination = load_object(
+        "/lib/modules/domains/trading/ports/minlach.c");
+    mapping routeInfo = OriginPort->getTradeRoutes()["Minlach"] + ([]);
+    routeInfo["days"] = 0;
+    routeInfo["danger"] = 0;
+    string journeyId = sprintf("arrival-minlach-%d-%d", time(),
+        random(1000000000));
+    ExpectTrue(getService("travel")->beginJourney(Player, journeyId,
+        "Eledhel", "Minlach", routeInfo, 0, Vehicle, ([])));
+
+    Selector = clone_object(
+        "/lib/modules/domains/trading/selectors/travelConfirmSelector.c");
+    Selector->setPendingJourney(
+        getService("travel")->getPendingJourney(Player));
+    move_object(Selector, Player);
+    Selector->registerEvent(this_object());
+    Selector->initiateSelector(Player);
+    command("1", Player);
+
+    ExpectEq(destination, environment(Player));
+    ExpectEq("Minlach", Player->getCurrentLocation());
+    ExpectEq("Minlach", Vehicle->getLocation());
+
+    command("south", Player);
+    command("west", Player);
+    command("south", Player);
+    command("south", Player);
+    command("south", Player);
+    command("up", Player);
+    ExpectEq(load_object("/areas/minlach/1x3.c"), environment(Player),
+        "The landing beach connects to the authored Minlach town");
+
+    command("down", Player);
+    command("north", Player);
+    command("north", Player);
+    command("north", Player);
+    command("east", Player);
+    command("north", Player);
+    ExpectEq(destination, environment(Player),
+        "The town, shore path, and beach return to the authored port");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void MinlachEthylTirathRouteArrivesAtItsAuthoredDestination()
+{
+    setupPlayer("caravel");
+    object source = load_object(
+        "/lib/modules/domains/trading/ports/minlach.c");
+    object destination = load_object(
+        "/lib/modules/domains/trading/ports/ethyl-tirath.c");
+    Player->setCurrentLocation("Minlach");
+    Vehicle->setLocation("Minlach");
+    move_object(Player, source);
+
+    mapping routeInfo = source->getTradeRoutes()["Ethyl-Tirath"] + ([]);
+    routeInfo["days"] = 0;
+    routeInfo["danger"] = 0;
+    string journeyId = sprintf("arrival-minlach-ethyl-%d-%d", time(),
+        random(1000000000));
+    ExpectTrue(getService("travel")->beginJourney(Player, journeyId,
+        "Minlach", "Ethyl-Tirath", routeInfo, 0, Vehicle, ([])));
+
+    Selector = clone_object(
+        "/lib/modules/domains/trading/selectors/travelConfirmSelector.c");
+    Selector->setPendingJourney(
+        getService("travel")->getPendingJourney(Player));
+    move_object(Selector, Player);
+    Selector->registerEvent(this_object());
+    Selector->initiateSelector(Player);
+    command("1", Player);
+
+    ExpectEq(destination, environment(Player));
+    ExpectEq("Ethyl-Tirath", Player->getCurrentLocation());
+    ExpectEq("Ethyl-Tirath", Vehicle->getLocation());
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void UnanchoredPortArrivalKeepsLegacyPhysicalLocation()
 {
     resumeJourney("Fake Port", "maritime", "caravel");

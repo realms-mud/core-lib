@@ -7,12 +7,15 @@ inherit "/lib/modules/domains/trading/tradingPort.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
+    setPortAnchor("/lib/modules/domains/trading/ports/minlach.c");
+    setTerrain("/lib/environment/terrain/sandy-shoreline.c");
     setShortDescription("the small port of Minlach");
     setAdditionalLongDescription(
-        "Minlach is a modest coastal port nestled between the major trade hubs of Eledhel and "
-        "Ethyl-Tirath. Known for its quiet docks and friendly local merchants, Minlach serves as "
-        "a convenient stopover for traders moving goods along the coast. The port is 3 days north "
-        "of Eledhel and 3 days south of Ethyl-Tirath."
+        "Minlach is a modest coastal port nestled between Eledhel and "
+        "Ethyl-Tirath. Its quiet docks and friendly local merchants make "
+        "it a convenient stopover for coastal traders. A path from the "
+        "cove's landing beach leads to the quay. It is three days north "
+        "of Eledhel and three days south of Ethyl-Tirath."
     );
 
     // Port configuration
@@ -26,11 +29,31 @@ public void Setup()
     // Import needs (more expensive here)
     addImportNeed("spices", 1.2);         // 20% markup - limited access
     addImportNeed("textiles", 1.15);      // 15% markup - small market
+    configureLocalMarketItemWithSpreadAndBudget(
+        "/lib/instances/items/materials/wood/oak.c", 0.9, 8, 10, 0,
+        500000, 250);
+    configureLocalMarketSchedule(
+        "/lib/instances/items/materials/wood/oak.c", 1, 2, 21600);
+    string *metalCommodities = ({
+        "/lib/instances/items/materials/metal-ores/iron.c",
+        "/lib/instances/items/materials/metal-ores/copper.c",
+        "/lib/instances/items/materials/metal-ores/tin.c",
+        "/lib/instances/items/materials/stone/coal.c"
+    });
+    foreach (string item in metalCommodities)
+    {
+        configureLocalMarketItemWithSpreadAndBudget(item, 1.0, 6, 20, 0,
+            500000, 250);
+        configureLocalMarketSchedule(item, 1, 2, 21600);
+    }
 
     // Trade routes
     addTradeRoute("maritime", "Eledhel", 3);
     addTradeRoute("maritime", "Ethyl-Tirath", 3);
     addTradeRoute("maritime", "Adurin", 8);
+
+    addObject("/lib/modules/domains/trading/priceBoard.c");
+    addExit("south", "/areas/minlach/shore/1x3.c");
 
     ::Setup();
 }

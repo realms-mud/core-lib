@@ -140,6 +140,119 @@ public nomask object createVehicle(string vehicleType, string location)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask int discardVehicleCargo(object user, object vehicle,
+    string location, string item, mixed quantity)
+{
+    int ret = 0;
+    int reconnectRequired = objectp(user) &&
+        function_exists("personalWarehouseTransferNeedsReconnect", user) &&
+        user->personalWarehouseTransferNeedsReconnect();
+
+    if (objectp(user) && objectp(vehicle) && stringp(item) &&
+        sizeof(item) && intp(quantity) && quantity > 0 &&
+        vehicleBelongsToUserAtLocation(user, vehicle, location) &&
+        !reconnectRequired &&
+        function_exists("persistPlayerState", user) &&
+        vehicle->getCargoQuantity(item) >= quantity)
+    {
+        int originalQuantity = vehicle->getCargoQuantity(item);
+        ret = vehicle->removeCargo(item, quantity) &&
+            vehicle->getCargoQuantity(item) ==
+                originalQuantity - quantity;
+        if (ret)
+        {
+            int saved = 0;
+            mixed failure = catch(saved = user->persistPlayerState(({}));
+                nolog);
+            if (failure || !saved)
+            {
+                if (!vehicle->addCargo(item, quantity))
+                {
+                    raise_error("Could not restore discarded vehicle cargo "
+                        "after a failed save.\n");
+                }
+                ret = 0;
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping hireConstructionWorker(object user, string location,
+    string workerType, int duration)
+{
+    mapping ret = ([
+        "success": 0,
+        "reason": "The worker could not be hired."
+    ]);
+    int cost = 500 + (duration / 2);
+    int reconnectRequired = objectp(user) &&
+        function_exists("personalWarehouseTransferNeedsReconnect", user) &&
+        user->personalWarehouseTransferNeedsReconnect();
+
+    if (reconnectRequired)
+    {
+        ret["reason"] =
+            "The previous save has an uncertain result. Reconnect before "
+            "hiring another worker.";
+    }
+    else if (objectp(user) && stringp(location) && sizeof(location) &&
+        stringp(workerType) && sizeof(workerType) &&
+        intp(duration) && duration >= 0 &&
+        getService("domain")->isValidHenchmanType(workerType) &&
+        getService("trading")->getTradingCash(user) >= cost &&
+        function_exists("persistPlayerState", user) &&
+        function_exists("addCash", user) &&
+        function_exists("addHenchman", user))
+    {
+        object domain = getService("domain");
+        mapping workerData = domain->getRandomHenchman(workerType,
+            "apprentice", cost, duration);
+
+        if (mappingp(workerData) && sizeof(workerData))
+        {
+            m_delete(workerData, "cost");
+            object worker = user->addHenchman(location, workerData);
+
+            if (objectp(worker))
+            {
+                user->addCash(-cost);
+                int saved = 0;
+                mixed failure = catch(
+                    saved = user->persistPlayerState(({})); nolog);
+                if (failure || !saved)
+                {
+                    user->addCash(cost);
+                    string rosterId = worker->rosterId();
+                    if (!domain->removeHenchmanForPlayer(user, location,
+                        rosterId))
+                    {
+                        raise_error("Could not roll back a failed "
+                            "construction worker hire.\n");
+                    }
+                    destruct(worker);
+                    ret["reason"] =
+                        "The hire could not be saved; no charge was kept.";
+                }
+                else
+                {
+                    ret = ([
+                        "success": 1,
+                        "worker": worker,
+                        "cost": cost,
+                        "reason": ""
+                    ]);
+                    catch(user->notifyCustomEvent(
+                        "onDomainHenchmanHired"); nolog);
+                }
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask string vehicleEfficiencyColor(int efficiency)
 {
     string ret = "data";

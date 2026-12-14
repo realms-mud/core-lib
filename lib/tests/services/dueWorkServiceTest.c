@@ -13,7 +13,8 @@ object SchedulePort;
 /////////////////////////////////////////////////////////////////////////////
 void Init()
 {
-    ignoreList += ({ "playerSnapshot", "departedJourney" });
+    ignoreList += ({ "playerSnapshot", "departedJourney",
+        "pendingVehicleComponentSnapshot", "restoreVehicleRecordForTest" });
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -86,6 +87,42 @@ private mapping departedJourney(int arrivalMinute)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private mapping pendingVehicleComponentSnapshot(int completion)
+{
+    object vehicle = Player->addVehicle("wagon", "eledhel trading post");
+    vehicle->initializeVehicle(
+        getService("vehicle")->queryVehicleBlueprint("wagon"));
+    vehicle->set("pending construction", ([
+        "cargo1": ([
+            "component": "wagon cargo bed",
+            "construction started": time() - 60,
+            "construction completion": completion,
+            "materials": ([ "wood": "oak" ]),
+            "workers": ([
+                "builder": ([
+                    "pending-worker": ([
+                        "object": Player,
+                        "worker id": "pending-worker",
+                        "worker name": "Pending Component Worker",
+                        "level": 1
+                    ])
+                ])
+            ])
+        ])
+    ]));
+    return playerSnapshot();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private object restoreVehicleRecordForTest(mapping record)
+{
+    object vehicle = clone_object("/lib/items/vehicle.c");
+    vehicle->set("all", record["item data"]);
+    vehicle->set("current structure", record["current structure"]);
+    return vehicle;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void OfflineResourceSiteProductionIsBoundedFiniteAndReplaySafe()
 {
     string siteIdentity =
@@ -148,6 +185,139 @@ void OfflineResourceSiteProductionIsBoundedFiniteAndReplaySafe()
     ExpectEq(4, cappedOrder["stock"]);
     ExpectEq(4, cappedOrder["capacity"]);
     ExpectTrue(capped["changed"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DueVehicleComponentRecoveryIsPersistedAndReplaySafe()
+{
+    mapping snapshot = pendingVehicleComponentSnapshot(time() - 1);
+    mapping first = getService("dueWork")->processDueWorkSnapshotForTesting(
+        snapshot, getService("environment")->worldMinute());
+    mapping replay = getService("dueWork")->processDueWorkSnapshotForTesting(
+        first["data"], getService("environment")->worldMinute());
+    mapping repeated = getService("dueWork")->
+        processDueWorkSnapshotForTesting(snapshot,
+            getService("environment")->worldMinute());
+    object vehicle = restoreVehicleRecordForTest(
+        first["data"]["trader"]["vehicles"][0]);
+
+    ExpectTrue(first["success"]);
+    ExpectTrue(first["changed"]);
+    ExpectEq(1, first["processed"]);
+    ExpectEq("wagon cargo bed", vehicle->getComponents()["cargo1"]);
+    ExpectEq("oak",
+        vehicle->getComponentMaterials("cargo1")["wood"]);
+    ExpectEq(0, sizeof(vehicle->query("pending construction")));
+    ExpectTrue(replay["success"]);
+    ExpectFalse(replay["changed"]);
+    ExpectEq(0, replay["processed"]);
+    ExpectEq(first["data"]["trader"]["vehicles"][0]["item data"],
+        replay["data"]["trader"]["vehicles"][0]["item data"]);
+    ExpectEq(1, sizeof(repeated["data"]["trader"]["vehicles"]));
+    ExpectEq(first["data"]["trader"]["vehicles"][0]["item data"],
+        repeated["data"]["trader"]["vehicles"][0]["item data"]);
+    destruct(vehicle);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void NotDueVehicleComponentRecoveryPreservesSavedRecord()
+{
+    mapping snapshot = pendingVehicleComponentSnapshot(time() + 60);
+    string originalData =
+        snapshot["trader"]["vehicles"][0]["item data"];
+    mapping result = getService("dueWork")->
+        processDueWorkSnapshotForTesting(snapshot,
+            getService("environment")->worldMinute());
+    object vehicle = restoreVehicleRecordForTest(
+        result["data"]["trader"]["vehicles"][0]);
+
+    ExpectTrue(result["success"]);
+    ExpectFalse(result["changed"]);
+    ExpectEq(originalData,
+        result["data"]["trader"]["vehicles"][0]["item data"]);
+    ExpectTrue(member(vehicle->query("pending construction"),
+        "cargo1"));
+    ExpectEq("unbuilt cargo", vehicle->getComponents()["cargo1"]);
+    destruct(vehicle);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void VehicleComponentRecoveryIsBoundedPerOwner()
+{
+    for (int index = 0; index < 9; index++)
+    {
+        object vehicle = Player->addVehicle("wagon",
+            "eledhel trading post");
+        vehicle->initializeVehicle(
+            getService("vehicle")->queryVehicleBlueprint("wagon"));
+        vehicle->set("pending construction", ([
+            "cargo1": ([
+                "component": "wagon cargo bed",
+                "construction completion": time() - 1
+            ]),
+            "cargo2": ([
+                "component": "wagon cargo bed",
+                "construction completion": time() - 1
+            ])
+        ]));
+    }
+
+    mapping result = getService("dueWork")->
+        processDueWorkSnapshotForTesting(playerSnapshot(),
+            getService("environment")->worldMinute());
+    int pendingComponents = 0;
+    foreach (mapping record in result["data"]["trader"]["vehicles"])
+    {
+        object vehicle = restoreVehicleRecordForTest(record);
+        pendingComponents +=
+            sizeof(vehicle->query("pending construction"));
+        destruct(vehicle);
+    }
+
+    ExpectTrue(result["success"]);
+    ExpectEq(16, result["processed"]);
+    ExpectEq(2, pendingComponents);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void InvalidDueVehicleComponentDoesNotCommitPartialSnapshot()
+{
+    mapping snapshot = pendingVehicleComponentSnapshot(time() - 1);
+    object vehicle = restoreVehicleRecordForTest(
+        snapshot["trader"]["vehicles"][0]);
+    mapping pending = vehicle->query("pending construction");
+    pending["cargo2"] = pending["cargo1"] + ([]);
+    pending["cargo1"]["component"] = "nonexistent component";
+    vehicle->set("pending construction", pending);
+    snapshot["trader"]["vehicles"][0]["item data"] = vehicle->query("all");
+    destruct(vehicle);
+    string originalData = snapshot["trader"]["vehicles"][0]["item data"];
+    mapping result = getService("dueWork")->
+        processDueWorkSnapshotForTesting(snapshot,
+            getService("environment")->worldMinute());
+
+    ExpectFalse(result["success"]);
+    ExpectEq(originalData,
+        snapshot["trader"]["vehicles"][0]["item data"]);
+    ExpectEq(originalData,
+        result["data"]["trader"]["vehicles"][0]["item data"]);
+    ExpectEq(0, result["processed"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void InvalidVehicleSnapshotIsReportedWithoutMutation()
+{
+    mapping snapshot = playerSnapshot();
+    snapshot["trader"]["vehicles"] = ({ ([ "id": "invalid-vehicle" ]) });
+    mapping result = getService("dueWork")->
+        processDueWorkSnapshotForTesting(snapshot,
+            getService("environment")->worldMinute());
+
+    ExpectFalse(result["success"]);
+    ExpectTrue(sizeof(result["error"]) > 0);
+    ExpectEq("invalid-vehicle",
+        snapshot["trader"]["vehicles"][0]["id"]);
+    ExpectEq(0, result["processed"]);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -273,6 +443,148 @@ void DueAndNotDueTravelWorkIsDistinguished()
         due["data"]["trader"]["company"]["journey"]["request id"],
         due["data"]["trader"]["company"]["journey"]
             ["arrival ready receipt"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void OfflineDomainProjectCompletionReleasesSavedWorkersOnce()
+{
+    object worker = Player->addHenchman("eledhel trading post", ([
+        "name": "Offline Construction Mason",
+        "type": "stonemason",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    string element = "storehouse";
+    string reference = "eledhel trading post:" + element + ":offline";
+    worker->assignDuty("pending project", reference);
+
+    mapping snapshot = playerSnapshot();
+    snapshot["holdings"]["eledhel trading post"]["pending projects"] =
+        ([ element: ([
+            "construction started": time() - 600,
+            "construction completion": time() - 1,
+            "assignment reference": reference,
+            "assigned workers": ([
+                "stonemason": ([
+                    worker->rosterId(): ([
+                        "worker id": worker->rosterId()
+                    ])
+                ])
+            ])
+        ]) ]);
+
+    mapping first = getService("dueWork")->
+        processDueWorkSnapshotForTesting(snapshot,
+            getService("environment")->worldMinute());
+    mapping replay = getService("dueWork")->
+        processDueWorkSnapshotForTesting(first["data"],
+            getService("environment")->worldMinute());
+    Recovered = clone_object("/lib/tests/support/services/mockPlayer.c");
+    Recovered->addPlayerHolding("eledhel trading post");
+    Recovered->restoreDomainsForTest(first["data"]);
+
+    ExpectTrue(first["success"]);
+    ExpectTrue(first["changed"]);
+    ExpectEq(1, first["processed"]);
+    ExpectFalse(member(first["data"]["holdings"]
+        ["eledhel trading post"]["pending projects"], element));
+    ExpectTrue(member(first["data"]["holdings"]
+        ["eledhel trading post"]["upgrades"], element));
+    ExpectEq("idle",
+        Recovered->getHenchmanById(worker->rosterId())->activity());
+    ExpectEq("pending project", worker->activity());
+    ExpectTrue(replay["success"]);
+    ExpectFalse(replay["changed"]);
+    ExpectEq(0, replay["processed"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void NotDueDomainProjectRemainsPendingOffline()
+{
+    mapping snapshot = playerSnapshot();
+    snapshot["holdings"]["eledhel trading post"]["pending projects"] =
+        ([ "storehouse": ([
+            "construction started": time(),
+            "construction completion": time() + 60
+        ]) ]);
+
+    mapping result = getService("dueWork")->
+        processDueWorkSnapshotForTesting(snapshot,
+            getService("environment")->worldMinute());
+
+    ExpectTrue(result["success"]);
+    ExpectFalse(result["changed"]);
+    ExpectEq(0, result["processed"]);
+    ExpectTrue(member(result["data"]["holdings"]
+        ["eledhel trading post"]["pending projects"], "storehouse"));
+    ExpectFalse(member(result["data"]["holdings"]
+        ["eledhel trading post"]["upgrades"], "storehouse"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void InvalidSavedProjectWorkerPreventsOfflinePromotion()
+{
+    object worker = Player->addHenchman("eledhel trading post", ([
+        "name": "Reserved Construction Mason",
+        "type": "stonemason",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    worker->assignDuty("vehicle crew", "another operation");
+
+    mapping snapshot = playerSnapshot();
+    snapshot["holdings"]["eledhel trading post"]["pending projects"] =
+        ([ "storehouse": ([
+            "construction started": time() - 600,
+            "construction completion": time() - 1,
+            "assignment reference": "project:offline",
+            "assigned workers": ([
+                "stonemason": ([
+                    worker->rosterId(): ([
+                        "worker id": worker->rosterId()
+                    ])
+                ])
+            ])
+        ]) ]);
+
+    mapping interrupted = getService("dueWork")->
+        processDueWorkSnapshotForTesting(snapshot,
+            getService("environment")->worldMinute());
+
+    ExpectFalse(interrupted["success"]);
+    ExpectTrue(member(interrupted["data"]["holdings"]
+        ["eledhel trading post"]["pending projects"], "storehouse"));
+    ExpectFalse(member(interrupted["data"]["holdings"]
+        ["eledhel trading post"]["upgrades"], "storehouse"));
+    ExpectEq("vehicle crew", worker->activity());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void OfflineDomainProjectCompletionIsBoundedPerOwner()
+{
+    mapping snapshot = playerSnapshot();
+    mapping projects = ([]);
+    for (int index = 0; index < 33; index++)
+    {
+        string element = sprintf("project-%02d", index);
+        projects[element] = ([
+            "construction started": time() - 600,
+            "construction completion": time() - 1
+        ]);
+    }
+    snapshot["holdings"]["eledhel trading post"]["pending projects"] =
+        projects;
+
+    mapping result = getService("dueWork")->
+        processDueWorkSnapshotForTesting(snapshot,
+            getService("environment")->worldMinute());
+
+    ExpectTrue(result["success"]);
+    ExpectEq(32, result["processed"]);
+    ExpectEq(1, sizeof(result["data"]["holdings"]
+        ["eledhel trading post"]["pending projects"]));
 }
 
 /////////////////////////////////////////////////////////////////////////////

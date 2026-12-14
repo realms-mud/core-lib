@@ -154,9 +154,25 @@ private void resumePendingJourneyFor(object user)
         "/lib/modules/domains/trading/selectors/tradingSelector.c");
     move_object(TradingSelector, user);
     TradingSelector->registerEvent(this_object());
+
+    if (function_exists("resetCatchList", user))
+    {
+        user->resetCatchList();
+    }
     TradingSelector->initiateSelector(user);
-    command(findOptionByTextFor(user, "Resume Pending Journey"), user);
-    command(findOptionByTextFor(user, "Resume Pending Journey"), user);
+
+    string resumeOption =
+        findOptionByTextFor(user, "Resume Pending Journey");
+    if (to_int(resumeOption) > 0)
+    {
+        command(resumeOption, user);
+    }
+
+    resumeOption = findOptionByTextFor(user, "Resume Pending Journey");
+    if (to_int(resumeOption) > 0)
+    {
+        command(resumeOption, user);
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -943,4 +959,131 @@ void ArrivalDeliversContractCargoAndPaysOnce()
         "A fully delivered contract is removed from active contracts");
     ExpectSubStringMatch("Contract 'Deliver iron' completed",
         implode(Player->caughtMessages(), "\n"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void TravelConfirmationDispatchesAnApprovedSaleShipment()
+{
+    string oak = "/lib/instances/items/materials/wood/oak.c";
+    object ship = Player->addVehicle("picard", "eledhel");
+    ship->initializeVehicle(
+        getService("vehicle")->queryVehicleBlueprint("picard"));
+    ship->addCargo(oak, 3);
+
+    createConfirmSelector("Ethyl-Tirath", ([
+        "type": "maritime",
+        "days": 1,
+        "danger": 0
+    ]), 0);
+    Selector->initiateSelector(Player);
+    string shipmentOption = findOptionByText("Ship 3 units");
+    ExpectTrue(to_int(shipmentOption) > 0,
+        "Supported destination goods can be dispatched as a shipment");
+    command(shipmentOption, Player);
+    ExpectSubStringMatch("Sale shipment", Player->caughtMessage());
+
+    string clearOption = findOptionByText("Travel without a sale shipment");
+    ExpectTrue(to_int(clearOption) > 0);
+    command(clearOption, Player);
+    ExpectSubStringMatch("Confirm Travel", Player->caughtMessage());
+    shipmentOption = findOptionByText("Ship 3 units");
+    command(shipmentOption, Player);
+
+    string confirmOption = findOptionByText("Confirm Shipment");
+    ExpectTrue(to_int(confirmOption) > 0);
+    command(confirmOption, Player);
+
+    mapping journey = getService("travel")->getPendingJourney(Player);
+    ExpectEq(oak, journey["hauling order"]["item"]);
+    ExpectEq(3, journey["hauling order"]["quantity"]);
+    ExpectEq(0, journey["hauling order"]["reserve floor"]);
+    ExpectTrue(journey["hauling order"]["minimum sell price"] > 0);
+    ExpectEq("in transit", journey["hauling order"]["status"]);
+    ExpectEq("eledhel", Player->getCurrentLocation(),
+        "Shipment departure does not move the character");
+    Player->setTravelJourneyState(([]));
+    Player->removeVehicle(ship);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void TravelConfirmationLoadsWarehouseStockIntoTheCommittedShipment()
+{
+    string oak = "/lib/instances/items/materials/wood/oak.c";
+    Player->setTravelJourneyState(([]));
+    Player->setCurrentLocation("Eledhel");
+    Player->addCash(1000);
+    foreach (object vehicle in Player->getVehicles())
+    {
+        vehicle->setLocation("Other Port");
+    }
+
+    object ship = Player->addVehicle("picard", "Eledhel");
+    ship->initializeVehicle(
+        getService("vehicle")->queryVehicleBlueprint("picard"));
+    object warehouseService = getService("warehouse");
+    ExpectTrue(warehouseService->leaseWarehouse(Player, "Eledhel"));
+    ExpectTrue(warehouseService->storeInWarehouse(Player, oak, 3,
+        "Eledhel"));
+
+    createConfirmSelector("Ethyl-Tirath", ([
+        "type": "maritime",
+        "days": 1,
+        "danger": 0
+    ]), 0);
+    Selector->initiateSelector(Player);
+    string shipmentOption = findOptionByText("Load 3 units");
+    ExpectTrue(to_int(shipmentOption) > 0,
+        "Leased origin stock is offered when the destination buys it");
+    command(shipmentOption, Player);
+    command(findOptionByText("Confirm Shipment"), Player);
+
+    mapping journey = getService("travel")->getPendingJourney(Player);
+    ExpectEq(oak, journey["hauling order"]["item"]);
+    ExpectEq(3, journey["hauling order"]["quantity"]);
+    ExpectEq(0, journey["hauling order"]["reserve floor"]);
+    ExpectEq(3, ship->getCargoQuantity(oak));
+    ExpectEq(0, Player->getWarehouse("Eledhel")["inventory"][oak]);
+
+    Player->setTravelJourneyState(([]));
+    Player->removeVehicle(ship);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FailedShipmentSaveRestoresWarehouseStockAndVehicleCargo()
+{
+    string oak = "/lib/instances/items/materials/wood/oak.c";
+    Player->setTravelJourneyState(([]));
+    Player->setCurrentLocation("Eledhel");
+    Player->addCash(1000);
+    foreach (object vehicle in Player->getVehicles())
+    {
+        vehicle->setLocation("Other Port");
+    }
+
+    object ship = Player->addVehicle("picard", "Eledhel");
+    ship->initializeVehicle(
+        getService("vehicle")->queryVehicleBlueprint("picard"));
+    object warehouseService = getService("warehouse");
+    ExpectTrue(warehouseService->leaseWarehouse(Player, "Eledhel"));
+    ExpectTrue(warehouseService->storeInWarehouse(Player, oak, 3,
+        "Eledhel"));
+    int originalCash = Player->getCash();
+
+    createConfirmSelector("Ethyl-Tirath", ([
+        "type": "maritime",
+        "days": 1,
+        "danger": 0
+    ]), 0);
+    Selector->initiateSelector(Player);
+    command(findOptionByText("Load 3 units"), Player);
+    Player->failTradingStatePersistenceForTest(1);
+    command(findOptionByText("Confirm Shipment"), Player);
+
+    ExpectEq(([]), getService("travel")->getPendingJourney(Player));
+    ExpectEq(originalCash, Player->getCash());
+    ExpectEq(0, ship->getCargoQuantity(oak));
+    ExpectEq(3, Player->getWarehouse("Eledhel")["inventory"][oak]);
+
+    Player->failTradingStatePersistenceForTest(0);
+    Player->removeVehicle(ship);
 }

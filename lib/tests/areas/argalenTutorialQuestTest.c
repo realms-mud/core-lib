@@ -54,6 +54,7 @@ private object HarvestRoom;
 private object ResourceSiteRegion;
 private object ResourceSiteRoom;
 private object MarketPort;
+private object ShipmentPort;
 private object BuildSelector;
 private object BankTransactionSelector;
 private object WarehouseTransferSelector;
@@ -61,6 +62,7 @@ private object FacilityStockSelector;
 private object VehicleCrewSelector;
 private object ContractsSelector;
 private object TravelEventSelector;
+private object TravelConfirmSelector;
 private object *DraftWorkers = ({});
 private object *DraftMaterials = ({});
 
@@ -71,6 +73,7 @@ void Init()
     ignoreList += ({ "completeKeepDraft", "beginTutorial" });
     ignoreList += ({ "findOptionByText", "completeResourceSiteTutorial",
         "completeMarketTradeTutorial", "completeBankTransactionTutorial",
+        "completePlayerLedShipmentTutorial",
         "playerHoldingsForCampaign", "startNpcEnclaveCampaign",
         "commitNpcEnclaveCampaignOrder", "resolveNpcEnclaveCampaign" });
     Database = clone_object(
@@ -124,6 +127,10 @@ void CleanUp()
     {
         destruct(MarketPort);
     }
+    if (objectp(ShipmentPort))
+    {
+        destruct(ShipmentPort);
+    }
     if (objectp(BuildSelector))
     {
         destruct(BuildSelector);
@@ -131,6 +138,10 @@ void CleanUp()
     if (objectp(TravelEventSelector))
     {
         destruct(TravelEventSelector);
+    }
+    if (objectp(TravelConfirmSelector))
+    {
+        destruct(TravelConfirmSelector);
     }
     if (objectp(WarehouseTransferSelector))
     {
@@ -349,6 +360,66 @@ private void completeMarketTradeTutorial(object market, object vehicle,
         "The sale removes only the sold commodity from the vehicle");
     ExpectEq("bank", Player->questState(QuestPath),
         "A completed sale opens the banking lesson");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void completePlayerLedShipmentTutorial(object vehicle, string item,
+    string origin)
+{
+    ShipmentPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    string shipmentDestination = sprintf("Tutorial Shipment Port %d",
+        random(1000000000));
+    ShipmentPort->setPortName(shipmentDestination);
+    ShipmentPort->configureLocalMarketItemWithBudget(item, 1.0, 8, 10, 0,
+        1000000);
+    getService("trading")->registerPort(ShipmentPort);
+    TravelConfirmSelector = clone_object(
+        "/lib/modules/domains/trading/selectors/"
+            "travelConfirmSelector.c");
+    TravelConfirmSelector->setDestination(shipmentDestination);
+    TravelConfirmSelector->setRouteInfo(([
+        "type": "maritime",
+        "days": 0,
+        "danger": 0,
+        "destination anchor": ""
+    ]));
+    TravelConfirmSelector->setTravelCost(0);
+    move_object(TravelConfirmSelector, Player);
+    Player->setCurrentLocation(origin);
+    vehicle->setLocation(origin);
+    Player->resetCatchList();
+    TravelConfirmSelector->initiateSelector(Player);
+    string shipmentOption = findOptionByText("Ship 1 units of");
+    ExpectTrue(shipmentOption != "0",
+        "The travel selector offers the loaded commodity for sale shipment");
+    if (shipmentOption != "0")
+    {
+        command(shipmentOption, Player);
+        ExpectEq("trade shipment", Player->questState(QuestPath),
+            "Selecting a shipment does not count as a completed delivery");
+        string confirmShipment = findOptionByText("Confirm Shipment to");
+        ExpectTrue(confirmShipment != "0",
+            "The player must confirm the quoted sale shipment");
+        if (confirmShipment != "0")
+        {
+            command(confirmShipment, Player);
+        }
+    }
+    mapping shipmentJourney = Player->getTravelJourneyState();
+    ExpectEq("arrived", shipmentJourney["status"],
+        "The shipment journey is durably marked arrived");
+    ExpectEq("complete", shipmentJourney["hauling order"]["status"],
+        "The destination market settles the approved cargo");
+    ExpectEq("mining production", Player->questState(QuestPath),
+        "Only the completed, saved market shipment advances the lesson");
+    ExpectEq(0, vehicle->getCargoQuantity(item),
+        "The approved sale removes the commodity from vehicle cargo");
+
+    vehicle->setLocation(origin);
+    Player->setCurrentLocation(origin);
+    destruct(TravelConfirmSelector);
+    TravelConfirmSelector = 0;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -882,9 +953,12 @@ void RealActionsProgressAndResumeTheKeepTutorial()
         "Loading removes the commodity from warehouse stock");
     ExpectEq(1, vehicle->getCargoQuantity(item),
         "Loading returns the commodity to the vehicle");
-    ExpectEq("mining production", Player->questState(QuestPath),
-        "Withdrawing cargo opens the mining production lesson");
+    ExpectEq("trade shipment", Player->questState(QuestPath),
+        "Withdrawing cargo opens the player-led shipment lesson");
     destruct(WarehouseTransferSelector);
+
+    completePlayerLedShipmentTutorial(vehicle, item, marketName);
+    vehicle->addCargo(item, 1);
 
     ExpectTrue(Player->seedDomainUpgradeForTest("argalach castle", "trading",
         "mining company"));
@@ -1049,8 +1123,9 @@ void RealActionsProgressAndResumeTheKeepTutorial()
     ContractsSelector = clone_object(
         "/lib/modules/domains/trading/selectors/contractsSelector.c");
     move_object(ContractsSelector, Player);
+    Player->resetCatchList();
     ContractsSelector->initiateSelector(Player);
-    command(findOptionByText("Argalen Timber Delivery"), Player);
+    command(findOptionByText("Accept: Argalen Timber Delivery"), Player);
     ExpectTrue(mappingp(Player->getActiveContracts()[contractId]),
         "The player accepts the real local contract");
     ExpectTrue(Player->assignVehicleToTradeRun(contractId, vehicle),

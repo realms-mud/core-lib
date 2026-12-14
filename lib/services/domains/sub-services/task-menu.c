@@ -462,7 +462,9 @@ public nomask mapping getTaskMenu(object user, string location)
                 "name": "Manage Domain Storehouse",
                 "type": "domain storehouse",
                 "description": "Deposit or withdraw eligible materials "
-                    "from this completed holding storehouse.\n",
+                    "from this completed holding storehouse, link an "
+                    "existing leased port warehouse, or transfer ledger "
+                    "stock there. This does not dispatch cargo.\n",
                 "canShow": 1
             ]);
             state["next choice"] = state["next choice"] + 1;

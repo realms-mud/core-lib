@@ -287,3 +287,204 @@ public nomask varargs int transferDomainFacilityStockToPortForPlayer(
     }
     return ret;
 }
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int facilityStorehouseReceiptStatus(mapping workOrder,
+    string transferId, string itemBlueprint, int quantity, string location)
+{
+    int ret = 0;
+    mapping receipts =
+        mappingp(workOrder["storehouse transfer receipts"]) ?
+        workOrder["storehouse transfer receipts"] : ([]);
+    if (member(receipts, transferId))
+    {
+        mapping receipt = receipts[transferId];
+        ret = mappingp(receipt) && receipt["item"] == itemBlueprint &&
+            receipt["quantity"] == quantity &&
+            receipt["location"] == location ? 1 : -1;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void recordFacilityStorehouseTransfer(mapping workOrder,
+    string transferId, string itemBlueprint, int quantity, string location)
+{
+    mapping receipts =
+        mappingp(workOrder["storehouse transfer receipts"]) ?
+        workOrder["storehouse transfer receipts"] + ([]) : ([]);
+    string *order =
+        pointerp(workOrder["storehouse transfer receipt order"]) ?
+        workOrder["storehouse transfer receipt order"] + ({}) : ({});
+
+    receipts[transferId] = ([
+        "item": itemBlueprint,
+        "quantity": quantity,
+        "location": location,
+        "destination": "domain storehouse",
+        "transferred": time()
+    ]);
+    order += ({ transferId });
+    while (sizeof(order) > 64)
+    {
+        m_delete(receipts, order[0]);
+        order = order[1..];
+    }
+    workOrder["storehouse transfer receipts"] = receipts;
+    workOrder["storehouse transfer receipt order"] = order;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int rollbackFacilityStorehouseTransfer(object player,
+    string location, mapping originalStorehouse, mapping workOrder,
+    int originalStock, int hadLastProcessed, mixed originalLastProcessed,
+    int hadReceipts, mapping originalReceipts, int hadReceiptOrder,
+    string *originalReceiptOrder)
+{
+    int ret = player->setDomainStorehouseInventoryForService(location,
+        originalStorehouse);
+    workOrder["stock"] = originalStock;
+    if (hadLastProcessed)
+    {
+        workOrder["last processed"] = originalLastProcessed;
+    }
+    else
+    {
+        m_delete(workOrder, "last processed");
+    }
+    if (hadReceipts)
+    {
+        workOrder["storehouse transfer receipts"] = originalReceipts;
+    }
+    else
+    {
+        m_delete(workOrder, "storehouse transfer receipts");
+    }
+    if (hadReceiptOrder)
+    {
+        workOrder["storehouse transfer receipt order"] =
+            originalReceiptOrder;
+    }
+    else
+    {
+        m_delete(workOrder, "storehouse transfer receipt order");
+    }
+    if (!ret)
+    {
+        raise_error("Could not roll back an unsaved domain storehouse "
+            "production transfer.\n");
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int commitFacilityStorehouseTransfer(object player,
+    string location, mapping workOrder, string itemBlueprint, int quantity,
+    string transferId, mapping storehouse)
+{
+    int ret = 0;
+    int capacity = storehouse["capacity"];
+    mapping inventory = storehouse["inventory"] + ([]);
+    int used = 0;
+    foreach (string blueprint, mixed storedQuantity in inventory)
+    {
+        if (intp(storedQuantity) && storedQuantity > 0)
+        {
+            used += storedQuantity;
+        }
+    }
+
+    if (used + quantity <= capacity)
+    {
+        mapping originalStorehouse = storehouse + ([]);
+        originalStorehouse["inventory"] = inventory + ([]);
+        m_delete(originalStorehouse, "active");
+        m_delete(originalStorehouse, "capacity");
+
+        mapping originalReceipts =
+            mappingp(workOrder["storehouse transfer receipts"]) ?
+            workOrder["storehouse transfer receipts"] + ([]) : ([]);
+        string *originalReceiptOrder =
+            pointerp(workOrder["storehouse transfer receipt order"]) ?
+            workOrder["storehouse transfer receipt order"] + ({}) : ({});
+        int hadReceipts =
+            mappingp(workOrder["storehouse transfer receipts"]);
+        int hadReceiptOrder =
+            pointerp(workOrder["storehouse transfer receipt order"]);
+        int hadLastProcessed = member(workOrder, "last processed");
+        mixed originalLastProcessed = workOrder["last processed"];
+        int originalStock = workOrder["stock"];
+
+        inventory[itemBlueprint] = member(inventory, itemBlueprint) ?
+            inventory[itemBlueprint] + quantity : quantity;
+        storehouse["inventory"] = inventory;
+        m_delete(storehouse, "active");
+        m_delete(storehouse, "capacity");
+        if (player->setDomainStorehouseInventoryForService(location,
+            storehouse))
+        {
+            workOrder["stock"] -= quantity;
+            if (hadLastProcessed && intp(originalLastProcessed))
+            {
+                workOrder["last processed"] = time();
+            }
+            recordFacilityStorehouseTransfer(workOrder, transferId,
+                itemBlueprint, quantity, location);
+            ret = player->persistDomainStockStateForService();
+            if (!ret)
+            {
+                rollbackFacilityStorehouseTransfer(player, location,
+                    originalStorehouse, workOrder, originalStock,
+                    hadLastProcessed, originalLastProcessed, hadReceipts,
+                    originalReceipts, hadReceiptOrder,
+                    originalReceiptOrder);
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask varargs int transferDomainFacilityStockToStorehouseForPlayer(
+    object player, string location, string itemBlueprint, int quantity,
+    string transferId, string siteIdentity)
+{
+    int ret = 0;
+    object warehouseService = getService("warehouse");
+    if (playerOwnsStockHolding(player, location) &&
+        intp(quantity) && quantity > 0 && stringp(itemBlueprint) &&
+        sizeof(itemBlueprint) && stringp(transferId) &&
+        sizeof(transferId) && sizeof(transferId) <= 128 &&
+        objectp(warehouseService))
+    {
+        mapping holdings = player->getDomainHoldingsForService();
+        getService("dueWork")->initializeDomainFacilityWorkOrders(holdings,
+            time());
+        mapping workOrder = getFacilityStockWorkOrder(holdings, location,
+            siteIdentity);
+        mapping storehouse = this_object()->getDomainStorehouse(player,
+            location);
+        int receiptStatus = mappingp(workOrder) ?
+            facilityStorehouseReceiptStatus(workOrder, transferId,
+                itemBlueprint, quantity, location) : 0;
+
+        if (receiptStatus == 1)
+        {
+            ret = 1;
+        }
+        else if (!receiptStatus && mappingp(workOrder) &&
+            itemBlueprint == workOrder["product"] &&
+            intp(workOrder["stock"]) && workOrder["stock"] >= quantity &&
+            mappingp(storehouse) && storehouse["active"] &&
+            intp(storehouse["capacity"]) &&
+            mappingp(storehouse["inventory"]) &&
+            warehouseService->isRegisteredWarehouseCommodity(player,
+                itemBlueprint))
+        {
+            ret = commitFacilityStorehouseTransfer(player, location,
+                workOrder, itemBlueprint, quantity, transferId,
+                storehouse);
+        }
+    }
+    return ret;
+}

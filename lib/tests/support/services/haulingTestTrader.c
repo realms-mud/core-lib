@@ -3,6 +3,7 @@
 //                      the accompanying LICENSE file for details.
 //*****************************************************************************
 inherit "/lib/modules/trader.c";
+inherit "/lib/core/events.c";
 
 private mapping localMarketReceipts = ([]);
 

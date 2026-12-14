@@ -4,45 +4,9 @@
 
 #define MAX_HULL_WORK_PER_OWNER 16
 
+virtual inherit "/lib/services/due-work/offline-worker-duties.c";
+
 /////////////////////////////////////////////////////////////////////////////
-private nomask int releaseSavedHullWorker(mapping workers, string workerId,
-    string reference)
-{
-    int ret = 0;
-    mapping record = workers[workerId];
-    object worker = clone_object("/lib/realizations/henchman.c");
-    mixed errors = 0;
-
-    if (mappingp(record) && record["record version"] == 1 &&
-        stringp(record["follower data"]))
-    {
-        errors = catch(worker->restoreFollowerData(
-            record["follower data"]); nolog);
-    }
-    else
-    {
-        errors = "Invalid saved worker record.";
-    }
-
-    if (!errors)
-    {
-        int released = 0;
-        errors = catch(released = worker->releaseDuty(
-            "hull construction", reference); nolog);
-        if (!errors && released)
-        {
-            record["follower data"] = worker->getFollowerData();
-            workers[workerId] = record;
-            ret = 1;
-        }
-    }
-    if (objectp(worker))
-    {
-        destruct(worker);
-    }
-    return ret;
-}
-
 /////////////////////////////////////////////////////////////////////////////
 private nomask int releaseHullWorkerFromDomain(mapping domainData,
     string workerId, string reference)
@@ -55,7 +19,8 @@ private nomask int releaseHullWorkerFromDomain(mapping domainData,
         mapping workers = henchmen[location];
         if (!ret && mappingp(workers) && member(workers, workerId))
         {
-            ret = releaseSavedHullWorker(workers, workerId, reference);
+            ret = releaseSavedWorkerDuty(domainData, workerId,
+                "hull construction", reference) == 1;
             henchmen[location] = workers;
         }
     }

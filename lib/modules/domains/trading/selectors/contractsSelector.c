@@ -6,6 +6,80 @@ inherit "/lib/core/baseSelector.c";
 
 private object SubselectorObj;
 private object TradingService;
+private string PendingVehicleContract;
+private string PendingVehicleRouteType;
+
+///////////////////////////////////////////////////////////////////////////////
+private string routeTypeForContract(mapping contract)
+{
+    string ret = 0;
+    if (mappingp(contract) && stringp(contract["source port"]) &&
+        stringp(contract["destination"]))
+    {
+        foreach (object port in TradingService->getAvailablePorts())
+        {
+            if (objectp(port) && function_exists("getPortName", port) &&
+                function_exists("getTradeRoutes", port) &&
+                lower_case(port->getPortName()) ==
+                    lower_case(contract["source port"]))
+            {
+                mapping routes = port->getTradeRoutes();
+                if (mappingp(routes))
+                {
+                    foreach (string destination, mapping route in routes)
+                    {
+                        if (lower_case(destination) ==
+                                lower_case(contract["destination"]) &&
+                            mappingp(route) && stringp(route["type"]))
+                        {
+                            ret = route["type"];
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return ret;
+}
+
+///////////////////////////////////////////////////////////////////////////////
+private void assignSelectedVehicle(string contractId, string routeType,
+    object vehicle)
+{
+    mapping activeContracts = User->getActiveContracts();
+    int assigned = 0;
+    int attempted = 0;
+    if (mappingp(activeContracts) && member(activeContracts, contractId) &&
+        !objectp(User->getVehicleForTradeRun(contractId)) &&
+        objectp(vehicle) && member(User->getVehicles(), vehicle) > -1)
+    {
+        mapping blueprint = vehicle->getBlueprint();
+        if (mappingp(blueprint) && blueprint["route type"] == routeType &&
+            User->assignVehicleToTradeRun(contractId, vehicle))
+        {
+            attempted = 1;
+            if (User->persistTradingState())
+            {
+                assigned = 1;
+                tell_object(User, getService("configuration")->decorate(
+                    sprintf("%s is assigned to the contract.",
+                        blueprint["display name"]),
+                    "success", "selector", User->colorConfiguration()));
+            }
+            else
+            {
+                User->unassignVehicleFromTradeRun(contractId);
+                tell_object(User, "The vehicle assignment could not be saved "
+                    "and was reverted.\n");
+            }
+        }
+    }
+    if (!assigned && !attempted && objectp(vehicle))
+    {
+        tell_object(User, "The contract or vehicle is no longer available "
+            "for assignment.\n");
+    }
+}
 
 ///////////////////////////////////////////////////////////////////////////////
 private string padAndDecorate(string text, int width, string deco, string section, string color)
@@ -22,6 +96,41 @@ private string padRowToBanner(string row, int bannerWidth)
     int pad = bannerWidth - textWidth(row);
 
     return row + ((pad > 0) ? sprintf("%*s", pad, "") : "");
+}
+
+///////////////////////////////////////////////////////////////////////////////
+private int contractCargoReadiness(string contractId, mapping contract)
+{
+    int ret = 0;
+    int quantity = to_int(contract["quantity"]);
+    int outstanding = quantity - to_int(contract["delivered"]);
+    object vehicle = function_exists("getVehicleForTradeRun", User) ?
+        User->getVehicleForTradeRun(contractId) : 0;
+    string itemType = contract["item type"];
+
+    if (outstanding < 0)
+    {
+        outstanding = 0;
+    }
+
+    if (outstanding > 0 && objectp(vehicle) &&
+        function_exists("getCargoQuantity", vehicle) &&
+        stringp(itemType))
+    {
+        string *blueprints = TradingService->getItemListForType(itemType);
+        if (pointerp(blueprints))
+        {
+            foreach (string blueprint in blueprints)
+            {
+                ret += vehicle->getCargoQuantity(blueprint);
+            }
+        }
+        if (ret > outstanding)
+        {
+            ret = outstanding;
+        }
+    }
+    return ret;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -81,6 +190,15 @@ private void displayActiveContracts()
             contractDisplay += commandsService->banneredContent(
                 colorConfiguration, charset, padRowToBanner(contractLine, bannerWidth));
 
+            string sourcePort = stringp(contract["source port"]) ?
+                contract["source port"] : "Unknown";
+            string sourceLine = sprintf("    Source: %s", sourcePort);
+            sourceLine = configuration->decorate(sourceLine, "field data",
+                "selector", colorConfiguration);
+            contractDisplay += commandsService->banneredContent(
+                colorConfiguration, charset,
+                padRowToBanner(sourceLine, bannerWidth));
+
             // Decorate only the time left with urgency color, and append urgency label
             string statusLine = sprintf("    Destination: %s     Time Left: %s%s",
                 contract["destination"],
@@ -97,11 +215,44 @@ private void displayActiveContracts()
                 progress >= 100 ? "bonus modifier" : "field data", "selector", colorConfiguration);
             contractDisplay += commandsService->banneredContent(
                 colorConfiguration, charset, padRowToBanner(progressLine, bannerWidth));
+
+            int delivered = to_int(contract["delivered"]);
+            int quantity = to_int(contract["quantity"]);
+            int remaining = quantity - delivered;
+            if (remaining < 0)
+            {
+                remaining = 0;
+            }
+            string readinessLine = configuration->decorate(
+                sprintf("    Delivered: %d of %d     Cargo ready: %d of %d "
+                    "remaining",
+                    delivered, quantity,
+                    contractCargoReadiness(id, contract), remaining),
+                "field data", "selector", colorConfiguration);
+            contractDisplay += commandsService->banneredContent(
+                colorConfiguration, charset,
+                padRowToBanner(readinessLine, bannerWidth));
         }
     }
 
     contractDisplay += commandsService->buildBanner(colorConfiguration, charset, "bottom", "-");
     tell_object(User, contractDisplay);
+}
+
+///////////////////////////////////////////////////////////////////////////////
+private void displayContractOffer(mapping contractData)
+{
+    object configuration = getService("configuration");
+    string details = sprintf(
+        "Contract: %s\nSource: %s\nDestination: %s\n"
+        "Cargo: %d units of %s\nReward: %d gold\nTime remaining: %s\n",
+        contractData["description"], contractData["source port"],
+        contractData["destination"], to_int(contractData["quantity"]),
+        contractData["item type"], to_int(contractData["reward"]),
+        TradingService->formatTimeLeft(contractData["minutes left"]));
+
+    tell_object(User, configuration->decorate(details, "field data",
+        "selector", User->colorConfiguration()));
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -312,6 +463,20 @@ protected nomask void setUpUserForSelection()
             ]);
 
             object vehicle = User->getVehicleForTradeRun(id);
+            string routeType = routeTypeForContract(contract);
+            if (!objectp(vehicle) && stringp(routeType) &&
+                sizeof(routeType))
+            {
+                Data[to_string(counter++)] = ([
+                    "name": sprintf("Assign vehicle: %s", description),
+                    "type": "assign vehicle",
+                    "contract id": id,
+                    "route type": routeType,
+                    "description": sprintf("Choose a %s vehicle for this "
+                        "contract's fixed route.", routeType),
+                    "canShow": 1
+                ]);
+            }
             if (stringp(location) && sizeof(location) &&
                 stringp(contract["destination"]) &&
                 lower_case(contract["destination"]) ==
@@ -361,7 +526,19 @@ protected nomask void setUpUserForSelection()
                     urgency = " [Soon]";
 
                 Data[to_string(counter++)] = ([
-                    "name": sprintf("%s%s", contract["description"], urgency),
+                    "name": sprintf("Review: %s%s",
+                        contract["description"], urgency),
+                    "type": "review",
+                    "contract data": contract,
+                    "source port": contract["source port"],
+                    "description": sprintf("Review the fixed route and "
+                        "terms for this offer from %s to %s.",
+                        contract["source port"], contract["destination"]),
+                    "canShow": 1
+                ]);
+                Data[to_string(counter++)] = ([
+                    "name": sprintf("Accept: %s%s",
+                        contract["description"], urgency),
                     "type": "available",
                     "contract id" : id,
                     "contract data" : contract,
@@ -369,11 +546,13 @@ protected nomask void setUpUserForSelection()
                     "destination" : contract["destination"],
                     "minutes left" : minutesLeft,
                     "description" : sprintf("Contract: %s\n"
+                        "Source: %s\n"
                         "Destination: %s\n"
                         "Reward: %d gold\n"
                         "Time Remaining: %s\n"
                         "Item Type: %s (Quantity: %d)",
                         contract["description"],
+                        contract["source port"],
                         contract["destination"],
                         contract["reward"],
                         timeLeftDisplay,
@@ -431,6 +610,12 @@ protected nomask int processSelection(string selection)
             result = -1;
             break;
         }
+        case "review":
+        {
+            displayContractOffer(Data[selection]["contract data"]);
+            result = -1;
+            break;
+        }
         case "available":
         {
             acceptContract(Data[selection]);
@@ -462,6 +647,20 @@ protected nomask int processSelection(string selection)
             result = -1;
             break;
         }
+        case "assign vehicle":
+        {
+            PendingVehicleContract = Data[selection]["contract id"];
+            PendingVehicleRouteType = Data[selection]["route type"];
+            SubselectorObj = clone_object(
+                "/lib/modules/domains/trading/selectors/"
+                "selectVehicleSelector.c");
+            SubselectorObj->setRouteType(PendingVehicleRouteType);
+            move_object(SubselectorObj, User);
+            SubselectorObj->registerEvent(this_object());
+            SubselectorObj->initiateSelector(User);
+            result = -1;
+            break;
+        }
         case "exit":
             notifySynchronous("onSelectorCompleted");
             result = 1;
@@ -474,7 +673,49 @@ protected nomask int processSelection(string selection)
 ///////////////////////////////////////////////////////////////////////////////
 public nomask void onSelectorCompleted(object caller)
 {
-    cleanUp();
+    if (objectp(caller) && caller == SubselectorObj)
+    {
+        object vehicle = caller->getSelectedVehicle();
+        if (objectp(vehicle))
+        {
+            assignSelectedVehicle(PendingVehicleContract,
+                PendingVehicleRouteType, vehicle);
+        }
+        caller->cleanUp();
+        SubselectorObj = 0;
+        PendingVehicleContract = 0;
+        PendingVehicleRouteType = 0;
+        if (User)
+        {
+            setUpUserForSelection();
+            tell_object(User, displayMessage());
+        }
+    }
+    else
+    {
+        cleanUp();
+    }
+}
+
+///////////////////////////////////////////////////////////////////////////////
+public nomask void onSelectorAborted(object caller)
+{
+    if (objectp(caller) && caller == SubselectorObj)
+    {
+        caller->cleanUp();
+        SubselectorObj = 0;
+        PendingVehicleContract = 0;
+        PendingVehicleRouteType = 0;
+        if (User)
+        {
+            setUpUserForSelection();
+            tell_object(User, displayMessage());
+        }
+    }
+    else if (objectp(caller))
+    {
+        caller->cleanUp();
+    }
 }
 
 ///////////////////////////////////////////////////////////////////////////////

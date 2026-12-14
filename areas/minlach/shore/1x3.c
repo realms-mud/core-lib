@@ -14,4 +14,5 @@ public void Setup()
     addItem("/lib/environment/items/marine/coiled-rope.c", "west");
     addExit("west", "/areas/minlach/shore/0x3.c");
     addExit("east", "/areas/minlach/shore/2x3.c");
+    addExit("north", "/lib/modules/domains/trading/ports/minlach.c");
 }

@@ -13,6 +13,13 @@ private string AshWood =
     "/lib/instances/items/materials/wood/ash.c";
 
 /////////////////////////////////////////////////////////////////////////////
+void Init()
+{
+    ignoreList += ({ "completeDomainStorehouse",
+        "setDomainStorehouseInventory" });
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void Setup()
 {
     Database = clone_object("/lib/tests/modules/secure/fakeDatabase.c");
@@ -36,6 +43,32 @@ void CleanUp()
     destruct(Database);
 }
 
+/////////////////////////////////////////////////////////////////////////////
+private void completeDomainStorehouse()
+{
+    mapping holding =
+        Player->getDomainHoldingsForService()["argalach castle"];
+    if (!mappingp(holding["upgrades"]))
+    {
+        holding["upgrades"] = ([]);
+    }
+    holding["upgrades"]["storage northwest castle building"] = ([
+        "name": "Storehouse",
+        "construction completion": time(),
+        "selected sections": ([
+            "storage floorplan": ([ "selection": "warehouse" ])
+        ])
+    ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void setDomainStorehouseInventory(mapping inventory)
+{
+    mapping holding =
+        Player->getDomainHoldingsForService()["argalach castle"];
+    holding["storehouse"] = ([ "inventory": inventory ]);
+}
+
 void StockManagementWorkflowsBelongToTheDomainService()
 {
     object service = getService("domain");
@@ -46,6 +79,8 @@ void StockManagementWorkflowsBelongToTheDomainService()
         service));
     ExpectTrue(function_exists(
         "transferDomainFacilityStockToPortForPlayer", service));
+    ExpectTrue(function_exists(
+        "transferDomainFacilityStockToStorehouseForPlayer", service));
 }
 
 void TransfersOnlyOwnedStockToAnExplicitlyLinkedAuthorizedWarehouse()
@@ -270,6 +305,19 @@ void CapturedSiteTransfersItsExactCommodityToAnExistingPortWarehouse()
     preparedOrder["stock"] = 24;
     Player->seedDomainResourceSiteWorkOrderForTest("argalach castle",
         siteIdentity, preparedOrder);
+    completeDomainStorehouse();
+    int storehouseTransferStarted = time();
+    ExpectTrue(service->transferDomainFacilityStockToStorehouseForPlayer(
+        Player, "argalach castle", AshWood, 5, "ash-site-storehouse",
+        siteIdentity));
+    mapping storehouseOrder = Player->getDomainResourceSiteWorkOrder(
+        "argalach castle", siteIdentity);
+    ExpectEq(19, storehouseOrder["stock"]);
+    ExpectTrue(storehouseOrder["last processed"] >=
+        storehouseTransferStarted,
+        "Storehouse transfers restart the resource production clock");
+    ExpectEq(5, service->getDomainStorehouse(Player,
+        "argalach castle")["inventory"][AshWood]);
     Player->setDomainResourceSiteProductionTimeForTest("argalach castle",
         siteIdentity, time() - 20 * 3600);
 
@@ -349,4 +397,175 @@ void TaskMenuProvidesReachableMiningStockManagement()
         }
     }
     destruct(selector);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FacilityOutputCanBeReservedInTheStorehouseBeforePortTransfer()
+{
+    object service = getService("domain");
+    completeDomainStorehouse();
+    mapping workOrder =
+        Player->getDomainFacilityWorkOrder("argalach castle");
+    string product = workOrder["product"];
+
+    ExpectTrue(service->transferDomainFacilityStockToStorehouseForPlayer(
+        Player, "argalach castle", product, 3, "mine-to-storehouse-1"));
+    ExpectTrue(service->transferDomainFacilityStockToStorehouseForPlayer(
+        Player, "argalach castle", product, 3, "mine-to-storehouse-1"),
+        "A repeated transfer receipt must not duplicate reserved stock");
+    ExpectFalse(service->transferDomainFacilityStockToStorehouseForPlayer(
+        Player, "argalach castle", product, 4, "mine-to-storehouse-1"),
+        "A transfer receipt is bound to the exact quantity");
+    ExpectEq(5, Player->getDomainFacilityStock("argalach castle")["stock"]);
+    ExpectEq(3, service->getDomainStorehouse(Player,
+        "argalach castle")["inventory"][product]);
+
+    ExpectTrue(getService("warehouse")->leaseWarehouse(Player, "Eledhel"));
+    ExpectTrue(service->configureDomainStorehousePortForPlayer(Player,
+        "argalach castle", "Eledhel"));
+    string portTransferId = sprintf("domain-storehouse-%d-%d", time(), 61);
+    ExpectTrue(service->transferDomainStorehouseToPortForPlayer(Player,
+        product, 2, "argalach castle", portTransferId));
+    ExpectEq(1, service->getDomainStorehouse(Player,
+        "argalach castle")["inventory"][product]);
+    ExpectEq(2, Player->getWarehouse("Eledhel")["inventory"][product]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FacilityStorehouseTransferRollsBackOnCapacityAndSaveFailure()
+{
+    object service = getService("domain");
+    completeDomainStorehouse();
+    mapping workOrder =
+        Player->getDomainFacilityWorkOrder("argalach castle");
+    string product = workOrder["product"];
+    setDomainStorehouseInventory(([ product: 2500 ]));
+
+    ExpectFalse(service->transferDomainFacilityStockToStorehouseForPlayer(
+        Player, "argalach castle", product, 1, "full-storehouse"));
+    ExpectEq(8, Player->getDomainFacilityStock("argalach castle")["stock"]);
+
+    setDomainStorehouseInventory(([]));
+    Player->failDomainSnapshotSaveForTest(1);
+    ExpectFalse(service->transferDomainFacilityStockToStorehouseForPlayer(
+        Player, "argalach castle", product, 2, "failed-storehouse-save"));
+    ExpectEq(8, Player->getDomainFacilityStock("argalach castle")["stock"]);
+    ExpectEq(0, sizeof(service->getDomainStorehouse(Player,
+        "argalach castle")["inventory"]));
+
+    Player->failDomainSnapshotSaveForTest(0);
+    ExpectTrue(service->transferDomainFacilityStockToStorehouseForPlayer(
+        Player, "argalach castle", product, 2, "failed-storehouse-save"));
+    ExpectEq(6, Player->getDomainFacilityStock("argalach castle")["stock"]);
+    ExpectEq(2, service->getDomainStorehouse(Player,
+        "argalach castle")["inventory"][product]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FacilityStockSelectorOffersDomainStorehouseTransfer()
+{
+    object selector = clone_object(
+        "/lib/modules/domains/facilityStockSelector.c");
+    completeDomainStorehouse();
+    selector->setLocation("argalach castle");
+    move_object(selector, Player);
+    selector->initiateSelector(Player);
+    selector->applySelection("4");
+    ExpectSubStringMatch("completed domain storehouse",
+        selector->displayMessage());
+    selector->applySelection("1");
+    ExpectEq(7, Player->getDomainFacilityStock("argalach castle")["stock"]);
+    mapping storehouse =
+        getService("domain")->getDomainStorehouse(Player,
+            "argalach castle");
+    string product = Player->getDomainFacilityWorkOrder(
+        "argalach castle")["product"];
+    ExpectEq(1, storehouse["inventory"][product]);
+    destruct(selector);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void StorehouseOutputCanBeTransferredLoadedAndSoldAtAnotherPort()
+{
+    object domainService = getService("domain");
+    object warehouseService = getService("warehouse");
+    object tradingService = getService("trading");
+    object travelService = getService("travel");
+    object salePort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    mapping workOrder =
+        Player->getDomainFacilityWorkOrder("argalach castle");
+    string product = workOrder["product"];
+    string portName = sprintf("Storehouse Haul Test %d",
+        random(1000000000));
+    completeDomainStorehouse();
+
+    ExpectTrue(domainService->transferDomainFacilityStockToStorehouseForPlayer(
+        Player, "argalach castle", product, 1, "storehouse-haul-output"),
+        "Mining output should enter the completed domain storehouse");
+    ExpectEq(1, domainService->getDomainStorehouse(Player,
+        "argalach castle")["inventory"][product]);
+
+    ExpectTrue(warehouseService->leaseWarehouse(Player, "Eledhel"));
+    ExpectTrue(domainService->configureDomainStorehousePortForPlayer(Player,
+        "argalach castle", "Eledhel"),
+        "The leased authored port should be linkable");
+    ExpectTrue(domainService->transferDomainStorehouseToPortForPlayer(Player,
+        product, 1, "argalach castle",
+        sprintf("domain-storehouse-%d-%d", time(),
+            random(1000000000))),
+        "Storehouse stock should transfer into its linked port warehouse");
+    ExpectEq(0, domainService->getDomainStorehouse(Player,
+        "argalach castle")["inventory"][product]);
+    ExpectEq(1, Player->getWarehouse("Eledhel")["inventory"][product]);
+
+    Player->setCurrentLocation("Eledhel");
+    object ship = Player->addVehicle("picard", "Eledhel");
+    ship->initializeVehicle(
+        getService("vehicle")->queryVehicleBlueprint("picard"));
+    ExpectTrue(warehouseService->transferWarehouseToVehicle(Player, product,
+        1, "Eledhel", ship),
+        "Port stock should load into the local maritime vehicle");
+    ExpectEq(0, Player->getWarehouse("Eledhel")["inventory"][product]);
+    ExpectEq(1, ship->getCargoQuantity(product));
+
+    salePort->setPortName(portName);
+    salePort->configureLocalMarketItemWithBudget(product, 1.0, 0, 10, 0,
+        1000000);
+    tradingService->registerPort(salePort);
+    mapping quote =
+        tradingService->quoteLocalMarketOrder(salePort, product, 1, "sell");
+    ExpectTrue(quote["valid"],
+        "The destination market should quote the hauled commodity");
+    int startingCash = tradingService->getTradingCash(Player);
+    mapping routeInfo = ([
+        "type": "maritime",
+        "days": 0,
+        "danger": 0
+    ]);
+    mapping policy = ([
+        "item": product,
+        "max batch": 1,
+        "reserve floor": 0,
+        "minimum sell price": quote["last unit price"],
+        "allow partial fill": 1,
+        "failure policy": "pause"
+    ]);
+    string journeyId = sprintf("storehouse-sale-%d",
+        random(1000000000));
+    ExpectTrue(travelService->beginHaulingJourney(Player, journeyId,
+        "Eledhel", portName, routeInfo, 0, ship, ([]), policy),
+        "The loaded vehicle should accept the bounded sale order");
+
+    Player->setCurrentLocation(portName);
+    ship->setLocation(portName);
+    ExpectTrue(travelService->completeJourney(Player, journeyId, 1),
+        "Arrival should settle the approved sale against the destination");
+    ExpectEq(0, ship->getCargoQuantity(product));
+    ExpectEq(1, salePort->getLocalMarketStock(product));
+    ExpectTrue(tradingService->getTradingCash(Player) > startingCash);
+    mapping journey = Player->getTravelJourneyState();
+    ExpectEq("complete", journey["hauling order"]["status"]);
+
+    destruct(salePort);
 }

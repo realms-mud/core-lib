@@ -17,6 +17,7 @@ private int failContractDeliverySettlement = 0;
 private int loseContractDeliverySettlementResponse = 0;
 private int failDomainSnapshotSave = 0;
 private int failTradingStatePersistence = 0;
+private int forceTradingStatePersistenceSuccess = 0;
 private int failPersonalWarehouseTransferPersistence = 0;
 private int failPersonalWarehouseTransferPersistenceOnCall = 0;
 private int personalWarehouseTransferPersistenceCall = 0;
@@ -148,6 +149,12 @@ public void failTradingStatePersistenceForTest(int value)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public void succeedTradingStatePersistenceForTest(int value)
+{
+    forceTradingStatePersistenceSuccess = value;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public void failPersonalWarehouseTransferPersistenceForTest(int value)
 {
     failPersonalWarehouseTransferPersistence = value;
@@ -209,14 +216,16 @@ public void resetPlayerSaveOutcomeForTest()
 {
     failPersonalWarehouseTransferPersistence = 0;
     failDomainProjectPersistence = 0;
+    forceTradingStatePersistenceSuccess = 0;
     uncertainPlayerSaveOutcome = 0;
 }
 
 /////////////////////////////////////////////////////////////////////////////
 protected int saveTraderStateForPersistence()
 {
-    int result = failTradingStatePersistence ?
-        0 : ::saveTraderStateForPersistence();
+    int result = failTradingStatePersistence ? 0 :
+        (forceTradingStatePersistenceSuccess ? 1 :
+            ::saveTraderStateForPersistence());
     return result;
 }
 

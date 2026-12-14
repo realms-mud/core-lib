@@ -25,6 +25,36 @@ public nomask void InitializeSelector()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int nextMenuOption(mapping menu)
+{
+    int ret = 1;
+    while (member(menu, to_string(ret)))
+    {
+        ret++;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int hasLocalVehicleCargo()
+{
+    int ret = 0;
+    object *vehicles = objectp(User) ?
+        User->getVehiclesAtLocation(Location) : ({});
+    if (pointerp(vehicles))
+    {
+        foreach (object vehicle in vehicles)
+        {
+            if (objectp(vehicle) && sizeof(vehicle->getCargo()))
+            {
+                ret = 1;
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 protected nomask void setUpUserForSelection()
 {
     object Service = getService("vehicleManagement");
@@ -32,7 +62,22 @@ protected nomask void setUpUserForSelection()
     {
         Data = Service->getVehicleMenu(User, Location);
     }
-    Data[to_string(sizeof(Data) + 1)] = ([
+    if (hasLocalVehicleCargo())
+    {
+        mapping pendingJourney =
+            getService("travel")->getPendingJourney(User);
+        int journeyPending = mappingp(pendingJourney) &&
+            sizeof(pendingJourney);
+        Data[to_string(nextMenuOption(Data))] = ([
+            "name": "Discard Cargo",
+            "type": "discard cargo",
+            "description": journeyPending ?
+                "Cargo cannot be discarded while a journey is pending.\n" :
+                "Permanently discard cargo from a local vehicle.\n",
+            "canShow": !journeyPending
+        ]);
+    }
+    Data[to_string(nextMenuOption(Data))] = ([
         "name": "Exit Vehicle Management Menu",
         "type": "exit",
         "description": "This option lets you exit the vehicle management menu.\n",
@@ -96,6 +141,14 @@ protected nomask int processSelection(string selection)
                         SubselectorObj->setLocation(Location);
                         SubselectorObj->setVehicle(vehicle);
                     }
+                    break;
+                }
+                case "discard cargo":
+                {
+                    SubselectorObj = clone_object(
+                        "/lib/modules/domains/trading/selectors/"
+                        "dropCargoSelector.c");
+                    SubselectorObj->setLocation(Location);
                     break;
                 }
                 case "repair":

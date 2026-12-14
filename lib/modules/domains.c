@@ -777,6 +777,53 @@ public nomask object getDomainRegion(string location)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask mapping getDomainProjectionEntry(string destination)
+{
+    mapping ret = 0;
+    object service = getService("domain");
+
+    if (stringp(destination) && sizeof(destination))
+    {
+        foreach (string location in getPlayerHoldingLocations())
+        {
+            mapping holding = service->getPlayerHolding(this_object(),
+                location);
+            if (mappingp(holding) &&
+                stringp(holding["authored region"]) &&
+                stringp(holding["entry coordinate"]))
+            {
+                object authoredRegion =
+                    load_object(holding["authored region"]);
+                int x = to_int(regreplace(holding["entry coordinate"],
+                    "x[0-9]+$", "", 1));
+                int y = to_int(regreplace(holding["entry coordinate"],
+                    "^[0-9]+x", "", 1));
+                mapping entryCell = authoredRegion->coordinateToMapping(
+                    x, y);
+
+                if (mappingp(entryCell) &&
+                    objectp(entryCell["environment"]) &&
+                    program_name(entryCell["environment"]) == destination)
+                {
+                    object region = getDomainRegion(location);
+                    if (objectp(region) &&
+                        objectp(region->getEnvironment(
+                            holding["entry coordinate"])))
+                    {
+                        ret = ([
+                            "destination": holding["entry coordinate"],
+                            "region": region
+                        ]);
+                    }
+                }
+            }
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask void setDomainRegionRevisionForService(string location,
     int revision)
 {

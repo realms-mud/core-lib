@@ -7,6 +7,7 @@ inherit "/lib/tests/framework/testFixture.c";
 object Player;
 object ContractsSelector;
 object Port;
+object DestinationPort;
 
 /////////////////////////////////////////////////////////////////////////////
 void Init()
@@ -15,7 +16,8 @@ void Init()
         "resetPlayerMessages",
         "getMenuOptionNumber",
         "addContract",
-        "clearContracts"
+        "clearContracts",
+        "prepareAssignableContract"
     });
 }
 
@@ -41,6 +43,7 @@ void CleanUp()
     if (objectp(ContractsSelector)) destruct(ContractsSelector);
     if (objectp(Player)) destruct(Player);
     if (objectp(Port)) destruct(Port);
+    if (objectp(DestinationPort)) destruct(DestinationPort);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -184,8 +187,10 @@ void SelectingActiveContractsDisplaysStatus()
     string expected =
         "+-=-=-=-=-=-=-=-=-=-=-=-=-+ Active Trading Contracts +=-=-=-=-=-=-=-=-=-=-=-=-+\n"
         "|   A1: Deliver Iron Ore                                                      |\n"
+        "|     Source: Unknown                                                         |\n"
         "|     Destination: Port Alpha     Time Left: expired                          |\n"
         "|     Progress: 0% complete                                                   |\n"
+        "|     Delivered: 0 of 10     Cargo ready: 0 of 10 remaining                   |\n"
         "+-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-+ - +-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-+\n";
 
     resetPlayerMessages();
@@ -213,7 +218,7 @@ void SelectingAvailableContractAcceptsIt()
     resetPlayerMessages();
     ContractsSelector->initiateSelector(Player);
 
-    command(getMenuOptionNumber("Deliver Iron Ore"), Player);
+    command(getMenuOptionNumber("Accept: Deliver Iron Ore"), Player);
     string contractNote = implode(Player->caughtMessages(), "\n");
 
     // Check for success message
@@ -224,6 +229,129 @@ void SelectingAvailableContractAcceptsIt()
     ExpectTrue(member(active, "A1"), "Contract A1 should be in active contracts after acceptance");
     ExpectEq("Port Alpha", active["A1"]["source port"]);
     ExpectEq("Port Beta", active["A1"]["destination"]);
+    ExpectFalse(objectp(Player->getVehicleForTradeRun("A1")),
+        "Contract acceptance must not silently assign a vehicle");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ReviewingOfferShowsFixedRouteBeforeAcceptance()
+{
+    clearContracts();
+    addContract("A1", ([
+        "description": "Deliver Iron Ore",
+        "destination": "Port Beta",
+        "deadline": getService("trading")->generateDeadline(1000),
+        "reward": 100,
+        "item type": "metal",
+        "quantity": 10
+    ]));
+
+    resetPlayerMessages();
+    ContractsSelector->initiateSelector(Player);
+    command(getMenuOptionNumber("Review: Deliver Iron Ore"), Player);
+
+    string review = implode(Player->caughtMessages(), "\n");
+    ExpectSubStringMatch("Source: Port Alpha", review);
+    ExpectSubStringMatch("Destination: Port Beta", review);
+    ExpectFalse(member(Player->getActiveContracts(), "A1"));
+
+    command(getMenuOptionNumber("Accept: Deliver Iron Ore"), Player);
+    ExpectTrue(member(Player->getActiveContracts(), "A1"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void prepareAssignableContract(string contractId)
+{
+    Player->failTradingStatePersistenceForTest(0);
+    Player->succeedTradingStatePersistenceForTest(1);
+    Port->setPortAnchor(
+        "/lib/tests/support/environment/mockTradePort.c");
+    Port->addTradeRoute("overland", "Vehicle Selector Destination", 5);
+    DestinationPort = clone_object(
+        "/lib/modules/domains/trading/tradingPort.c");
+    DestinationPort->setPortName("Vehicle Selector Destination");
+    DestinationPort->setPortAnchor(
+        "/lib/tests/support/environment/mockTradePort.c");
+    getService("trading")->registerPort(DestinationPort);
+
+    addContract(contractId, ([
+        "description": "Deliver Iron Ore",
+        "destination": "Vehicle Selector Destination",
+        "deadline": getService("trading")->generateDeadline(1000),
+        "reward": 100,
+        "item type": "metal",
+        "quantity": 10
+    ]));
+    ExpectTrue(getService("trading")->acceptContract(Player, "Port Alpha",
+        contractId));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void AssigningContractVehicleUsesRouteCompatibleFleetSelector()
+{
+    clearContracts();
+    prepareAssignableContract("vehicle_selector_assignment");
+    object wagon = Player->addVehicle("wagon", "Port Alpha");
+    Player->addVehicle("barge", "Port Alpha");
+
+    resetPlayerMessages();
+    ContractsSelector->initiateSelector(Player);
+    command(getMenuOptionNumber("Assign vehicle: Deliver Iron Ore"), Player);
+
+    string picker = Player->caughtMessage();
+    ExpectSubStringMatch("Select Vehicle", picker);
+    ExpectSubStringMatch("Wagon \\[overland\\]", picker);
+    ExpectSubStringMatch("Barge \\[river\\]", picker);
+
+    command(getMenuOptionNumber("Barge \\[river\\]"), Player);
+    ExpectFalse(objectp(Player->getVehicleForTradeRun(
+        "vehicle_selector_assignment")),
+        "An incompatible vehicle must remain unavailable");
+
+    command(getMenuOptionNumber("Wagon \\[overland\\]"), Player);
+
+    ExpectEq(wagon, Player->getVehicleForTradeRun(
+        "vehicle_selector_assignment"));
+    ExpectSubStringMatch("Wagon is assigned to the contract",
+        implode(Player->caughtMessages(), "\n"));
+    ExpectTrue(member(Player->getActiveContracts(),
+        "vehicle_selector_assignment"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void CancellingContractVehicleSelectionLeavesAssignmentUnchanged()
+{
+    clearContracts();
+    prepareAssignableContract("vehicle_selector_cancel");
+    resetPlayerMessages();
+    ContractsSelector->initiateSelector(Player);
+    command(getMenuOptionNumber("Assign vehicle: Deliver Iron Ore"), Player);
+    command(getMenuOptionNumber("Cancel"), Player);
+
+    ExpectFalse(objectp(Player->getVehicleForTradeRun(
+        "vehicle_selector_cancel")));
+    ExpectTrue(member(Player->getActiveContracts(),
+        "vehicle_selector_cancel"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FailedVehicleAssignmentSaveRollsBackTheContractAssociation()
+{
+    clearContracts();
+    prepareAssignableContract("vehicle_selector_save_failure");
+    object wagon = Player->addVehicle("wagon", "Port Alpha");
+    Player->failTradingStatePersistenceForTest(1);
+
+    resetPlayerMessages();
+    ContractsSelector->initiateSelector(Player);
+    command(getMenuOptionNumber("Assign vehicle: Deliver Iron Ore"), Player);
+    command(getMenuOptionNumber("Wagon \\[overland\\]"), Player);
+
+    ExpectFalse(objectp(Player->getVehicleForTradeRun(
+        "vehicle_selector_save_failure")));
+    ExpectTrue(member(Player->getVehicles(), wagon) > -1);
+    ExpectSubStringMatch("assignment could not be saved and was reverted",
+        implode(Player->caughtMessages(), "\n"));
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -406,6 +534,35 @@ void CargoDoesNotCountTowardContractUntilDelivered()
     ExpectEq("Port Alpha", active[contractId]["source port"]);
     ExpectEq(0, getService("trading")->calculateContractProgress(Player,
         active[contractId]));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ActiveContractSeparatesDeliveredProgressFromCargoReadiness()
+{
+    clearContracts();
+    string contractId = "readiness_split";
+    object vehicle = Player.addVehicle("wagon", "Port Alpha");
+    mapping contract = ([
+        "description": "Iron Readiness",
+        "source port": "Port Alpha",
+        "destination": "Port Beta",
+        "deadline": getService("trading")->generateDeadline(1000),
+        "item type": "metal",
+        "quantity": 10,
+        "delivered": 2
+    ]);
+    Player->acceptContract(contractId, contract);
+    Player->assignVehicleToTradeRun(contractId, vehicle);
+    vehicle->addCargo("/lib/instances/items/materials/metal/iron.c", 3);
+
+    resetPlayerMessages();
+    ContractsSelector->initiateSelector(Player);
+    command(getMenuOptionNumber("View Active Contracts"), Player);
+
+    string readinessDisplay = implode(Player->caughtMessages(), "\n");
+    ExpectSubStringMatch("Progress: 20% complete", readinessDisplay);
+    ExpectSubStringMatch("Delivered: 2 of 10", readinessDisplay);
+    ExpectSubStringMatch("Cargo ready: 3 of 8 remaining", readinessDisplay);
 }
 
 /////////////////////////////////////////////////////////////////////////////
