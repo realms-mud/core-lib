@@ -1045,6 +1045,7 @@ private mapping TowerComponents = ([
     ]),
     "Trebuchet Platform":([
         "class": "trebuchet platform",
+        "emplacement type": "fixed",
         "description": "",
         "experience modifier": 1,
         "default units": ([

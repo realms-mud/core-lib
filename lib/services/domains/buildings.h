@@ -893,10 +893,9 @@ private mapping BuildingBlueprints = ([
             "engineer": 2,
         ]),
         "effects": ([
-            "craft seige equipment":([
-                "action": "craft seige equipment",
+            "craft siege equipment":([
+                "action": "craft siege equipment",
                 "duration bonus": 10,
-                "quantity bonus": 10,
             ]),
             "workshop research": ([
                 "duration bonus": 10,

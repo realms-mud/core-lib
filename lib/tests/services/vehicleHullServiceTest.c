@@ -40,8 +40,8 @@ void Setup()
 
     ExpectTrue(Player->initiateResearch(
         "/lib/instances/research/crafting/materials/craftCommonWood.c"));
-    ExpectTrue(Player->initiateResearch(
-        "/lib/instances/research/vehicles/craftVehicles.c"));
+    ExpectTrue(Player->addResearchTree(
+        "/lib/instances/research/vehicles/vehicleConstruction.c"));
     ExpectTrue(Player->initiateResearch(
         "/lib/instances/research/vehicles/wagons/"
             "basic-wagon-construction.c"));
@@ -200,6 +200,113 @@ void WaterHullQuoteChecksRecipeMaterialsAndWorker()
         "rowboat", Shipyard, "eledhel trading post",
         ([ "wood": 8, "metal": 1, "textile": 1 ]), ([]));
     ExpectFalse(missingWorker["requirements met"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void WorkshopSiegeEquipmentModifierProducesAMobileSiegeWagon()
+{
+    Player->addSkillPoints(100);
+    Player->advanceSkill("carpentry", 8);
+    Player->advanceSkill("metal crafting", 6);
+    Player->advanceSkill("engineering", 8);
+    Player->advanceSkill("sewing", 2);
+    Player->addResearchPoints(10);
+    ExpectTrue(Player->initiateResearch(
+        "/lib/instances/research/vehicles/wagons/covered-wagons.c"),
+        sprintf("Covered wagon research is available (carpentry %d, sewing "
+            "%d, basic wagon %d)", Player->getSkill("carpentry"),
+            Player->getSkill("sewing"),
+            Player->isResearched(
+                "/lib/instances/research/vehicles/wagons/"
+                "basic-wagon-construction.c")));
+    ExpectTrue(Player->initiateResearch(
+        "/lib/instances/research/vehicles/wagons/war-wagons.c"),
+        sprintf("War wagon research is available (carpentry %d, metal "
+            "crafting %d, engineering %d, covered %d)",
+            Player->getSkill("carpentry"),
+            Player->getSkill("metal crafting"),
+            Player->getSkill("engineering"),
+            Player->isResearched(
+                "/lib/instances/research/vehicles/wagons/covered-wagons.c")));
+    ExpectTrue(Player->initiateResearch(
+        "/lib/instances/research/vehicles/wagons/siege-wagons.c"),
+        sprintf("Siege wagon research is available (carpentry %d, metal "
+            "crafting %d, engineering %d, war %d)",
+            Player->getSkill("carpentry"),
+            Player->getSkill("metal crafting"),
+            Player->getSkill("engineering"),
+            Player->isResearched(
+                "/lib/instances/research/vehicles/wagons/war-wagons.c")));
+
+    ExpectTrue(Player->addPlayerHolding("argalach castle"),
+        "The owner can access the workshop holding");
+    getService("warehouse")->storeInWarehouse(Player,
+        "/lib/instances/items/materials/wood/oak.c", 30,
+        "eledhel trading post");
+    getService("warehouse")->storeInWarehouse(Player,
+        "/lib/instances/items/materials/metal/iron.c", 10,
+        "eledhel trading post");
+    getService("warehouse")->storeInWarehouse(Player,
+        "/lib/instances/items/materials/leather/cow-leather.c", 4,
+        "eledhel trading post");
+
+    mapping quote = Service->getHullConstructionQuoteForYard(Player,
+        "siege wagon", Wainwright, "eledhel trading post");
+    ExpectTrue(quote["requirements met"],
+        sprintf("The base quote is blocked by: %O", quote["blockers"]));
+    ExpectEq(1800, quote["duration"]);
+
+    mapping holdings = Player->getDomainHoldingsForService();
+    holdings["argalach castle"]["upgrades"]
+        ["workshop northwest castle building"] = ([
+            "construction completion": time() - 1,
+            "selected sections": ([
+                "workshop floorplan": ([ "selection": "workshop" ])
+            ])
+        ]);
+    quote = Service->getHullConstructionQuoteForYard(Player,
+        "siege wagon", Wainwright, "eledhel trading post");
+    ExpectTrue(quote["requirements met"],
+        sprintf("The workshop quote is blocked by: %O", quote["blockers"]));
+    ExpectEq(1620, quote["duration"],
+        "The completed workshop modifies the real siege-wagon recipe");
+    ExpectEq(0, sizeof(Player->getVehiclesAtLocation(
+        "eledhel trading post")),
+        "A quote does not create the mobile asset");
+
+    mapping commissioned = Service->commissionHull(Player, "siege wagon",
+        Wainwright, "eledhel trading post", "siege-wagon-workshop-test");
+    ExpectTrue(commissioned["success"],
+        sprintf("Hull commissioning failed: %O",
+            commissioned["quote"]["blockers"]));
+    mapping project = Player->getHullConstructionProject(
+        "siege-wagon-workshop-test");
+    ExpectEq(1620, project["duration"]);
+    ExpectEq("hull construction", Carpenter->activity());
+    mapping inventory =
+        Player->getWarehouse("eledhel trading post")["inventory"];
+    ExpectFalse(member(inventory,
+        "/lib/instances/items/materials/wood/oak.c"));
+    ExpectFalse(member(inventory,
+        "/lib/instances/items/materials/metal/iron.c"));
+    ExpectFalse(member(inventory,
+        "/lib/instances/items/materials/leather/cow-leather.c"));
+
+    int started = project["construction started"];
+    project["construction completion"] = time() - 1;
+    Player->updateHullConstructionProject("siege-wagon-workshop-test",
+        project);
+    ExpectTrue(Service->completeHullConstruction(Player,
+        "siege-wagon-workshop-test", started));
+    ExpectFalse(Service->completeHullConstruction(Player,
+        "siege-wagon-workshop-test", started));
+
+    object *fleet = Player->getVehiclesAtLocation("eledhel trading post");
+    ExpectEq(1, sizeof(fleet));
+    ExpectEq("siege wagon", fleet[0]->query("vehicle type"));
+    ExpectEq("complete", Player->getHullConstructionProject(
+        "siege-wagon-workshop-test")["status"]);
+    ExpectEq("idle", Carpenter->activity());
 }
 
 /////////////////////////////////////////////////////////////////////////////

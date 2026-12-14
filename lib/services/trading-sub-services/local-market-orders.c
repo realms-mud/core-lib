@@ -49,11 +49,36 @@ private int validLocalMarketQuote(mapping quote)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private int validLocalMarketTarget(object target, int quantity,
+private int vehicleHasHaulingQuote(object user, object target,
+    mapping quote)
+{
+    int ret = 1;
+    object travel = getService("travel");
+    if (objectp(travel) &&
+        travel->isVehicleOnPendingJourney(user, target))
+    {
+        ret = 0;
+        if (function_exists("getTravelJourneyState", user))
+        {
+            mapping journey = user->getTravelJourneyState();
+            mapping order = mappingp(journey["hauling order"]) ?
+                journey["hauling order"] : ([]);
+            ret = quote["action"] == "sell" &&
+                order["status"] == "settling" &&
+                order["quote id"] == quote["id"] &&
+                order["item"] == quote["item"] &&
+                order["pending quantity"] == quote["quantity"];
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private int validLocalMarketTarget(object user, object target, int quantity,
     object *vehicles, mapping quote)
 {
     int ret = objectp(target) && member(vehicles, target) >= 0 &&
-        quantity > 0;
+        quantity > 0 && vehicleHasHaulingQuote(user, target, quote);
     if (ret && quote["action"] == "buy")
     {
         ret = function_exists("getFreeSpace", target) &&
@@ -87,7 +112,7 @@ private mapping buildLocalMarketApplications(object user, object port,
         mapping entry = allocationMap[targetName];
         object target = mappingp(entry) ? entry["object"] : 0;
         int quantity = mappingp(entry) ? entry["quantity"] : 0;
-        if (!validLocalMarketTarget(target, quantity, vehicles, quote))
+        if (!validLocalMarketTarget(user, target, quantity, vehicles, quote))
         {
             ret["failure"] = sprintf("The allocation for '%s' is no longer "
                 "available at this port.", targetName);

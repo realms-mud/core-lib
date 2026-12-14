@@ -55,9 +55,16 @@ void DomainsCommandExplainsWhenNoHoldingsAreOwned()
 /////////////////////////////////////////////////////////////////////////////
 void OwnedHoldingCanReachTroopManagement()
 {
-    Player->addPlayerHolding("argalach castle");
+    ExpectTrue(Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c"));
     ExpectTrue(Player->initiateResearch(
         "/lib/instances/research/domains/troops/troops/basicTroops.c"));
+    ExpectTrue(Player->isResearched(
+        "/lib/instances/research/domains/troops/troops/basicTroops.c"));
+    ExpectTrue(Player->canApplyResearchBonus(
+        "/lib/instances/research/domains/troops/troops/basicTroops.c",
+        "persuasion"));
+    Player->addPlayerHolding("argalach castle");
     ExpectTrue(Player->seedDomainUnitForTest("argalach castle",
         "argalach:keep:knight:1", "knight", ([
             "type": "domain section",

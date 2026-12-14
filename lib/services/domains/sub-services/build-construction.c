@@ -107,10 +107,29 @@ private nomask int validSections(object player, mapping construction,
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask int hasMaterials(object player, mapping requiredQuantities)
+private nomask mapping constructionStorehouse(object player,
+    string location)
+{
+    mapping ret = ([]);
+    object service = getService("domain");
+
+    if (objectp(player) && stringp(location) &&
+        service->hasDomainStorehouse(player, location))
+    {
+        ret = service->getDomainStorehouse(player, location);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int hasMaterials(object player, string location,
+    mapping requiredQuantities)
 {
     int ret = objectp(player);
     mapping materialsOnHand = ([]);
+    mapping storehouse = constructionStorehouse(player, location);
+    mapping storedMaterials = mappingp(storehouse["inventory"]) ?
+        storehouse["inventory"] : ([]);
 
     if (ret)
     {
@@ -129,8 +148,14 @@ private nomask int hasMaterials(object player, mapping requiredQuantities)
 
         foreach (string materialName, int required in requiredQuantities)
         {
-            ret &&= member(materialsOnHand, materialName) &&
-                (materialsOnHand[materialName] >= required);
+            int available = intp(materialsOnHand[materialName]) ?
+                materialsOnHand[materialName] : 0;
+            if (intp(storedMaterials[materialName]) &&
+                storedMaterials[materialName] > 0)
+            {
+                available += storedMaterials[materialName];
+            }
+            ret &&= available >= required;
         }
     }
     return ret;
@@ -138,11 +163,15 @@ private nomask int hasMaterials(object player, mapping requiredQuantities)
 
 /////////////////////////////////////////////////////////////////////////////
 public nomask mapping consumeConstructionMaterials(object player,
-    mapping requiredQuantities)
+    string location, mapping requiredQuantities)
 {
     mapping ret = 0;
     mapping consumption = 0;
-    int valid = hasMaterials(player, requiredQuantities);
+    mapping storehouse = constructionStorehouse(player, location);
+    mapping storedMaterials = mappingp(storehouse["inventory"]) ?
+        storehouse["inventory"] + ([]) : ([]);
+    mapping storehouseConsumption = ([]);
+    int valid = hasMaterials(player, location, requiredQuantities);
 
     if (valid)
     {
@@ -187,7 +216,37 @@ public nomask mapping consumeConstructionMaterials(object player,
                     }
                 }
             }
+            if (remaining > 0 &&
+                intp(storedMaterials[materialName]) &&
+                storedMaterials[materialName] > 0)
+            {
+                int used = storedMaterials[materialName] < remaining ?
+                    storedMaterials[materialName] : remaining;
+                storedMaterials[materialName] -= used;
+                storehouseConsumption[materialName] = used;
+                remaining -= used;
+                if (storedMaterials[materialName] <= 0)
+                {
+                    m_delete(storedMaterials, materialName);
+                }
+            }
             valid &&= (remaining == 0);
+        }
+
+        if (valid && sizeof(storehouseConsumption))
+        {
+            mapping originalStorehouse = storehouse + ([]);
+            storehouse["inventory"] = storedMaterials;
+            m_delete(storehouse, "capacity");
+            m_delete(originalStorehouse, "capacity");
+            valid = player->setDomainStorehouseInventoryForService(location,
+                storehouse);
+            if (valid)
+            {
+                consumption["original domain storehouse"] =
+                    originalStorehouse;
+                consumption["domain storehouse location"] = location;
+            }
         }
     }
     if (valid)
@@ -209,8 +268,10 @@ public nomask mapping consumeConstructionMaterials(object player,
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public nomask void restoreConstructionMaterials(mapping consumption)
+public nomask int restoreConstructionMaterials(object player,
+    mapping consumption)
 {
+    int ret = 1;
     if (mappingp(consumption) &&
         mappingp(consumption["original quantities"]))
     {
@@ -219,10 +280,22 @@ public nomask void restoreConstructionMaterials(mapping consumption)
         {
             if (objectp(item))
             {
-                item->set("quantity", quantity);
+                ret &&= item->set("quantity", quantity) &&
+                    item->query("quantity") == quantity;
             }
         }
     }
+    if (mappingp(consumption) &&
+        mappingp(consumption["original domain storehouse"]))
+    {
+        ret &&= objectp(player) &&
+            function_exists("setDomainStorehouseInventoryForService",
+                player) &&
+            player->setDomainStorehouseInventoryForService(
+                consumption["domain storehouse location"],
+                consumption["original domain storehouse"]);
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -381,7 +454,7 @@ public nomask int canBuildComponent(object player, string location,
         ret = mappingp(construction) &&
             validSections(player, construction, componentData,
                 requiredQuantities) &&
-            hasMaterials(player, requiredQuantities) &&
+            hasMaterials(player, location, requiredQuantities) &&
             validWorkers(construction, componentData);
     }
     return ret;

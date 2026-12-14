@@ -98,9 +98,13 @@ private void setupDirectionChoices()
     }
     else
     {
-        Description = sprintf(
-            "Domain storehouse at %s: %d of %d units stored.",
-            Location, storehouseUsedSpace(inventory), state["capacity"]);
+        Description = state["active"] ?
+            sprintf("Domain storehouse at %s: %d of %d units stored.",
+                Location, storehouseUsedSpace(inventory), state["capacity"]) :
+            sprintf("Storehouse at %s is inactive; %d retained unit%s may "
+                "be withdrawn, but new deposits are unavailable.",
+                Location, storehouseUsedSpace(inventory),
+                storehouseUsedSpace(inventory) == 1 ? "" : "s");
         if (uncertain)
         {
             Description += " Save outcome is uncertain; reconnect before "
@@ -110,7 +114,8 @@ private void setupDirectionChoices()
             "name": "Deposit Personal Materials",
             "type": "deposit",
             "description": "Store eligible registered material stacks.",
-            "canShow": !uncertain && space > 0 && hasItems(personalItems)
+            "canShow": state["active"] && !uncertain && space > 0 &&
+                hasItems(personalItems)
         ]);
         Data["2"] = ([
             "name": "Withdraw Materials",

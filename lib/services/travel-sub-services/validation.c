@@ -153,6 +153,52 @@ private nomask int validResolvedJourney(mapping journey)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int validHaulingOrder(mapping order)
+{
+    int ret = mappingp(order) &&
+        stringp(order["order id"]) && sizeof(order["order id"]) &&
+        stringp(order["item"]) && sizeof(order["item"]) &&
+        intp(order["quantity"]) && order["quantity"] > 0 &&
+        intp(order["max batch"]) && order["max batch"] >=
+            order["quantity"] &&
+        intp(order["reserve floor"]) && order["reserve floor"] >= 0 &&
+        intp(order["minimum sell price"]) &&
+        order["minimum sell price"] >= 0 &&
+        stringp(order["failure policy"]) &&
+        order["failure policy"] == "pause" &&
+        intp(order["allow partial fill"]) &&
+        (order["allow partial fill"] == 0 ||
+            order["allow partial fill"] == 1) &&
+        member(({ "in transit", "settling", "blocked", "complete" }),
+            order["status"]) >= 0 &&
+        intp(order["sold quantity"]) && order["sold quantity"] >= 0 &&
+        order["sold quantity"] <= order["quantity"] &&
+        stringp(order["wait reason"]);
+
+    if (ret && member(order, "quote id"))
+    {
+        ret = stringp(order["quote id"]) && sizeof(order["quote id"]);
+    }
+    if (ret && member(order, "pending quantity"))
+    {
+        ret = intp(order["pending quantity"]) &&
+            order["pending quantity"] > 0 &&
+            order["pending quantity"] <=
+                order["quantity"] - order["sold quantity"];
+    }
+    if (ret && order["status"] == "settling")
+    {
+        ret = member(order, "quote id") &&
+            member(order, "pending quantity");
+    }
+    if (ret && order["status"] != "settling")
+    {
+        ret = !member(order, "pending quantity");
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask int validJourney(mapping journey, mapping vehicleIds)
 {
     int ret = !mappingp(journey) || !sizeof(journey);
@@ -161,6 +207,12 @@ public nomask int validJourney(mapping journey, mapping vehicleIds)
     {
         ret = validJourneyFields(journey) &&
             validOptionalJourneyFields(journey);
+        if (ret && member(journey, "hauling order"))
+        {
+            ret = validHaulingOrder(journey["hauling order"]) &&
+                journey["hauling order"]["order id"] ==
+                    journey["request id"];
+        }
         if (ret && member(journey, "encounter rounds"))
         {
             ret = validJourneyRounds(journey);

@@ -444,7 +444,7 @@ private nomask int commitStartedDomainUpgrade(object player,
     {
         mapping materialConsumption =
             mappingp(builtElement["required materials"]) &&
-            consumeConstructionMaterials(player,
+            consumeConstructionMaterials(player, location,
                 builtElement["required materials"]);
 
         if (mappingp(materialConsumption))
@@ -466,7 +466,12 @@ private nomask int commitStartedDomainUpgrade(object player,
             else
             {
                 m_delete(holding["pending projects"], element);
-                restoreConstructionMaterials(materialConsumption);
+                if (!restoreConstructionMaterials(player,
+                    materialConsumption))
+                {
+                    raise_error("Could not restore consumed construction "
+                        "materials.\n");
+                }
                 releaseDomainProjectWorkers(player, location, element,
                     builtElement);
                 if (saveFailure)

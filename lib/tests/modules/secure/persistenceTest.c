@@ -114,6 +114,39 @@ private void addPersistenceBuildMaterials()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private void enablePersistenceStorehouse(mapping inventory)
+{
+    mapping holding =
+        Player->getDomainHoldingsForService()["argalach castle"];
+    if (!mappingp(holding["upgrades"]))
+    {
+        holding["upgrades"] = ([]);
+    }
+    holding["upgrades"]["storage northwest castle building"] = ([
+        "name": "Storehouse",
+        "construction completion": time(),
+        "selected sections": ([
+            "storage floorplan": ([ "selection": "warehouse" ])
+        ])
+    ]);
+    holding["storehouse"] = ([ "inventory": inventory + ([]) ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void removePersistenceMaterial(string blueprint)
+{
+    foreach (object item in deep_inventory(Player))
+    {
+        if (objectp(item) &&
+            member(inherit_list(item), "/lib/items/material.c") > -1 &&
+            item->query("blueprint") == blueprint)
+        {
+            destruct(item);
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private mapping persistenceBuildDraft()
 {
     return ([
@@ -168,6 +201,7 @@ void Init()
     ignoreList += ({ "henchmanEquipment", "henchmanEquippedItems",
         "reloadPersistenceTestPlayer", "persistenceBuildSections",
         "persistenceBuildWorkers", "addPersistenceBuildMaterials",
+        "enablePersistenceStorehouse", "removePersistenceMaterial",
         "persistenceBuildDraft", "playerMaterialQuantities",
         "personalItemStackCount" });
     object database = clone_object("/lib/tests/modules/secure/fakeDatabase.c");
@@ -379,6 +413,55 @@ void ConstructionStartPersistsProjectAndConsumedMaterialsTogether()
     ExpectEq(savedProject,
         Player->getPendingDomainProjects("argalach castle")["keep"]);
     ExpectEq(remainingMaterials, playerMaterialQuantities());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ConstructionStartPersistsStorehouseMaterialsAndProjectTogether()
+{
+    object dataAccess =
+        clone_object("/lib/modules/secure/dataAccess.c");
+    OriginalGorthaurData = dataAccess->getPlayerData("gorthaur");
+    destruct(dataAccess);
+
+    move_object(Player, "/lib/tests/support/environment/fakeEnvironment.c");
+    Player.restore("gorthaur");
+    Player.addPlayerHolding("argalach castle");
+    addPersistenceBuildMaterials();
+    removePersistenceMaterial("granite");
+    enablePersistenceStorehouse((["granite": 1000]));
+    mapping draft = persistenceBuildDraft();
+    object domainService = getService("domain");
+
+    ExpectTrue(domainService->startDomainUpgrade(Player,
+        Player->getDomainHoldingsForService(), "argalach castle", "keep",
+        "stone keep", draft));
+
+    mapping project = Player->getPendingDomainProjects(
+        "argalach castle")["keep"];
+    int graniteRequired = project["required materials"]["granite"];
+    mapping storehouseInventory = domainService->getDomainStorehouse(Player,
+        "argalach castle")["inventory"];
+    int graniteRemaining = member(storehouseInventory, "granite") ?
+        storehouseInventory["granite"] : 0;
+    ExpectEq(1000 - graniteRequired, graniteRemaining);
+
+    dataAccess = clone_object("/lib/modules/secure/dataAccess.c");
+    mapping savedData = dataAccess->getPlayerData("gorthaur");
+    mapping savedHolding = savedData["holdings"]["argalach castle"];
+    ExpectEq(project, savedHolding["pending projects"]["keep"]);
+    ExpectEq(storehouseInventory,
+        savedHolding["storehouse"]["inventory"]);
+    destruct(dataAccess);
+
+    destruct(Player);
+    Player = clone_object("/lib/realizations/player.c");
+    move_object(Player, "/lib/tests/support/environment/fakeEnvironment.c");
+    Player.restore("gorthaur");
+
+    ExpectEq(project,
+        Player->getPendingDomainProjects("argalach castle")["keep"]);
+    ExpectEq(storehouseInventory, domainService->getDomainStorehouse(Player,
+        "argalach castle")["inventory"]);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -965,7 +1048,8 @@ void PlayerResearchRestored()
     ExpectEq(3, Player.researchPoints());
     ExpectTrue(Player.isResearched("/lib/tests/support/research/testGrantedResearchItem.c"));
     ExpectTrue(Player.isResearched("/lib/tests/support/research/testSustainedResearchItem.c"));
-    ExpectEq(({ "/lib/tests/support/research/testSecondResearchTree.c", 
+    ExpectEq(({ "/lib/instances/research/domains/domainStewardship.c",
+        "/lib/tests/support/research/testSecondResearchTree.c", 
         "/lib/tests/support/research/testBlargTree.c",
         "/lib/tests/support/research/testConstructedTree.c"}), Player.availableResearchTrees());
     ExpectTrue(Player.selectResearchChoice("/lib/tests/support/research/testPersistedActiveTraitResearch.c",
@@ -1229,7 +1313,8 @@ void PlayerResearchSaved()
     ExpectEq(4, Player.researchPoints());
     ExpectTrue(Player.isResearched("/lib/tests/support/research/testGrantedResearchItem.c"));
     ExpectTrue(Player.isResearched("/lib/tests/support/research/testSustainedResearchItem.c"));
-    ExpectEq (({ "/lib/tests/support/research/testSecondResearchTree.c", 
+    ExpectEq (({ "/lib/instances/research/domains/domainStewardship.c",
+        "/lib/tests/support/research/testSecondResearchTree.c", 
         "/lib/tests/support/research/testBlargTree.c",
         "/lib/tests/support/research/testConstructedTree.c" }),
         Player.availableResearchTrees());
@@ -1865,7 +1950,8 @@ void PlayerRemoveGuildRemovesPersistedData()
     ExpectTrue(Player.isResearched("/lib/tests/support/research/compositeResearchItemC.c"), "C research is researched");
     ExpectTrue(Player.isResearched("/lib/tests/support/research/compositeRoot.c"), "compositeRoot research is researched");
     ExpectTrue(Player.isResearched("/lib/tests/support/research/testSustainedResearchItem.c"), "sustained research is researched");
-    ExpectEq(({ "/lib/tests/support/research/testSecondResearchTree.c", 
+    ExpectEq(({ "/lib/instances/research/domains/domainStewardship.c",
+        "/lib/tests/support/research/testSecondResearchTree.c", 
         "/lib/tests/support/research/testBlargTree.c",
         "/lib/tests/support/research/testConstructedTree.c" }),
         Player.availableResearchTrees());
@@ -1886,7 +1972,8 @@ void PlayerRemoveGuildRemovesPersistedData()
     ExpectFalse(Player.isResearched("/lib/tests/support/research/compositeResearchItemC.c"), "C research is not researched");
     ExpectFalse(Player.isResearched("/lib/tests/support/research/compositeRoot.c"), "compositeRoot research is not researched");
     ExpectTrue(Player.isResearched("/lib/tests/support/research/testSustainedResearchItem.c"), "sustained research is researched");
-    ExpectEq(({ "/lib/tests/support/research/testSecondResearchTree.c" }),
+    ExpectEq(({ "/lib/instances/research/domains/domainStewardship.c",
+        "/lib/tests/support/research/testSecondResearchTree.c" }),
         Player.availableResearchTrees());
     ExpectFalse(member(Player.getCompositeResearch("/lib/tests/support/research/compositeRoot.c"), "Song of the Weasels"), "Composite present");
 
@@ -1906,7 +1993,8 @@ void PlayerRemoveGuildRemovesPersistedData()
     ExpectFalse(Player.isResearched("/lib/tests/support/research/compositeResearchItemC.c"), "C research is not researched");
     ExpectFalse(Player.isResearched("/lib/tests/support/research/compositeRoot.c"), "compositeRoot research is not researched");
     ExpectTrue(Player.isResearched("/lib/tests/support/research/testSustainedResearchItem.c"), "sustained research is researched");
-    ExpectEq(({ "/lib/tests/support/research/testSecondResearchTree.c" }),
+    ExpectEq(({ "/lib/instances/research/domains/domainStewardship.c",
+        "/lib/tests/support/research/testSecondResearchTree.c" }),
         Player.availableResearchTrees());
 
     ExpectFalse(member(Player.getCompositeResearch("/lib/tests/support/research/compositeRoot.c"), "Song of the Weasels"));

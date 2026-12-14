@@ -118,7 +118,6 @@ static nomask mapping sendMaterialAttributes()
             program_name(environment())) == -1)) ?
         environment()->environmentName() : lastStartLocation;
     lastStartLocation = ret["location"];
-
     return ret;
 }
 

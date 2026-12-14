@@ -48,6 +48,14 @@ private string validateOrderPrice(object port, string item, int pricePerUnit,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private int vehicleLockedByJourney(object user, object vehicle)
+{
+    object travel = getService("travel");
+    return objectp(travel) &&
+        travel->isVehicleOnPendingJourney(user, vehicle);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private mapping buildBuyOrderPlan(object user, object port, string item,
     mapping allocationMap, int price)
 {
@@ -60,6 +68,7 @@ private mapping buildBuyOrderPlan(object user, object port, string item,
         object target = mappingp(entry) ? entry["object"] : 0;
         int quantity = mappingp(entry) ? entry["quantity"] : 0;
         if (!objectp(target) || member(vehicles, target) < 0 ||
+            vehicleLockedByJourney(user, target) ||
             quantity <= 0 || !function_exists("getFreeSpace", target) ||
             !function_exists("addCargo", target))
         {
@@ -97,6 +106,7 @@ private mapping buildSellOrderPlan(object user, object port, string item,
         object target = mappingp(entry) ? entry["object"] : 0;
         int quantity = mappingp(entry) ? entry["quantity"] : 0;
         if (!objectp(target) || member(vehicles, target) < 0 ||
+            vehicleLockedByJourney(user, target) ||
             quantity <= 0 ||
             !function_exists("getCargoQuantity", target) ||
             !function_exists("removeCargo", target) ||

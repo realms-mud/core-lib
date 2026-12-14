@@ -7,7 +7,6 @@ virtual inherit "/lib/environment/modules/regions/core.c";
 private mapping mapIcons = ([]);
 private mapping authoredEdges = ([]);
 private string authoredRegionPath;
-
 /////////////////////////////////////////////////////////////////////////////
 public nomask void setAuthoredRegionIdentity(string regionPath)
 {

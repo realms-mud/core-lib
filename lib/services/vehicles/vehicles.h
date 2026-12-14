@@ -225,6 +225,12 @@ protected mapping Vehicles = ([
         "default description": "A massive, reinforced wagon used in sieges, often with mounted siege weapons.",
         "cost": 2000,
         "crafting materials": ([ "wood": 30, "metal": 10, "leather": 4 ]),
+        "hull construction": ([
+            "yard type": "wainwright",
+            "duration": 1800,
+            "workers": ([ "carpenter": 1 ])
+        ]),
+        "facility action": "craft siege equipment",
         "capacity": 12,
         "crew required": 4,
         "base speed": 1,

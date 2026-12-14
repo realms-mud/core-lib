@@ -26,8 +26,8 @@ private nomask mapping emptyHullQuote(string blueprintId, string location)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask void addHullQuoteMetadata(mapping result, mapping blueprint,
-    mapping construction)
+private nomask void addHullQuoteMetadata(object user, mapping result,
+    mapping blueprint, mapping construction)
 {
     mapping materials = member(blueprint, "crafting materials") &&
         mappingp(blueprint["crafting materials"]) ?
@@ -38,8 +38,8 @@ private nomask void addHullQuoteMetadata(mapping result, mapping blueprint,
 
     result["materials"] = materials + ([]);
     result["workers"] = workers + ([]);
-    result["duration"] = member(construction, "duration") ?
-        construction["duration"] : 0;
+    result["duration"] =
+        hullConstructionDuration(user, blueprint, construction);
     result["yard type"] = member(construction, "yard type") ?
         construction["yard type"] : "";
     result["blueprint capacity"] = member(blueprint, "capacity") ?
@@ -110,7 +110,7 @@ private nomask string *hullBlueprintBlockers(object user,
         mapping workers = member(construction, "workers") &&
             mappingp(construction["workers"]) ?
             construction["workers"] : ([]);
-        addHullQuoteMetadata(result, blueprint, construction);
+        addHullQuoteMetadata(user, result, blueprint, construction);
         ret += hullRecipeBlockers(materials, workers, result);
         ret += hullYardBlockers(yard, result["yard type"]);
         ret += validateHullMaterials(materials, availableMaterials);

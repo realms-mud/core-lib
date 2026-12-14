@@ -42,6 +42,25 @@ private int startDomainUpgrade(string location, string element, string upgrade,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private void completeDomainStorehouseForConstruction(mapping inventory)
+{
+    mapping holding =
+        Player->getDomainHoldingsForService()["argalach castle"];
+    if (!mappingp(holding["upgrades"]))
+    {
+        holding["upgrades"] = ([]);
+    }
+    holding["upgrades"]["storage northwest castle building"] = ([
+        "name": "Storehouse",
+        "construction completion": time(),
+        "selected sections": ([
+            "storage floorplan": ([ "selection": "warehouse" ])
+        ])
+    ]);
+    holding["storehouse"] = ([ "inventory": inventory + ([]) ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void CleanUp()
 {
     if (objectp(DraftSelector))
@@ -1507,6 +1526,63 @@ void FailedDomainProjectSaveRestoresMaterialsAndReleasesWorkers()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void ConstructionConsumesDomainStorehouseMaterialsAlongsidePersonalStock()
+{
+    mapping draft = completeBuildDraft();
+    completeDomainStorehouseForConstruction((["granite": 1000]));
+    DraftMaterials[0]->set("quantity", 0);
+    mapping personalBefore = getMaterialInventory();
+
+    ExpectTrue(startDomainUpgrade("argalach castle", "keep",
+        "stone keep", draft));
+
+    mapping project = Player->getPendingDomainProjects(
+        "argalach castle")["keep"];
+    mapping inventory = getService("domain")->getDomainStorehouse(Player,
+        "argalach castle")["inventory"];
+    int graniteRequired = project["required materials"]["granite"];
+    int personalGranite = member(personalBefore, "granite") ?
+        personalBefore["granite"] : 0;
+    int graniteFromStorehouse = graniteRequired > personalGranite ?
+        graniteRequired - personalGranite : 0;
+    int graniteRemaining = member(inventory, "granite") ?
+        inventory["granite"] : 0;
+    ExpectEq(1000 - graniteFromStorehouse, graniteRemaining);
+    mapping personalAfter = getMaterialInventory();
+    foreach (string material, int required in project["required materials"])
+    {
+        int available = member(personalBefore, material) ?
+            personalBefore[material] : 0;
+        int consumed = available < required ? available : required;
+        int expected = available - consumed;
+        int remaining = member(personalAfter, material) ?
+            personalAfter[material] : 0;
+        ExpectEq(expected, remaining,
+            sprintf("Construction personal stock for %s", material));
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FailedConstructionSaveRestoresDomainStorehouseMaterials()
+{
+    mapping draft = completeBuildDraft();
+    completeDomainStorehouseForConstruction((["granite": 1000]));
+    DraftMaterials[0]->set("quantity", 0);
+    Player->failDomainProjectPersistenceForTest(1);
+
+    ExpectFalse(startDomainUpgrade("argalach castle", "keep",
+        "stone keep", draft));
+
+    mapping inventory = getService("domain")->getDomainStorehouse(Player,
+        "argalach castle")["inventory"];
+    ExpectEq(1000, inventory["granite"]);
+    ExpectFalse(member(Player->getPendingDomainProjects(
+        "argalach castle"), "keep"));
+    ExpectTrue(Player->domainProjectStartNeedsReconnect());
+    Player->resetPlayerSaveOutcomeForTest();
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void RemovingProjectWorkerClearsItsPendingAssignmentReference()
 {
     mapping draft = completeBuildDraft();
@@ -1722,6 +1798,127 @@ void NewKeepConstructionGrantsTypedBattlementArchers()
     ExpectEq(20, archerStrength);
     ExpectEq(1, archerCount);
     ExpectEq(([]), Player.getDomainUnitProviderGrantIssues("argalach castle"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void TrebuchetPlatformConstructionRegistersFixedEmplacementOnly()
+{
+    mapping draft = completeBuildDraft();
+    mapping selectedMaterials =
+        draft["selected sections"]["central stone tower"]["materials"];
+    selectedMaterials["textile"] = "linen";
+    draft["type"] = "northwest castle tower";
+    draft["name"] = "trebuchet northwest castle tower";
+    draft["selected sections"] = ([
+        "stone tower": ([
+            "selection": "Simple Square Stone Tower",
+            "materials": selectedMaterials + ([])
+        ]),
+        "stone tower second level": ([
+            "selection": "Simple Square Stone Tower 2",
+            "materials": selectedMaterials + ([])
+        ]),
+        "trebuchet platform": ([
+            "selection": "Trebuchet Platform",
+            "materials": selectedMaterials + ([])
+        ]),
+        "stone battlement": ([
+            "selection": "Simple Stone Battlement",
+            "materials": selectedMaterials + ([])
+        ])
+    ]);
+
+    foreach (string workerType in ({ "carpenter", "engineer" }))
+    {
+        int additionalWorkers = workerType == "carpenter" ? 2 : 3;
+        if (!mappingp(draft["assigned workers"][workerType]))
+        {
+            draft["assigned workers"][workerType] = ([]);
+        }
+        for (int index = 0; index < additionalWorkers; index++)
+        {
+            mapping workerData = getService("domain")->getRandomHenchman(
+                workerType, "apprentice", 1, 100);
+            object worker = Player.addHenchman("argalach castle",
+                workerData);
+            DraftWorkers += ({ worker });
+            draft["assigned workers"][workerType][
+                sprintf("%s extra %d", workerType, index)] = ([
+                    "object": worker,
+                    "benefits": ([
+                        "description": "",
+                        "duration": 10
+                    ]),
+                    "level": "low end worker"
+                ]);
+        }
+    }
+
+    object pine = clone_object(
+        "/lib/instances/items/materials/wood/pine.c");
+    pine->set("quantity", 100);
+    move_object(pine, Player);
+    DraftMaterials += ({ pine });
+
+    object iron = clone_object(
+        "/lib/instances/items/materials/metal/iron.c");
+    iron->set("quantity", 30);
+    move_object(iron, Player);
+    DraftMaterials += ({ iron });
+
+    object linen = clone_object(
+        "/lib/instances/items/materials/textile/linen.c");
+    linen->set("quantity", 10);
+    move_object(linen, Player);
+    DraftMaterials += ({ linen });
+
+    DraftSelector = clone_object(
+        "/lib/modules/domains/buildComponentSelector.c");
+    DraftSelector->setLocation("argalach castle");
+    DraftSelector->setConstructionData(draft);
+    move_object(DraftSelector, Player);
+    DraftSelector->initiateSelector(Player);
+    command("6", Player);
+
+    mapping project = Player->getPendingDomainProjects(
+        "argalach castle")["northwest castle tower"];
+    ExpectTrue(mappingp(project));
+    ExpectEq("Trebuchet Platform",
+        project["selected sections"]["trebuchet platform"]["selection"]);
+    ExpectTrue(Player.makeDomainProjectDueForTest("argalach castle",
+        "northwest castle tower"));
+
+    mapping upgrades = Player->getDomainUpgrades("argalach castle");
+    mapping roster = Player->getDomainUnitRosterForService(
+        "argalach castle");
+    mapping providerGrants = roster["provider grants"];
+    int fixedPlatformRegistered = 0;
+    int mobileTrebuchetCreated = 0;
+
+    ExpectEq("trebuchet northwest castle tower",
+        upgrades["northwest castle tower"]["name"]);
+    ExpectEq("fixed", getService("domain")
+        ->getFixedEmplacementBlueprint("Trebuchet Platform")["type"]);
+    foreach (string constructionId, mapping provider in providerGrants)
+    {
+        if (provider["blueprint"] == "Trebuchet Platform")
+        {
+            fixedPlatformRegistered = 1;
+            ExpectEq("northwest castle tower", provider["section"]);
+            ExpectEq("argalach castle", provider["holding"]);
+        }
+    }
+    foreach (string unitId, mapping unit in roster["units"])
+    {
+        if (unit["troop type"] == "trebuchet" ||
+            (mappingp(unit["home provider"]) &&
+                unit["home provider"]["blueprint"] == "Trebuchet Platform"))
+        {
+            mobileTrebuchetCreated = 1;
+        }
+    }
+    ExpectTrue(fixedPlatformRegistered);
+    ExpectFalse(mobileTrebuchetCreated);
 }
 
 /////////////////////////////////////////////////////////////////////////////

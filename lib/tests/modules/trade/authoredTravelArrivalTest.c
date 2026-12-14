@@ -158,7 +158,6 @@ void DeniedAuthoredArrivalLeavesTheJourneyPending()
         "The journey remains available for a later arrival retry");
 }
 
-/////////////////////////////////////////////////////////////////////////////
 void CleanUp()
 {
     if (objectp(Selector))

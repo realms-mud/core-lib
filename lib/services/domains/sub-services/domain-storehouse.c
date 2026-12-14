@@ -18,12 +18,14 @@ private nomask int storehouseOwner(object user, string location)
 {
     int ret = objectp(user) &&
         function_exists("getPlayerHoldingLocations", user) &&
-        function_exists("hasCompletedDomainStorehouseForService", user);
+        function_exists("hasCompletedDomainStorehouseForService", user) &&
+        function_exists("hasDomainStorehouseLedgerForService", user);
 
     if (ret)
     {
         ret = member(user->getPlayerHoldingLocations(), location) > -1 &&
-            user->hasCompletedDomainStorehouseForService(location);
+            (user->hasCompletedDomainStorehouseForService(location) ||
+                user->hasDomainStorehouseLedgerForService(location));
     }
     return ret;
 }
@@ -57,9 +59,12 @@ private nomask mapping storehouseState(object user, string location)
     mapping ret = ([]);
     if (storehouseOwner(user, location))
     {
+        int active =
+            user->hasCompletedDomainStorehouseForService(location);
         mapping stored = user->getDomainStorehouseForService(location);
         ret = mappingp(stored) ? stored + ([]) : ([]);
-        ret["capacity"] = domainStorehouseCapacity();
+        ret["active"] = active;
+        ret["capacity"] = active ? domainStorehouseCapacity() : 0;
         ret["inventory"] = mappingp(stored["inventory"]) ?
             stored["inventory"] : ([]);
     }
@@ -103,6 +108,7 @@ private nomask mapping storehouseRecord(mapping state)
 {
     mapping ret = mappingp(state) ? state + ([]) : ([]);
     m_delete(ret, "capacity");
+    m_delete(ret, "active");
     return ret;
 }
 
@@ -321,7 +327,21 @@ private nomask int rollbackStorehouseTransfer(object user, string location,
 /////////////////////////////////////////////////////////////////////////////
 public nomask int hasDomainStorehouse(object user, string location)
 {
-    return storehouseOwner(user, location);
+    return objectp(user) &&
+        function_exists("getPlayerHoldingLocations", user) &&
+        function_exists("hasCompletedDomainStorehouseForService", user) &&
+        member(user->getPlayerHoldingLocations(), location) > -1 &&
+        user->hasCompletedDomainStorehouseForService(location);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int hasRetainedDomainStorehouse(object user, string location)
+{
+    mapping state = storehouseState(user, location);
+    return mappingp(state) && !state["active"] &&
+        (domainStorehouseUsedSpace(state["inventory"]) > 0 ||
+            (mappingp(state["pending selector action"]) &&
+                sizeof(state["pending selector action"])));
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -361,6 +381,7 @@ public nomask int transferPersonalInventoryToDomainStorehouse(object user,
     }
     else if (objectp(user) && canonicalStorehouseOperationId(operationId) &&
         mappingp(state) && sizeof(state) &&
+        state["active"] &&
         !domainStorehouseTransferNeedsReconnect(user) &&
         !playerStorehouseOperationStatus(user, state, operationId,
             "deposit", blueprint, quantity, location) &&

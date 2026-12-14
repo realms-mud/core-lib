@@ -48,6 +48,44 @@ void OnlyCompleteCatalogDefinitionsAreEnabled()
     mapping cavalry = DomainService->getTroopBlueprint("cavalry");
     mapping emplacement =
         DomainService->getFixedEmplacementBlueprint("Oxybeles Platform");
+    mapping trebuchetPlatform =
+        DomainService->getFixedEmplacementBlueprint("Trebuchet Platform");
+    mapping platformMenu = DomainService->getBuildSectionMenu(0,
+        "argalach castle", ([
+            "selected section": "trebuchet platform",
+            "trebuchet platform": ([
+                "stone": 350,
+                "wood": 100,
+                "metal": 25,
+                "textile": 0
+            ]),
+            "selected materials": ([])
+        ]));
+    mapping platformConstruction = ([
+        "chosen section": "Trebuchet Platform",
+        "selected section": "trebuchet platform",
+        "trebuchet platform": ([
+            "stone": 350,
+            "wood": 100,
+            "metal": 25,
+            "textile": 0
+        ]),
+        "selected materials": ([
+            "stone": "granite",
+            "wood": "oak",
+            "metal": "iron",
+            "textile": "silk"
+        ])
+    ]);
+    int platformIsSelectable = 0;
+    foreach (string key, mapping option in platformMenu)
+    {
+        if (option["type"] == "Trebuchet Platform" &&
+            !option["is disabled"])
+        {
+            platformIsSelectable = 1;
+        }
+    }
     mapping report =
         DomainService->getTroopProviderGrantReport(
             "Tall Square Stone Keep");
@@ -88,6 +126,17 @@ void OnlyCompleteCatalogDefinitionsAreEnabled()
     ExpectTrue(mappingp(emplacement));
     ExpectEq("fixed", emplacement["type"]);
     ExpectEq(2, emplacement["ground attack"]);
+    ExpectTrue(mappingp(trebuchetPlatform));
+    ExpectEq("fixed", trebuchetPlatform["type"]);
+    ExpectEq("trebuchet platform", trebuchetPlatform["class"]);
+    ExpectTrue(platformIsSelectable,
+        "The fixed platform is selectable in a tower construction menu");
+    ExpectTrue(DomainService->beginConstructionIsEnabled(
+        platformConstruction),
+        "A fixed platform enables its normal construction action");
+    ExpectEq(0, sizeof(DomainService->getTroopProviderGrants(
+        "Trebuchet Platform")),
+        "A fixed platform is a construction asset, not a free mobile unit");
     ExpectEq(0, sizeof(DomainService->getTroopProviderGrants(
         "Oxybeles Platform")));
     ExpectFalse(DomainService->getTroopBlueprint("archers"));

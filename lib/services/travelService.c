@@ -109,9 +109,10 @@ private nomask int journeyCanBegin(object user, string requestId,
 /////////////////////////////////////////////////////////////////////////////
 private nomask mapping newJourneyState(string requestId, string origin,
     string destination, mapping routeInfo, int travelCost,
-    int vehicleIndex, int departureMinute, mapping eventData, int hasEvent)
+    int vehicleIndex, int departureMinute, mapping eventData, int hasEvent,
+    mapping haulingOrder)
 {
-    return ([
+    mapping ret = ([
         "request id": requestId,
         "status": hasEvent ? "encounter" : "departed",
         "origin": origin,
@@ -122,6 +123,11 @@ private nomask mapping newJourneyState(string requestId, string origin,
         "arrival minute": departureMinute + (routeInfo["days"] * 1440),
         "event data": copyTravelValue(eventData)
     ]);
+    if (mappingp(haulingOrder) && sizeof(haulingOrder))
+    {
+        ret["hauling order"] = copyTravelValue(haulingOrder);
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -143,9 +149,10 @@ private nomask int saveNewJourney(object user, mapping journey,
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public nomask int beginJourney(object user, string requestId, string origin,
+private nomask int beginJourneyWithOrder(object user, string requestId,
+    string origin,
     string destination, mapping routeInfo, int travelCost, object vehicle,
-    mapping eventData)
+    mapping eventData, mapping haulingOrder)
 {
     int ret = 0;
     mapping previousJourney = journeyForOwner(user);
@@ -167,9 +174,83 @@ public nomask int beginJourney(object user, string requestId, string origin,
     {
         mapping journey = newJourneyState(requestId, origin, destination,
             routeInfo, travelCost, vehicleIndex, departureMinute, eventData,
-            hasEvent);
+            hasEvent, haulingOrder);
         ret = saveNewJourney(user, journey, previousJourney, cash,
             travelCost);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int beginJourney(object user, string requestId, string origin,
+    string destination, mapping routeInfo, int travelCost, object vehicle,
+    mapping eventData)
+{
+    return beginJourneyWithOrder(user, requestId, origin, destination,
+        routeInfo, travelCost, vehicle, eventData, ([]));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask mapping prepareHaulingOrder(object vehicle, string requestId,
+    mapping policy)
+{
+    mapping ret = ([ "failure": "The hauling order is invalid." ]);
+    if (objectp(vehicle) && mappingp(policy) &&
+        stringp(policy["item"]) && sizeof(policy["item"]) &&
+        intp(policy["max batch"]) && policy["max batch"] > 0 &&
+        intp(policy["reserve floor"]) && policy["reserve floor"] >= 0 &&
+        intp(policy["minimum sell price"]) &&
+        policy["minimum sell price"] >= 0 &&
+        intp(policy["allow partial fill"]) &&
+        (policy["allow partial fill"] == 0 ||
+            policy["allow partial fill"] == 1) &&
+        policy["failure policy"] == "pause" &&
+        function_exists("getCargoQuantity", vehicle))
+    {
+        int cargo = vehicle->getCargoQuantity(policy["item"]);
+        int available = cargo - policy["reserve floor"];
+        int quantity = available < policy["max batch"] ?
+            available : policy["max batch"];
+        if (quantity <= 0)
+        {
+            ret["failure"] = "The vehicle has no cargo above the reserve "
+                "floor to dispatch.";
+        }
+        else
+        {
+            ret["failure"] = 0;
+            ret["order"] = ([
+                "order id": requestId,
+                "item": policy["item"],
+                "quantity": quantity,
+                "max batch": policy["max batch"],
+                "reserve floor": policy["reserve floor"],
+                "minimum sell price": policy["minimum sell price"],
+                "allow partial fill": policy["allow partial fill"],
+                "failure policy": policy["failure policy"],
+                "status": "in transit",
+                "sold quantity": 0,
+                "wait reason": ""
+            ]);
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int beginHaulingJourney(object user, string requestId,
+    string origin, string destination, mapping routeInfo, int travelCost,
+    object vehicle, mapping eventData, mapping policy)
+{
+    int ret = 0;
+    mapping order = prepareHaulingOrder(vehicle, requestId, policy);
+    mapping currentJourney = journeyForOwner(user);
+    if (!stringp(order["failure"]) &&
+        !(mappingp(currentJourney) &&
+            currentJourney["request id"] == requestId))
+    {
+        ret = beginJourneyWithOrder(user, requestId, origin, destination,
+            routeInfo, travelCost, vehicle, eventData, order["order"]);
     }
     return ret;
 }
@@ -435,10 +516,238 @@ private nomask int journeyCanComplete(object user, mapping journey,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask string haulingOrderWaitReason(object user, object port,
+    object vehicle, mapping order, int quantity)
+{
+    string ret = 0;
+    if (!objectp(port) || !function_exists("isPort", port) ||
+        !port->isPort() || !function_exists("hasLocalMarket", port) ||
+        !port->hasLocalMarket())
+    {
+        ret = "Destination has no configured local market; cargo remains "
+            "aboard.";
+    }
+    else if (!function_exists("supportsLocalMarketItem", port) ||
+        !port->supportsLocalMarketItem(order["item"]))
+    {
+        ret = "Destination does not buy this item; cargo remains aboard.";
+    }
+    else if (!objectp(vehicle) ||
+        vehicle->getCargoQuantity(order["item"]) <= 0)
+    {
+        ret = "No sale cargo remains on the selected vehicle.";
+    }
+    else if (quantity <= 0)
+    {
+        ret = "Destination cannot accept even one unit at the approved "
+            "minimum price; cargo remains aboard.";
+    }
+    else
+    {
+        ret = "Destination market terms changed; cargo remains aboard.";
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask mapping bestHaulingSaleQuote(object port, string item,
+    int maximumQuantity, int minimumPrice)
+{
+    mapping ret = ([]);
+    int low = 1;
+    int high = maximumQuantity;
+    int best = 0;
+    while (low <= high)
+    {
+        int middle = low + ((high - low) / 2);
+        mapping preview = port->previewLocalMarketOrder(item, middle,
+            "sell");
+        if (mappingp(preview) && preview["valid"] &&
+            preview["last unit price"] >= minimumPrice)
+        {
+            best = middle;
+            low = middle + 1;
+        }
+        else
+        {
+            high = middle - 1;
+        }
+    }
+    if (best > 0)
+    {
+        ret = port->quoteLocalMarketOrder(item, best, "sell");
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int settleHaulingOrderAtArrival(object user, mapping journey,
+    object vehicle)
+{
+    int ret = 1;
+    mapping order = mappingp(journey["hauling order"]) ?
+        journey["hauling order"] : ([]);
+    if (sizeof(order) && order["status"] != "complete")
+    {
+        object trading = getService("trading");
+        object port = objectp(trading) ?
+            trading->getPort(journey["destination"]) : 0;
+        int remaining = order["quantity"] - order["sold quantity"];
+        int cargo = objectp(vehicle) ?
+            vehicle->getCargoQuantity(order["item"]) : 0;
+        int maximumQuantity = cargo < remaining ? cargo : remaining;
+        mapping quote = ([]);
+
+        if (order["status"] == "settling" &&
+            stringp(order["quote id"]) && sizeof(order["quote id"]) &&
+            intp(order["pending quantity"]) &&
+            order["pending quantity"] > 0)
+        {
+            quote = ([ "id": order["quote id"],
+                "quantity": order["pending quantity"] ]);
+        }
+        else if (maximumQuantity > 0 &&
+            objectp(port) &&
+            function_exists("previewLocalMarketOrder", port))
+        {
+            quote = bestHaulingSaleQuote(port, order["item"],
+                maximumQuantity, order["minimum sell price"]);
+        }
+        if (sizeof(quote) && order["status"] != "settling" &&
+            !order["allow partial fill"] &&
+            quote["quantity"] != remaining)
+        {
+            quote = ([]);
+        }
+
+        if (!sizeof(quote))
+        {
+            string waitReason = haulingOrderWaitReason(user, port,
+                vehicle, order, maximumQuantity);
+            if (maximumQuantity > 0 && objectp(port) &&
+                function_exists("previewLocalMarketOrder", port))
+            {
+                mapping fullOrder = port->previewLocalMarketOrder(
+                    order["item"], maximumQuantity, "sell");
+                mapping oneUnit = port->previewLocalMarketOrder(
+                    order["item"], 1, "sell");
+                if (mappingp(oneUnit) && oneUnit["valid"] &&
+                    oneUnit["last unit price"] <
+                        order["minimum sell price"])
+                {
+                    waitReason = "Current merchant price is below the "
+                        "approved minimum; cargo remains aboard.";
+                }
+                else if (!mappingp(oneUnit) || !oneUnit["valid"])
+                {
+                    waitReason = "Destination has no capacity or merchant "
+                        "funds for even one unit; cargo remains aboard.";
+                }
+                else if (!order["allow partial fill"] &&
+                    (!mappingp(fullOrder) || !fullOrder["valid"]))
+                {
+                    waitReason = "Destination capacity or merchant funds "
+                        "cannot cover the full shipment; no partial sale "
+                        "was approved.";
+                }
+            }
+            if (!order["allow partial fill"] &&
+                maximumQuantity < remaining)
+            {
+                waitReason = "The complete remaining shipment is not "
+                    "available; no partial sale was approved.";
+            }
+            order["status"] = "blocked";
+            order["wait reason"] = waitReason;
+        }
+        else
+        {
+            if (order["status"] != "settling")
+            {
+                mapping previousJourney = copyTravelValue(journey);
+                order["status"] = "settling";
+                order["quote id"] = quote["id"];
+                order["pending quantity"] = quote["quantity"];
+                order["wait reason"] = "";
+                journey["hauling order"] = order;
+                setJourneyForOwner(user, journey);
+                if (!persistJourneyOwner(user))
+                {
+                    setJourneyForOwner(user, previousJourney);
+                    ret = 0;
+                }
+            }
+            if (ret)
+            {
+                mapping allocation = ([ "hauling vehicle": ([
+                    "object": vehicle,
+                    "quantity": order["pending quantity"]
+                ]) ]);
+                int settled = objectp(trading) &&
+                    function_exists("processLocalMarketOrder", trading) ?
+                    trading->processLocalMarketOrder(user, port,
+                        order["quote id"], allocation) : 0;
+                if (settled)
+                {
+                    order["sold quantity"] += order["pending quantity"];
+                    m_delete(order, "pending quantity");
+                    order["status"] =
+                        order["sold quantity"] == order["quantity"] ?
+                            "complete" : "blocked";
+                    if (order["status"] == "blocked")
+                    {
+                        order["wait reason"] = sprintf(
+                            "Sold %d of %d approved units; the remaining "
+                            "cargo stays aboard for a later retry.",
+                            order["sold quantity"], order["quantity"]);
+                    }
+                    else
+                    {
+                        order["wait reason"] = "";
+                    }
+                }
+                else
+                {
+                    mapping receipt = ([]);
+                    mixed queryError = catch(receipt =
+                        user->queryLocalMarketSettlement(
+                            order["quote id"]); nolog);
+                    if (!queryError && (!mappingp(receipt) ||
+                        !member(receipt, "settled") ||
+                        !receipt["settled"]))
+                    {
+                        order["status"] = "blocked";
+                        order["wait reason"] = "The market quote is no "
+                            "longer executable; cargo remains aboard for "
+                            "a fresh quote.";
+                        m_delete(order, "pending quantity");
+                        m_delete(order, "quote id");
+                    }
+                    else
+                    {
+                        ret = 0;
+                    }
+                }
+            }
+        }
+        journey["hauling order"] = order;
+        setJourneyForOwner(user, journey);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask int persistJourneyCompletion(object user, mapping journey,
     int arrived)
 {
     int ret = 1;
+    if (!arrived && mappingp(journey["hauling order"]))
+    {
+        journey["hauling order"]["status"] = "blocked";
+        journey["hauling order"]["wait reason"] =
+            "The journey failed before reaching the destination; any "
+            "surviving cargo remains at the origin.";
+    }
     journey["status"] = arrived ? "arrived" : "failed";
     journey["completed"] = time();
     setJourneyForOwner(user, journey);
@@ -462,11 +771,34 @@ public nomask int completeJourney(object user, string requestId, int arrived)
     {
         int applied = member(journey, "encounter result") ?
             applyJourneyEncounterResult(user, requestId) : 1;
-        if (applied == 1)
+        if (applied == 1 && (!arrived ||
+            settleHaulingOrderAtArrival(user, journeyForOwner(user),
+                vehicle)))
         {
             ret = persistJourneyCompletion(user, journeyForOwner(user),
                 arrived);
         }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int retryHaulingOrder(object user)
+{
+    int ret = 0;
+    mapping journey = journeyForOwner(user);
+    object vehicle = mappingp(journey) ?
+        getJourneyVehicle(user, journey["request id"]) : 0;
+    if (mappingp(journey) && journey["status"] == "arrived" &&
+        mappingp(journey["hauling order"]) &&
+        journey["hauling order"]["status"] == "blocked" &&
+        objectp(user) &&
+        user->getCurrentLocation() == journey["destination"] &&
+        objectp(vehicle) &&
+        vehicle->getLocation() == journey["destination"] &&
+        settleHaulingOrderAtArrival(user, journey, vehicle))
+    {
+        ret = persistJourneyOwner(user);
     }
     return ret;
 }

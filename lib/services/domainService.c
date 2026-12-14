@@ -26,6 +26,7 @@ virtual inherit "/lib/services/domains/sub-services/workers-menu.c";
 
 #include "/lib/services/domains/buildings.h"
 
+/////////////////////////////////////////////////////////////////////////////
 public nomask int getDomainStorageCapacity(string floorplan)
 {
     int ret = 0;
@@ -147,4 +148,51 @@ public nomask int validBuildingEffects(mapping effects)
 public nomask int validTroopEffects(mapping effects)
 {
     return 0;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int getDomainFacilityActionDurationBonusForPlayer(
+    object player, string action)
+{
+    int ret = 0;
+    mapping effects = mappingp(BuildingBlueprints["workshop"]["effects"]) ?
+        BuildingBlueprints["workshop"]["effects"] : ([]);
+    mapping definition = mappingp(effects["craft siege equipment"]) ?
+        effects["craft siege equipment"] : ([]);
+    mapping holdings = objectp(player) &&
+        function_exists("getDomainHoldingsForService", player) ?
+        player->getDomainHoldingsForService() : ([]);
+
+    if (stringp(action) && action == definition["action"] &&
+        intp(definition["duration bonus"]) &&
+        definition["duration bonus"] > 0 && mappingp(holdings))
+    {
+        foreach (string location, mapping holding in holdings)
+        {
+            mapping upgrades = mappingp(holding) &&
+                mappingp(holding["upgrades"]) ?
+                holding["upgrades"] : ([]);
+            foreach (string element, mapping upgrade in upgrades)
+            {
+                mapping sections =
+                    mappingp(upgrade) &&
+                    mappingp(upgrade["selected sections"]) ?
+                    upgrade["selected sections"] : ([]);
+                if (mappingp(upgrade) &&
+                    intp(upgrade["construction completion"]) &&
+                    upgrade["construction completion"] <= time())
+                {
+                    foreach (string section, mapping selection in sections)
+                    {
+                        if (mappingp(selection) &&
+                            selection["selection"] == "workshop")
+                        {
+                            ret = definition["duration bonus"];
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return ret;
 }

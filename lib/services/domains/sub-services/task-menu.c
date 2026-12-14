@@ -467,6 +467,18 @@ public nomask mapping getTaskMenu(object user, string location)
             ]);
             state["next choice"] = state["next choice"] + 1;
         }
+        else if (this_object()->hasRetainedDomainStorehouse(user,
+            location))
+        {
+            state["menu"][to_string(state["next choice"])] = ([
+                "name": "Recover Retained Storehouse Materials",
+                "type": "domain storehouse",
+                "description": "Withdraw materials retained after changing "
+                    "the storage floorplan. Deposits are unavailable.\n",
+                "canShow": 1
+            ]);
+            state["next choice"] = state["next choice"] + 1;
+        }
         addStaffRosterOptions(location, workers, projects, workOrder,
             resourceOrders, state);
         state["menu"]["1"] = ([

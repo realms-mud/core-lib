@@ -69,14 +69,18 @@ void SelectUnavailableOptionReturnsToMainMenu()
 /////////////////////////////////////////////////////////////////////////////
 void TopLevelMenuWithAdministrationProjectPrereqMetDisplaysCorrectly()
 {
-    ExpectTrue(Player.initiateResearch("/lib/instances/research/domains/administration/basicAdministration.c"), "added research");
+    ExpectTrue(Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c") &&
+        Player->initiateResearch(
+            "/lib/instances/research/domains/administration/"
+            "basicAdministration.c"), "added research");
     Selector.initiateSelector(Player);
 
     ExpectEq("\x1b[0;36mDomain Management - \x1b[0m\x1b[0;37;1mMain Menu\x1b[0m:\n"
         "[\x1b[0;31;1m1\x1b[0m] - \x1b[0;32mAdministration Projects\x1b[0m\n"
         "[\x1b[0;31;1m2\x1b[0m] - \x1b[0;31mBuilding Projects                        \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
         "[\x1b[0;31;1m3\x1b[0m] - \x1b[0;31mResources and Holdings                   \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
-        "[\x1b[0;31;1m4\x1b[0m] - \x1b[0;31mHire New Henchmen                        \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
+        "[\x1b[0;31;1m4\x1b[0m] - \x1b[0;32mHire New Henchmen\x1b[0m\n"
         "[\x1b[0;31;1m5\x1b[0m] - \x1b[0;31mManage Tasks                             \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
         "[\x1b[0;31;1m6\x1b[0m] - \x1b[0;31mManage Troops                            \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
         "[\x1b[0;31;1m7\x1b[0m] - \x1b[0;32mExit Domain Management Menu\x1b[0m\n"
@@ -89,14 +93,18 @@ void TopLevelMenuWithAdministrationProjectPrereqMetDisplaysCorrectly()
 /////////////////////////////////////////////////////////////////////////////
 void TopLevelMenuWithBuildingProjectPrereqMetDisplaysCorrectly()
 {
-    ExpectTrue(Player.initiateResearch("/lib/instances/research/domains/construction/basicBuilding.c"), "added research");
+    ExpectTrue(Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c") &&
+        Player->initiateResearch(
+            "/lib/instances/research/domains/construction/basicBuilding.c"),
+        "added research");
     Selector.initiateSelector(Player);
 
     ExpectEq("\x1b[0;36mDomain Management - \x1b[0m\x1b[0;37;1mMain Menu\x1b[0m:\n"
         "[\x1b[0;31;1m1\x1b[0m] - \x1b[0;31mAdministration Projects                  \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
         "[\x1b[0;31;1m2\x1b[0m] - \x1b[0;32mBuilding Projects\x1b[0m\n"
         "[\x1b[0;31;1m3\x1b[0m] - \x1b[0;31mResources and Holdings                   \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
-        "[\x1b[0;31;1m4\x1b[0m] - \x1b[0;31mHire New Henchmen                        \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
+        "[\x1b[0;31;1m4\x1b[0m] - \x1b[0;32mHire New Henchmen\x1b[0m\n"
         "[\x1b[0;31;1m5\x1b[0m] - \x1b[0;31mManage Tasks                             \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
         "[\x1b[0;31;1m6\x1b[0m] - \x1b[0;31mManage Troops                            \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
         "[\x1b[0;31;1m7\x1b[0m] - \x1b[0;32mExit Domain Management Menu\x1b[0m\n"
@@ -109,7 +117,9 @@ void TopLevelMenuWithBuildingProjectPrereqMetDisplaysCorrectly()
 /////////////////////////////////////////////////////////////////////////////
 void TopLevelMenuWithHiringPrereqMetDisplaysCorrectly()
 {
-    ExpectTrue(Player.initiateResearch("/lib/instances/research/domains/hiring/basicHiring.c"), "added research");
+    ExpectTrue(Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c"),
+        "added research");
     Selector.initiateSelector(Player);
 
     ExpectEq("\x1b[0;36mDomain Management - \x1b[0m\x1b[0;37;1mMain Menu\x1b[0m:\n"
@@ -129,14 +139,18 @@ void TopLevelMenuWithHiringPrereqMetDisplaysCorrectly()
 /////////////////////////////////////////////////////////////////////////////
 void TopLevelMenuWithHoldingsPrereqMetDisplaysCorrectly()
 {
-    ExpectTrue(Player.initiateResearch("/lib/instances/research/domains/holdings/basicHoldings.c"), "added research");
+    ExpectTrue(Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c") &&
+        Player->initiateResearch(
+            "/lib/instances/research/domains/holdings/basicHoldings.c"),
+        "added research");
     Selector.initiateSelector(Player);
 
     ExpectEq("\x1b[0;36mDomain Management - \x1b[0m\x1b[0;37;1mMain Menu\x1b[0m:\n"
         "[\x1b[0;31;1m1\x1b[0m] - \x1b[0;31mAdministration Projects                  \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
         "[\x1b[0;31;1m2\x1b[0m] - \x1b[0;31mBuilding Projects                        \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
         "[\x1b[0;31;1m3\x1b[0m] - \x1b[0;32mResources and Holdings\x1b[0m\n"
-        "[\x1b[0;31;1m4\x1b[0m] - \x1b[0;31mHire New Henchmen                        \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
+        "[\x1b[0;31;1m4\x1b[0m] - \x1b[0;32mHire New Henchmen\x1b[0m\n"
         "[\x1b[0;31;1m5\x1b[0m] - \x1b[0;31mManage Tasks                             \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
         "[\x1b[0;31;1m6\x1b[0m] - \x1b[0;31mManage Troops                            \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
         "[\x1b[0;31;1m7\x1b[0m] - \x1b[0;32mExit Domain Management Menu\x1b[0m\n"
@@ -149,14 +163,18 @@ void TopLevelMenuWithHoldingsPrereqMetDisplaysCorrectly()
 /////////////////////////////////////////////////////////////////////////////
 void TopLevelMenuWithTaskPrereqMetDisplaysCorrectly()
 {
-    ExpectTrue(Player.initiateResearch("/lib/instances/research/domains/tasks/basicTasks.c"), "added research");
+    ExpectTrue(Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c") &&
+        Player->initiateResearch(
+            "/lib/instances/research/domains/tasks/basicTasks.c"),
+        "added research");
     Selector.initiateSelector(Player);
 
     ExpectEq("\x1b[0;36mDomain Management - \x1b[0m\x1b[0;37;1mMain Menu\x1b[0m:\n"
         "[\x1b[0;31;1m1\x1b[0m] - \x1b[0;31mAdministration Projects                  \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
         "[\x1b[0;31;1m2\x1b[0m] - \x1b[0;31mBuilding Projects                        \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
         "[\x1b[0;31;1m3\x1b[0m] - \x1b[0;31mResources and Holdings                   \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
-        "[\x1b[0;31;1m4\x1b[0m] - \x1b[0;31mHire New Henchmen                        \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
+        "[\x1b[0;31;1m4\x1b[0m] - \x1b[0;32mHire New Henchmen\x1b[0m\n"
         "[\x1b[0;31;1m5\x1b[0m] - \x1b[0;32mManage Tasks\x1b[0m\n"
         "[\x1b[0;31;1m6\x1b[0m] - \x1b[0;31mManage Troops                            \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
         "[\x1b[0;31;1m7\x1b[0m] - \x1b[0;32mExit Domain Management Menu\x1b[0m\n"
@@ -169,14 +187,18 @@ void TopLevelMenuWithTaskPrereqMetDisplaysCorrectly()
 /////////////////////////////////////////////////////////////////////////////
 void TopLevelMenuWithTroopsPrereqMetDisplaysCorrectly()
 {
-    ExpectTrue(Player.initiateResearch("/lib/instances/research/domains/troops/troops/basicTroops.c"), "added research");
+    ExpectTrue(Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c") &&
+        Player->initiateResearch(
+            "/lib/instances/research/domains/troops/troops/basicTroops.c"),
+        "added research");
     Selector.initiateSelector(Player);
 
     ExpectEq("\x1b[0;36mDomain Management - \x1b[0m\x1b[0;37;1mMain Menu\x1b[0m:\n"
         "[\x1b[0;31;1m1\x1b[0m] - \x1b[0;31mAdministration Projects                  \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
         "[\x1b[0;31;1m2\x1b[0m] - \x1b[0;31mBuilding Projects                        \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
         "[\x1b[0;31;1m3\x1b[0m] - \x1b[0;31mResources and Holdings                   \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
-        "[\x1b[0;31;1m4\x1b[0m] - \x1b[0;31mHire New Henchmen                        \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
+        "[\x1b[0;31;1m4\x1b[0m] - \x1b[0;32mHire New Henchmen\x1b[0m\n"
         "[\x1b[0;31;1m5\x1b[0m] - \x1b[0;31mManage Tasks                             \x1b[0m\x1b[0;35m(Missing Prerequisites)\x1b[0m\n"
         "[\x1b[0;31;1m6\x1b[0m] - \x1b[0;32mManage Troops\x1b[0m\n"
         "[\x1b[0;31;1m7\x1b[0m] - \x1b[0;32mExit Domain Management Menu\x1b[0m\n"
@@ -189,7 +211,11 @@ void TopLevelMenuWithTroopsPrereqMetDisplaysCorrectly()
 /////////////////////////////////////////////////////////////////////////////
 void SelectingTasksMovesToTaskMenu()
 {
-    ExpectTrue(Player.initiateResearch("/lib/instances/research/domains/tasks/basicTasks.c"), "added research");
+    ExpectTrue(Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c") &&
+        Player->initiateResearch(
+            "/lib/instances/research/domains/tasks/basicTasks.c"),
+        "added research");
     Selector.initiateSelector(Player);
     command("5", Player);
 
@@ -200,7 +226,11 @@ void SelectingTasksMovesToTaskMenu()
 /////////////////////////////////////////////////////////////////////////////
 void SelectingAdministrationsMovesToTaskMenu()
 {
-    ExpectTrue(Player.initiateResearch("/lib/instances/research/domains/administration/basicAdministration.c"), "added research");
+    ExpectTrue(Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c") &&
+        Player->initiateResearch(
+            "/lib/instances/research/domains/administration/"
+            "basicAdministration.c"), "added research");
     Selector.initiateSelector(Player);
     command("1", Player);
 
@@ -211,7 +241,11 @@ void SelectingAdministrationsMovesToTaskMenu()
 /////////////////////////////////////////////////////////////////////////////
 void SelectingBuildingMovesToTaskMenu()
 {
-    ExpectTrue(Player.initiateResearch("/lib/instances/research/domains/construction/basicBuilding.c"), "added research");
+    ExpectTrue(Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c") &&
+        Player->initiateResearch(
+            "/lib/instances/research/domains/construction/basicBuilding.c"),
+        "added research");
     Selector.initiateSelector(Player);
     command("2", Player);
 
@@ -222,7 +256,11 @@ void SelectingBuildingMovesToTaskMenu()
 /////////////////////////////////////////////////////////////////////////////
 void SelectingHoldingsMovesToTaskMenu()
 {
-    ExpectTrue(Player.initiateResearch("/lib/instances/research/domains/holdings/basicHoldings.c"), "added research");
+    ExpectTrue(Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c") &&
+        Player->initiateResearch(
+            "/lib/instances/research/domains/holdings/basicHoldings.c"),
+        "added research");
     Selector.initiateSelector(Player);
     command("3", Player);
 
@@ -233,7 +271,9 @@ void SelectingHoldingsMovesToTaskMenu()
 /////////////////////////////////////////////////////////////////////////////
 void SelectingHiringMovesToTaskMenu()
 {
-    ExpectTrue(Player.initiateResearch("/lib/instances/research/domains/hiring/basicHiring.c"), "added research");
+    ExpectTrue(Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c"),
+        "added research");
     Selector.initiateSelector(Player);
     command("4", Player);
 
@@ -244,7 +284,11 @@ void SelectingHiringMovesToTaskMenu()
 /////////////////////////////////////////////////////////////////////////////
 void SelectingTroopsMovesToTroopsMenu()
 {
-    ExpectTrue(Player.initiateResearch("/lib/instances/research/domains/troops/troops/basicTroops.c"), "added research");
+    ExpectTrue(Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c") &&
+        Player->initiateResearch(
+            "/lib/instances/research/domains/troops/troops/basicTroops.c"),
+        "added research");
     Selector.initiateSelector(Player);
     command("6", Player);
 

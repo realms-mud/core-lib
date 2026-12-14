@@ -32,6 +32,7 @@ public nomask string *getPlayerHoldingLocations()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////
 public nomask mapping getDomainUpgrades(string location)
 {
     mapping ret = ([]);
@@ -65,11 +66,28 @@ public nomask int hasCompletedDomainStorehouseForService(string location)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int hasDomainStorehouseLedger(string location)
+{
+    return member(holdings, location) &&
+        mappingp(holdings[location]["storehouse"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int hasDomainStorehouseLedgerForService(string location)
+{
+    int ret = program_name(previous_object()) ==
+        "/lib/services/domainService.c" &&
+        hasDomainStorehouseLedger(location);
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask mapping getDomainStorehouseForService(string location)
 {
     mapping ret = ([]);
     if (program_name(previous_object()) == "/lib/services/domainService.c" &&
-        hasCompletedDomainStorehouseForService(location) &&
+        (hasCompletedDomainStorehouseForService(location) ||
+            hasDomainStorehouseLedger(location)) &&
         mappingp(holdings[location]["storehouse"]))
     {
         ret = copyDomainValue(holdings[location]["storehouse"]);
@@ -84,7 +102,8 @@ public nomask int setDomainStorehouseInventoryForService(string location,
     int ret = 0;
     if (program_name(previous_object()) ==
         "/lib/services/domainService.c" &&
-        hasCompletedDomainStorehouseForService(location) &&
+        (hasCompletedDomainStorehouseForService(location) ||
+            hasDomainStorehouseLedger(location)) &&
         mappingp(storehouse))
     {
         if (sizeof(storehouse))

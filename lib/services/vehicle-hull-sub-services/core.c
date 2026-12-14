@@ -137,6 +137,7 @@ protected nomask string hullMaterialClass(string itemBlueprint)
     {
         string materialName = regreplace(itemBlueprint, "^.*/", "", 1);
         materialName = regreplace(materialName, "\\.c$", "", 1);
+        materialName = regreplace(materialName, "-", " ", 1);
         mapping data = materials->getMaterialData(materialName);
         if (mappingp(data) && stringp(data["class"]))
         {
@@ -152,6 +153,27 @@ protected nomask int isRegisteredHullMaterial(object user, string item)
     object warehouseService = getService("warehouse");
     return objectp(user) && objectp(warehouseService) &&
         warehouseService->isRegisteredWarehouseCommodity(user, item);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+protected nomask int hullConstructionDuration(object user,
+    mapping blueprint, mapping construction)
+{
+    int ret = mappingp(construction) &&
+        intp(construction["duration"]) ? construction["duration"] : 0;
+    string action = mappingp(blueprint) ?
+        blueprint["facility action"] : 0;
+    if (ret > 0 && stringp(action) && sizeof(action))
+    {
+        int bonus = getService("domain")->
+            getDomainFacilityActionDurationBonusForPlayer(user, action);
+        if (bonus > 0 && bonus < 100)
+        {
+            ret = ret * (100 - bonus) / 100;
+            ret = ret > 0 ? ret : 1;
+        }
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
