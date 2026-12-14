@@ -7,6 +7,8 @@ inherit "/lib/core/baseSelector.c";
 private object Port;
 private string direction;
 private string selectedItem;
+private string lastTransferSignature;
+private string lastTransferRequestId;
 private int maximumQuantity;
 private int awaitingCustomQuantity;
 
@@ -112,6 +114,8 @@ private void addCancelOption(int counter)
 private void setupDirectionChoices()
 {
     mapping warehouse = warehouseSnapshot();
+    mapping lease = getService("warehouse")->getWarehouseLeaseStatus(User,
+        portName());
     mapping personalItems = getService("warehouse")->
         getPersonalWarehouseInventory(User);
     mapping warehouseItems = withdrawableWarehouseItems(warehouse);
@@ -119,19 +123,46 @@ private void setupDirectionChoices()
 
     Description = sprintf(
         "Choose a personal inventory transfer at %s.", portName());
+    if (!lease["active"])
+    {
+        Description += " Renew the warehouse lease before transferring.";
+    }
     Data["1"] = ([
         "name": "Deposit Personal Inventory into Warehouse",
         "type": "deposit",
         "description": "Store eligible commodity stacks in this warehouse.",
-        "canShow": hasItems(personalItems) && space > 0
+        "canShow": lease["active"] && hasItems(personalItems) &&
+            space > 0
     ]);
     Data["2"] = ([
         "name": "Withdraw Warehouse Items to Personal Inventory",
         "type": "withdraw",
         "description": "Move stored commodities into your inventory.",
-        "canShow": hasItems(warehouseItems)
+        "canShow": lease["active"] && hasItems(warehouseItems)
     ]);
     addCancelOption(3);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void setupPendingTransferChoice(mapping pending)
+{
+    int reconnectRequired =
+        function_exists("personalWarehouseTransferNeedsReconnect", User) &&
+        User->personalWarehouseTransferNeedsReconnect();
+    direction = pending["direction"];
+    selectedItem = pending["item"];
+    maximumQuantity = pending["quantity"];
+    Description = sprintf("A pending %s of %d unit%s of %s at %s needs "
+        "resolution.", direction, maximumQuantity,
+        maximumQuantity == 1 ? "" : "s", selectedItem, pending["location"]);
+    Data["1"] = ([
+        "name": "Retry Pending Transfer",
+        "type": "resume pending",
+        "description": "Retry this exact operation without moving stock "
+            "twice.",
+        "canShow": !reconnectRequired
+    ]);
+    addCancelOption(2);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -213,7 +244,12 @@ private void setupQuantityChoices()
 protected nomask void setUpUserForSelection()
 {
     Data = ([]);
-    if (direction == "deposit" || direction == "withdraw")
+    mapping pending = User->getPendingPersonalWarehouseTransfer();
+    if (mappingp(pending) && sizeof(pending))
+    {
+        setupPendingTransferChoice(pending);
+    }
+    else if (direction == "deposit" || direction == "withdraw")
     {
         if (sizeof(selectedItem))
         {
@@ -231,19 +267,35 @@ protected nomask void setUpUserForSelection()
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private int completeTransfer(int quantity)
+private nomask varargs int completeTransfer(int quantity, string requestId,
+    string transferLocation)
 {
     int result = 0;
+    string useRequestId = requestId;
+    string useLocation = stringp(transferLocation) &&
+        sizeof(transferLocation) ? transferLocation : portName();
+    if (!stringp(useRequestId) || !sizeof(useRequestId))
+    {
+        string signature = sprintf("%s:%s:%d:%s", direction, selectedItem,
+            quantity, useLocation);
+        if (signature != lastTransferSignature)
+        {
+            lastTransferSignature = signature;
+            lastTransferRequestId = sprintf("warehouse-%d-%d", time(),
+                random(1000000000));
+        }
+        useRequestId = lastTransferRequestId;
+    }
     object service = getService("warehouse");
     if (direction == "deposit")
     {
         result = service->transferPersonalInventoryToWarehouse(User,
-            selectedItem, quantity, portName());
+            selectedItem, quantity, useLocation, useRequestId);
     }
     else if (direction == "withdraw")
     {
         result = service->transferWarehouseToPersonalInventory(User,
-            selectedItem, quantity, portName());
+            selectedItem, quantity, useLocation, useRequestId);
     }
 
     if (result)
@@ -256,9 +308,20 @@ private int completeTransfer(int quantity)
     }
     else
     {
-        tell_object(User, configuration->decorate(
-            "The transfer could not be completed; no stock was moved.",
-            "failure", "selector", User->colorConfiguration()));
+        if (function_exists("personalWarehouseTransferNeedsReconnect", User) &&
+            User->personalWarehouseTransferNeedsReconnect())
+        {
+            tell_object(User, configuration->decorate(
+                "The transfer save outcome is unknown. Reconnect before "
+                "saving or retrying.",
+                "failure", "selector", User->colorConfiguration()));
+        }
+        else
+        {
+            tell_object(User, configuration->decorate(
+                "The transfer could not be completed; no stock was moved.",
+                "failure", "selector", User->colorConfiguration()));
+        }
     }
     return result;
 }
@@ -273,6 +336,8 @@ public nomask void InitializeSelector()
     Data = ([]);
     direction = "";
     selectedItem = "";
+    lastTransferSignature = "";
+    lastTransferRequestId = "";
     maximumQuantity = 0;
     awaitingCustomQuantity = 0;
 }
@@ -323,6 +388,15 @@ protected nomask int processSelection(string selection)
             {
                 ret = completeTransfer(Data[selection]["quantity"]) ? 1 :
                     -1;
+            }
+            else if (type == "resume pending")
+            {
+                mapping pending = User->getPendingPersonalWarehouseTransfer();
+                if (mappingp(pending) && sizeof(pending))
+                {
+                    ret = completeTransfer(pending["quantity"],
+                        pending["request id"], pending["location"]) ? 1 : -1;
+                }
             }
             else if (type == "custom")
             {

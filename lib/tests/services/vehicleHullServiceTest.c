@@ -11,6 +11,7 @@ object YardRoom;
 object Carpenter;
 object Service;
 mapping AssignedWorkers;
+private object Database;
 
 /////////////////////////////////////////////////////////////////////////////
 void Init()
@@ -21,6 +22,8 @@ void Init()
 /////////////////////////////////////////////////////////////////////////////
 void Setup()
 {
+    Database = clone_object("/lib/tests/modules/secure/fakeDatabase.c");
+    Database->PrepDatabase();
     Service = getService("vehicleHull");
     Player = clone_object("/lib/tests/support/services/mockPlayer.c");
     Player->Name(sprintf("hulltest%d%d", time(), random(1000000000)));
@@ -31,6 +34,9 @@ void Setup()
     Player->addResearchPoints(3);
     Player->initializeTrader();
     Player->setCurrentLocation("eledhel trading post");
+    Player->addCash(1000);
+    ExpectTrue(getService("warehouse")->leaseWarehouse(Player,
+        "eledhel trading post"));
 
     ExpectTrue(Player->initiateResearch(
         "/lib/instances/research/crafting/materials/craftCommonWood.c"));
@@ -72,6 +78,7 @@ void CleanUp()
     if (objectp(Wainwright)) destruct(Wainwright);
     if (objectp(Shipyard)) destruct(Shipyard);
     if (objectp(YardRoom)) destruct(YardRoom);
+    if (objectp(Database)) destruct(Database);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -79,6 +86,13 @@ private void stockHandcartMaterials(object user)
 {
     user->initializeTrader();
     user->setCurrentLocation("eledhel trading post");
+    if (!getService("warehouse")->hasWarehouseAtLocation(user,
+        "eledhel trading post"))
+    {
+        user->addCash(200);
+        getService("warehouse")->leaseWarehouse(user,
+            "eledhel trading post");
+    }
     getService("warehouse")->storeInWarehouse(user,
         "/lib/instances/items/materials/wood/oak.c", 3,
         "eledhel trading post");
@@ -92,6 +106,13 @@ private void stockRowboatMaterials(object user)
 {
     user->initializeTrader();
     user->setCurrentLocation("eledhel trading post");
+    if (!getService("warehouse")->hasWarehouseAtLocation(user,
+        "eledhel trading post"))
+    {
+        user->addCash(200);
+        getService("warehouse")->leaseWarehouse(user,
+            "eledhel trading post");
+    }
     getService("warehouse")->storeInWarehouse(user,
         "/lib/instances/items/materials/wood/oak.c", 8,
         "eledhel trading post");
@@ -231,6 +252,43 @@ void EligibleYardAddsHullFabricationToVehicleMenu()
     }
 
     ExpectTrue(found);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void HullSelectorDisplaysLockedBlueprints()
+{
+    object novice = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    novice->addPlayerHolding("eledhel trading post");
+    novice->addSkillPoints(10);
+    novice->advanceSkill("carpentry", 2);
+    novice->colorConfiguration("web");
+    novice->addCommands();
+    stockHandcartMaterials(novice);
+    novice->addHenchman("eledhel trading post", ([
+        "name": "Novice Carpenter",
+        "type": "carpenter",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    object selector = clone_object(
+        "/lib/modules/domains/trading/selectors/"
+        "hullConstructionSelector.c");
+    selector->setLocation("eledhel trading post");
+    selector->setYard(Wainwright);
+    move_object(selector, novice);
+    selector->initiateSelector(novice);
+
+    string message = novice->caughtMessage();
+    ExpectSubStringMatch(
+        "\x01selector.choice disabled\x02Review Handcart Commission",
+        message);
+    command("1", novice);
+    ExpectFalse(sizeof(regexp(({ novice->caughtMessage() }),
+        "Confirm Hull Commission")) > 0);
+    destruct(selector);
+    destruct(novice);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -398,6 +456,40 @@ void HullCommissionRejectsMissingResearch()
     ExpectEq(3, novice->getWarehouse("eledhel trading post")
         ["inventory"]["/lib/instances/items/materials/wood/oak.c"]);
     ExpectEq(0, sizeof(novice->getVehiclesAtLocation(
+        "eledhel trading post")));
+    destruct(novice);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void HullProjectCommitRechecksMissingResearch()
+{
+    object novice = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    novice->addPlayerHolding("eledhel trading post");
+    novice->addSkillPoints(10);
+    novice->advanceSkill("carpentry", 2);
+    stockHandcartMaterials(novice);
+    object worker = novice->addHenchman("eledhel trading post", ([
+        "name": "Novice Carpenter",
+        "type": "carpenter",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    mapping workers = ([ "carpenter": ([
+        worker->rosterId(): ([ "object": worker ])
+    ]) ]);
+
+    int committed = Service->beginHullConstructionProject(novice,
+        "hull-direct-no-research", "handcart", "wainwright",
+        "eledhel trading post", 300, ([ "wood": 3, "metal": 1 ]),
+        workers);
+
+    ExpectFalse(committed);
+    ExpectEq("idle", worker->activity());
+    ExpectEq(3, novice->getWarehouse("eledhel trading post")
+        ["inventory"]["/lib/instances/items/materials/wood/oak.c"]);
+    ExpectEq(0, sizeof(novice->getHullConstructionProjects(
         "eledhel trading post")));
     destruct(novice);
 }

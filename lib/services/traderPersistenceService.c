@@ -49,7 +49,10 @@ private nomask mapping defaultTradingCompany()
         "warehouses": ([]),
         "active contracts": ([]),
         "hull projects": ([]),
-        "journey": ([])
+        "journey": ([]),
+        "personal warehouse transfer receipts": ([]),
+        "personal warehouse transfer receipt order": ({}),
+        "pending personal warehouse transfer": ([])
     ]);
 }
 
@@ -172,6 +175,13 @@ private nomask string validateSnapshot(mapping snapshot, int recordVersion)
             !mappingp(company["hull projects"])) ||
         (member(company, "journey") &&
             !mappingp(company["journey"])) ||
+        (member(company, "personal warehouse transfer receipts") &&
+            !mappingp(company["personal warehouse transfer receipts"])) ||
+        (member(company, "personal warehouse transfer receipt order") &&
+            !pointerp(
+                company["personal warehouse transfer receipt order"])) ||
+        (member(company, "pending personal warehouse transfer") &&
+            !mappingp(company["pending personal warehouse transfer"])) ||
         !stringp(snapshot["location"]) ||
         !intp(snapshot["experience"]) ||
         !intp(snapshot["last interest calculation"]) ||
@@ -388,6 +398,18 @@ private nomask mapping normalizedCompany(mapping company)
     if (!mappingp(ret["journey"]))
     {
         ret["journey"] = ([]);
+    }
+    if (!mappingp(ret["personal warehouse transfer receipts"]))
+    {
+        ret["personal warehouse transfer receipts"] = ([]);
+    }
+    if (!pointerp(ret["personal warehouse transfer receipt order"]))
+    {
+        ret["personal warehouse transfer receipt order"] = ({});
+    }
+    if (!mappingp(ret["pending personal warehouse transfer"]))
+    {
+        ret["pending personal warehouse transfer"] = ([]);
     }
     return ret;
 }

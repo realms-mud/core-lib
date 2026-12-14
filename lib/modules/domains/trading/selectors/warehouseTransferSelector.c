@@ -159,12 +159,19 @@ private void addCancelOption(int counter)
 private void setupDirectionChoices()
 {
     mapping warehouse = warehouseSnapshot();
+    mapping lease = getService("warehouse")->getWarehouseLeaseStatus(User,
+        portName());
     object *vehicles = User->getVehiclesAtLocation(portName());
-    int canLoadCargo = canLoad(warehouse, vehicles);
-    int canUnloadCargo = canUnload(warehouse, vehicles);
+    int canLoadCargo = lease["active"] && canLoad(warehouse, vehicles);
+    int canUnloadCargo = lease["active"] &&
+        canUnload(warehouse, vehicles);
 
     Description = sprintf("Choose a local warehouse transfer at %s.",
         portName());
+    if (!lease["active"])
+    {
+        Description += " Renew the warehouse lease before transferring.";
+    }
     Data["1"] = ([
         "name": "Load Warehouse Cargo into a Vehicle",
         "type": "load",

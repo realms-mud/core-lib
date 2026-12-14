@@ -21,9 +21,28 @@ virtual inherit "/lib/services/domains/sub-services/unit-combat-bonuses.c";
 virtual inherit "/lib/services/domains/sub-services/npc-campaigns.c";
 virtual inherit "/lib/services/domains/sub-services/campaigns.c";
 virtual inherit "/lib/services/domains/sub-services/resource-sites.c";
+virtual inherit "/lib/services/domains/sub-services/domain-storehouse.c";
 virtual inherit "/lib/services/domains/sub-services/workers-menu.c";
 
 #include "/lib/services/domains/buildings.h"
+
+public nomask int getDomainStorageCapacity(string floorplan)
+{
+    int ret = 0;
+    mapping blueprint = stringp(floorplan) &&
+        member(BuildingBlueprints, floorplan) ?
+        BuildingBlueprints[floorplan] : ([]);
+    mapping effects = mappingp(blueprint["effects"]) ?
+        blueprint["effects"] : ([]);
+    mapping storage = mappingp(effects["material storage"]) ?
+        effects["material storage"] : ([]);
+
+    if (intp(storage["capacity"]) && storage["capacity"] > 0)
+    {
+        ret = storage["capacity"];
+    }
+    return ret;
+}
 
 /////////////////////////////////////////////////////////////////////////////
 public nomask mapping getPlayerHolding(object player, string location)

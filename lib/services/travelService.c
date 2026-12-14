@@ -3,6 +3,8 @@
 //*****************************************************************************
 virtual inherit
     "/lib/services/travel-sub-services/validation.c";
+virtual inherit
+    "/lib/services/travel-sub-services/encounter-resolution.c";
 
 /////////////////////////////////////////////////////////////////////////////
 private nomask mapping journeyForOwner(object user)

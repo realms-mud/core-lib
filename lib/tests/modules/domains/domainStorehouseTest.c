@@ -1,0 +1,534 @@
+//*****************************************************************************
+// Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
+//*****************************************************************************
+inherit "/lib/tests/framework/testFixture.c";
+
+object Player;
+object TaskSelector;
+object StorehouseSelector;
+private object Database;
+
+private string oak =
+    "/lib/instances/items/materials/wood/oak.c";
+private string iron =
+    "/lib/instances/items/materials/metal/iron.c";
+
+/////////////////////////////////////////////////////////////////////////////
+void Init()
+{
+    ignoreList += ({ "findTaskOption", "findStorehouseOption", "addMaterial",
+        "completeWarehouseConstruction", "operationId", "addMaterialTo" });
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void Setup()
+{
+    Database = clone_object("/lib/tests/modules/secure/fakeDatabase.c");
+    Database->PrepDatabase();
+    Player = clone_object("/lib/tests/support/services/mockPlayer.c");
+    Player.Name("domainstorehousetest");
+    Player.addPlayerHolding("argalach castle");
+
+    TaskSelector = clone_object("/lib/modules/domains/taskSelector.c");
+    TaskSelector->setLocation("argalach castle");
+    move_object(TaskSelector, Player);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void CleanUp()
+{
+    if (objectp(TaskSelector))
+    {
+        destruct(TaskSelector);
+    }
+    if (objectp(Database))
+    {
+        destruct(Database);
+    }
+    if (objectp(Player))
+    {
+        foreach (object item in all_inventory(Player))
+        {
+            if (program_name(item) ==
+                "/lib/modules/domains/domainStorehouseSelector.c")
+            {
+                destruct(item);
+            }
+        }
+        destruct(Player);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private string findTaskOption(mapping menu, string type)
+{
+    string ret = 0;
+    foreach (string key, mapping option in menu)
+    {
+        if (option["type"] == type)
+        {
+            ret = key;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private string findStorehouseOption(string optionText)
+{
+    string ret = "0";
+    string message = objectp(StorehouseSelector) ?
+        StorehouseSelector->displayMessage() : "";
+    string *lines = stringp(message) && sizeof(message) ?
+        explode(message, "\n") : ({});
+
+    foreach (string line in lines)
+    {
+        line = regreplace(line, "\x1B\\[[0-9;]*[A-Za-z]", "", 1);
+        if (sizeof(regexp(({ line }), optionText)))
+        {
+            ret = regreplace(line, "^[^0-9]*([0-9]+).*", "\\1", 1);
+            break;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private string operationId(int sequence)
+{
+    return sprintf("domain-storehouse-%d-%d", time(), sequence);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private object addMaterialTo(object owner, string blueprint, int quantity)
+{
+    object ret = clone_object(blueprint);
+    if (objectp(ret))
+    {
+        ret->set("quantity", quantity);
+        move_object(ret, owner);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private object addMaterial(string blueprint, int quantity)
+{
+    return addMaterialTo(Player, blueprint, quantity);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void completeWarehouseConstruction()
+{
+    mapping holding =
+        Player->getDomainHoldingsForService()["argalach castle"];
+    if (!mappingp(holding["upgrades"]))
+    {
+        holding["upgrades"] = ([]);
+    }
+    holding["upgrades"]["storage northwest castle building"] = ([
+        "name": "Storehouse",
+        "construction completion": time(),
+        "selected sections": ([
+            "storage floorplan": ([ "selection": "warehouse" ])
+        ])
+    ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void StorehouseSelectorIsUnavailableBeforeWarehouseCompletion()
+{
+    object service = getService("domain");
+    mapping menu = service->getTaskMenu(Player, "argalach castle");
+
+    ExpectFalse(findTaskOption(menu, "domain storehouse"));
+    ExpectEq(([]), service->getDomainStorehouse(Player,
+        "argalach castle"));
+    ExpectFalse(service->transferPersonalInventoryToDomainStorehouse(Player,
+        oak, 1, "argalach castle", operationId(1)));
+    ExpectFalse(member(Player->getDomainHoldingsForService()
+        ["argalach castle"], "storehouse"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void CompletedWarehouseExposesDomainOwnedStorehouseSelector()
+{
+    completeWarehouseConstruction();
+    addMaterial(oak, 2);
+    mapping menu = getService("domain")->getTaskMenu(Player,
+        "argalach castle");
+    string option = findTaskOption(menu, "domain storehouse");
+
+    ExpectTrue(option);
+    TaskSelector->initiateSelector(Player);
+    command(option, Player);
+
+    int found = 0;
+    foreach (object item in all_inventory(Player))
+    {
+        if (program_name(item) ==
+            "/lib/modules/domains/domainStorehouseSelector.c")
+        {
+            found = 1;
+            StorehouseSelector = item;
+        }
+    }
+    ExpectTrue(found);
+    ExpectEq(2500, getService("domain")->getDomainStorehouse(Player,
+        "argalach castle")["capacity"]);
+
+    string depositOption =
+        findStorehouseOption("Deposit Personal Materials");
+    ExpectTrue(depositOption != "0");
+    StorehouseSelector->applySelection(depositOption);
+    string oakOption = findStorehouseOption("Oak");
+    ExpectTrue(oakOption != "0");
+    StorehouseSelector->applySelection(oakOption);
+    string twoUnits = findStorehouseOption("2 units");
+    ExpectTrue(twoUnits != "0");
+    StorehouseSelector->applySelection(twoUnits);
+    mapping state = getService("domain")->getDomainStorehouse(Player,
+        "argalach castle");
+    ExpectEq(2, state["inventory"][oak]);
+    ExpectFalse(member(getService("warehouse")->
+        getPersonalWarehouseInventory(Player), oak));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void StorehouseSelectorReportsCommittedTransferWhenAcknowledgmentFails()
+{
+    completeWarehouseConstruction();
+    addMaterial(oak, 2);
+    string option = findTaskOption(getService("domain")->getTaskMenu(Player,
+        "argalach castle"), "domain storehouse");
+    TaskSelector->initiateSelector(Player);
+    command(option, Player);
+
+    foreach (object item in all_inventory(Player))
+    {
+        if (program_name(item) ==
+            "/lib/modules/domains/domainStorehouseSelector.c")
+        {
+            StorehouseSelector = item;
+        }
+    }
+    ExpectTrue(objectp(StorehouseSelector));
+
+    StorehouseSelector->applySelection(
+        findStorehouseOption("Deposit Personal Materials"));
+    StorehouseSelector->applySelection(findStorehouseOption("Oak"));
+    string twoUnits = findStorehouseOption("2 units");
+    ExpectTrue(twoUnits != "0");
+    Player->failPersonalWarehouseTransferPersistenceOnCallForTest(2);
+    StorehouseSelector->applySelection(twoUnits);
+
+    mapping state = getService("domain")->getDomainStorehouse(Player,
+        "argalach castle");
+    ExpectEq(2, state["inventory"][oak]);
+    ExpectTrue(member(state, "pending selector action"));
+    ExpectTrue(getService("domain")->
+        domainStorehouseTransferNeedsReconnect(Player));
+    ExpectSubStringMatch("transfer completed, but its recovery marker could "
+        "not be cleared", implode(Player->caughtMessages(), "\n"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DomainStorehouseUsesCombinedMaterialCapacity()
+{
+    completeWarehouseConstruction();
+    addMaterial(oak, 1200);
+    addMaterial(iron, 1300);
+    addMaterial(oak, 1);
+    object service = getService("domain");
+
+    ExpectTrue(service->transferPersonalInventoryToDomainStorehouse(Player,
+        oak, 1200, "argalach castle", operationId(1)));
+    ExpectTrue(service->transferPersonalInventoryToDomainStorehouse(Player,
+        iron, 1300, "argalach castle", operationId(2)));
+    ExpectFalse(service->transferPersonalInventoryToDomainStorehouse(Player,
+        oak, 1, "argalach castle", operationId(3)),
+        "Capacity sums mixed material quantities across the holding ledger");
+
+    mapping state = service->getDomainStorehouse(Player, "argalach castle");
+    ExpectEq(2500, state["inventory"][oak] + state["inventory"][iron]);
+    ExpectEq(1200, state["inventory"][oak]);
+    ExpectEq(1300, state["inventory"][iron]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DomainStorehouseRejectsIneligiblePersonalMaterials()
+{
+    completeWarehouseConstruction();
+    object material = addMaterial(oak, 1);
+    material->set("no trade", 1);
+
+    ExpectFalse(getService("domain")->
+        transferPersonalInventoryToDomainStorehouse(Player, oak, 1,
+            "argalach castle", operationId(1)));
+    ExpectEq(1, material->query("quantity"));
+    ExpectEq(([]), getService("domain")->getDomainStorehouse(Player,
+        "argalach castle")["inventory"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FailedStorehouseSaveRollsBackLedgerAndPersonalStacks()
+{
+    completeWarehouseConstruction();
+    object material = addMaterial(oak, 4);
+    Player->failPersonalWarehouseTransferPersistenceForTest(1);
+
+    ExpectFalse(getService("domain")->
+        transferPersonalInventoryToDomainStorehouse(Player, oak, 2,
+            "argalach castle", operationId(1)));
+    ExpectEq(4, material->query("quantity"));
+    ExpectEq(([]), getService("domain")->getDomainStorehouse(Player,
+        "argalach castle")["inventory"]);
+    ExpectTrue(getService("domain")->
+        domainStorehouseTransferNeedsReconnect(Player));
+    Player->resetPlayerSaveOutcomeForTest();
+    ExpectTrue(getService("domain")->
+        transferPersonalInventoryToDomainStorehouse(Player, oak, 2,
+            "argalach castle", operationId(1)));
+    ExpectEq(2, getService("domain")->getDomainStorehouse(Player,
+        "argalach castle")["inventory"][oak]);
+    ExpectEq(2, material->query("quantity"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FailedStorehouseWithdrawalCanBeRetriedAfterReconnect()
+{
+    completeWarehouseConstruction();
+    addMaterial(oak, 1);
+    object service = getService("domain");
+    ExpectTrue(service->transferPersonalInventoryToDomainStorehouse(Player,
+        oak, 1, "argalach castle", operationId(51)));
+    string request = operationId(52);
+    Player->failPersonalWarehouseTransferPersistenceForTest(1);
+
+    ExpectFalse(service->transferDomainStorehouseToPersonalInventory(Player,
+        oak, 1, "argalach castle", request));
+    ExpectEq(1, service->getDomainStorehouse(Player,
+        "argalach castle")["inventory"][oak]);
+    ExpectTrue(service->domainStorehouseTransferNeedsReconnect(Player));
+
+    Player->resetPlayerSaveOutcomeForTest();
+    ExpectTrue(service->transferDomainStorehouseToPersonalInventory(Player,
+        oak, 1, "argalach castle", request));
+    ExpectFalse(member(service->getDomainStorehouse(Player,
+        "argalach castle")["inventory"], oak));
+    ExpectEq(1, getService("warehouse")->
+        getPersonalWarehouseInventory(Player)[oak]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void StorehouseWithdrawalRejectsOverloadedPersonalInventory()
+{
+    completeWarehouseConstruction();
+    addMaterial(oak, 1);
+    ExpectTrue(getService("domain")->
+        transferPersonalInventoryToDomainStorehouse(Player, oak, 1,
+            "argalach castle", operationId(1)));
+    object heavyItem = addMaterial(oak, 1);
+    heavyItem->set("weight", 100000);
+
+    ExpectFalse(getService("domain")->
+        transferDomainStorehouseToPersonalInventory(Player, oak, 1,
+            "argalach castle", operationId(2)));
+    ExpectEq(1, getService("domain")->getDomainStorehouse(Player,
+        "argalach castle")["inventory"][oak]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DomainStorehouseIsIndependentOfLeasedPortWarehouseStock()
+{
+    completeWarehouseConstruction();
+    Player->initializeTrader();
+    Player->addCash(200);
+    ExpectTrue(getService("warehouse")->leaseWarehouse(Player, "Eledhel"),
+        "The independent port warehouse should be leaseable");
+    ExpectTrue(getService("warehouse")->storeInWarehouse(Player, oak, 3,
+        "Eledhel"), "The leased port warehouse should accept stock");
+    addMaterial(oak, 2);
+
+    ExpectTrue(getService("domain")->
+        transferPersonalInventoryToDomainStorehouse(Player, oak, 2,
+            "argalach castle", operationId(1)),
+        "Domain storehouse deposits should not depend on port leases");
+    mapping port = Player->getWarehouse("Eledhel");
+    mapping domain = getService("domain")->getDomainStorehouse(Player,
+        "argalach castle");
+    ExpectEq(3, port["inventory"][oak]);
+    ExpectEq(2, domain["inventory"][oak]);
+
+    ExpectTrue(getService("domain")->
+        transferDomainStorehouseToPersonalInventory(Player, oak, 1,
+            "argalach castle", operationId(2)),
+        "Domain storehouse withdrawals should not depend on port leases");
+    port = Player->getWarehouse("Eledhel");
+    domain = getService("domain")->getDomainStorehouse(Player,
+        "argalach castle");
+    ExpectEq(3, port["inventory"][oak]);
+    ExpectEq(1, domain["inventory"][oak]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DomainStorehouseTransfersRequireTheHoldingOwner()
+{
+    completeWarehouseConstruction();
+    object otherPlayer =
+        clone_object("/lib/tests/support/services/mockPlayer.c");
+    otherPlayer.Name("anotherplayer");
+    object material = addMaterial(oak, 1);
+
+    ExpectFalse(getService("domain")->hasDomainStorehouse(otherPlayer,
+        "argalach castle"));
+    ExpectFalse(getService("domain")->
+        transferPersonalInventoryToDomainStorehouse(otherPlayer, oak, 1,
+            "argalach castle", operationId(1)));
+    ExpectEq(1, material->query("quantity"));
+    destruct(otherPlayer);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ReplacingWarehouseFloorplanDoesNotDiscardItsLedger()
+{
+    completeWarehouseConstruction();
+    addMaterial(oak, 1);
+    ExpectTrue(getService("domain")->
+        transferPersonalInventoryToDomainStorehouse(Player, oak, 1,
+            "argalach castle", operationId(1)));
+
+    mapping holding =
+        Player->getDomainHoldingsForService()["argalach castle"];
+    holding["upgrades"]["storage northwest castle building"]
+        ["selected sections"]["storage floorplan"]["selection"] =
+        "lumber yard";
+    ExpectFalse(findTaskOption(getService("domain")->getTaskMenu(Player,
+        "argalach castle"), "domain storehouse"));
+    ExpectEq(1, holding["storehouse"]["inventory"][oak]);
+
+    holding["upgrades"]["storage northwest castle building"]
+        ["selected sections"]["storage floorplan"]["selection"] =
+        "warehouse";
+    ExpectEq(1, getService("domain")->getDomainStorehouse(Player,
+        "argalach castle")["inventory"][oak]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DomainStorehouseLedgerSurvivesDomainSnapshotRestore()
+{
+    completeWarehouseConstruction();
+    addMaterial(oak, 3);
+    object service = getService("domain");
+    ExpectTrue(service->transferPersonalInventoryToDomainStorehouse(Player,
+        oak, 2, "argalach castle", operationId(1)));
+
+    mapping snapshot = Player->snapshotDomainsForTest();
+    object restored = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    restored->Name("restoredstorehouse");
+    restored->addPlayerHolding("argalach castle");
+    restored->restoreDomainsForTest(snapshot);
+
+    mapping state = getService("domain")->getDomainStorehouse(restored,
+        "argalach castle");
+    ExpectEq(2, state["inventory"][oak]);
+    ExpectEq(2500, state["capacity"]);
+    destruct(restored);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DomainStorehouseDepositReplayAfterRestoreIsIdempotentAndPayloadBound()
+{
+    completeWarehouseConstruction();
+    addMaterial(oak, 3);
+    object service = getService("domain");
+    string request = operationId(41);
+
+    ExpectTrue(service->transferPersonalInventoryToDomainStorehouse(Player,
+        oak, 2, "argalach castle", request));
+    mapping snapshot = Player->snapshotDomainsForTest();
+    object restored = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    restored->Name("restoreddeposit");
+    restored->addPlayerHolding("argalach castle");
+    restored->restoreDomainsForTest(snapshot);
+    addMaterialTo(restored, oak, 1);
+
+    ExpectTrue(service->transferPersonalInventoryToDomainStorehouse(restored,
+        oak, 2, "argalach castle", request));
+    ExpectFalse(service->transferPersonalInventoryToDomainStorehouse(
+        restored, oak, 1, "argalach castle", request),
+        "An operation ID cannot be replayed with a different payload");
+    ExpectEq(2, service->getDomainStorehouse(restored,
+        "argalach castle")["inventory"][oak]);
+    ExpectEq(1, getService("warehouse")->
+        getPersonalWarehouseInventory(restored)[oak]);
+    destruct(restored);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DomainStorehouseWithdrawalReplayAfterRestoreIsIdempotent()
+{
+    completeWarehouseConstruction();
+    addMaterial(oak, 3);
+    object service = getService("domain");
+    ExpectTrue(service->transferPersonalInventoryToDomainStorehouse(Player,
+        oak, 3, "argalach castle", operationId(42)));
+    string request = operationId(43);
+    ExpectTrue(service->transferDomainStorehouseToPersonalInventory(Player,
+        oak, 2, "argalach castle", request));
+
+    mapping snapshot = Player->snapshotDomainsForTest();
+    object restored = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    restored->Name("restoredwithdrawal");
+    restored->addPlayerHolding("argalach castle");
+    restored->restoreDomainsForTest(snapshot);
+    addMaterialTo(restored, oak, 2);
+
+    ExpectTrue(service->transferDomainStorehouseToPersonalInventory(restored,
+        oak, 2, "argalach castle", request));
+    ExpectFalse(service->transferDomainStorehouseToPersonalInventory(
+        restored, oak, 1, "argalach castle", request));
+    ExpectEq(1, service->getDomainStorehouse(restored,
+        "argalach castle")["inventory"][oak]);
+    ExpectEq(2, getService("warehouse")->
+        getPersonalWarehouseInventory(restored)[oak]);
+    destruct(restored);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void StorehouseSelectorRecoversPendingActionAfterRestore()
+{
+    completeWarehouseConstruction();
+    addMaterial(oak, 2);
+    object service = getService("domain");
+    string request = operationId(44);
+    ExpectTrue(service->transferPersonalInventoryToDomainStorehouse(Player,
+        oak, 2, "argalach castle", request));
+
+    mapping snapshot = Player->snapshotDomainsForTest();
+    object restored = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    restored->Name("restoredselector");
+    restored->addPlayerHolding("argalach castle");
+    restored->restoreDomainsForTest(snapshot);
+    StorehouseSelector = clone_object(
+        "/lib/modules/domains/domainStorehouseSelector.c");
+    StorehouseSelector->setLocation("argalach castle");
+    move_object(StorehouseSelector, restored);
+    StorehouseSelector->initiateSelector(restored);
+
+    string recoveryOption = findStorehouseOption("Recover Previous Transfer");
+    ExpectTrue(recoveryOption != "0");
+    StorehouseSelector->applySelection(recoveryOption);
+    ExpectEq(2, service->getDomainStorehouse(restored,
+        "argalach castle")["inventory"][oak]);
+    ExpectFalse(member(service->getDomainStorehouse(restored,
+        "argalach castle"), "pending selector action"));
+
+    destruct(StorehouseSelector);
+    destruct(restored);
+}

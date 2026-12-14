@@ -188,6 +188,32 @@ public nomask string *researchTreesAvailableToUser(object user)
     {
         ret += ({ treePath });
     }
+
+    string *vehicleTrees = ({
+        "/lib/instances/research/vehicles/vehicleConstruction.c",
+        "/lib/instances/research/vehicles/vehicleComponents.c",
+        "/lib/instances/research/vehicles/vehicleCombat.c"
+    });
+    if (objectp(user))
+    {
+        foreach (string vehicleTree in vehicleTrees)
+        {
+            tree = researchTree(vehicleTree);
+            if (objectp(tree) && tree->checkPrerequisites(user))
+            {
+                ret += ({ vehicleTree });
+            }
+        }
+    }
+
+    string domainTree =
+        "/lib/instances/research/domains/domainStewardship.c";
+    tree = researchTree(domainTree);
+    if (objectp(user) && objectp(tree) &&
+        tree->checkPrerequisites(user))
+    {
+        ret += ({ domainTree });
+    }
     return ret;
 }
 

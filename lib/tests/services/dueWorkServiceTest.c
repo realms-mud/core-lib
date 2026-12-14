@@ -8,6 +8,7 @@ object Recovered;
 object Selector;
 object OriginPort;
 object DestinationPort;
+object SchedulePort;
 
 /////////////////////////////////////////////////////////////////////////////
 void Init()
@@ -147,6 +148,32 @@ void OfflineResourceSiteProductionIsBoundedFiniteAndReplaySafe()
     ExpectEq(4, cappedOrder["stock"]);
     ExpectEq(4, cappedOrder["capacity"]);
     ExpectTrue(capped["changed"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void GlobalMarketSchedulePassIsBounded()
+{
+    string *items = ({});
+    for (int item = 0; item < 65; item++)
+    {
+        items += ({ sprintf("commodity-%d", item) });
+    }
+    SchedulePort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    SchedulePort->setScheduledMarketItemsForTest(items);
+
+    int processed = getService("dueWork")->
+        processLocalMarketSchedulesForTesting(({ SchedulePort }), time());
+
+    ExpectEq(64, processed,
+        "A global pass processes no more than its configured market limit");
+    int advanced = 0;
+    foreach (string commodity in items)
+    {
+        advanced += SchedulePort->scheduledMarketAdvancesForTest(commodity);
+    }
+    ExpectEq(processed, advanced,
+        "The pass advances exactly the scheduled markets it reports");
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -412,5 +439,9 @@ void CleanUp()
     if (objectp(Player))
     {
         destruct(Player);
+    }
+    if (objectp(SchedulePort))
+    {
+        destruct(SchedulePort);
     }
 }

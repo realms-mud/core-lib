@@ -193,6 +193,21 @@ protected nomask void setUpUserForSelection()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+protected string choiceFormatter(string choice)
+{
+    string displayType = Data[choice]["canShow"] ?
+        "choice enabled" : "choice disabled";
+    return sprintf("%s[%s]%s - %s%s",
+        (NumColumns < 3) ? "    " : "",
+        configuration->decorate("%s", "number", "selector",
+            colorConfiguration),
+        padSelectionDisplay(choice),
+        configuration->decorate("%-30s", displayType, "selector",
+            colorConfiguration),
+        displayDetails(choice));
+}
+
+/////////////////////////////////////////////////////////////////////////////
 protected nomask int processSelection(string selection)
 {
     int ret = -1;

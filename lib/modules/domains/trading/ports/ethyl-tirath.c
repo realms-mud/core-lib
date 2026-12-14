@@ -30,9 +30,11 @@ public void Setup()
     // Import needs (more expensive here)
     addImportNeed("wood", 1.2);          // 20% markup - high demand for shipbuilding
     addImportNeed("weapons", 1.15);      // 15% markup - strategic location
-    configureLocalMarketItemWithBudget(
+    configureLocalMarketItemWithSpreadAndBudget(
         "/lib/instances/items/materials/wood/oak.c", 1.20, 8, 10, 2903,
-        1000000);
+        1000000, 250);
+    configureLocalMarketSchedule(
+        "/lib/instances/items/materials/wood/oak.c", 2, 1, 21600);
 
     // Trade routes
     addTradeRoute("maritime", "Eledhel", 6);

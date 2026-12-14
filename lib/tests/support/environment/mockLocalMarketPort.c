@@ -7,11 +7,43 @@ inherit "/lib/modules/domains/trading/tradingPort.c";
 private mapping persistedMarketStock = ([]);
 private mapping persistedQuoteIds = ([]);
 private object marketDataService = 0;
+private string *scheduledMarketItems = ({});
+private mapping scheduledMarketAdvances = ([]);
 
 /////////////////////////////////////////////////////////////////////////////
 public void setMarketDataServiceForTest(object service)
 {
     marketDataService = service;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public void setScheduledMarketItemsForTest(string *items)
+{
+    scheduledMarketItems = pointerp(items) ? items + ({}) : ({});
+    scheduledMarketAdvances = ([]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public string *getScheduledLocalMarketItems()
+{
+    return scheduledMarketItems + ({});
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public mapping advanceLocalMarketSchedule(string commodity, int now,
+    int maxPeriods)
+{
+    scheduledMarketAdvances[commodity] =
+        member(scheduledMarketAdvances, commodity) ?
+            scheduledMarketAdvances[commodity] + 1 : 1;
+    return ([ "stock": 0, "target": 1, "budget": 0, "revision": 0 ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public int scheduledMarketAdvancesForTest(string commodity)
+{
+    return member(scheduledMarketAdvances, commodity) ?
+        scheduledMarketAdvances[commodity] : 0;
 }
 
 /////////////////////////////////////////////////////////////////////////////

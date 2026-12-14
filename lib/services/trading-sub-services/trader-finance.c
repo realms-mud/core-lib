@@ -112,15 +112,7 @@ public nomask mapping getTradingData(object user)
         this_object()->calculateInterest(user);
         mapping state = this_object()->getFinancialState(user);
         string location = user->getCurrentLocation();
-        mapping warehouse = user->getWarehouseState(location);
-        if (!sizeof(warehouse))
-        {
-            warehouse = ([
-                "capacity": 10000,
-                "inventory": ([]),
-                "rent paid": time() + 2592000
-            ]);
-        }
+        mapping warehouse = user->getWarehouse(location);
         ret = ([
             "firm": user->getFirmName(),
             "starting choice": user->getStartingChoice(),

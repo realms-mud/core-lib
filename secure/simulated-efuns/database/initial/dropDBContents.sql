@@ -176,6 +176,10 @@ drop procedure if exists saveHolding;
 ##
 drop procedure if exists initializeLocalMarketStock;
 ##
+drop procedure if exists configureLocalMarketSchedule;
+##
+drop procedure if exists advanceLocalMarketSchedule;
+##
 drop procedure if exists settleLocalMarketStock;
 ##
 drop procedure if exists settleLocalMarketOrder;
@@ -287,6 +291,8 @@ drop table if exists domainSections;
 drop table if exists domains;
 ##
 drop table if exists localMarketSettlements;
+##
+drop table if exists localMarketNpcActivity;
 ##
 drop table if exists localMarketStock;
 ##

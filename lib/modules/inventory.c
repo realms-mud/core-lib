@@ -1081,12 +1081,9 @@ public nomask int canCarry(object item)
     int maxWeight = 0;
     int attemptedLoad = 0;
     object *items = all_inventory();
-    if (objectp(item) && item->query("weight"))
+    if (objectp(item))
     {
-        if (objectp(item))
-        {
-            items += ({ item });
-        }
+        items += ({ item });
         foreach(object itemInInventory in items)
         {
             attemptedLoad += itemInInventory->query("weight");

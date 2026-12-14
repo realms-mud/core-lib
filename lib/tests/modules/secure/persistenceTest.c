@@ -39,10 +39,137 @@ private string *henchmanEquippedItems(object worker)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private mapping persistenceBuildSections()
+{
+    mapping selectedMaterials = ([
+        "stone": "granite",
+        "wood": "pine",
+        "metal": "iron"
+    ]);
+
+    return ([
+        "central stone tower": ([
+            "selection": "Octagonal Stone Tower",
+            "materials": selectedMaterials + ([])
+        ]),
+        "main stone keep": ([
+            "selection": "Simple Octagonal Stone Keep",
+            "materials": selectedMaterials + ([])
+        ]),
+        "stone battlement": ([
+            "selection": "Simple Stone Battlement",
+            "materials": selectedMaterials + ([])
+        ])
+    ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private mapping persistenceBuildWorkers()
+{
+    mapping assignedWorkers = ([]);
+    string *workerTypes = ({
+        "stonemason", "carpenter", "foreman", "blacksmith", "architect"
+    });
+    int *workerCounts = ({ 10, 3, 1, 1, 1 });
+    object service = getService("domain");
+
+    for (int i = 0; i < sizeof(workerTypes); i++)
+    {
+        mapping workers = ([]);
+        for (int workerNumber = 0; workerNumber < workerCounts[i];
+            workerNumber++)
+        {
+            mapping workerData = service->getRandomHenchman(
+                workerTypes[i], "apprentice", 1, 100);
+            object worker = Player.addHenchman("argalach castle",
+                workerData);
+            workers[sprintf("%s %d", workerTypes[i], workerNumber)] = ([
+                "object": worker,
+                "benefits": (["description": "", "duration": 10]),
+                "level": "low end worker"
+            ]);
+        }
+        assignedWorkers[workerTypes[i]] = workers;
+    }
+
+    return assignedWorkers;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void addPersistenceBuildMaterials()
+{
+    string *materialPaths = ({
+        "/lib/instances/items/materials/stone/granite.c",
+        "/lib/instances/items/materials/wood/pine.c",
+        "/lib/instances/items/materials/metal/iron.c"
+    });
+    int *materialQuantities = ({ 1000, 200, 50 });
+
+    for (int i = 0; i < sizeof(materialPaths); i++)
+    {
+        object material = clone_object(materialPaths[i]);
+        material->set("quantity", materialQuantities[i]);
+        move_object(material, Player);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private mapping persistenceBuildDraft()
+{
+    return ([
+        "type": "keep",
+        "name": "stone keep",
+        "selected sections": persistenceBuildSections(),
+        "assigned workers": persistenceBuildWorkers()
+    ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private mapping playerMaterialQuantities()
+{
+    mapping ret = ([]);
+
+    foreach (object item in deep_inventory(Player))
+    {
+        if (objectp(item) &&
+            member(inherit_list(item), "/lib/items/material.c") > -1)
+        {
+            string blueprint = item->query("blueprint");
+            int quantity = item->query("quantity");
+            if (stringp(blueprint) && intp(quantity) && quantity > 0)
+            {
+                ret[blueprint] = member(ret, blueprint) ?
+                    ret[blueprint] + quantity : quantity;
+            }
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private int personalItemStackCount(object player, string itemBlueprint)
+{
+    int ret = 0;
+    foreach (object item in all_inventory(player))
+    {
+        if (objectp(item) && program_name(item) == itemBlueprint)
+        {
+            ret++;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void Init()
 {
     setRestoreCaller(this_object());
-    ignoreList += ({ "henchmanEquipment", "henchmanEquippedItems" });
+    ignoreList += ({ "henchmanEquipment", "henchmanEquippedItems",
+        "reloadPersistenceTestPlayer", "persistenceBuildSections",
+        "persistenceBuildWorkers", "addPersistenceBuildMaterials",
+        "persistenceBuildDraft", "playerMaterialQuantities",
+        "personalItemStackCount" });
     object database = clone_object("/lib/tests/modules/secure/fakeDatabase.c");
     database.PrepDatabase();
 
@@ -213,6 +340,98 @@ void NormalSaveAndRestorePreservesHenchmanDutyAssignment()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void ConstructionStartPersistsProjectAndConsumedMaterialsTogether()
+{
+    object dataAccess =
+        clone_object("/lib/modules/secure/dataAccess.c");
+    OriginalGorthaurData = dataAccess->getPlayerData("gorthaur");
+    destruct(dataAccess);
+
+    move_object(Player, "/lib/tests/support/environment/fakeEnvironment.c");
+    Player.restore("gorthaur");
+    Player.addPlayerHolding("argalach castle");
+    addPersistenceBuildMaterials();
+    mapping initialMaterials = playerMaterialQuantities();
+    mapping draft = persistenceBuildDraft();
+    object domainService = getService("domain");
+
+    ExpectTrue(domainService->startDomainUpgrade(Player,
+        Player->getDomainHoldingsForService(), "argalach castle", "keep",
+        "stone keep", draft));
+    mapping remainingMaterials = playerMaterialQuantities();
+    ExpectTrue(remainingMaterials["granite"] < initialMaterials["granite"]);
+    ExpectTrue(member(Player->getPendingDomainProjects(
+        "argalach castle"), "keep"));
+
+    dataAccess = clone_object("/lib/modules/secure/dataAccess.c");
+    mapping savedData = dataAccess->getPlayerData("gorthaur");
+    mapping savedHolding = savedData["holdings"]["argalach castle"];
+    mapping savedProject = savedHolding["pending projects"]["keep"];
+    ExpectTrue(mappingp(savedProject));
+    ExpectTrue(mappingp(savedData["inventory"]));
+    destruct(dataAccess);
+
+    destruct(Player);
+    Player = clone_object("/lib/realizations/player.c");
+    move_object(Player, "/lib/tests/support/environment/fakeEnvironment.c");
+    Player.restore("gorthaur");
+
+    ExpectEq(savedProject,
+        Player->getPendingDomainProjects("argalach castle")["keep"]);
+    ExpectEq(remainingMaterials, playerMaterialQuantities());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ConstructionCancellationPersistsProjectRemovalAndReleasedWorkers()
+{
+    object dataAccess =
+        clone_object("/lib/modules/secure/dataAccess.c");
+    OriginalGorthaurData = dataAccess->getPlayerData("gorthaur");
+    destruct(dataAccess);
+
+    move_object(Player, "/lib/tests/support/environment/fakeEnvironment.c");
+    Player.restore("gorthaur");
+    Player.addPlayerHolding("argalach castle");
+    addPersistenceBuildMaterials();
+    mapping draft = persistenceBuildDraft();
+    object domainService = getService("domain");
+    ExpectTrue(domainService->startDomainUpgrade(Player,
+        Player->getDomainHoldingsForService(), "argalach castle", "keep",
+        "stone keep", draft));
+
+    mapping project = Player->getPendingDomainProjects(
+        "argalach castle")["keep"];
+    string workerType = m_indices(project["assigned workers"])[0];
+    string workerId =
+        m_indices(project["assigned workers"][workerType])[0];
+    object worker = Player->getHenchmanById(workerId);
+    mapping remainingMaterials = playerMaterialQuantities();
+
+    ExpectEq("pending project", worker->activity());
+    ExpectTrue(domainService->cancelDomainProject(Player,
+        "argalach castle", "keep"));
+    ExpectFalse(member(Player->getPendingDomainProjects(
+        "argalach castle"), "keep"));
+    ExpectEq("idle", worker->activity());
+
+    dataAccess = clone_object("/lib/modules/secure/dataAccess.c");
+    mapping savedData = dataAccess->getPlayerData("gorthaur");
+    ExpectFalse(member(savedData["holdings"]["argalach castle"]
+        ["pending projects"], "keep"));
+    destruct(dataAccess);
+
+    destruct(Player);
+    Player = clone_object("/lib/realizations/player.c");
+    move_object(Player, "/lib/tests/support/environment/fakeEnvironment.c");
+    Player.restore("gorthaur");
+
+    ExpectFalse(member(Player->getPendingDomainProjects(
+        "argalach castle"), "keep"));
+    ExpectEq(remainingMaterials, playerMaterialQuantities());
+    ExpectEq("idle", Player->getHenchmanById(workerId)->activity());
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void RuntimeDomainSnapshotPersistsMiningProductionState()
 {
     object dataAccess = clone_object(
@@ -259,6 +478,8 @@ void RuntimeDomainSnapshotPersistsMiningProductionState()
     string ironOre =
         "/lib/instances/items/materials/metal-ores/iron.c";
     Player->initializeTrader();
+    Player->addCash(200);
+    ExpectTrue(getService("warehouse")->leaseWarehouse(Player, "Eledhel"));
     ExpectTrue(getService("warehouse")->storeInWarehouse(Player, ironOre, 1,
         "Eledhel"),
         "Create the authorized destination warehouse");
@@ -423,6 +644,7 @@ void NormalPlayerSaveAndRestoreRoundTripsTradingState()
     Player.setCurrentLocation("Eledhel");
     getService("trading")->depositMoney(Player, 100);
     Player.addCash(25);
+    ExpectTrue(getService("warehouse")->leaseWarehouse(Player, "Eledhel"));
     getService("warehouse")->storeInWarehouse(Player, "grain", 7,
         "Eledhel");
 
@@ -469,11 +691,13 @@ void NormalPlayerSaveAndRestoreRoundTripsTradingState()
         vehicle->getComponents() : ([]);
     mapping crew = objectp(vehicle) ? vehicle->getCrew() : ([]);
     ExpectEq("Normal Trading Co", Player.getFirmName());
-    ExpectEq(325, Player.getCash());
+    ExpectEq(225, Player.getCash());
     ExpectEq(100, Player.getBank());
     ExpectEq(5000, Player.getDebt());
     ExpectEq("Eledhel", Player.getCurrentLocation());
     ExpectEq(7, warehouse["inventory"]["grain"]);
+    ExpectTrue(warehouse["rent paid"] > time(),
+        "The paid warehouse expiry should survive trader restore.");
     ExpectEq("unbuilt cargo", components["cargo2"]);
     ExpectEq(3, objectp(vehicle) ?
         vehicle->getCargoQuantity("grain") : 0);
@@ -487,6 +711,173 @@ void NormalPlayerSaveAndRestoreRoundTripsTradingState()
     {
         destruct(savedVehicle);
     }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void reloadPersistenceTestPlayer()
+{
+    destruct(Player);
+    Player = clone_object("/lib/realizations/player.c");
+    Player.restore("gorthaur");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void PendingPersonalTransferIntentSurvivesPlayerRestore()
+{
+    object dataAccess = clone_object("/lib/modules/secure/dataAccess.c");
+    OriginalGorthaurData = dataAccess->getPlayerData("gorthaur");
+    destruct(dataAccess);
+
+    Player.restore("gorthaur");
+    Player.initializeTrader();
+    mapping intent = ([
+        "request id": "pending-transfer-reconnect-test",
+        "direction": "deposit",
+        "item": "/lib/instances/items/materials/wood/oak.c",
+        "quantity": 2,
+        "location": "Eledhel"
+    ]);
+    ExpectTrue(Player->setPendingPersonalWarehouseTransfer(intent));
+    Player.save();
+    reloadPersistenceTestPlayer();
+
+    ExpectEq(intent, Player->getPendingPersonalWarehouseTransfer());
+    ExpectTrue(Player->clearPendingPersonalWarehouseTransfer(
+        intent["request id"]));
+    Player.save();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void PersonalWarehouseTransfersPersistBothSidesBeforeReturning()
+{
+    object dataAccess = clone_object("/lib/modules/secure/dataAccess.c");
+    OriginalGorthaurData = dataAccess->getPlayerData("gorthaur");
+    destruct(dataAccess);
+
+    Player.restore("gorthaur");
+    Player.initializeTrader();
+    getService("trading")->setupStartingChoice(Player, 1);
+    Player.setCurrentLocation("Eledhel");
+    ExpectTrue(getService("warehouse")->leaseWarehouse(Player, "Eledhel"));
+
+    string oakPath = "/lib/instances/items/materials/wood/oak.c";
+    string depositRequestId = sprintf("persist-deposit-%d-%d", time(),
+        random(1000000000));
+    string secondDepositRequestId = sprintf("persist-deposit-%d-%d",
+        time(), random(1000000000));
+    string withdrawalRequestId = sprintf("persist-withdraw-%d-%d", time(),
+        random(1000000000));
+    mapping personalInventory =
+        getService("warehouse")->getPersonalWarehouseInventory(Player);
+    int startingPersonal = member(personalInventory, oakPath) ?
+        personalInventory[oakPath] : 0;
+    mapping warehouse = Player.getWarehouse("Eledhel");
+    int startingWarehouse = member(warehouse["inventory"], oakPath) ?
+        warehouse["inventory"][oakPath] : 0;
+    object oak = clone_object(oakPath);
+    oak->set("quantity", 5);
+    move_object(oak, Player);
+
+    ExpectTrue(getService("warehouse")->transferPersonalInventoryToWarehouse(
+        Player, oakPath, 2, "Eledhel", depositRequestId));
+    destruct(Player);
+    Player = clone_object("/lib/realizations/player.c");
+    Player.restore("gorthaur");
+
+    personalInventory =
+        getService("warehouse")->getPersonalWarehouseInventory(Player);
+    ExpectEq(startingPersonal + 3, personalInventory[oakPath]);
+    ExpectEq(startingWarehouse + 2,
+        Player.getWarehouse("Eledhel")["inventory"][oakPath]);
+    ExpectTrue(getService("warehouse")->transferPersonalInventoryToWarehouse(
+        Player, oakPath, 2, "Eledhel", depositRequestId));
+    personalInventory =
+        getService("warehouse")->getPersonalWarehouseInventory(Player);
+    ExpectEq(startingPersonal + 3, personalInventory[oakPath]);
+    ExpectEq(startingWarehouse + 2,
+        Player.getWarehouse("Eledhel")["inventory"][oakPath]);
+
+    object finalOak = clone_object(oakPath);
+    finalOak->set("quantity", 1);
+    move_object(finalOak, Player);
+    ExpectTrue(getService("warehouse")->transferPersonalInventoryToWarehouse(
+        Player, oakPath, 1, "Eledhel", secondDepositRequestId));
+    reloadPersistenceTestPlayer();
+
+    personalInventory =
+        getService("warehouse")->getPersonalWarehouseInventory(Player);
+    ExpectEq(startingPersonal + 3, personalInventory[oakPath]);
+    ExpectEq(startingWarehouse + 3,
+        Player.getWarehouse("Eledhel")["inventory"][oakPath]);
+
+    int stackCountBeforeWithdrawal = personalItemStackCount(Player, oakPath);
+    ExpectTrue(getService("warehouse")->transferWarehouseToPersonalInventory(
+        Player, oakPath, 1, "Eledhel", withdrawalRequestId));
+    reloadPersistenceTestPlayer();
+
+    personalInventory =
+        getService("warehouse")->getPersonalWarehouseInventory(Player);
+    ExpectEq(stackCountBeforeWithdrawal,
+        personalItemStackCount(Player, oakPath),
+        "A persisted withdrawal should merge into the existing stack");
+    ExpectEq(startingPersonal + 4, personalInventory[oakPath]);
+    ExpectEq(startingWarehouse + 2,
+        Player.getWarehouse("Eledhel")["inventory"][oakPath]);
+    ExpectTrue(getService("warehouse")->transferWarehouseToPersonalInventory(
+        Player, oakPath, 1, "Eledhel", withdrawalRequestId));
+    personalInventory =
+        getService("warehouse")->getPersonalWarehouseInventory(Player);
+    ExpectEq(stackCountBeforeWithdrawal,
+        personalItemStackCount(Player, oakPath),
+        "Replaying a withdrawal must not create another stack");
+    ExpectEq(startingPersonal + 4, personalInventory[oakPath]);
+    ExpectEq(startingWarehouse + 2,
+        Player.getWarehouse("Eledhel")["inventory"][oakPath]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DomainStorehouseTransferPersistsLedgerAndInventoryTogether()
+{
+    object dataAccess = clone_object("/lib/modules/secure/dataAccess.c");
+    OriginalGorthaurData = dataAccess->getPlayerData("gorthaur");
+    destruct(dataAccess);
+
+    Player.restore("gorthaur");
+    Player.addPlayerHolding("argalach castle");
+    mapping holding =
+        Player->getDomainHoldingsForService()["argalach castle"];
+    holding["upgrades"]["storage northwest castle building"] = ([
+        "name": "Storehouse",
+        "construction completion": time(),
+        "selected sections": ([
+            "storage floorplan": ([ "selection": "warehouse" ])
+        ])
+    ]);
+
+    string oakPath = "/lib/instances/items/materials/wood/oak.c";
+    mapping personalInventory =
+        getService("warehouse")->getPersonalWarehouseInventory(Player);
+    int startingPersonal = member(personalInventory, oakPath) ?
+        personalInventory[oakPath] : 0;
+    object oak = clone_object(oakPath);
+    oak->set("quantity", 3);
+    move_object(oak, Player);
+
+    string requestId = sprintf("domain-storehouse-%d-1", time());
+    ExpectTrue(getService("domain")->
+        transferPersonalInventoryToDomainStorehouse(Player, oakPath, 2,
+            "argalach castle", requestId));
+    reloadPersistenceTestPlayer();
+
+    ExpectTrue(getService("domain")->
+        transferPersonalInventoryToDomainStorehouse(Player, oakPath, 2,
+            "argalach castle", requestId));
+    mapping storehouse =
+        getService("domain")->getDomainStorehouse(Player, "argalach castle");
+    personalInventory =
+        getService("warehouse")->getPersonalWarehouseInventory(Player);
+    ExpectEq(2, storehouse["inventory"][oakPath]);
+    ExpectEq(startingPersonal + 1, personalInventory[oakPath]);
 }
 
 /////////////////////////////////////////////////////////////////////////////

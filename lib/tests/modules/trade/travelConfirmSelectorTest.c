@@ -722,6 +722,25 @@ void OngoingCombatRestoresAtTheNextPersistedRound()
     ExpectEq(0, getService("travel")->applyJourneyEncounterResult(
         RestoredPlayer, journey["request id"]),
         "A previous round cannot be replayed as the current encounter");
+
+    string guardOption = findOptionByTextFor(RestoredPlayer, "Guard");
+    ExpectTrue(guardOption != "0",
+        "The resumed encounter must offer a legal tactical order");
+    command(guardOption, RestoredPlayer);
+
+    journey = getService("travel")->getPendingJourney(RestoredPlayer);
+    ExpectEq("encounter", journey["status"]);
+    ExpectEq(3, journey["encounter round"]);
+    ExpectEq(2, sizeof(journey["encounter rounds"]),
+        "One selected order must resolve exactly one new round");
+    mapping secondRound = journey["encounter rounds"][1];
+    ExpectEq(2, secondRound["round"]);
+    ExpectEq("guard", secondRound["order"]);
+    ExpectEq(4, secondRound["enemy strength before"]);
+    ExpectEq(3, secondRound["enemy strength after"]);
+    ExpectEq(startingStructure - 1 - secondRound["damage"],
+        restoredVehicle->getCurrentStructure(),
+        "Resuming and choosing an order must not reapply round one");
 }
 
 /////////////////////////////////////////////////////////////////////////////

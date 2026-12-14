@@ -30,6 +30,9 @@ private void displayWarehouseStatus()
     mapping warehouse = User->getWarehouse(portName());
     mapping inventory = mappingp(warehouse["inventory"]) ?
         warehouse["inventory"] : ([]);
+    object warehouseService = getService("warehouse");
+    mapping lease = warehouseService->getWarehouseLeaseStatus(User,
+        portName());
     string colorConfig = User->colorConfiguration();
 
     object commandsService = getService("commands");
@@ -46,18 +49,35 @@ private void displayWarehouseStatus()
         }
     }
 
-    warehouseDisplay += commandsService->banneredContent(colorConfig, charset,
-        configuration->decorate("Capacity: ", "field header", "research",
-            colorConfig) +
-        configuration->decorate(sprintf("%d/%d units used", used,
-            warehouse["capacity"]), "field data", "research", colorConfig) +
-        configuration->decorate("     Space Available: ", "field header",
+    string leaseStatus = "No warehouse lease at this port.";
+    if (lease["active"])
+    {
+        leaseStatus = sprintf("Lease active until %s.",
+            ctime(lease["expiry"]));
+        warehouseDisplay += commandsService->banneredContent(colorConfig,
+            charset, configuration->decorate("Capacity: ",
+                "field header", "research", colorConfig) +
+            configuration->decorate(sprintf("%d/%d units used", used,
+                warehouse["capacity"]), "field data", "research",
+                colorConfig) +
+            configuration->decorate("     Space Available: ",
+                "field header", "research", colorConfig) +
+            configuration->decorate(sprintf("%d units",
+                warehouse["capacity"] - used), "field data", "research",
+                colorConfig));
+    }
+    else if (lease["exists"])
+    {
+        leaseStatus = sprintf("Lease expired on %s. Stored goods are kept; "
+            "transfers are blocked until renewal.", ctime(lease["expiry"]));
+    }
+    warehouseDisplay += commandsService->banneredContent(colorConfig,
+        charset, configuration->decorate("Lease: ", "field header",
             "research", colorConfig) +
-        configuration->decorate(sprintf("%d units",
-            warehouse["capacity"] - used), "field data", "research",
+        configuration->decorate(leaseStatus, "field data", "research",
             colorConfig));
 
-    if (sizeof(inventory))
+    if (lease["exists"] && sizeof(inventory))
     {
         warehouseDisplay += commandsService->banneredContent(colorConfig,
             charset, configuration->decorate("Stored Inventory:",
@@ -77,7 +97,7 @@ private void displayWarehouseStatus()
                 charset, itemLine);
         }
     }
-    else
+    else if (lease["exists"])
     {
         warehouseDisplay += commandsService->banneredContent(colorConfig,
             charset, configuration->decorate("Warehouse is empty.", "note",
@@ -103,6 +123,10 @@ public nomask void InitializeSelector()
 protected nomask void setUpUserForSelection()
 {
     Data = ([]);
+    object warehouseService = getService("warehouse");
+    mapping leaseStatus = warehouseService->getWarehouseLeaseStatus(User,
+        portName());
+    int active = leaseStatus["active"];
     Data["1"] = ([
         "name": "View Warehouse Status",
         "type": "status",
@@ -113,15 +137,25 @@ protected nomask void setUpUserForSelection()
         "name": "Transfer Cargo Between Warehouse and Vehicle",
         "type": "transfer",
         "description": "Move cargo between your warehouse and local vehicles.",
-        "canShow": 1
+        "canShow": active
     ]);
     Data["3"] = ([
         "name": "Transfer Personal Inventory",
         "type": "personal transfer",
         "description": "Deposit or withdraw eligible personal commodities.",
-        "canShow": 1
+        "canShow": active
     ]);
     Data["4"] = ([
+        "name": leaseStatus["exists"] ?
+            sprintf("Renew Warehouse Lease (%d for 30 days)",
+                leaseStatus["fee"]) :
+            sprintf("Lease Warehouse (%d for 30 days)",
+                leaseStatus["fee"]),
+        "type": "lease",
+        "description": "Pay the fixed fee for 30 days of storage here.",
+        "canShow": 1
+    ]);
+    Data["5"] = ([
         "name": "Return to Trading Menu",
         "type": "exit",
         "description": "Return to the main trading menu.",
@@ -164,6 +198,35 @@ protected nomask int processSelection(string selection)
                 move_object(SubselectorObj, User);
                 SubselectorObj->registerEvent(this_object());
                 SubselectorObj->initiateSelector(User);
+            }
+            else if (type == "lease")
+            {
+                object warehouseService = getService("warehouse");
+                if (warehouseService->leaseWarehouse(User, portName()))
+                {
+                    mapping renewed =
+                        warehouseService->getWarehouseLeaseStatus(User,
+                            portName());
+                    tell_object(User, sprintf(
+                        "Warehouse lease is active until %s.",
+                        ctime(renewed["expiry"])));
+                }
+                else if (User->getCash() <
+                    warehouseService->warehouseLeaseFee())
+                {
+                    tell_object(User, sprintf(
+                        "A warehouse lease costs %d cash. You do not have "
+                        "enough available.",
+                        warehouseService->warehouseLeaseFee()));
+                }
+                else
+                {
+                    tell_object(User,
+                        "The warehouse lease could not be saved. No fee "
+                        "was charged.");
+                }
+                setUpUserForSelection();
+                tell_object(User, displayMessage());
             }
         }
     }

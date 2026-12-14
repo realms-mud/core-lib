@@ -938,6 +938,21 @@ void CanCarryCorrectlyDeterminesCurrentCarryWeight()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void CanCarryRejectsWeightlessItemsWhenAlreadyOverloaded()
+{
+    Inventory.Str(3);
+    object heavyItem = clone_object(
+        "/lib/tests/support/items/testSword.c");
+    heavyItem->set("weight", 100);
+    move_object(heavyItem, Inventory);
+
+    object weightlessItem = clone_object(
+        "/lib/instances/items/materials/wood/oak.c");
+
+    ExpectFalse(Inventory.canCarry(weightlessItem));
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void can_put_and_getReturnsOne()
 {
     ExpectTrue(Inventory.can_put_and_get());

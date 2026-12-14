@@ -717,10 +717,16 @@ public int getItemPrice(string itemBlueprint)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public void configureLocalMarketItemWithBudget(string itemBlueprint,
-    float localFactor, int stock, int target, int seed, int merchantBudget)
+private void configureLocalMarketEntry(string itemBlueprint, float localFactor,
+    int stock, int target, int seed, int merchantBudget,
+    int spreadBasisPoints)
 {
-    if (stringp(itemBlueprint) && localFactor > 0.0 && stock >= 0 &&
+    if (spreadBasisPoints < 0 || spreadBasisPoints > 5000)
+    {
+        raise_error(sprintf("The local market spread for %s at %s must be "
+            "between 0 and 5000 basis points.\n", itemBlueprint, portName));
+    }
+    else if (stringp(itemBlueprint) && localFactor > 0.0 && stock >= 0 &&
         target > 0 && stock <= target && merchantBudget >= 0)
     {
         object item = load_object(itemBlueprint);
@@ -750,6 +756,8 @@ public void configureLocalMarketItemWithBudget(string itemBlueprint,
                     "stock": persisted["stock"],
                     "target": persisted["target"],
                     "budget": persisted["budget"],
+                    "budget limit": merchantBudget,
+                    "spread basis points": spreadBasisPoints,
                     "seed": seed,
                     "revision": persisted["revision"]
                 ]);
@@ -767,6 +775,23 @@ public void configureLocalMarketItemWithBudget(string itemBlueprint,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public void configureLocalMarketItemWithBudget(string itemBlueprint,
+    float localFactor, int stock, int target, int seed, int merchantBudget)
+{
+    configureLocalMarketEntry(itemBlueprint, localFactor, stock, target, seed,
+        merchantBudget, 0);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public void configureLocalMarketItemWithSpreadAndBudget(string itemBlueprint,
+    float localFactor, int stock, int target, int seed, int merchantBudget,
+    int spreadBasisPoints)
+{
+    configureLocalMarketEntry(itemBlueprint, localFactor, stock, target, seed,
+        merchantBudget, spreadBasisPoints);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public void configureLocalMarketItem(string itemBlueprint,
     float localFactor, int stock, int target, int seed)
 {
@@ -781,6 +806,102 @@ public void configureLocalMarketItem(string itemBlueprint,
 
     configureLocalMarketItemWithBudget(itemBlueprint, localFactor, stock,
         target, seed, merchantBudget);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public void configureLocalMarketSchedule(string itemBlueprint,
+    int restockRate, int consumeRate, int intervalSeconds)
+{
+    string itemKey = canonicalLocalMarketItem(itemBlueprint);
+    if (!member(localMarketItems, itemKey) ||
+        restockRate < 0 || restockRate > 10000 ||
+        consumeRate < 0 || consumeRate > 10000 ||
+        (restockRate == 0 && consumeRate == 0) ||
+        intervalSeconds <= 0 || intervalSeconds > 604800)
+    {
+        raise_error(sprintf("Invalid local market schedule for %s at %s.\n",
+            itemBlueprint, portName));
+    }
+    else
+    {
+        mapping market = localMarketItems[itemKey];
+        object item = load_object(itemBlueprint);
+        int creditPerUnit = objectp(item) ?
+            to_int(item->query("value") * 100 * market["local factor"]) : 0;
+        mapping persisted = localMarketPersistenceService()->
+            configureLocalMarketSchedule(portName, itemBlueprint,
+                restockRate, consumeRate, intervalSeconds,
+                market["budget limit"], creditPerUnit, time());
+
+        if (mappingp(persisted) && persisted["configured"] &&
+            intp(persisted["restock rate"]) &&
+            intp(persisted["consume rate"]) &&
+            intp(persisted["interval"]) &&
+            intp(persisted["last schedule time"]))
+        {
+            market["schedule"] = persisted + ([]);
+            localMarketItems[itemKey] = market;
+        }
+        else
+        {
+            raise_error(sprintf("Local market schedule for %s at %s could "
+                "not be configured.\n", itemBlueprint, portName));
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public string *getScheduledLocalMarketItems()
+{
+    string *ret = ({});
+    foreach (string itemKey in m_indices(localMarketItems))
+    {
+        if (mappingp(localMarketItems[itemKey]["schedule"]))
+        {
+            ret += ({ localMarketItems[itemKey]["blueprint"] });
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public mapping advanceLocalMarketSchedule(string itemBlueprint, int now,
+    int maxPeriods)
+{
+    mapping ret = ([]);
+    string itemKey = canonicalLocalMarketItem(itemBlueprint);
+    if (!member(localMarketItems, itemKey) ||
+        !mappingp(localMarketItems[itemKey]["schedule"]) ||
+        now <= 0 || maxPeriods <= 0 || maxPeriods > 8)
+    {
+        raise_error(sprintf("Invalid local market schedule advance for %s "
+            "at %s.\n", itemBlueprint, portName));
+    }
+    else
+    {
+        ret = localMarketPersistenceService()->advanceLocalMarketSchedule(
+            portName, itemBlueprint, now, maxPeriods);
+        if (mappingp(ret) && intp(ret["stock"]) &&
+            intp(ret["target"]) && intp(ret["budget"]) &&
+            intp(ret["revision"]))
+        {
+            mapping market = localMarketItems[itemKey];
+            market["stock"] = ret["stock"];
+            market["target"] = ret["target"];
+            market["budget"] = ret["budget"];
+            market["revision"] = ret["revision"];
+            market["schedule"] = ret + ([]);
+            localMarketItems[itemKey] = market;
+            localMarketQuotes = ([]);
+            invalidateCurrentPrices();
+        }
+        else
+        {
+            raise_error(sprintf("Local market schedule for %s at %s "
+                "returned invalid state.\n", itemBlueprint, portName));
+        }
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -845,6 +966,65 @@ public int getLocalMarketBudget(string itemBlueprint)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private mapping calculateMarginalLocalMarketPrices(int basePrice,
+    int stock, int target, int quantity, string action,
+    int spreadBasisPoints)
+{
+    mapping ret = ([
+        "total": 0,
+        "first unit price": 0,
+        "last unit price": 0,
+        "average unit price": 0,
+        "executable quantity": quantity
+    ]);
+
+    for (int i = 0; i < quantity; i++)
+    {
+        int lowerStock = (action == "buy") ?
+            stock - i - 1 : stock + i;
+        int factorNumerator = 5 * (6 * target - 2 * lowerStock - 1);
+        int priceDenominator = 20 * target;
+        int unitPrice = 0;
+
+        if (factorNumerator < 12 * target)
+        {
+            factorNumerator = 12 * target;
+        }
+        else if (factorNumerator > 32 * target)
+        {
+            factorNumerator = 32 * target;
+        }
+
+        int spreadFactor = (action == "buy") ?
+            10000 + spreadBasisPoints : 10000 - spreadBasisPoints;
+        int priceNumerator = basePrice * factorNumerator * spreadFactor;
+        int adjustedDenominator = priceDenominator * 10000;
+        if (action == "buy")
+        {
+            unitPrice = (priceNumerator + adjustedDenominator - 1) /
+                adjustedDenominator;
+        }
+        else
+        {
+            unitPrice = priceNumerator / adjustedDenominator;
+        }
+        if (unitPrice < 1)
+        {
+            unitPrice = 1;
+        }
+        if (i == 0)
+        {
+            ret["first unit price"] = unitPrice;
+        }
+        ret["last unit price"] = unitPrice;
+        ret["total"] += unitPrice;
+    }
+
+    ret["average unit price"] = to_float(ret["total"]) / quantity;
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private mapping calculateLocalMarketQuote(string itemBlueprint,
     int quantity, string action)
 {
@@ -866,38 +1046,91 @@ private mapping calculateLocalMarketQuote(string itemBlueprint,
         {
             int basePrice = to_int(item->query("value") * 100 *
                 market["local factor"]);
-            int total = 0;
 
             if (basePrice > 0)
             {
-                for (int i = 0; i < quantity; i++)
+                mapping prices = calculateMarginalLocalMarketPrices(
+                    basePrice, stock, target, quantity, action,
+                    market["spread basis points"]);
+                int total = prices["total"];
+
+                if (total > 0 && (action == "buy" || total <= budget))
                 {
-                    int inventory = (action == "buy") ?
-                        stock - i : stock + i;
-                    int unitPrice = basePrice * (11 * target - inventory) /
-                        (10 * target);
-                    if (unitPrice < 1)
-                    {
-                        unitPrice = 1;
-                    }
-                    total += unitPrice;
+                    ret = prices + ([
+                        "item": itemBlueprint,
+                        "action": action,
+                        "quantity": quantity,
+                        "unit price": total / quantity,
+                        "revision": market["revision"],
+                        "stock": stock,
+                        "target": target,
+                        "budget": budget,
+                        "spread basis points":
+                            market["spread basis points"],
+                        "valid": 1
+                    ]);
                 }
             }
+        }
+    }
+    return ret;
+}
 
-            if (total > 0 && (action == "buy" || total <= budget))
+/////////////////////////////////////////////////////////////////////////////
+private string localMarketQuoteFailureReason(string itemBlueprint,
+    int quantity, string action)
+{
+    string ret = "The market cannot quote this order.";
+    string itemKey = canonicalLocalMarketItem(itemBlueprint);
+    if (!member(localMarketItems, itemKey))
+    {
+        ret = "This market does not trade that item.";
+    }
+    else if (quantity <= 0 ||
+        member(({ "buy", "sell" }), action) < 0)
+    {
+        ret = "The requested market order is invalid.";
+    }
+    else
+    {
+        mapping market = localMarketItems[itemKey];
+        int available = action == "buy" ? market["stock"] :
+            market["target"] - market["stock"];
+        if (quantity > available && action == "buy")
+        {
+            ret = available > 0 ?
+                sprintf("The market can sell only %d of %d units; reduce "
+                    "the request. This order will not partially fill.",
+                    available, quantity) :
+                "The market is out of stock; this purchase cannot be filled.";
+        }
+        else if (quantity > available)
+        {
+            ret = available > 0 ?
+                sprintf("The market can accept only %d of %d units; %d "
+                    "unit%s will remain aboard your vehicles. Reduce the "
+                    "request.",
+                    available, quantity, quantity - available,
+                    quantity - available == 1 ? "" : "s") :
+                sprintf("The market has no room for more stock; all %d "
+                    "units remain in your vehicle.", quantity);
+        }
+        else if (action == "sell" && market["budget"] >= 0)
+        {
+            object item = load_object(itemBlueprint);
+            if (objectp(item) && item->query("value") > 0)
             {
-                ret = ([
-                    "item": itemBlueprint,
-                    "action": action,
-                    "quantity": quantity,
-                    "total": total,
-                    "unit price": total / quantity,
-                    "revision": market["revision"],
-                    "stock": stock,
-                    "target": target,
-                    "budget": budget,
-                    "valid": 1
-                ]);
+                int basePrice = to_int(item->query("value") * 100 *
+                    market["local factor"]);
+                mapping prices = calculateMarginalLocalMarketPrices(
+                    basePrice, market["stock"], market["target"], quantity,
+                    action, market["spread basis points"]);
+                if (prices["total"] > market["budget"])
+                {
+                    ret = sprintf("The merchant has %d gold but this order "
+                        "costs %d; no cargo moved.",
+                        market["budget"], prices["total"]);
+                }
             }
         }
     }
@@ -908,7 +1141,16 @@ private mapping calculateLocalMarketQuote(string itemBlueprint,
 public mapping previewLocalMarketOrder(string itemBlueprint, int quantity,
     string action)
 {
-    return calculateLocalMarketQuote(itemBlueprint, quantity, action);
+    mapping ret = calculateLocalMarketQuote(itemBlueprint, quantity, action);
+    if (!sizeof(ret))
+    {
+        ret = ([
+            "valid": 0,
+            "failure": localMarketQuoteFailureReason(itemBlueprint,
+                quantity, action)
+        ]);
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////

@@ -1360,7 +1360,83 @@ void BuildConfirmationForwardsDraftAndReportsResult()
     ExpectSubStringMatch("Projects in progress: 1", projectStatus);
     ExpectSubStringMatch("stone keep: [0-9]+ seconds until completion",
         projectStatus);
+    ExpectSubStringMatch("Cancel Stone Keep", projectStatus);
+    command("3", Player);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void CancellingPendingProjectReleasesWorkersWithoutRefundingMaterials()
+{
+    mapping draft = completeBuildDraft();
+    mapping initialMaterials = getMaterialInventory();
+    ExpectTrue(startDomainUpgrade("argalach castle", "keep",
+        "stone keep", draft));
+
+    mapping project = Player->getPendingDomainProjects(
+        "argalach castle")["keep"];
+    string workerType = m_indices(project["assigned workers"])[0];
+    string workerId =
+        m_indices(project["assigned workers"][workerType])[0];
+    object worker = Player->getHenchmanById(workerId);
+
+    ExpectEq("pending project", worker->activity());
+    ExpectTrue(getService("domain")->cancelDomainProject(Player,
+        "argalach castle", "keep"));
+    ExpectFalse(member(Player->getPendingDomainProjects(
+        "argalach castle"), "keep"));
+    ExpectEq("idle", worker->activity());
+
+    foreach (string material, int required in project["required materials"])
+    {
+        ExpectEq(initialMaterials[material] - required,
+            getMaterialInventory()[material]);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void AdministrationMenuCancelsPendingProject()
+{
+    mapping draft = completeBuildDraft();
+    ExpectTrue(startDomainUpgrade("argalach castle", "keep",
+        "stone keep", draft));
+
+    object administration = clone_object(
+        "/lib/modules/domains/administrationSelector.c");
+    administration->setLocation("argalach castle");
+    move_object(administration, Player);
+    administration->initiateSelector(Player);
+    ExpectSubStringMatch("Cancel Stone Keep",
+        implode(Player->caughtMessages(), "\n"));
+
     command("2", Player);
+    ExpectFalse(member(Player->getPendingDomainProjects(
+        "argalach castle"), "keep"));
+    ExpectSubStringMatch("Consumed materials were not refunded",
+        implode(Player->caughtMessages(), "\n"));
+    destruct(administration);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FailedProjectCancellationRestoresProjectAndWorkerReservation()
+{
+    mapping draft = completeBuildDraft();
+    ExpectTrue(startDomainUpgrade("argalach castle", "keep",
+        "stone keep", draft));
+    mapping project = Player->getPendingDomainProjects(
+        "argalach castle")["keep"];
+    string workerType = m_indices(project["assigned workers"])[0];
+    string workerId =
+        m_indices(project["assigned workers"][workerType])[0];
+    object worker = Player->getHenchmanById(workerId);
+
+    Player->failDomainProjectPersistenceForTest(1);
+    ExpectFalse(getService("domain")->cancelDomainProject(Player,
+        "argalach castle", "keep"));
+    ExpectTrue(mappingp(Player->getPendingDomainProjects(
+        "argalach castle")["keep"]));
+    ExpectEq("pending project", worker->activity());
+    ExpectTrue(Player->domainProjectStartNeedsReconnect());
+    Player->resetPlayerSaveOutcomeForTest();
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -1406,6 +1482,28 @@ void BuildCommitRejectsMissingMaterialsWithoutReservingWorkers()
     ExpectEq("idle", worker->activity());
     ExpectEq(initialMaterials["pine"], getMaterialInventory()["pine"]);
     ExpectEq(initialMaterials["iron"], getMaterialInventory()["iron"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FailedDomainProjectSaveRestoresMaterialsAndReleasesWorkers()
+{
+    mapping draft = completeBuildDraft();
+    object worker = draft["assigned workers"]["stonemason"]
+        [m_indices(draft["assigned workers"]["stonemason"])[0]]["object"];
+    mapping initialMaterials = getMaterialInventory();
+
+    Player->failDomainProjectPersistenceForTest(1);
+
+    ExpectFalse(startDomainUpgrade("argalach castle", "keep",
+        "stone keep", draft));
+    ExpectFalse(member(Player->getPendingDomainProjects(
+        "argalach castle"), "keep"));
+    ExpectEq("idle", worker->activity());
+    ExpectEq(initialMaterials["pine"], getMaterialInventory()["pine"]);
+    ExpectEq(initialMaterials["iron"], getMaterialInventory()["iron"]);
+    ExpectTrue(Player->domainProjectStartNeedsReconnect());
+
+    Player->resetPlayerSaveOutcomeForTest();
 }
 
 /////////////////////////////////////////////////////////////////////////////

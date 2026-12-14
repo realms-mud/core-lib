@@ -69,3 +69,18 @@ public nomask mixed *getDueWorkBatchForTesting(int afterPlayerId,
     }
     return ret;
 }
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void runDueWorkBatchForTesting(string *onlineNames)
+{
+    object caller = previous_object();
+    int testCaller = objectp(caller) &&
+        member(inherit_list(caller),
+            "/lib/tests/framework/testFixture.c") >= 0;
+    if (member(inherit_list(this_object()),
+        "/secure/simulated-efuns/testing.c") > -1 ||
+        testCaller)
+    {
+        resetAndProcessDueWorkBatchForTesting(onlineNames);
+    }
+}

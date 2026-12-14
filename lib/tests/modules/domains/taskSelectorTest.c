@@ -8,6 +8,12 @@ object Player;
 object Selector;
 
 /////////////////////////////////////////////////////////////////////////////
+void Init()
+{
+    ignoreList += ({ "menuStatusDescriptions" });
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void Setup()
 {
     Player = clone_object("/lib/tests/support/services/mockPlayer.c");
@@ -72,6 +78,21 @@ private string findTaskOption(mapping menu, string type, string rosterId)
         }
     }
 
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private string menuStatusDescriptions(mapping menu)
+{
+    string ret = "";
+    foreach (string key, mapping option in menu)
+    {
+        if (option["type"] == "status" &&
+            stringp(option["description"]))
+        {
+            ret += option["description"];
+        }
+    }
     return ret;
 }
 
@@ -189,6 +210,8 @@ void ResourceSiteDutiesAreRoleCheckedReachableAndReleasable()
         miner->rosterId()));
     ExpectTrue(findTaskOption(menu, "resource site stock", 0),
         "The holding task menu exposes site stock and logistics");
+    ExpectSubStringMatch("Waiting: assign a forester.",
+        menuStatusDescriptions(menu));
 
     Selector->initiateSelector(Player);
     string foresterOption = findTaskOption(menu, "assign resource site",
@@ -208,6 +231,8 @@ void ResourceSiteDutiesAreRoleCheckedReachableAndReleasable()
     ExpectEq("harvest site", forester->activity());
 
     menu = service->getTaskMenu(Player, "argalach castle");
+    ExpectSubStringMatch("Waiting: next production cycle",
+        menuStatusDescriptions(menu));
     string releaseOption = findTaskOption(menu, "release resource site",
         forester->rosterId());
     command(releaseOption, Player);
@@ -217,6 +242,8 @@ void ResourceSiteDutiesAreRoleCheckedReachableAndReleasable()
     ExpectEq("idle", forester->activity());
 
     menu = service->getTaskMenu(Player, "argalach castle");
+    ExpectSubStringMatch("Waiting: assign a forester.",
+        menuStatusDescriptions(menu));
     string stockOption = findTaskOption(menu, "resource site stock", 0);
     Player->resetCatchList();
     command(stockOption, Player);
@@ -230,6 +257,35 @@ void ResourceSiteDutiesAreRoleCheckedReachableAndReleasable()
             destruct(item);
         }
     }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ResourceSiteStatusExplainsFullOutputStock()
+{
+    string siteIdentity =
+        "/areas/test-resource-sites/region.c|4x2|ash-coppice|ash-wood";
+    Player->seedDomainResourceSiteWorkOrderForTest("argalach castle",
+        siteIdentity, ([
+            "version": 1,
+            "site identity": siteIdentity,
+            "site key": "ash-coppice",
+            "resource id": "ash-wood",
+            "resource name": "ash",
+            "product": "/lib/instances/items/materials/wood/ash.c",
+            "worker role": "forester",
+            "source total": 96,
+            "source remaining": 96,
+            "quantity per hour": 3,
+            "stock": 24,
+            "capacity": 24,
+            "last processed": time(),
+            "assigned workers": ([ "forester": 0, "foreman": 0 ])
+        ]));
+
+    mapping menu = getService("domain")->getTaskMenu(Player,
+        "argalach castle");
+    ExpectSubStringMatch("Waiting: output stock is full",
+        menuStatusDescriptions(menu));
 }
 
 /////////////////////////////////////////////////////////////////////////////

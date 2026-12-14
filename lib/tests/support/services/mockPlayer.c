@@ -17,6 +17,11 @@ private int failContractDeliverySettlement = 0;
 private int loseContractDeliverySettlementResponse = 0;
 private int failDomainSnapshotSave = 0;
 private int failTradingStatePersistence = 0;
+private int failPersonalWarehouseTransferPersistence = 0;
+private int failPersonalWarehouseTransferPersistenceOnCall = 0;
+private int personalWarehouseTransferPersistenceCall = 0;
+private int failDomainProjectPersistence = 0;
+private int uncertainPlayerSaveOutcome = 0;
 private int skipDomainSnapshotSave = 0;
 private string domainSnapshotSaveFailure = "";
 
@@ -140,6 +145,71 @@ public void failDomainSnapshotSaveForTest(int value)
 public void failTradingStatePersistenceForTest(int value)
 {
     failTradingStatePersistence = value;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public void failPersonalWarehouseTransferPersistenceForTest(int value)
+{
+    failPersonalWarehouseTransferPersistence = value;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public void failPersonalWarehouseTransferPersistenceOnCallForTest(
+    int callNumber)
+{
+    failPersonalWarehouseTransferPersistenceOnCall = callNumber;
+    personalWarehouseTransferPersistenceCall = 0;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public int persistPlayerState(object *removedItems)
+{
+    int ret = pointerp(removedItems) &&
+        !failPersonalWarehouseTransferPersistence &&
+        !failDomainProjectPersistence;
+    if (failPersonalWarehouseTransferPersistenceOnCall > 0)
+    {
+        personalWarehouseTransferPersistenceCall++;
+        ret &&= personalWarehouseTransferPersistenceCall !=
+            failPersonalWarehouseTransferPersistenceOnCall;
+    }
+    if (!ret)
+    {
+        uncertainPlayerSaveOutcome = 1;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public int personalWarehouseTransferNeedsReconnect()
+{
+    return uncertainPlayerSaveOutcome;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public int domainStorehouseTransferNeedsReconnect()
+{
+    return uncertainPlayerSaveOutcome;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public int domainProjectStartNeedsReconnect()
+{
+    return uncertainPlayerSaveOutcome;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public void failDomainProjectPersistenceForTest(int value)
+{
+    failDomainProjectPersistence = value;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public void resetPlayerSaveOutcomeForTest()
+{
+    failPersonalWarehouseTransferPersistence = 0;
+    failDomainProjectPersistence = 0;
+    uncertainPlayerSaveOutcome = 0;
 }
 
 /////////////////////////////////////////////////////////////////////////////

@@ -59,6 +59,28 @@ public nomask mapping getAdministrationMenu(object user, string location)
                 completed),
             "canShow": 1
         ]);
+
+        foreach (string element in getIndices(pending))
+        {
+            mapping project = pending[element];
+            if (mappingp(project) &&
+                intp(project["construction completion"]) &&
+                project["construction completion"] > time())
+            {
+                string key = to_string(sizeof(ret) + 1);
+                string projectName = stringp(project["name"]) ?
+                    project["name"] : element;
+                ret[key] = ([
+                    "name": sprintf("Cancel %s", generateTitle(projectName)),
+                    "type": "cancel project",
+                    "element": element,
+                    "description": sprintf("Cancel the pending %s project. "
+                        "Consumed materials are not refunded; assigned "
+                        "workers are released.\n", projectName),
+                    "canShow": 1
+                ]);
+            }
+        }
     }
 
     return ret;

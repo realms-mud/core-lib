@@ -7,8 +7,19 @@ virtual inherit "/lib/core/thing.c";
 private nosave object dataAccess;
 private nosave string uncertainLocalMarketSettlement = 0;
 private nosave string uncertainContractDelivery = 0;
+private nosave int uncertainPlayerSaveOutcome = 0;
 private int runtimeDomainRevision = 0;
 private string UserName = "";
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void requireCertainPlayerSaveState()
+{
+    if (uncertainPlayerSaveOutcome)
+    {
+        raise_error("A player save has an uncertain outcome. Reconnect "
+            "before saving or retrying a transfer or project.\n");
+    }
+}
 
 /////////////////////////////////////////////////////////////////////////////
 private nomask object DataAccess()
@@ -59,11 +70,116 @@ private nomask mapping getPlayerInfo()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public int persistPlayerState(object *removedItems)
+{
+    int ret = 0;
+    string caller = program_name(previous_object());
+    if (member(({ "/lib/services/warehouseService.c",
+        "/lib/services/domainService.c" }), caller) > -1 &&
+        pointerp(removedItems))
+    {
+        mapping playerData = getPlayerInfo();
+        mapping inventory = mappingp(playerData["inventory"]) ?
+            playerData["inventory"] : ([]);
+
+        requireCertainPlayerSaveState();
+        foreach (object item in removedItems)
+        {
+            if (objectp(item))
+            {
+                m_delete(inventory, object_name(item));
+            }
+        }
+
+        if (sizeof(playerData))
+        {
+            mixed failure = catch(
+                DataAccess()->savePlayerData(playerData); nolog);
+            if (failure)
+            {
+                uncertainPlayerSaveOutcome = 1;
+                raise_error(sprintf("Player state save "
+                    "outcome is uncertain: %O\n", failure));
+            }
+            else
+            {
+                runtimeDomainRevision =
+                    to_int(playerData["runtime domain revision"]);
+                ret = 1;
+            }
+        }
+    }
+    else
+    {
+        raise_error("Unauthorized player state save.\n");
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public int personalWarehouseTransferNeedsReconnect()
+{
+    int ret = 0;
+    if (member(({ "/lib/services/warehouseService.c",
+        "/lib/modules/domains/trading/selectors/"
+            "warehousePersonalTransferSelector.c" }),
+        program_name(previous_object())) > -1)
+    {
+        ret = uncertainPlayerSaveOutcome;
+    }
+    else
+    {
+        raise_error("Unauthorized personal warehouse transfer status query."
+            "\n");
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public int domainStorehouseTransferNeedsReconnect()
+{
+    int ret = 0;
+    if (member(({ "/lib/services/domainService.c",
+        "/lib/modules/domains/domainStorehouseSelector.c" }),
+        program_name(previous_object())) > -1)
+    {
+        ret = uncertainPlayerSaveOutcome;
+    }
+    else
+    {
+        raise_error("Unauthorized domain storehouse transfer status query."
+            "\n");
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public int domainProjectStartNeedsReconnect()
+{
+    int ret = 0;
+    if (member(({ "/lib/services/domainService.c",
+        "/lib/modules/domains/buildComponentSelector.c" }),
+        program_name(previous_object())) > -1)
+    {
+        ret = uncertainPlayerSaveOutcome;
+    }
+    else
+    {
+        raise_error("Unauthorized domain project save status query.\n");
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask void save()
 {
     if (canAccessDatabase(previous_object()))
     {
-        if (stringp(uncertainLocalMarketSettlement) ||
+        if (uncertainPlayerSaveOutcome)
+        {
+            requireCertainPlayerSaveState();
+        }
+        else if (stringp(uncertainLocalMarketSettlement) ||
             stringp(uncertainContractDelivery))
         {
             string uncertainOperation =
@@ -161,6 +277,10 @@ public mapping settleContractDelivery(string operationId,
         reward < 0 || member(({ 0, 1 }), closed) < 0)
     {
         raise_error("Invalid contract delivery settlement request.\n");
+    }
+    else if (uncertainPlayerSaveOutcome)
+    {
+        requireCertainPlayerSaveState();
     }
     else if (stringp(uncertainContractDelivery) ||
         stringp(uncertainLocalMarketSettlement))
@@ -261,6 +381,10 @@ public mapping settleLocalMarketOrder(object port, string quoteId,
         newBudget < 0)
     {
         raise_error("Invalid local market settlement request.\n");
+    }
+    else if (uncertainPlayerSaveOutcome)
+    {
+        requireCertainPlayerSaveState();
     }
     else if (stringp(uncertainLocalMarketSettlement))
     {
@@ -373,6 +497,7 @@ public nomask void restore(string name)
     if (canAccessDatabase(previous_object()))
     {
         mapping playerData = DataAccess()->getPlayerData(name);
+        uncertainPlayerSaveOutcome = 0;
 
         if (name == "guest")
         {
@@ -513,6 +638,7 @@ public int playerExists(string name)
 /////////////////////////////////////////////////////////////////////////////
 public void savePlayerDomains(string player, mapping data)
 {
+    requireCertainPlayerSaveState();
     mapping snapshot = data + ([]);
     snapshot["runtime domain revision"] = runtimeDomainRevision;
     object traderModule = getModule("trader");
@@ -539,7 +665,11 @@ public nomask mapping persistDomainCampaignCompletion(string campaignId,
 {
     mapping ret = 0;
 
-    if (stringp(campaignId) && sizeof(campaignId) &&
+    if (uncertainPlayerSaveOutcome)
+    {
+        requireCertainPlayerSaveState();
+    }
+    else if (stringp(campaignId) && sizeof(campaignId) &&
         expectedCampaignRevision >= 0 && mappingp(payload))
     {
         mapping playerData = getPlayerInfo();
@@ -577,7 +707,11 @@ public nomask int claimPlayerResourceSite(string player, string siteIdentity,
     snapshot["runtime domain revision"] = runtimeDomainRevision;
     object traderModule = getModule("trader");
 
-    if (objectp(traderModule) &&
+    if (uncertainPlayerSaveOutcome)
+    {
+        requireCertainPlayerSaveState();
+    }
+    else if (objectp(traderModule) &&
         function_exists("sendTrader", traderModule))
     {
         mapping traderData = traderModule->sendTrader();

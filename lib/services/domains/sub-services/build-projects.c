@@ -266,6 +266,61 @@ public nomask void completeDomainProject(object player, string location,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask int cancelDomainProject(object player, string location,
+    string element)
+{
+    int ret = 0;
+    mapping holdings = objectp(player) ?
+        player->getDomainHoldingsForService() : 0;
+    mapping holding = mappingp(holdings) ? holdings[location] : 0;
+    mapping projects = mappingp(holding) ?
+        holding["pending projects"] : 0;
+    mapping project = mappingp(projects) ? projects[element] : 0;
+
+    if (objectp(player) && stringp(location) && stringp(element) &&
+        mappingp(project) &&
+        intp(project["construction completion"]) &&
+        project["construction completion"] > time() &&
+        function_exists("persistPlayerState", player))
+    {
+        string reference = domainProjectAssignmentReference(location,
+            element, project);
+        m_delete(projects, element);
+        if (mappingp(project["assigned workers"]))
+        {
+            foreach (string workerType, mapping workers
+                in project["assigned workers"])
+            {
+                foreach (string rosterId, mapping selection in workers)
+                {
+                    object worker = player->getHenchmanById(rosterId);
+                    if (objectp(worker))
+                    {
+                        worker->releaseDuty("pending project", reference);
+                    }
+                }
+            }
+        }
+
+        mixed saveFailure = catch(ret =
+            player->persistPlayerState(({})); nolog);
+        if (!ret)
+        {
+            projects[element] = project;
+            restoreProjectWorkers(player, location, element, project);
+            if (saveFailure &&
+                (!function_exists("domainProjectStartNeedsReconnect",
+                    player) || !player->domainProjectStartNeedsReconnect()))
+            {
+                raise_error(sprintf("Could not persist domain project "
+                    "cancellation: %O\n", saveFailure));
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask void scheduleDomainProjectCompletion(object player,
     string location, string element, int started)
 {
@@ -387,21 +442,42 @@ private nomask int commitStartedDomainUpgrade(object player,
 
     if (reserveDomainProjectWorkers(player, location, element, builtElement))
     {
-        int materialsConsumed =
+        mapping materialConsumption =
             mappingp(builtElement["required materials"]) &&
             consumeConstructionMaterials(player,
                 builtElement["required materials"]);
 
-        if (materialsConsumed)
+        if (mappingp(materialConsumption))
         {
             if (!mappingp(holding["pending projects"]))
             {
                 holding["pending projects"] = ([]);
             }
             holding["pending projects"][element] = builtElement;
-            scheduleDomainProjectCompletion(player, location, element,
-                builtElement["construction started"]);
-            ret = 1;
+
+            mixed saveFailure = catch(ret = player->persistPlayerState(
+                materialConsumption["removed items"]); nolog);
+            if (ret)
+            {
+                destroyConsumedConstructionMaterials(materialConsumption);
+                scheduleDomainProjectCompletion(player, location, element,
+                    builtElement["construction started"]);
+            }
+            else
+            {
+                m_delete(holding["pending projects"], element);
+                restoreConstructionMaterials(materialConsumption);
+                releaseDomainProjectWorkers(player, location, element,
+                    builtElement);
+                if (saveFailure)
+                {
+                    if (!player->domainProjectStartNeedsReconnect())
+                    {
+                        raise_error(sprintf("Could not persist domain "
+                            "project start: %O\n", saveFailure));
+                    }
+                }
+            }
         }
         else
         {

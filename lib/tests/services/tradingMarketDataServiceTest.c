@@ -96,6 +96,159 @@ void PlayerSettlementUsesTheRuntimeDomainRevision()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void CompetingPlayersCannotBuyTheSameFinalMarketLot()
+{
+    string portName = "Shared Market Competition";
+    string commodity = "/lib/instances/items/materials/wood/oak.c";
+    mapping firstFirm = Database.Gorthaur();
+    firstFirm["name"] = "marketfirmone";
+    firstFirm["holdings"] = ([]);
+    firstFirm["henchmen"] = ([]);
+    firstFirm["trader"] = ([ "company": ([ "cash": 1000 ]) ]);
+
+    mapping secondFirm = Database.Gorthaur();
+    secondFirm["name"] = "marketfirmtwo";
+    secondFirm["holdings"] = ([]);
+    secondFirm["henchmen"] = ([]);
+    secondFirm["trader"] = ([ "company": ([ "cash": 1000 ]) ]);
+
+    DataAccess = clone_object("/lib/modules/secure/dataAccess.c");
+    DataAccess.savePlayerData(firstFirm);
+    DataAccess.savePlayerData(secondFirm);
+    firstFirm = DataAccess.getPlayerData("marketfirmone");
+    secondFirm = DataAccess.getPlayerData("marketfirmtwo");
+    MarketData.initializeLocalMarketStock(portName, commodity, 1, 1,
+        2000);
+
+    firstFirm["trader"]["company"]["cash"] = 0;
+    mapping firstSettlement = DataAccess.settleLocalMarketOrder(firstFirm,
+        portName, commodity, "shared-market:firm-one", "buy", 1, 1000,
+        0, 1, 2000, 1, 0, 3000);
+    ExpectEq(1, firstSettlement["settled"]);
+
+    mapping staleSecondSettlement = DataAccess.settleLocalMarketOrder(
+        secondFirm, portName, commodity, "shared-market:firm-two", "buy",
+        1, 1000, 0, 1, 2000, 1, 0, 3000);
+    ExpectEq(0, staleSecondSettlement["settled"],
+        "A second firm cannot settle against the consumed lot");
+
+    mapping restoredFirst = DataAccess.getPlayerData("marketfirmone");
+    mapping restoredSecond = DataAccess.getPlayerData("marketfirmtwo");
+    ExpectEq(0, restoredFirst["trader"]["company"]["cash"]);
+    ExpectEq(1000, restoredSecond["trader"]["company"]["cash"]);
+
+    destruct(MarketData);
+    MarketData = clone_object("/lib/services/tradingMarketDataService.c");
+    mapping restoredMarket = MarketData.initializeLocalMarketStock(
+        portName, commodity, 1, 1, 2000);
+    ExpectEq(0, restoredMarket["stock"]);
+    ExpectEq(3000, restoredMarket["budget"]);
+    ExpectEq(1, restoredMarket["revision"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void CompetingPlayersCannotSpendTheSameFinalMarketBudget()
+{
+    string portName = "Shared Market Budget";
+    string commodity = "/lib/instances/items/materials/wood/oak.c";
+    mapping firstFirm = Database.Gorthaur();
+    firstFirm["name"] = "marketbudgetone";
+    firstFirm["holdings"] = ([]);
+    firstFirm["henchmen"] = ([]);
+    firstFirm["trader"] = ([ "company": ([ "cash": 0 ]) ]);
+
+    mapping secondFirm = Database.Gorthaur();
+    secondFirm["name"] = "marketbudgettwo";
+    secondFirm["holdings"] = ([]);
+    secondFirm["henchmen"] = ([]);
+    secondFirm["trader"] = ([ "company": ([ "cash": 0 ]) ]);
+
+    DataAccess = clone_object("/lib/modules/secure/dataAccess.c");
+    DataAccess.savePlayerData(firstFirm);
+    DataAccess.savePlayerData(secondFirm);
+    firstFirm = DataAccess.getPlayerData("marketbudgetone");
+    secondFirm = DataAccess.getPlayerData("marketbudgettwo");
+    MarketData.initializeLocalMarketStock(portName, commodity, 0, 10,
+        1000);
+
+    firstFirm["trader"]["company"]["cash"] = 1000;
+    mapping firstSettlement = DataAccess.settleLocalMarketOrder(firstFirm,
+        portName, commodity, "shared-budget:firm-one", "sell", 1, 1000,
+        0, 0, 1000, 10, 1, 0);
+    ExpectEq(1, firstSettlement["settled"]);
+
+    mapping staleSecondSettlement = DataAccess.settleLocalMarketOrder(
+        secondFirm, portName, commodity, "shared-budget:firm-two", "sell",
+        1, 1000, 0, 0, 1000, 10, 1, 0);
+    ExpectEq(0, staleSecondSettlement["settled"],
+        "A second firm cannot spend the same merchant budget");
+
+    mapping restoredFirst = DataAccess.getPlayerData("marketbudgetone");
+    mapping restoredSecond = DataAccess.getPlayerData("marketbudgettwo");
+    ExpectEq(1000, restoredFirst["trader"]["company"]["cash"]);
+    ExpectEq(0, restoredSecond["trader"]["company"]["cash"]);
+
+    destruct(MarketData);
+    MarketData = clone_object("/lib/services/tradingMarketDataService.c");
+    mapping restoredMarket = MarketData.initializeLocalMarketStock(
+        portName, commodity, 0, 10, 1000);
+    ExpectEq(1, restoredMarket["stock"]);
+    ExpectEq(0, restoredMarket["budget"]);
+    ExpectEq(1, restoredMarket["revision"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void PlayerAndNpcMarketFlowsReconcileAfterRestart()
+{
+    string portName = "Market Ledger Reconciliation";
+    string commodity = "/lib/instances/items/materials/wood/oak.c";
+    string quoteId = "market-ledger:player-purchase";
+    mapping playerData = Database.Gorthaur();
+    playerData["name"] = "marketledger";
+    playerData["holdings"] = ([]);
+    playerData["henchmen"] = ([]);
+    playerData["trader"] = ([ "company": ([ "cash": 1000 ]) ]);
+
+    DataAccess = clone_object("/lib/modules/secure/dataAccess.c");
+    DataAccess.savePlayerData(playerData);
+    playerData = DataAccess.getPlayerData("marketledger");
+    MarketData.initializeLocalMarketStock(portName, commodity, 1, 10,
+        2000);
+
+    playerData["trader"]["company"]["cash"] = 0;
+    mapping settlement = DataAccess.settleLocalMarketOrder(playerData,
+        portName, commodity, quoteId, "buy", 1, 1000, 0, 1, 2000, 10, 0,
+        3000);
+    ExpectEq(1, settlement["settled"]);
+    mapping receipt = DataAccess.queryLocalMarketSettlement("marketledger",
+        quoteId);
+    ExpectEq(1000, receipt["total"]);
+    ExpectEq(0, receipt["stock"]);
+    ExpectEq(1, receipt["revision"]);
+
+    MarketData.configureLocalMarketSchedule(portName, commodity, 2, 1,
+        10, 4000, 50, 100);
+    mapping scheduled = MarketData.advanceLocalMarketSchedule(portName,
+        commodity, 110, 1);
+    ExpectEq(1, scheduled["periods advanced"]);
+    ExpectEq(1, scheduled["stock"]);
+    ExpectEq(3050, scheduled["budget"]);
+
+    destruct(MarketData);
+    MarketData = clone_object("/lib/services/tradingMarketDataService.c");
+    mapping restored = MarketData.advanceLocalMarketSchedule(portName,
+        commodity, 110, 1);
+    ExpectEq(0, restored["periods advanced"]);
+    ExpectEq(1, restored["stock"]);
+    ExpectEq(3050, restored["budget"]);
+    ExpectEq(2, restored["revision"]);
+    ExpectEq(2, restored["cumulative npc restocked"]);
+    ExpectEq(1, restored["cumulative npc consumed"]);
+    mapping restoredPlayer = DataAccess.getPlayerData("marketledger");
+    ExpectEq(0, restoredPlayer["trader"]["company"]["cash"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void ContractDeliveryReceiptCommitsThePlayerSnapshotExactlyOnce()
 {
     mapping playerData = Database.Gorthaur();
@@ -240,6 +393,70 @@ void MarketSettlementRejectsOutOfRangeStockWithoutChangingState()
     ExpectEq(4, rejected["stock"]);
     ExpectEq(5000, rejected["budget"]);
     ExpectEq(0, rejected["revision"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ScheduledMarketStockAdvancesWithinCapsAndSurvivesRestart()
+{
+    string portName = "Scheduled Market Test Port";
+    string commodity = "/lib/instances/items/materials/wood/oak.c";
+
+    MarketData.initializeLocalMarketStock(portName, commodity, 4, 10, 90);
+    mapping configured = MarketData.configureLocalMarketSchedule(portName,
+        commodity, 3, 2, 10, 130, 15, 100);
+    ExpectEq(1, configured["configured"]);
+    ExpectEq(100, configured["last schedule time"]);
+
+    mapping capped = MarketData.advanceLocalMarketSchedule(portName,
+        commodity, 155, 2);
+    ExpectEq(2, capped["periods advanced"]);
+    ExpectEq(6, capped["stock"]);
+    ExpectEq(10, capped["target"]);
+    ExpectEq(130, capped["budget"]);
+    ExpectEq(2, capped["revision"]);
+    ExpectEq(120, capped["last schedule time"]);
+    ExpectEq(6, capped["cumulative npc restocked"]);
+    ExpectEq(4, capped["cumulative npc consumed"]);
+
+    mapping completed = MarketData.advanceLocalMarketSchedule(portName,
+        commodity, 155, 1000);
+    ExpectEq(3, completed["periods advanced"]);
+    ExpectEq(8, completed["stock"]);
+    ExpectEq(130, completed["budget"],
+        "NPC consumption credits stop at the configured budget limit");
+    ExpectEq(5, completed["revision"]);
+    ExpectEq(150, completed["last schedule time"]);
+    ExpectEq(14, completed["cumulative npc restocked"]);
+    ExpectEq(10, completed["cumulative npc consumed"]);
+
+    mapping replay = MarketData.advanceLocalMarketSchedule(portName,
+        commodity, 155, 1000);
+    ExpectEq(0, replay["periods advanced"]);
+    ExpectEq(5, replay["revision"]);
+    ExpectEq(150, replay["last schedule time"]);
+    ExpectEq(14, replay["cumulative npc restocked"]);
+    ExpectEq(10, replay["cumulative npc consumed"]);
+
+    destruct(MarketData);
+    MarketData = clone_object("/lib/services/tradingMarketDataService.c");
+    mapping afterRestart = MarketData.advanceLocalMarketSchedule(portName,
+        commodity, 155, 1000);
+    ExpectEq(0, afterRestart["periods advanced"]);
+    ExpectEq(8, afterRestart["stock"]);
+    ExpectEq(5, afterRestart["revision"]);
+    ExpectEq(150, afterRestart["last schedule time"]);
+    ExpectEq(14, afterRestart["cumulative npc restocked"]);
+    ExpectEq(10, afterRestart["cumulative npc consumed"]);
+
+    string error = catch(MarketData.advanceLocalMarketSchedule(portName,
+        commodity, 200, 1001); nolog);
+    ExpectTrue(stringp(error) && sizeof(error),
+        "Schedule processing rejects an excessive period cap");
+
+    error = catch(MarketData.configureLocalMarketSchedule(portName,
+        commodity, 1, 1, 0, 100, 1, 200); nolog);
+    ExpectTrue(stringp(error),
+        "Schedule configuration rejects a non-positive interval");
 }
 
 /////////////////////////////////////////////////////////////////////////////

@@ -44,6 +44,64 @@ public nomask mapping getDomainUpgrades(string location)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask int hasCompletedDomainStorehouseForService(string location)
+{
+    int ret = 0;
+    if (member(holdings, location) &&
+        mappingp(holdings[location]["upgrades"]) &&
+        mappingp(holdings[location]["upgrades"]
+            ["storage northwest castle building"]))
+    {
+        mapping project = holdings[location]["upgrades"]
+            ["storage northwest castle building"];
+        mapping sections = mappingp(project["selected sections"]) ?
+            project["selected sections"] : ([]);
+        ret = intp(project["construction completion"]) &&
+            project["construction completion"] <= time() &&
+            mappingp(sections["storage floorplan"]) &&
+            sections["storage floorplan"]["selection"] == "warehouse";
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getDomainStorehouseForService(string location)
+{
+    mapping ret = ([]);
+    if (program_name(previous_object()) == "/lib/services/domainService.c" &&
+        hasCompletedDomainStorehouseForService(location) &&
+        mappingp(holdings[location]["storehouse"]))
+    {
+        ret = copyDomainValue(holdings[location]["storehouse"]);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int setDomainStorehouseInventoryForService(string location,
+    mapping storehouse)
+{
+    int ret = 0;
+    if (program_name(previous_object()) ==
+        "/lib/services/domainService.c" &&
+        hasCompletedDomainStorehouseForService(location) &&
+        mappingp(storehouse))
+    {
+        if (sizeof(storehouse))
+        {
+            holdings[location]["storehouse"] =
+                copyDomainValue(storehouse);
+        }
+        else
+        {
+            m_delete(holdings[location], "storehouse");
+        }
+        ret = 1;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask mapping getPendingDomainProjects(string location)
 {
     mapping ret = ([]);
@@ -548,48 +606,57 @@ public nomask int addPlayerHolding(string location)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask void clearDomainRegion(string location)
+private nomask int clearDomainRegion(string location)
 {
+    int ret = 1;
+
     if (member(domainRegions, location) &&
         objectp(domainRegions[location]))
     {
         object region = domainRegions[location];
-        foreach (string segment in region->getDomainSegmentKeys())
+        if (function_exists("hasDomainPlayerOccupants", region) &&
+                !region->hasDomainPlayerOccupants())
         {
-            object room = region->getEnvironment(segment);
-            if (objectp(room))
+            foreach (string segment in region->getDomainSegmentKeys())
             {
-                destruct(room);
+                object room = region->getEnvironment(segment);
+                if (objectp(room))
+                {
+                    destruct(room);
+                }
             }
+            destruct(region);
         }
-        destruct(region);
+        else
+        {
+            ret = 0;
+        }
     }
-    m_delete(domainRegions, location);
-    m_delete(domainRegionRevisions, location);
+
+    if (ret)
+    {
+        m_delete(domainRegions, location);
+        m_delete(domainRegionRevisions, location);
+    }
+
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
 public nomask int removePlayerHolding(string location)
 {
     int ret = 0;
-    int canRemove = 1;
 
-    if (member(domainRegions, location) &&
-        objectp(domainRegions[location]))
-    {
-        object current = environment(this_object());
-        canRemove = !objectp(current) ||
-            !function_exists("getRegion", current) ||
-            current->getRegion() != domainRegions[location];
-    }
-
-    if (member(holdings, location) && canRemove &&
+    if (member(holdings, location) &&
         !domainCampaignLocksHolding(location))
     {
-        clearDomainRegion(location);
-        m_delete(holdings, location);
-        ret = 1;
+        ret = clearDomainRegion(location);
+        if (ret)
+        {
+            m_delete(holdings, location);
+        }
     }
+
     return ret;
 }
 
@@ -602,13 +669,28 @@ private nomask void discardStaleDomainRegion(string location,
         (!member(domainRegionRevisions, location) ||
             domainRegionRevisions[location] != topologyRevision))
     {
-        object current = environment(this_object());
-        int isInsideDomain = objectp(current) &&
-            function_exists("getRegion", current) &&
-            current->getRegion() == domainRegions[location];
-        if (!isInsideDomain)
+        object region = domainRegions[location];
+        if (function_exists("hasDomainPlayerOccupants", region) &&
+            !region->hasDomainPlayerOccupants())
         {
             clearDomainRegion(location);
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void setDomainReturnExits(object region, string entryPoint)
+{
+    if (objectp(region) && stringp(entryPoint) && sizeof(entryPoint))
+    {
+        foreach (string segment in region->getDomainSegmentKeys())
+        {
+            object room = region->getEnvironment(segment);
+            if (objectp(room) &&
+                function_exists("setDomainReturnExit", room))
+            {
+                room->setDomainReturnExit(entryPoint);
+            }
         }
     }
 }
@@ -634,7 +716,7 @@ private nomask object createDomainRegion(string location, mapping holding,
         raise_error(sprintf("Domain '%s' entry coordinate '%s' "
             "is not mapped.\n", location, entryCoordinate));
     }
-    entryRoom->setDomainReturnExit(entryPoint);
+    setDomainReturnExits(region, entryPoint);
     domainRegions[location] = region;
     domainRegionRevisions[location] = topologyRevision;
     ret = region;

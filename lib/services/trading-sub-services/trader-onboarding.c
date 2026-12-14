@@ -86,7 +86,6 @@ private nomask int applyStartingChoice(object user, int choice)
         {
             vehicle->setLocation(location);
             user->setCurrentLocation(location);
-            user->ensureWarehouseState(location);
             mapping state = this_object()->getFinancialState(user);
             state["cash"] = choice == 1 ? 400 : 0;
             state["debt"] = choice == 1 ? 5000 : 0;

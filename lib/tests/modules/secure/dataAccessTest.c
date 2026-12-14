@@ -190,7 +190,13 @@ void Init()
 {
     ignoreList += ({ "SetupDomain", "makeTradingPlayer",
         "disposeTradingPlayer", "tradingPlayerData",
-        "emptyTraderPlayerData" });
+        "emptyTraderPlayerData", "dueWorkTestBaseline",
+        "seedDueWorkTestSite", "seedDueWorkTestHullAndJourney",
+        "createDueWorkTestSnapshot",
+        "saveDueWorkTestOwners", "dueWorkBatchContains",
+        "dueWorkOwnerSnapshot", "assertDueWorkPrecommitReplay",
+        "assertDueWorkTestOwnerState", "assertDueWorkTestWorkerReleased",
+        "restoreDueWorkTestOwners" });
 
     setRestoreCaller(this_object());
     Database = clone_object("/lib/tests/modules/secure/fakeDatabase.c");
@@ -221,6 +227,264 @@ void CleanUp()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private mapping dueWorkTestBaseline(string name)
+{
+    mapping baseline = name == "gorthaur" ?
+        Database.Gorthaur() :
+        Database.GetWizardOfLevel("owner", name);
+    baseline["holdings"] = ([]);
+    baseline["henchmen"] = ([]);
+    DataAccess->savePlayerData(baseline);
+    return DataAccess->getPlayerData(name);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void seedDueWorkTestSite(object owner, string siteIdentity)
+{
+    object forester = owner->addHenchman("eledhel trading post", ([
+        "name": "Restart Test Forester",
+        "type": "forester",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    object foreman = owner->addHenchman("eledhel trading post", ([
+        "name": "Restart Test Foreman",
+        "type": "foreman",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    forester->assignDuty("harvest site", "resource site:" + siteIdentity);
+    foreman->assignDuty("harvest site", "resource site:" + siteIdentity);
+    owner->seedDomainResourceSiteWorkOrderForTest("eledhel trading post",
+        siteIdentity, ([
+            "version": 1,
+            "site identity": siteIdentity,
+            "site key": "restart-test-coppice",
+            "resource id": "restart-test-wood",
+            "resource name": "wood",
+            "product": "/lib/instances/items/materials/wood/ash.c",
+            "worker role": "forester",
+            "source total": 20,
+            "source remaining": 20,
+            "quantity per hour": 1,
+            "stock": 0,
+            "capacity": 30,
+            "last processed": time() - 20 * 3600,
+            "assigned workers": ([
+                "forester": forester->rosterId(),
+                "foreman": foreman->rosterId()
+            ])
+        ]));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void seedDueWorkTestHullAndJourney(mapping snapshot,
+    string requestId, object carpenter)
+{
+    string reference = "hull construction:" + requestId;
+    mapping company = snapshot["trader"]["company"];
+    company["hull projects"][requestId] = ([
+        "request id": requestId,
+        "blueprint": "handcart",
+        "location": "eledhel trading post",
+        "status": "in progress",
+        "construction started": time() - 600,
+        "construction completion": time() - 1,
+        "assignment reference": reference,
+        "assigned workers": ([
+            "carpenter": ({ carpenter->rosterId() })
+        ])
+    ]);
+    company["journey"] = ([
+        "request id": "journey-" + requestId,
+        "status": "departed",
+        "origin": "Eledhel",
+        "destination": "Ethyl-Tirath",
+        "route info": ([ "type": "maritime", "days": 0, "danger": 0 ]),
+        "travel cost": 0,
+        "vehicle id": "vehicle-0",
+        "arrival minute": getService("environment")->worldMinute(),
+        "event data": ([])
+    ]);
+    snapshot["trader"]["company"] = company;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private mapping createDueWorkTestSnapshot(string name, string requestId,
+    string siteIdentity)
+{
+    object owner = clone_object("/lib/tests/support/services/mockPlayer.c");
+    owner->Name(sprintf("dueworkrestart%d%d", time(),
+        random(1000000000)));
+    owner->addPlayerHolding("eledhel trading post");
+    owner->initializeTrader();
+    seedDueWorkTestSite(owner, siteIdentity);
+    object carpenter = owner->addHenchman("eledhel trading post", ([
+        "name": "Restart Test Carpenter",
+        "type": "carpenter",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    string reference = "hull construction:" + requestId;
+    carpenter->assignDuty("hull construction", reference);
+
+    mapping snapshot = dueWorkTestBaseline(name);
+    mapping domains = owner->snapshotDomainsForTest();
+    mapping trader = owner->snapshotTraderForTest()["trader"];
+    snapshot["holdings"] = domains["holdings"];
+    snapshot["henchmen"] = domains["henchmen"];
+    snapshot["trader"] = trader;
+    seedDueWorkTestHullAndJourney(snapshot, requestId, carpenter);
+    destruct(owner);
+    return snapshot;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void saveDueWorkTestOwners(string *owners)
+{
+    foreach (string name in owners)
+    {
+        string requestId = sprintf("restart-%s-%d-%d", name, time(),
+            random(1000000000));
+        string siteIdentity = sprintf(
+            "/areas/due-work-restart-test/region.c|%s|coppice|wood",
+            name);
+        DataAccess->savePlayerData(createDueWorkTestSnapshot(name,
+            requestId, siteIdentity));
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private int dueWorkBatchContains(mixed *batch, string name)
+{
+    int ret = 0;
+    foreach (mapping owner in batch)
+    {
+        ret ||= lower_case(owner["name"]) == lower_case(name);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private mapping dueWorkOwnerSnapshot(mixed *batch, string name)
+{
+    mapping ret = ([]);
+    foreach (mapping owner in batch)
+    {
+        if (lower_case(owner["name"]) == lower_case(name))
+        {
+            ret = owner;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void assertDueWorkPrecommitReplay(mixed *batch, string name)
+{
+    mapping snapshot = dueWorkOwnerSnapshot(batch, name);
+    int worldMinute = getService("environment")->worldMinute();
+    mapping first = getService("dueWork")->
+        processDueWorkSnapshotForTesting(snapshot, worldMinute);
+    mapping replay = getService("dueWork")->
+        processDueWorkSnapshotForTesting(snapshot, worldMinute);
+    string siteIdentity = m_indices(snapshot["holdings"]
+        ["eledhel trading post"]["resource site work orders"])[0];
+    mapping firstData = first["data"];
+    mapping replayData = replay["data"];
+
+    ExpectTrue(first["success"]);
+    ExpectTrue(replay["success"]);
+    ExpectEq(firstData["holdings"]["eledhel trading post"]
+        ["resource site work orders"][siteIdentity]["stock"],
+        replayData["holdings"]["eledhel trading post"]
+        ["resource site work orders"][siteIdentity]["stock"]);
+    ExpectEq(1, sizeof(firstData["trader"]["vehicles"]));
+    ExpectEq(1, sizeof(replayData["trader"]["vehicles"]));
+    ExpectEq(1, sizeof(firstData["trader"]["company"]
+        ["hull completion receipts"]));
+    ExpectEq(1, sizeof(replayData["trader"]["company"]
+        ["hull completion receipts"]));
+    ExpectEq(firstData["trader"]["company"]["journey"]
+        ["arrival ready receipt"],
+        replayData["trader"]["company"]["journey"]
+        ["arrival ready receipt"]);
+    mapping persisted = DataAccess->getPlayerData(name);
+    ExpectEq(0, persisted["holdings"]
+        ["eledhel trading post"]["resource site work orders"]
+        [siteIdentity]["stock"]);
+    ExpectEq("in progress", persisted["trader"]["company"]
+        ["hull projects"][m_indices(persisted["trader"]["company"]
+            ["hull projects"])[0]]["status"]);
+    ExpectEq("departed",
+        persisted["trader"]["company"]["journey"]["status"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void assertDueWorkTestWorkerReleased(mapping data)
+{
+    string requestId = m_indices(
+        data["trader"]["company"]["hull projects"])[0];
+    string workerId = data["trader"]["company"]["hull projects"]
+        [requestId]["assigned workers"]["carpenter"][0];
+    object recovered = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    recovered->addPlayerHolding("eledhel trading post");
+    recovered->restoreDomainsForTest(data);
+    ExpectEq("idle",
+        recovered->getHenchmanById(workerId)->activity());
+    destruct(recovered);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void assertDueWorkTestOwnerState(string name, int expectedStock,
+    int completed, int startingRevision, int commits)
+{
+    mapping data = DataAccess->getPlayerData(name);
+    mapping order = data["holdings"]["eledhel trading post"]
+        ["resource site work orders"][sprintf(
+            "/areas/due-work-restart-test/region.c|%s|coppice|wood", name)];
+    mapping company = data["trader"]["company"];
+    string requestId = m_indices(company["hull projects"])[0];
+
+    ExpectEq(startingRevision + commits,
+        to_int(data["runtime domain revision"]));
+    ExpectEq(expectedStock, order["stock"]);
+    ExpectEq(20 - expectedStock, order["source remaining"]);
+    ExpectEq(completed ? "complete" : "in progress",
+        company["hull projects"][requestId]["status"]);
+    ExpectEq(completed ? 1 : 0, sizeof(data["trader"]["vehicles"]));
+    ExpectEq(completed ? "ready" : "departed",
+        company["journey"]["status"]);
+    if (completed)
+    {
+        ExpectEq("hull-complete:" + requestId,
+            company["hull projects"][requestId]["completion receipt"]);
+        ExpectEq(1, sizeof(company["hull completion receipts"]));
+        ExpectEq("journey-ready:journey-" + requestId,
+            company["journey"]["arrival ready receipt"]);
+        assertDueWorkTestWorkerReleased(data);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void restoreDueWorkTestOwners(string *owners)
+{
+    foreach (string name in owners)
+    {
+        mapping baseline = name == "gorthaur" ?
+            Database.Gorthaur() :
+            Database.GetWizardOfLevel("owner", name);
+        baseline["holdings"] = ([]);
+        baseline["henchmen"] = ([]);
+        DataAccess->savePlayerData(baseline);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private object makeTradingPlayer()
 {
     object player = clone_object(
@@ -237,6 +501,7 @@ private object makeTradingPlayer()
     player->setCurrentLocation("Eledhel");
     getService("trading")->depositMoney(player, 100);
     player->addCash(25);
+    ExpectTrue(getService("warehouse")->leaseWarehouse(player, "Eledhel"));
     getService("warehouse")->storeInWarehouse(player, "grain", 7,
         "Eledhel");
     getService("trading")->addTradingExperience(player, 45);
@@ -355,6 +620,60 @@ void DueWorkOwnerPagingIsBoundedAndOrdered()
             lastId = owner["player id"];
         }
     }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void OfflineDueWorkBatchReplaysBoundedProgressWithoutDuplicateEffects()
+{
+    string *owners = ({ "gorthaur", "earl", "maeglin" });
+    string *onlineOwners = ({ "maeglin" });
+    mapping startingRevisions = ([]);
+    object dueWork = getService("dueWork");
+    saveDueWorkTestOwners(owners);
+
+    mixed *batch = dueWork->getDueWorkBatchForTesting(0, 64);
+    foreach (string name in owners)
+    {
+        mapping ownerData = DataAccess->getPlayerData(name);
+        ExpectTrue(dueWorkBatchContains(batch, name));
+        startingRevisions[name] =
+            to_int(ownerData["runtime domain revision"]);
+    }
+    assertDueWorkPrecommitReplay(batch, "gorthaur");
+    assertDueWorkPrecommitReplay(batch, "earl");
+
+    dueWork->runDueWorkBatchForTesting(onlineOwners);
+    assertDueWorkTestOwnerState("gorthaur", 8, 1,
+        startingRevisions["gorthaur"], 1);
+    assertDueWorkTestOwnerState("earl", 8, 1,
+        startingRevisions["earl"], 1);
+    assertDueWorkTestOwnerState("maeglin", 0, 0,
+        startingRevisions["maeglin"], 0);
+
+    dueWork->runDueWorkBatchForTesting(onlineOwners);
+    assertDueWorkTestOwnerState("gorthaur", 16, 1,
+        startingRevisions["gorthaur"], 2);
+    assertDueWorkTestOwnerState("earl", 16, 1,
+        startingRevisions["earl"], 2);
+    assertDueWorkTestOwnerState("maeglin", 0, 0,
+        startingRevisions["maeglin"], 0);
+
+    dueWork->runDueWorkBatchForTesting(onlineOwners);
+    assertDueWorkTestOwnerState("gorthaur", 20, 1,
+        startingRevisions["gorthaur"], 3);
+    assertDueWorkTestOwnerState("earl", 20, 1,
+        startingRevisions["earl"], 3);
+    assertDueWorkTestOwnerState("maeglin", 0, 0,
+        startingRevisions["maeglin"], 0);
+
+    dueWork->runDueWorkBatchForTesting(onlineOwners);
+    assertDueWorkTestOwnerState("gorthaur", 20, 1,
+        startingRevisions["gorthaur"], 3);
+    assertDueWorkTestOwnerState("earl", 20, 1,
+        startingRevisions["earl"], 3);
+    assertDueWorkTestOwnerState("maeglin", 0, 0,
+        startingRevisions["maeglin"], 0);
+    restoreDueWorkTestOwners(owners);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -831,7 +1150,7 @@ void PlayerSaveRoundTripsTradingStateAndVehicleAssignments()
     mapping warehouse = restored->getWarehouse("Eledhel");
     object *vehicles = restored->getVehicles();
     ExpectEq("Durable Trading Company", restored->getFirmName());
-    ExpectEq(325, restored->getCash());
+    ExpectEq(225, restored->getCash());
     ExpectEq(100, restored->getBank());
     ExpectEq(5000, restored->getDebt());
     ExpectEq("Eledhel", restored->getCurrentLocation());

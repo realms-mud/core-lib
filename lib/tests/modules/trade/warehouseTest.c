@@ -6,13 +6,14 @@ inherit "/lib/tests/framework/testFixture.c";
 
 object Player;
 object MockPort;
+private object Database;
 
 /////////////////////////////////////////////////////////////////////////////
-private int depositPersonalInventory(object player, string itemBlueprint,
-    mixed quantity, string location)
+private nomask varargs int depositPersonalInventory(object player,
+    string itemBlueprint, mixed quantity, string location, string requestId)
 {
     int ret = getService("warehouse")->transferPersonalInventoryToWarehouse(
-        player, itemBlueprint, quantity, location);
+        player, itemBlueprint, quantity, location, requestId);
     return ret;
 }
 
@@ -38,6 +39,8 @@ private void setupPlayerWithWarehouse()
     Player->initializeTrader();
     Player->addCash(5000);
     Player->setCurrentLocation("Eledhel");
+    ExpectTrue(getService("warehouse")->leaseWarehouse(Player, "Eledhel"),
+        "Warehouse fixtures should lease storage explicitly");
 
     object barge = Player->addVehicle("barge", "Eledhel");
     if (objectp(barge))
@@ -54,6 +57,8 @@ private void setupPlayerWithWarehouse()
 /////////////////////////////////////////////////////////////////////////////
 void Setup()
 {
+    Database = clone_object("/lib/tests/modules/secure/fakeDatabase.c");
+    Database->PrepDatabase();
     Player = clone_object("/lib/tests/support/services/mockPlayer.c");
     Player->Name("warehousetest");
     Player->addCommands();
@@ -72,6 +77,7 @@ void CleanUp()
 {
     if (objectp(Player)) { destruct(Player); }
     if (objectp(MockPort)) { destruct(MockPort); }
+    if (objectp(Database)) { destruct(Database); }
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -81,6 +87,126 @@ void WarehouseInitializesWithDefaultCapacity()
     ExpectTrue(mappingp(warehouse));
     ExpectEq(10000, warehouse["capacity"]);
     ExpectTrue(mappingp(warehouse["inventory"]));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void NewWarehouseLeaseChargesFeeAndCreatesThirtyDayStorage()
+{
+    Player->removeWarehouseState("Eledhel");
+    Player->addCash(200);
+    int originalCash = Player->getCash();
+
+    ExpectTrue(getService("warehouse")->leaseWarehouse(Player, "Eledhel"));
+    mapping leaseInfo = getService("warehouse")->getWarehouseLeaseStatus(
+        Player, "Eledhel");
+    mapping warehouse = Player->getWarehouse("Eledhel");
+
+    ExpectTrue(leaseInfo["active"]);
+    ExpectTrue(leaseInfo["expiry"] >= time() + 2591990);
+    ExpectEq(originalCash - 100, Player->getCash());
+    ExpectEq(10000, warehouse["capacity"]);
+    ExpectEq(0, sizeof(warehouse["inventory"]));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void WarehouseRenewalExtendsFromCurrentExpiryAndKeepsGoods()
+{
+    ExpectTrue(getService("warehouse")->storeInWarehouse(Player, "grain",
+        3, "Eledhel"));
+    mapping warehouse = Player->getWarehouseState("Eledhel");
+    int priorExpiry = time() + 100000;
+    warehouse["rent paid"] = priorExpiry;
+    Player->setWarehouseState("Eledhel", warehouse);
+    int originalCash = Player->getCash();
+
+    ExpectTrue(getService("warehouse")->leaseWarehouse(Player, "Eledhel"));
+
+    warehouse = Player->getWarehouse("Eledhel");
+    ExpectEq(priorExpiry + 2592000, warehouse["rent paid"]);
+    ExpectEq(3, warehouse["inventory"]["grain"]);
+    ExpectEq(originalCash - 100, Player->getCash());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ExpiredWarehouseKeepsGoodsAndBlocksTransfersUntilRenewed()
+{
+    ExpectTrue(getService("warehouse")->storeInWarehouse(Player, "grain",
+        3, "Eledhel"));
+    mapping warehouse = Player->getWarehouseState("Eledhel");
+    warehouse["rent paid"] = time() - 1;
+    Player->setWarehouseState("Eledhel", warehouse);
+
+    mapping leaseInfo = getService("warehouse")->getWarehouseLeaseStatus(
+        Player, "Eledhel");
+    object *vehicles = Player->getVehiclesAtLocation("Eledhel");
+    ExpectFalse(leaseInfo["active"]);
+    ExpectEq("expired", leaseInfo["status"]);
+    ExpectFalse(getService("warehouse")->storeInWarehouse(Player, "grain",
+        1, "Eledhel"));
+    ExpectFalse(getService("warehouse")->transferWarehouseToVehicle(Player,
+        "grain", 1, "Eledhel", vehicles[0]));
+    ExpectEq(3, Player->getWarehouse("Eledhel")["inventory"]["grain"]);
+
+    ExpectTrue(getService("warehouse")->leaseWarehouse(Player, "Eledhel"));
+    ExpectTrue(getService("warehouse")->transferWarehouseToVehicle(Player,
+        "grain", 1, "Eledhel", vehicles[0]));
+    ExpectEq(2, Player->getWarehouse("Eledhel")["inventory"]["grain"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void WarehouseReadAndFailedTransferDoNotCreateStorage()
+{
+    Player->removeWarehouseState("Eledhel");
+    mapping warehouse = Player->getWarehouse("Eledhel");
+    ExpectEq(0, warehouse["capacity"]);
+    ExpectFalse(getService("warehouse")->hasWarehouseAtLocation(Player,
+        "Eledhel"));
+    ExpectFalse(getService("warehouse")->storeInWarehouse(Player, "grain",
+        1, "Eledhel"));
+    object *vehicles = Player->getVehiclesAtLocation("Eledhel");
+    ExpectTrue(sizeof(vehicles) > 0);
+    ExpectFalse(getService("warehouse")->transferVehicleToWarehouse(Player,
+        "grain", 1, "Eledhel", vehicles[0]));
+    ExpectFalse(getService("warehouse")->hasWarehouseAtLocation(Player,
+        "Eledhel"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void WarehouseLeaseSaveFailureRollsBackFeeAndNewWarehouse()
+{
+    Player->removeWarehouseState("Eledhel");
+    Player->addCash(200);
+    int originalCash = Player->getCash();
+    Player->failTradingStatePersistenceForTest(1);
+
+    ExpectFalse(getService("warehouse")->leaseWarehouse(Player, "Eledhel"));
+
+    ExpectEq(originalCash, Player->getCash());
+    ExpectFalse(getService("warehouse")->hasWarehouseAtLocation(Player,
+        "Eledhel"));
+    ExpectEq("not leased",
+        getService("warehouse")->getWarehouseLeaseStatus(Player,
+            "Eledhel")["status"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void WarehouseRenewalSaveFailureKeepsTheOriginalLeaseAndGoods()
+{
+    ExpectTrue(getService("warehouse")->storeInWarehouse(Player, "grain",
+        4, "Eledhel"));
+    mapping warehouse = Player->getWarehouseState("Eledhel");
+    int priorExpiry = time() + 50000;
+    warehouse["rent paid"] = priorExpiry;
+    Player->setWarehouseState("Eledhel", warehouse);
+    int originalCash = Player->getCash();
+    Player->failTradingStatePersistenceForTest(1);
+
+    ExpectFalse(getService("warehouse")->leaseWarehouse(Player, "Eledhel"));
+
+    warehouse = Player->getWarehouse("Eledhel");
+    ExpectEq(priorExpiry, warehouse["rent paid"]);
+    ExpectEq(4, warehouse["inventory"]["grain"]);
+    ExpectEq(originalCash, Player->getCash());
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -104,6 +230,8 @@ void StoreInWarehouseRejectsOverCapacity()
 /////////////////////////////////////////////////////////////////////////////
 void WarehouseAtDifferentLocationsAreIndependent()
 {
+    ExpectTrue(getService("warehouse")->leaseWarehouse(Player,
+        "Hillgarath"));
     getService("warehouse")->storeInWarehouse(Player, "grain", 5,
         "Eledhel");
     getService("warehouse")->storeInWarehouse(Player, "wood", 3,
@@ -350,6 +478,110 @@ void PersonalWarehouseTransfersPreserveExactStackQuantities()
         warehouseService->getPersonalWarehouseInventory(Player);
     ExpectEq(4, personalInventory[oakPath]);
     ExpectEq(6, Player->getWarehouse("Eledhel")["inventory"][oakPath]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void PersonalWarehouseWithdrawalMergesIntoExistingStack()
+{
+    string oakPath = "/lib/instances/items/materials/wood/oak.c";
+    object oak = clone_object(oakPath);
+    oak->set("quantity", 4);
+    move_object(oak, Player);
+    ExpectTrue(getService("warehouse")->storeInWarehouse(Player,
+        oakPath, 5, "Eledhel"));
+
+    ExpectTrue(getService("warehouse")->transferWarehouseToPersonalInventory(
+        Player, oakPath, 2, "Eledhel", "merge-withdrawal"));
+    ExpectEq(6, oak->query("quantity"));
+    ExpectEq(6, getService("warehouse")->
+        getPersonalWarehouseInventory(Player)[oakPath]);
+    ExpectEq(3, Player->getWarehouse("Eledhel")["inventory"][oakPath]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void PersonalWarehouseTransferRequestIdsPreventDuplicateMovement()
+{
+    string oakPath = "/lib/instances/items/materials/wood/oak.c";
+    string depositId = "warehouse-deposit-replay";
+    string withdrawalId = "warehouse-withdrawal-replay";
+    object oak = clone_object(oakPath);
+    oak->set("quantity", 5);
+    move_object(oak, Player);
+
+    ExpectTrue(depositPersonalInventory(Player, oakPath, 2, "Eledhel",
+        depositId));
+    ExpectTrue(depositPersonalInventory(Player, oakPath, 2, "Eledhel",
+        depositId));
+    ExpectFalse(depositPersonalInventory(Player, oakPath, 1, "Eledhel",
+        depositId));
+    ExpectEq(3, oak->query("quantity"));
+    ExpectEq(2,
+        Player->getWarehouse("Eledhel")["inventory"][oakPath]);
+
+    ExpectTrue(getService("warehouse")->
+        transferWarehouseToPersonalInventory(Player, oakPath, 1, "Eledhel",
+            withdrawalId));
+    ExpectTrue(getService("warehouse")->
+        transferWarehouseToPersonalInventory(Player, oakPath, 1, "Eledhel",
+            withdrawalId));
+    ExpectFalse(getService("warehouse")->
+        transferWarehouseToPersonalInventory(Player, oakPath, 2, "Eledhel",
+            withdrawalId));
+    ExpectEq(1,
+        Player->getWarehouse("Eledhel")["inventory"][oakPath]);
+    ExpectEq(4, getService("warehouse")->
+        getPersonalWarehouseInventory(Player)[oakPath]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FailedPersonalWarehouseDepositRestoresInventoryAndWarehouse()
+{
+    string oakPath = "/lib/instances/items/materials/wood/oak.c";
+    object oak = clone_object(oakPath);
+    oak->set("quantity", 5);
+    move_object(oak, Player);
+    Player->failPersonalWarehouseTransferPersistenceOnCallForTest(2);
+
+    ExpectFalse(depositPersonalInventory(Player, oakPath, 2, "Eledhel",
+        "failed-deposit"));
+    ExpectEq(5, oak->query("quantity"));
+    ExpectFalse(member(Player->getWarehouse("Eledhel")["inventory"],
+        oakPath));
+    ExpectFalse(sizeof(Player->
+        getPersonalWarehouseTransferReceipt("failed-deposit")));
+    ExpectEq("failed-deposit",
+        Player->getPendingPersonalWarehouseTransfer()["request id"]);
+    ExpectTrue(Player->personalWarehouseTransferNeedsReconnect());
+    ExpectFalse(depositPersonalInventory(Player, oakPath, 1, "Eledhel"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FailedPersonalWarehouseWithdrawalRestoresInventoryAndWarehouse()
+{
+    string oakPath = "/lib/instances/items/materials/wood/oak.c";
+    object oak = clone_object(oakPath);
+    oak->set("quantity", 4);
+    move_object(oak, Player);
+    ExpectTrue(getService("warehouse")->storeInWarehouse(Player,
+        oakPath, 5, "Eledhel"));
+    Player->failPersonalWarehouseTransferPersistenceOnCallForTest(2);
+
+    ExpectFalse(getService("warehouse")->transferWarehouseToPersonalInventory(
+        Player, oakPath, 2, "Eledhel", "failed-withdrawal"));
+    ExpectEq(4, oak->query("quantity"));
+    ExpectEq(4, getService("warehouse")->
+        getPersonalWarehouseInventory(Player)[oakPath]);
+    ExpectEq(5, Player->getWarehouse("Eledhel")["inventory"][oakPath]);
+    ExpectFalse(sizeof(Player->
+        getPersonalWarehouseTransferReceipt("failed-withdrawal")));
+    ExpectEq("failed-withdrawal",
+        Player->getPendingPersonalWarehouseTransfer()["request id"]);
+    ExpectTrue(Player->personalWarehouseTransferNeedsReconnect());
+    ExpectFalse(getService("warehouse")->transferWarehouseToPersonalInventory(
+        Player, oakPath, 1, "Eledhel"));
+    ExpectTrue(member(
+        getService("warehouse")->getPersonalWarehouseInventory(Player),
+        oakPath));
 }
 
 /////////////////////////////////////////////////////////////////////////////

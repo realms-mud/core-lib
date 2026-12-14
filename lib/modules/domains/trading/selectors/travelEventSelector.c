@@ -110,22 +110,6 @@ private string rollEvent()
     return "flotsam";
 }
 
-/////////////////////////////////////////////////////////////////////////////
-private nomask int encounterRoll(string rollName, int range)
-{
-    int ret = random(range);
-    if (mappingp(encounterRollOverrides) &&
-        member(encounterRollOverrides, rollName) &&
-        intp(encounterRollOverrides[rollName]) &&
-        encounterRollOverrides[rollName] >= 0 &&
-        encounterRollOverrides[rollName] < range)
-    {
-        ret = encounterRollOverrides[rollName];
-    }
-    return ret;
-}
-
-/////////////////////////////////////////////////////////////////////////////
 private string getEventDescription()
 {
     string desc = "";
@@ -314,242 +298,119 @@ protected nomask void setUpUserForSelection()
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask int resolveEncounterOrder(string order)
+private nomask mapping encounterOutcomeMessage(string order, mapping result)
 {
-    int ret = 0;
-    int applied = 0;
-    object configDict = getService("configuration");
-    string colorConfig = User->colorConfiguration();
-    int danger = RouteInfo["danger"];
-    int structure = Vehicle->getCurrentStructure();
-    int enemyPowerRoll = encounterRoll("enemy power",
-        (danger / 3) + 1);
-    int damage = 0;
-    int continues = 0;
-    int cargoLost = 0;
-    int enemyStrengthAfter = RemainingEnemyStrength;
-    string cargoItem = "";
-    string outcome = "";
-    mapping rolls = ([ "enemy power": enemyPowerRoll ]);
-    mapping cargo = Vehicle->getCargo();
-    mapping result = ([]);
+    mapping ret = ([ "type": "warning", "description": "" ]);
+    int damage = result["damage"];
 
-    if (order == "engage")
+    if (result["outcome"] == "escaped")
     {
-        int attackRoll = encounterRoll("attack", 5);
-        int enemyDefenseRoll = encounterRoll("enemy defense",
-            (danger / 5) + 1);
-        int attack = Vehicle->getWeaponPower() + attackRoll;
-        int enemyDefense = 1 + enemyDefenseRoll;
-        int enemyPower = 3 + enemyPowerRoll;
-        int damageReduction = (attack > enemyDefense) ? 1 : 0;
-        int enemyDamage = attack - enemyDefense;
-        if (enemyDamage < 1)
-        {
-            enemyDamage = 1;
-        }
-        enemyStrengthAfter -= enemyDamage;
-        if (enemyStrengthAfter < 0)
-        {
-            enemyStrengthAfter = 0;
-        }
-        rolls["attack"] = attackRoll;
-        rolls["enemy defense"] = enemyDefenseRoll;
-        damage = enemyPower - Vehicle->getDefense() - damageReduction;
-        if (damage < 1)
-        {
-            damage = 1;
-        }
-        outcome = enemyStrengthAfter ? "engaged" : "victory";
-        continues = 1;
+        ret["description"] = "You escape the attackers without injury.";
+        ret["type"] = "success";
+    }
+    else if (result["outcome"] == "destroyed")
+    {
+        ret["description"] = sprintf("Your %s is destroyed; the journey "
+            "cannot continue.", Vehicle->getBlueprint()["display name"]);
+        ret["type"] = "failure";
+    }
+    else if (result["outcome"] == "victory")
+    {
+        ret["description"] = sprintf("After %d rounds, you drive off the "
+            "attackers. Your vehicle takes %d damage.",
+            EncounterRound, damage);
+        ret["type"] = "success";
+    }
+    else if (order == "engage")
+    {
+        ret["description"] = sprintf("You engage the attackers, take %d "
+            "damage, and weaken their force. Choose your next order.",
+            damage);
+        ret["type"] = "success";
     }
     else if (order == "guard")
     {
-        int enemyPower = 3 + enemyPowerRoll;
-        int guardBonus = 3;
-        enemyStrengthAfter--;
-        if (enemyStrengthAfter < 0)
-        {
-            enemyStrengthAfter = 0;
-        }
-        rolls["guard bonus"] = guardBonus;
-        damage = enemyPower - Vehicle->getDefense() - guardBonus;
-        if (damage < 0)
-        {
-            damage = 0;
-        }
-        outcome = enemyStrengthAfter ? "guarded" : "victory";
-        continues = 1;
+        ret["description"] = sprintf("You guard against the attack and "
+            "take %d damage. Choose your next order.", damage);
+        ret["type"] = "success";
     }
-    else if (order == "retreat")
+    else
     {
-        int fleeChance = 30 + (Vehicle->getSpeed() * 10);
-        int fleeRoll = encounterRoll("retreat", 100);
-        if (fleeChance > 95)
-        {
-            fleeChance = 95;
-        }
-        rolls["retreat"] = fleeRoll;
-        if (fleeRoll < fleeChance)
-        {
-            outcome = "escaped";
-            continues = 1;
-        }
-        else
-        {
-            int damageRoll = encounterRoll("retreat damage",
-                (danger / 5) + 1);
-            int protection = Vehicle->getTradeProtection();
-            damage = 1 + damageRoll - protection;
-            if (damage < 1)
-            {
-                damage = 1;
-            }
-            rolls["retreat damage"] = damageRoll;
-            if (sizeof(cargo))
-            {
-                string *items = m_indices(cargo);
-                int cargoIndex = encounterRoll("cargo index",
-                    sizeof(items));
-                cargoItem = items[cargoIndex];
-                int quantity = cargo[cargoItem];
-                int cargoRoll = encounterRoll("cargo loss",
-                    (quantity / 2) + 1);
-                cargoLost = 1 + cargoRoll;
-                if (cargoLost > quantity)
-                {
-                    cargoLost = quantity;
-                }
-                rolls["cargo index"] = cargoIndex;
-                rolls["cargo loss"] = cargoRoll;
-            }
-            outcome = "retreat failed";
-        }
+        ret["description"] = sprintf("Your retreat fails. You take %d "
+            "damage%s, and the journey ends here.", damage,
+            result["cargo lost"] > 0 ?
+                sprintf(" and lose %d units of cargo",
+                    result["cargo lost"]) : "");
     }
 
-    if (damage > structure)
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int presentEncounterResult(string order, mapping result,
+    int applied, mapping journey)
+{
+    int ret = 1;
+    object configDict = getService("configuration");
+    string colorConfig = User->colorConfiguration();
+
+    if (applied == 2)
     {
-        damage = structure;
+        EncounterRound = journey["encounter round"];
+        RemainingEnemyStrength = journey["enemy strength"];
+        string description = sprintf("You survive round %d. The attackers "
+            "still have strength %d.",
+            EncounterRound - 1, RemainingEnemyStrength);
+        tell_object(User, configDict->decorate(description, "warning",
+            "selector", colorConfig) + "\n");
+        setUpUserForSelection();
+        ret = 0;
     }
-    if (damage >= structure)
+    else
     {
-        outcome = "destroyed";
-        continues = 0;
+        mapping message = encounterOutcomeMessage(order, result);
+        tell_object(User, configDict->decorate(message["description"],
+            message["type"], "selector", colorConfig) + "\n");
+        if (applied <= 0)
+        {
+            tell_object(User, "The encounter result is saved and will be "
+                "reconciled when the journey resumes.\n");
+        }
+        catch(User->notifyCustomEvent("onVehicleEncounterResolved"); nolog);
     }
 
-    result = ([
-        "order": order,
-        "rolls": rolls,
-        "damage": damage,
-        "structure after": structure - damage,
-        "cargo item": cargoItem,
-        "cargo after": sizeof(cargoItem) ?
-            Vehicle->getCargoQuantity(cargoItem) - cargoLost : 0,
-        "continues": continues,
-        "outcome": outcome,
-        "round": EncounterRound,
-        "enemy strength before": RemainingEnemyStrength,
-        "enemy strength after": enemyStrengthAfter,
-        "loot": 0
-    ]);
+    return ret;
+}
 
-    int saved = stringp(JourneyId) && sizeof(JourneyId) ?
-        getService("travel")->commitJourneyEncounterResult(User, JourneyId,
-            EventType, order, result) : 0;
+/////////////////////////////////////////////////////////////////////////////
+private nomask int resolveEncounterOrder(string order)
+{
+    int ret = 0;
+    object configDict = getService("configuration");
+    string colorConfig = User->colorConfiguration();
+    mapping resolution =
+        getService("travel")->resolveJourneyEncounterOrder(User, Vehicle,
+            RouteInfo, JourneyId, EventType, order, EncounterRound,
+            RemainingEnemyStrength, encounterRollOverrides);
+    int saved = resolution["saved"];
 
     if (saved == 1)
     {
         eventResultRecorded = 1;
-        applied = getService("travel")->applyJourneyEncounterResult(User,
-            JourneyId);
-        shouldContinueJourney = continues;
-        string description = "";
-        string resultType = "warning";
-        if (applied == 2)
-        {
-            mapping journey =
-                getService("travel")->getPendingJourney(User);
-            EncounterRound = journey["encounter round"];
-            RemainingEnemyStrength = journey["enemy strength"];
-            description = sprintf("You survive round %d. The attackers "
-                "still have strength %d.",
-                EncounterRound - 1, RemainingEnemyStrength);
-            tell_object(User, configDict->decorate(description, "warning",
-                "selector", colorConfig) + "\n");
-            setUpUserForSelection();
-            ret = 0;
-        }
-        else if (outcome == "escaped")
-        {
-            description = "You escape the attackers without injury.";
-            resultType = "success";
-        }
-        else if (outcome == "destroyed")
-        {
-            description = sprintf("Your %s is destroyed; the journey "
-                "cannot continue.",
-                Vehicle->getBlueprint()["display name"]);
-            resultType = "failure";
-        }
-        else if (outcome == "victory")
-        {
-            description = sprintf("After %d rounds, you drive off the "
-                "attackers. Your vehicle takes %d damage.",
-                EncounterRound, damage);
-            resultType = "success";
-        }
-        else if (order == "engage")
-        {
-            description = sprintf("You engage the attackers, take %d "
-                "damage, and weaken their force. Choose your next order.",
-                damage);
-            resultType = "success";
-        }
-        else if (order == "guard")
-        {
-            description = sprintf("You guard against the attack and "
-                "take %d damage. Choose your next order.", damage);
-            resultType = "success";
-        }
-        else
-        {
-            description = sprintf("Your retreat fails. You take %d "
-                "damage%s, and the journey ends here.",
-                damage,
-                cargoLost > 0 ?
-                    sprintf(" and lose %d units of cargo", cargoLost) :
-                    "");
-        }
-        if (applied != 2)
-        {
-            tell_object(User, configDict->decorate(description, resultType,
-                "selector", colorConfig) + "\n");
-            if (applied <= 0)
-            {
-                tell_object(User, "The encounter result is saved and will "
-                    "be reconciled when the journey resumes.\n");
-            }
-            if (order != "bribe" && order != "continue")
-            {
-                catch(User->notifyCustomEvent(
-                    "onVehicleEncounterResolved"); nolog);
-            }
-            ret = 1;
-        }
-    }
-    else if (saved == -1)
-    {
-        tell_object(User, configDict->decorate(
-            "The order could not be saved, so no effects were applied. "
-            "Please choose an order again.",
-            "failure", "selector", colorConfig) + "\n");
+        shouldContinueJourney = resolution["result"]["continues"];
+        ret = presentEncounterResult(order, resolution["result"],
+            resolution["applied"], resolution["journey"]);
     }
     else
     {
-        tell_object(User, configDict->decorate(
-            "This encounter is no longer active. No order was applied.",
-            "failure", "selector", colorConfig) + "\n");
+        string message = saved == -1 ?
+            "The order could not be saved, so no effects were applied. "
+            "Please choose an order again." :
+            "This encounter is no longer active. No order was applied.";
+        tell_object(User, configDict->decorate(message, "failure",
+            "selector", colorConfig) + "\n");
     }
+
     return ret;
 }
 

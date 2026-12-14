@@ -2,6 +2,7 @@
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
 virtual inherit "/lib/services/due-work/offline-snapshot.c";
+virtual inherit "/lib/services/due-work/market-schedules.c";
 
 #define OWNER_BATCH_SIZE 64
 #define OWNER_OFFLINE_GRACE 60
@@ -171,11 +172,44 @@ private nomask void processOwnerBatch()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+protected nomask void resetAndProcessDueWorkBatchForTesting(
+    string *onlineNames)
+{
+    int savedCursor = cursor;
+    int savedStartedAt = startedAt;
+    mapping savedRecentlyOnline = recentlyOnline;
+    mapping savedOnlineOwners = onlineOwners;
+
+    cursor = 0;
+    startedAt = time() - OWNER_OFFLINE_GRACE - 1;
+    recentlyOnline = ([]);
+    onlineOwners = ([]);
+
+    if (pointerp(onlineNames))
+    {
+        foreach (string name in onlineNames)
+        {
+            if (stringp(name) && sizeof(name))
+            {
+                onlineOwners[lower_case(name)] = 1;
+            }
+        }
+    }
+
+    processOwnerBatch();
+    cursor = savedCursor;
+    startedAt = savedStartedAt;
+    recentlyOnline = savedRecentlyOnline;
+    onlineOwners = savedOnlineOwners;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask void runDueWorkBatch()
 {
     if (runnerStarted)
     {
         refreshOnlineOwners();
+        processLocalMarketSchedules(time());
         processOwnerBatch();
         call_out("runDueWorkBatch", RUN_INTERVAL);
     }

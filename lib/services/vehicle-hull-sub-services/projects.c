@@ -128,11 +128,15 @@ private nomask mapping hullProjectContext(object user, string blueprintId,
     mapping workerRequirements =
         mappingp(construction) && mappingp(construction["workers"]) ?
         construction["workers"] : ([]);
+    mapping prerequisites = mappingp(blueprint) &&
+        mappingp(blueprint["prerequisites"]) ?
+        blueprint["prerequisites"] : ([]);
     mapping plan = hullMaterialPlan(user, location, materialRequirements);
     int valid = mappingp(construction) &&
         construction["yard type"] == yardType &&
         construction["duration"] == duration &&
         sizeof(workerRequirements) > 0 &&
+        !sizeof(validateHullPrerequisites(user, prerequisites)) &&
         hullMaterialRequirementsMatch(blueprint["crafting materials"],
             materialRequirements) &&
         !sizeof(validateHullWorkers(user, location, workerRequirements,

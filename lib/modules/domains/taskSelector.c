@@ -144,6 +144,24 @@ protected nomask int processSelection(string selection)
             }
             ret = 0;
         }
+        else if (Data[selection]["type"] == "domain storehouse")
+        {
+            if (isTaskActionAvailable("domain storehouse"))
+            {
+                SubselectorObj = clone_object(
+                    "/lib/modules/domains/domainStorehouseSelector.c");
+                SubselectorObj->setLocation(Location);
+                move_object(SubselectorObj, User);
+                SubselectorObj->registerEvent(this_object());
+                SubselectorObj->initiateSelector(User);
+            }
+            else
+            {
+                tell_object(User, "This holding has no completed warehouse "
+                    "floorplan.\n");
+            }
+            ret = 0;
+        }
         else if (Data[selection]["type"] == "assign duty")
         {
             if (isDutyActionAvailable(Data[selection]["type"],

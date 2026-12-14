@@ -58,6 +58,8 @@ private nomask int validFacilityPortConfiguration(object player,
     return playerOwnsStockHolding(player, location) &&
         objectp(warehouseService) &&
         warehouseService->hasWarehouseAtLocation(player, portName) &&
+        warehouseService->getWarehouseLeaseStatus(player,
+            portName)["active"] &&
         isRegisteredDomainPort(portName);
 }
 
@@ -72,6 +74,8 @@ private nomask int validFacilityStockTransfer(object player,
         stringp(workOrder["port link"]) &&
         warehouseService->hasWarehouseAtLocation(player,
             workOrder["port link"]) &&
+        warehouseService->getWarehouseLeaseStatus(player,
+            workOrder["port link"])["active"] &&
         isRegisteredDomainPort(workOrder["port link"]) &&
         warehouseService->isRegisteredWarehouseCommodity(player,
             itemBlueprint);

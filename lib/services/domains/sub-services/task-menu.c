@@ -34,6 +34,76 @@ private nomask int taskWorkerIsProjectBound(mapping projects,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask string workOrderProductionStatus(object user, string location,
+    string siteIdentity, mapping workOrder, int cycleSeconds,
+    int outputPerCycle)
+{
+    string ret = "Production schedule is unavailable.";
+    object dueWorkService = getService("dueWork");
+    int staffed = 0;
+    if (objectp(dueWorkService) && mappingp(workOrder) &&
+        intp(cycleSeconds) && cycleSeconds > 0 &&
+        intp(outputPerCycle) && outputPerCycle > 0 &&
+        mappingp(workOrder["assigned workers"]) &&
+        intp(workOrder["source remaining"]) &&
+        intp(workOrder["stock"]) && intp(workOrder["capacity"]) &&
+        intp(workOrder["last processed"]))
+    {
+        mapping workers = user->getDomainHenchmenForService();
+        if (stringp(siteIdentity) && sizeof(siteIdentity))
+        {
+            staffed = dueWorkService->domainResourceSiteWorkOrderIsStaffed(
+                location, siteIdentity, workOrder, workers, user);
+        }
+        else
+        {
+            staffed = dueWorkService->domainFacilityWorkOrderIsStaffed(
+                location, workOrder, workers, user);
+        }
+
+        if (workOrder["source remaining"] <= 0)
+        {
+            ret = "Waiting: the source reserve is depleted.";
+        }
+        else if (workOrder["stock"] >= workOrder["capacity"])
+        {
+            ret = "Waiting: output stock is full; transfer stock to resume.";
+        }
+        else if (!staffed)
+        {
+            string role = stringp(siteIdentity) && sizeof(siteIdentity) ?
+                workOrder["worker role"] : "miner";
+            if (!stringp(role) || !sizeof(role))
+            {
+                role = "worker";
+            }
+            string workerId = workOrder["assigned workers"][role];
+            string foremanId = workOrder["assigned workers"]["foreman"];
+            ret = !stringp(workerId) ?
+                sprintf("Waiting: assign a %s.", role) :
+                (!stringp(foremanId) ?
+                    "Waiting: assign a foreman." :
+                    "Waiting: assigned staff are unavailable.");
+        }
+        else if (workOrder["capacity"] - workOrder["stock"] <
+            outputPerCycle)
+        {
+            ret = "Waiting: remaining capacity is below one output cycle.";
+        }
+        else
+        {
+            int elapsed = time() - workOrder["last processed"];
+            int remaining = cycleSeconds - elapsed % cycleSeconds;
+            ret = elapsed >= cycleSeconds ?
+                "Production catch-up is pending." :
+                sprintf("Waiting: next production cycle in %d minute(s).",
+                    (remaining + 59) / 60);
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private void addMiningCompanyWorkOrderOptions(object user, string location,
     mapping workOrder, mapping state)
 {
@@ -53,6 +123,9 @@ private void addMiningCompanyWorkOrderOptions(object user, string location,
         string foremanName = objectp(assignedForeman) ?
             this_object()->getHenchmanDisplayName(assignedForeman) :
             "unassigned";
+        string productionStatus = workOrderProductionStatus(user, location,
+            0, workOrder, workOrder["cycle seconds"],
+            workOrder["output per cycle"]);
 
         state["menu"]["2"] = ([
             "name": "Review Mining Company Work Order",
@@ -61,10 +134,12 @@ private void addMiningCompanyWorkOrderOptions(object user, string location,
                 "  Stock: %d of %d %s\n"
                 "  Ore reserve cycles remaining: %d of %d\n"
                 "  Assigned miner: %s\n"
-                "  Assigned foreman: %s\n",
+                "  Assigned foreman: %s\n"
+                "  Production: %s\n",
                 location, workOrder["stock"], workOrder["capacity"],
                 workOrder["product"], workOrder["source remaining"],
-                workOrder["source total"], minerName, foremanName),
+                workOrder["source total"], minerName, foremanName,
+                productionStatus),
             "canShow": 1
         ]);
         state["menu"][to_string(state["next choice"])] = ([
@@ -97,6 +172,8 @@ private void addResourceSiteWorkOrderOptions(object user, string location,
         string foremanName = objectp(assignedForeman) ?
             this_object()->getHenchmanDisplayName(assignedForeman) :
             "unassigned";
+        string productionStatus = workOrderProductionStatus(user, location,
+            siteIdentity, siteOrder, 3600, siteOrder["quantity per hour"]);
 
         state["menu"][to_string(state["next choice"])] = ([
             "name": sprintf("Review Resource Site: %s",
@@ -106,11 +183,13 @@ private void addResourceSiteWorkOrderOptions(object user, string location,
                 "  Stock: %d of %d %s\n"
                 "  Reserve remaining: %d of %d\n"
                 "  Assigned %s: %s\n"
-                "  Assigned foreman: %s\n",
+                "  Assigned foreman: %s\n"
+                "  Production: %s\n",
                 siteOrder["resource name"], location,
                 siteOrder["stock"], siteOrder["capacity"],
                 siteOrder["product"], siteOrder["source remaining"],
-                siteOrder["source total"], role, workerName, foremanName),
+                siteOrder["source total"], role, workerName, foremanName,
+                productionStatus),
             "canShow": 1
         ]);
         state["next choice"] = state["next choice"] + 1;
@@ -377,6 +456,17 @@ public nomask mapping getTaskMenu(object user, string location)
         addMiningCompanyWorkOrderOptions(user, location, workOrder, state);
         addResourceSiteWorkOrderOptions(user, location, resourceOrders,
             state);
+        if (this_object()->hasDomainStorehouse(user, location))
+        {
+            state["menu"][to_string(state["next choice"])] = ([
+                "name": "Manage Domain Storehouse",
+                "type": "domain storehouse",
+                "description": "Deposit or withdraw eligible materials "
+                    "from this completed holding storehouse.\n",
+                "canShow": 1
+            ]);
+            state["next choice"] = state["next choice"] + 1;
+        }
         addStaffRosterOptions(location, workers, projects, workOrder,
             resourceOrders, state);
         state["menu"]["1"] = ([

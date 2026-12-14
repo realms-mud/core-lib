@@ -233,8 +233,8 @@ void MultipleTargetsReviewAndCommitOneLocalMarketOrder()
     LocalMarketPort = clone_object(
         "/lib/tests/support/environment/mockLocalMarketPort.c");
     LocalMarketPort->setPortName(MockPort->getPortName());
-    LocalMarketPort->configureLocalMarketItemWithBudget(oak, 1.0, 0, 10, 0,
-        1000000);
+    LocalMarketPort->configureLocalMarketItemWithSpreadAndBudget(oak, 1.0,
+        0, 10, 0, 1000000, 250);
     mapping preview = LocalMarketPort->previewLocalMarketOrder(
         oak, 5, "sell");
     int expectedCash = Player->getCash() + preview["total"];
@@ -266,8 +266,16 @@ void MultipleTargetsReviewAndCommitOneLocalMarketOrder()
     ExpectTrue(option != "0", "Combined order should be reviewable");
     command(option, Player);
 
-    ExpectSubStringMatch("5 units", Player->caughtMessage());
-    ExpectSubStringMatch("gold", Player->caughtMessage());
+    string review = Player->caughtMessage();
+    ExpectSubStringMatch("5 units", review);
+    ExpectSubStringMatch("Executable: 5 units", review);
+    ExpectSubStringMatch(sprintf("first unit: %d gold",
+        preview["first unit price"]), review);
+    ExpectSubStringMatch(sprintf("last unit: %d gold",
+        preview["last unit price"]), review);
+    ExpectSubStringMatch(sprintf("average: %.2f gold",
+        preview["average unit price"]), review);
+    ExpectSubStringMatch("Market adjustment: -2.50%", review);
     option = findMenuOption("Confirm order");
     ExpectTrue(option != "0", "Reviewed order should be confirmable");
     command(option, Player);
@@ -278,6 +286,83 @@ void MultipleTargetsReviewAndCommitOneLocalMarketOrder()
     ExpectEq(0, Vehicle2->getCargoQuantity(oak));
     ExpectEq(5, LocalMarketPort->getLocalMarketStock(oak));
     ExpectEq(expectedCash, Player->getCash());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void LocalMarketReviewExplainsResidualCargoWhenCapacityIsLimited()
+{
+    string oak = "/lib/instances/items/materials/wood/oak.c";
+    setupVehicleWithCargo(Vehicle, oak, 2);
+    setupVehicleWithCargo(Vehicle2, oak, 2);
+    LocalMarketPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    LocalMarketPort->setPortName(MockPort->getPortName());
+    LocalMarketPort->configureLocalMarketItemWithSpreadAndBudget(oak, 1.0,
+        0, 2, 0, 1000000, 0);
+
+    QuantitySelector = clone_object(
+        "/lib/modules/domains/trading/selectors/quantitySelector.c");
+    QuantitySelector->setItem(oak);
+    QuantitySelector->setPrice(100);
+    QuantitySelector->setAction("sell");
+    QuantitySelector->setPort(LocalMarketPort);
+    QuantitySelector->setTargets(createTargetsMapping("sell", oak));
+    move_object(QuantitySelector, Player);
+    QuantitySelector->initiateSelector(Player);
+
+    string option = findMenuOption("Test Wagon");
+    command(option, Player);
+    option = findMenuOption("All units");
+    command(option, Player);
+    option = findMenuOption("Test Cart");
+    command(option, Player);
+    option = findMenuOption("All units");
+    command(option, Player);
+    option = findMenuOption("Review order");
+    command(option, Player);
+
+    string message = implode(Player->caughtMessages(), "\n");
+    ExpectSubStringMatch("The market can accept only 2 of 4 units", message);
+    ExpectSubStringMatch("2 units will remain aboard your vehicles", message);
+    ExpectEq(2, Vehicle->getCargoQuantity(oak));
+    ExpectEq(2, Vehicle2->getCargoQuantity(oak));
+    ExpectEq(0, LocalMarketPort->getLocalMarketStock(oak));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void LocalMarketSelectionExplainsCapacityChangedBeforeSettlement()
+{
+    string oak = "/lib/instances/items/materials/wood/oak.c";
+    setupVehicleWithCargo(Vehicle, oak, 2);
+    LocalMarketPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    LocalMarketPort->setPortName(MockPort->getPortName());
+    LocalMarketPort->configureLocalMarketItemWithSpreadAndBudget(oak, 1.0,
+        0, 2, 0, 1000000, 0);
+
+    QuantitySelector = clone_object(
+        "/lib/modules/domains/trading/selectors/quantitySelector.c");
+    QuantitySelector->setItem(oak);
+    QuantitySelector->setPrice(100);
+    QuantitySelector->setAction("sell");
+    QuantitySelector->setPort(LocalMarketPort);
+    QuantitySelector->setTargets(createTargetsMapping("sell", oak));
+    QuantitySelector->setSingleSource(1);
+    move_object(QuantitySelector, Player);
+    QuantitySelector->initiateSelector(Player);
+
+    mapping competingQuote = LocalMarketPort->quoteLocalMarketOrder(oak, 1,
+        "sell");
+    ExpectTrue(LocalMarketPort->settleLocalMarketQuoteForTest(
+        competingQuote["id"]));
+    string option = findMenuOption("All units");
+    command(option, Player);
+
+    string message = implode(Player->caughtMessages(), "\n");
+    ExpectSubStringMatch("The market can accept only 1 of 2 units", message);
+    ExpectSubStringMatch("1 unit will remain aboard your vehicles", message);
+    ExpectEq(2, Vehicle->getCargoQuantity(oak));
+    ExpectEq(1, LocalMarketPort->getLocalMarketStock(oak));
 }
 
 /////////////////////////////////////////////////////////////////////////////

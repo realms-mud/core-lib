@@ -840,6 +840,17 @@ void RealActionsProgressAndResumeTheKeepTutorial()
     completeBankTransactionTutorial("repay", "100 gold",
         "warehouse storage");
 
+    object warehouseSelector = clone_object(
+        "/lib/modules/domains/trading/selectors/warehouseSelector.c");
+    warehouseSelector->setPort(MarketPort);
+    move_object(warehouseSelector, Player);
+    warehouseSelector->initiateSelector(Player);
+    command(findOptionByText("Lease Warehouse"), Player);
+    ExpectTrue(getService("warehouse")->getWarehouseLeaseStatus(Player,
+        marketName)["active"],
+        "The tutorial explicitly leases storage before its first transfer");
+    destruct(warehouseSelector);
+
     WarehouseTransferSelector = clone_object(
         "/lib/modules/domains/trading/selectors/"
             "warehouseTransferSelector.c");
@@ -942,6 +953,9 @@ void RealActionsProgressAndResumeTheKeepTutorial()
     int warehouseStockBefore =
         Player->getWarehouse("Eledhel")["inventory"][mineProduct];
     destruct(miningTaskSelector);
+    Player->addCash(200);
+    ExpectTrue(getService("warehouse")->leaseWarehouse(Player, "Eledhel"),
+        "Tutorial setup explicitly leases the authored port warehouse");
     ExpectTrue(getService("warehouse")->storeInWarehouse(Player, item, 1,
         "Eledhel"),
         "The tutorial setup has an existing warehouse at the authored port");

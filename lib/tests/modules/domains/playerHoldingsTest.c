@@ -284,8 +284,10 @@ void DomainRegionRefreshesAfterCommittedConstructionRevision()
     ExpectTrue(objectp(originalRoom),
         "A revision change must not retire an occupied room");
 
-    move_object(Player,
-        load_object("/areas/argalen-keep/surrounding/12x8.c"));
+    object exterior = load_object("/areas/argalen-keep/surrounding/12x8.c");
+    move_object(Player, exterior);
+    ExpectEq(exterior, environment(Player));
+    ExpectFalse(originalRegion->hasDomainPlayerOccupants());
     object refreshedRegion = Player.getDomainRegion("argalen keep");
 
     ExpectTrue(refreshedRegion != originalRegion);
@@ -293,6 +295,94 @@ void DomainRegionRefreshesAfterCommittedConstructionRevision()
     ExpectTrue(objectp(refreshedRegion->getEnvironment("5x3")));
     ExpectTrue(refreshedRegion->getEnvironment("5x3") != originalRoom);
     ExpectTrue(Player.removePlayerHolding("argalen keep"));
+
+    ToggleCallOutBypass();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void SealedDomainSegmentRetainsSafeReturnExit()
+{
+    ToggleCallOutBypass();
+    Player.addPlayerHolding("argalen keep");
+    object region = Player.getDomainRegion("argalen keep");
+    object room = region->getEnvironment("5x3");
+    string *directions = m_indices(
+        room->getExitDirections()["default"]);
+    object carriedItem = clone_object(
+        "/lib/tests/support/items/testSword.c");
+
+    foreach (string segment in region->getDomainSegmentKeys())
+    {
+        object segmentRoom = region->getEnvironment(segment);
+        ExpectTrue(member(segmentRoom->getExitDirections()["default"],
+            "out"), sprintf("Segment %s must have a return exit", segment));
+    }
+
+    ExpectTrue(member(room->getExitDirections()["default"], "out"));
+    foreach (string direction in directions)
+    {
+        mapping exit = room->getExitDirections()["default"][direction];
+        if (mappingp(exit) && exit["region"] == region)
+        {
+            region->setDomainEdge("5x3", direction, 0);
+        }
+    }
+    ExpectTrue(member(room->getExitDirections()["default"], "out"));
+
+    SecondPlayer = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    SecondPlayer->Name("alice");
+    SecondPlayer->addCommands();
+    move_object(carriedItem, SecondPlayer);
+    move_object(Player, room);
+    move_object(SecondPlayer, room);
+    command("out", Player);
+    object exterior = load_object("/areas/argalen-keep/surrounding/12x8.c");
+    ExpectEq(exterior, environment(Player));
+
+    ExpectFalse(Player.removePlayerHolding("argalen keep"),
+        "A live occupant must prevent the holding room projection "
+        "from being destroyed");
+    ExpectEq(load_object("/areas/argalen-keep/surrounding/12x8.c"),
+        environment(Player));
+    ExpectEq(room, environment(SecondPlayer));
+    ExpectEq(SecondPlayer, environment(carriedItem));
+
+    command("out", SecondPlayer);
+    ExpectEq(exterior, environment(Player));
+    ExpectEq(exterior, environment(SecondPlayer));
+    ExpectEq(SecondPlayer, environment(carriedItem));
+    ExpectTrue(Player.removePlayerHolding("argalen keep"));
+    ToggleCallOutBypass();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DomainRegionRefreshWaitsForEveryPlayerOccupantToLeave()
+{
+    ToggleCallOutBypass();
+    Player.addPlayerHolding("argalen keep");
+    object originalRegion = Player.getDomainRegion("argalen keep");
+    object originalRoom = originalRegion->getEnvironment("5x3");
+    SecondPlayer = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    SecondPlayer->Name("alice");
+    SecondPlayer->addCommands();
+
+    move_object(Player,
+        load_object("/areas/argalen-keep/surrounding/12x8.c"));
+    move_object(SecondPlayer, originalRoom);
+    Player.seedDomainUpgradeForTest("argalen keep", "keep", "stone keep");
+
+    object occupiedRegion = Player.getDomainRegion("argalen keep");
+    ExpectEq(originalRegion, occupiedRegion,
+        "A revision refresh must preserve a room occupied by another "
+        "player");
+    ExpectEq(originalRoom, environment(SecondPlayer));
+
+    command("out", SecondPlayer);
+    object refreshedRegion = Player.getDomainRegion("argalen keep");
+    ExpectTrue(refreshedRegion != originalRegion);
+    ExpectTrue(objectp(refreshedRegion->getEnvironment("5x3")));
 
     ToggleCallOutBypass();
 }

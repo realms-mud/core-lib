@@ -95,6 +95,9 @@ void SetupStartingChoiceSetsCorrectValues()
     ExpectEq(1, getService("trading")->setupStartingChoice(Trader, 1));
     ExpectEq(400, Trader->getCash());
     ExpectEq(5000, Trader->getDebt());
+    ExpectFalse(getService("warehouse")->hasWarehouseAtLocation(Trader,
+        Trader->getCurrentLocation()),
+        "Starting trader setup must not create storage implicitly.");
 
     Trader->addCash(75);
     ExpectEq(0, getService("trading")->setupStartingChoice(Trader, 2));
@@ -245,9 +248,16 @@ void VehicleManagementWorks()
 void WarehouseManagementWorks()
 {
     mapping warehouse = Trader->getWarehouse("testport");
-    ExpectEq(10000, warehouse["capacity"]);
+    ExpectEq(0, warehouse["capacity"]);
     ExpectTrue(mappingp(warehouse["inventory"]));
     ExpectEq(0, sizeof(warehouse["inventory"]));
+    ExpectFalse(getService("warehouse")->hasWarehouseAtLocation(Trader,
+        "testport"));
+
+    Trader->addCash(500);
+    ExpectTrue(getService("warehouse")->leaseWarehouse(Trader, "testport"));
+    warehouse = Trader->getWarehouse("testport");
+    ExpectEq(10000, warehouse["capacity"]);
     ExpectTrue(warehouse["rent paid"] > time());
 
     int result = getService("warehouse")->storeInWarehouse(Trader,
@@ -364,6 +374,8 @@ void GetVehicleForNonexistentTradeRunReturnsZero()
 void StoreInWarehouseWithNoLocationUsesCurrent()
 {
     Trader->setCurrentLocation("testport");
+    Trader->addCash(500);
+    ExpectTrue(getService("warehouse")->leaseWarehouse(Trader, "testport"));
     int result = getService("warehouse")->storeInWarehouse(Trader,
         "/test/item", 10, 0);
     ExpectEq(1, result);
@@ -375,6 +387,8 @@ void StoreInWarehouseWithNoLocationUsesCurrent()
 void GetWarehouseWithNoLocationUsesCurrent()
 {
     Trader->setCurrentLocation("testport");
+    Trader->addCash(500);
+    ExpectTrue(getService("warehouse")->leaseWarehouse(Trader, "testport"));
     mapping warehouse1 = Trader->getWarehouse(0);
     mapping warehouse2 = Trader->getWarehouse("testport");
     ExpectEq(warehouse1["capacity"], warehouse2["capacity"]);
@@ -383,6 +397,8 @@ void GetWarehouseWithNoLocationUsesCurrent()
 /////////////////////////////////////////////////////////////////////////////
 void StoreInWarehouseFailsIfOverCapacity()
 {
+    Trader->addCash(500);
+    ExpectTrue(getService("warehouse")->leaseWarehouse(Trader, "testport"));
     int result = getService("warehouse")->storeInWarehouse(Trader,
         "/test/item", 20000, "testport");
     ExpectEq(0, result);

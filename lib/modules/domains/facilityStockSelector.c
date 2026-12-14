@@ -52,7 +52,8 @@ private int warehouseCanReceive(string portName)
 {
     int ret = 0;
     object warehouseService = getService("warehouse");
-    if (User && warehouseService->hasWarehouseAtLocation(User, portName))
+    if (User && warehouseService->hasWarehouseAtLocation(User, portName) &&
+        warehouseService->getWarehouseLeaseStatus(User, portName)["active"])
     {
         mapping warehouse = User->getWarehouse(portName);
         mapping inventory = mappingp(warehouse["inventory"]) ?
@@ -89,7 +90,9 @@ private mapping availablePortNames()
                 stringp(port->getPortAnchor()) &&
                 sizeof(port->getPortAnchor()) &&
                 getService("warehouse")->hasWarehouseAtLocation(User,
-                    port->getPortName()))
+                    port->getPortName()) &&
+                getService("warehouse")->getWarehouseLeaseStatus(User,
+                    port->getPortName())["active"])
             {
                 ret[port->getPortName()] = 1;
             }
@@ -150,7 +153,7 @@ protected nomask void setUpUserForSelection()
         if (counter == 1)
         {
             Description = "No authorized port warehouses are available. "
-                "Create a warehouse at an authored port first.";
+                "Lease a warehouse at an authored port first.";
         }
         Data[to_string(counter)] = ([
             "name": "Cancel",
@@ -165,7 +168,9 @@ protected nomask void setUpUserForSelection()
         int maxQuantity = mappingp(order) && intp(order["stock"]) ?
             order["stock"] : 0;
         if (getService("warehouse")->hasWarehouseAtLocation(User,
-            portName))
+            portName) &&
+            getService("warehouse")->getWarehouseLeaseStatus(User,
+                portName)["active"])
         {
             mapping warehouse = User->getWarehouse(portName);
             mapping inventory = mappingp(warehouse["inventory"]) ?

@@ -55,6 +55,27 @@ protected nomask int processSelection(string selection)
             tell_object(User, Data[selection]["description"]);
             ret = 0;
         }
+        else if (Data[selection]["type"] == "cancel project")
+        {
+            ret = 0;
+            object service = getService("domain");
+            string element = Data[selection]["element"];
+            if (objectp(service) &&
+                function_exists("cancelDomainProject", service) &&
+                service->cancelDomainProject(User, Location, element))
+            {
+                tell_object(User, sprintf("The %s project was cancelled. "
+                    "Consumed materials were not refunded.\n",
+                    Data[selection]["name"]));
+            }
+            else
+            {
+                tell_object(User, "That project could not be cancelled. "
+                    "It may have completed or its save outcome may require "
+                    "a reconnect.\n");
+            }
+            setUpUserForSelection();
+        }
     }
     return ret;
 }

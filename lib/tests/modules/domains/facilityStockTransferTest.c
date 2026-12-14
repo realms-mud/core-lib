@@ -5,6 +5,7 @@
 inherit "/lib/tests/framework/testFixture.c";
 
 object Player;
+private object Database;
 
 private string IronOre =
     "/lib/instances/items/materials/metal-ores/iron.c";
@@ -14,11 +15,14 @@ private string AshWood =
 /////////////////////////////////////////////////////////////////////////////
 void Setup()
 {
+    Database = clone_object("/lib/tests/modules/secure/fakeDatabase.c");
+    Database->PrepDatabase();
     Player = clone_object("/lib/tests/support/services/mockPlayer.c");
     Player.Name("stock-owner");
     Player.addPlayerHolding("argalach castle");
     Player.skipDomainSnapshotSaveForTest(1);
     Player->initializeTrader();
+    Player->addCash(2000);
     Player.seedDomainUpgradeForTest("argalach castle", "trading",
         "mining company");
     getService("dueWork")->reconcileDomainProductionForPlayer(Player, 0);
@@ -29,6 +33,7 @@ void Setup()
 void CleanUp()
 {
     destruct(Player);
+    destruct(Database);
 }
 
 void StockManagementWorkflowsBelongToTheDomainService()
@@ -60,7 +65,10 @@ void TransfersOnlyOwnedStockToAnExplicitlyLinkedAuthorizedWarehouse()
     ExpectFalse(getService("warehouse")->hasWarehouseAtLocation(Player,
         "Eledhel"));
 
-    ExpectTrue(getService("warehouse")->storeInWarehouse(Player, IronOre, 2,
+    ExpectFalse(getService("warehouse")->storeInWarehouse(Player, IronOre, 2,
+        "Eledhel"),
+        "A transfer attempt cannot create an unleased warehouse");
+    ExpectFalse(getService("warehouse")->hasWarehouseAtLocation(Player,
         "Eledhel"));
     ExpectFalse(service->transferDomainFacilityStockToPortForPlayer(Player,
         "argalach castle", IronOre, 2, "before-link"),
@@ -73,10 +81,16 @@ void TransfersOnlyOwnedStockToAnExplicitlyLinkedAuthorizedWarehouse()
     ExpectFalse(getService("warehouse")->hasWarehouseAtLocation(Player,
         "Unknown Port"));
 
+    ExpectTrue(getService("warehouse")->leaseWarehouse(Player, "Eledhel"),
+        "Eledhel storage lease should be saved");
+    ExpectTrue(getService("warehouse")->storeInWarehouse(Player, IronOre, 2,
+        "Eledhel"), "Initial Eledhel stock should be stored");
     ExpectTrue(service->configureDomainFacilityPortForPlayer(Player,
-        "argalach castle", "Eledhel"));
+        "argalach castle", "Eledhel"),
+        "A leased warehouse should be linkable");
     ExpectTrue(service->transferDomainFacilityStockToPortForPlayer(Player,
-        "argalach castle", IronOre, 3, "mine-to-eledhel-1"));
+        "argalach castle", IronOre, 3, "mine-to-eledhel-1"),
+        "Linked facility stock should transfer into the lease");
 
     mapping stock = Player->getDomainFacilityStock("argalach castle");
     mapping warehouse = Player->getWarehouse("Eledhel");
@@ -88,6 +102,7 @@ void TransfersOnlyOwnedStockToAnExplicitlyLinkedAuthorizedWarehouse()
 void TransferRejectsUnanchoredAdurinAndNonExactCommodityIds()
 {
     object service = getService("domain");
+    ExpectTrue(getService("warehouse")->leaseWarehouse(Player, "Adurin"));
     ExpectTrue(getService("warehouse")->storeInWarehouse(Player, IronOre, 1,
         "Adurin"));
     ExpectFalse(service->configureDomainFacilityPortForPlayer(Player,
@@ -103,9 +118,63 @@ void TransferRejectsUnanchoredAdurinAndNonExactCommodityIds()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void ExpiredPortLeaseBlocksFacilityConfigurationAndTransfers()
+{
+    object service = getService("domain");
+    object warehouseService = getService("warehouse");
+    ExpectTrue(warehouseService->leaseWarehouse(Player, "Eledhel"));
+    ExpectTrue(warehouseService->storeInWarehouse(Player, IronOre, 2,
+        "Eledhel"));
+    ExpectTrue(service->configureDomainFacilityPortForPlayer(Player,
+        "argalach castle", "Eledhel"));
+
+    mapping warehouse = Player->getWarehouse("Eledhel");
+    warehouse["rent paid"] = time() - 1;
+    ExpectTrue(Player->setWarehouseState("Eledhel", warehouse));
+
+    ExpectFalse(warehouseService->getWarehouseLeaseStatus(Player,
+        "Eledhel")["active"]);
+    ExpectFalse(service->configureDomainFacilityPortForPlayer(Player,
+        "argalach castle", "Eledhel"));
+    ExpectFalse(service->transferDomainFacilityStockToPortForPlayer(Player,
+        "argalach castle", IronOre, 3, "expired-port-lease"));
+    ExpectEq(8,
+        Player->getDomainFacilityStock("argalach castle")["stock"]);
+    ExpectEq(2,
+        Player->getWarehouse("Eledhel")["inventory"][IronOre]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ExpiredWarehouseIsNotOfferedByTheFacilityStockSelector()
+{
+    object warehouseService = getService("warehouse");
+    object domainService = getService("domain");
+    ExpectTrue(warehouseService->leaseWarehouse(Player, "Eledhel"));
+    ExpectTrue(domainService->configureDomainFacilityPortForPlayer(Player,
+        "argalach castle", "Eledhel"));
+
+    mapping warehouse = Player->getWarehouse("Eledhel");
+    warehouse["rent paid"] = time() - 1;
+    ExpectTrue(Player->setWarehouseState("Eledhel", warehouse));
+
+    object selector = clone_object(
+        "/lib/modules/domains/facilityStockSelector.c");
+    selector->setLocation("argalach castle");
+    move_object(selector, Player);
+    selector->initiateSelector(Player);
+    selector->applySelection("2");
+
+    string menu = selector->displayMessage();
+    ExpectSubStringMatch("No authorized port warehouses", menu);
+    ExpectEq(0, sizeof(regexp(({ menu }), "Eledhel")));
+    destruct(selector);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void TransferEnforcesWarehouseCapacity()
 {
     object service = getService("domain");
+    ExpectTrue(getService("warehouse")->leaseWarehouse(Player, "Eledhel"));
     ExpectTrue(getService("warehouse")->storeInWarehouse(Player, IronOre,
         10000, "Eledhel"));
     ExpectTrue(service->configureDomainFacilityPortForPlayer(Player,
@@ -123,6 +192,7 @@ void TransferEnforcesWarehouseCapacity()
 void TransferRequestIsReplaySafeAndSaveFailureRestoresBothLedgers()
 {
     object service = getService("domain");
+    ExpectTrue(getService("warehouse")->leaseWarehouse(Player, "Eledhel"));
     ExpectTrue(getService("warehouse")->storeInWarehouse(Player, IronOre, 2,
         "Eledhel"));
     ExpectTrue(service->configureDomainFacilityPortForPlayer(Player,
@@ -206,6 +276,7 @@ void CapturedSiteTransfersItsExactCommodityToAnExistingPortWarehouse()
     ExpectFalse(service->configureDomainFacilityPortForPlayer(Player,
         "argalach castle", "Eledhel", siteIdentity),
         "A capture site cannot create a missing port warehouse");
+    ExpectTrue(getService("warehouse")->leaseWarehouse(Player, "Eledhel"));
     ExpectTrue(getService("warehouse")->storeInWarehouse(Player, IronOre, 1,
         "Eledhel"));
     ExpectTrue(service->configureDomainFacilityPortForPlayer(Player,

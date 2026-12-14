@@ -20,6 +20,7 @@ private int transactionWasSuccessful = 0;
 private int confirming = 0;
 private int pendingTotal = 0;
 private string pendingQuoteId = 0;
+private mapping pendingMarketQuote = 0;
 
 /////////////////////////////////////////////////////////////////////////////
 public nomask void setItem(string item)
@@ -58,12 +59,26 @@ public nomask void setTargets(mapping t)
     confirming = 0;
     pendingTotal = 0;
     pendingQuoteId = 0;
+    pendingMarketQuote = 0;
 }
 
 /////////////////////////////////////////////////////////////////////////////
 public nomask void setSingleSource(int value)
 {
     singleSource = value;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask string localMarketQuoteFailure(int quantity)
+{
+    string ret = "The market cannot quote that total quantity.";
+    mapping preview = getService("trading")->previewLocalMarketOrder(
+        Port, itemPath, quantity, action);
+    if (mappingp(preview) && stringp(preview["failure"]))
+    {
+        ret = preview["failure"];
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -81,9 +96,17 @@ private int executeTransaction(mapping allocationMap, string quoteId)
         }
         else
         {
+            int quantity = 0;
+            foreach (mapping allocation in m_values(allocationMap))
+            {
+                if (mappingp(allocation))
+                {
+                    quantity += to_int(allocation["quantity"]);
+                }
+            }
             tell_object(User, configuration->decorate(
-                "The market no longer has enough stock for that order.",
-                "failure", "selector", User->colorConfiguration()));
+                localMarketQuoteFailure(quantity), "failure", "selector",
+                User->colorConfiguration()));
         }
     }
     else if (action == "buy")
@@ -195,6 +218,22 @@ protected nomask void setUpUserForSelection()
             totalAllocatedQuantity(),
             itemObj ? itemObj->query("name") : itemPath,
             action, pendingTotal);
+        if (mappingp(pendingMarketQuote))
+        {
+            Description += sprintf("Executable: %d units; first unit: %d "
+                "gold; last unit: %d gold; average: %.2f gold.\n",
+                pendingMarketQuote["executable quantity"],
+                pendingMarketQuote["first unit price"],
+                pendingMarketQuote["last unit price"],
+                pendingMarketQuote["average unit price"]);
+            if (pendingMarketQuote["spread basis points"] > 0)
+            {
+                Description += sprintf("Market adjustment: %s%.2f%%.\n",
+                    pendingMarketQuote["action"] == "buy" ? "+" : "-",
+                    to_float(pendingMarketQuote["spread basis points"]) /
+                        100.0);
+            }
+        }
         Data[to_string(counter++)] = ([
             "name": "Confirm order",
             "type": "confirm",
@@ -364,6 +403,7 @@ private nomask void beginOrderReview()
     int quantity = totalAllocatedQuantity();
 
     pendingQuoteId = 0;
+    pendingMarketQuote = 0;
     pendingTotal = quantity * pricePerUnit;
     if (quantity <= 0)
     {
@@ -372,17 +412,28 @@ private nomask void beginOrderReview()
     else if (Port->hasLocalMarket() &&
         Port->supportsLocalMarketItem(itemPath))
     {
-        mapping quote = getService("trading")->quoteLocalMarketOrder(
+        object tradingService = getService("trading");
+        mapping preview = tradingService->previewLocalMarketOrder(
             Port, itemPath, quantity, action);
-        if (!mappingp(quote) || !member(quote, "id") ||
-            !stringp(quote["id"]) || !member(quote, "total"))
+        if (!mappingp(preview) || !preview["valid"])
         {
-            failure = "The market cannot quote that total quantity.";
+            failure = localMarketQuoteFailure(quantity);
         }
         else
         {
-            pendingQuoteId = quote["id"];
-            pendingTotal = quote["total"];
+            mapping quote = tradingService->quoteLocalMarketOrder(
+                Port, itemPath, quantity, action);
+            if (!mappingp(quote) || !member(quote, "id") ||
+                !stringp(quote["id"]) || !member(quote, "total"))
+            {
+                failure = "The market quote expired; review the order again.";
+            }
+            else
+            {
+                pendingQuoteId = quote["id"];
+                pendingTotal = quote["total"];
+                pendingMarketQuote = quote + ([]);
+            }
         }
     }
 

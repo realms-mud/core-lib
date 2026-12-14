@@ -196,9 +196,20 @@ protected nomask int processSelection(string selection)
                     }
                     else
                     {
-                        tell_object(User, "Construction could not be "
-                            "started. The selected materials or workers are "
-                            "no longer available.\n");
+                        if (function_exists(
+                            "domainProjectStartNeedsReconnect", User) &&
+                            User->domainProjectStartNeedsReconnect())
+                        {
+                            tell_object(User, "The construction save outcome "
+                                "is unknown. Reconnect before saving or "
+                                "starting another project.\n");
+                        }
+                        else
+                        {
+                            tell_object(User, "Construction could not be "
+                                "started. The selected materials or workers "
+                                "are no longer available.\n");
+                        }
                     }
                 }
             }

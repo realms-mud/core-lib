@@ -48,7 +48,10 @@ private mapping defaultTradingCompany()
         "warehouses": ([]),
         "active contracts": ([]),
         "hull projects": ([]),
-        "journey": ([])
+        "journey": ([]),
+        "personal warehouse transfer receipts": ([]),
+        "personal warehouse transfer receipt order": ({}),
+        "pending personal warehouse transfer": ([])
     ]);
 }
 
@@ -93,19 +96,6 @@ private void clearTraderState()
     lastInterestCalculationYear = 0;
     vehicles = ({});
     tradeRunVehicles = ([]);
-}
-
-/////////////////////////////////////////////////////////////////////////////
-private void initializeWarehouse(string location)
-{
-    if (location && !member(tradingCompany["warehouses"], location))
-    {
-        tradingCompany["warehouses"][location] = ([
-            "capacity": 10000,
-            "inventory": ([]),
-            "rent paid": time() + 2592000
-        ]);
-    }
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -654,12 +644,177 @@ public nomask int setWarehouseState(string location, mapping warehouse)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask mapping getPersonalWarehouseTransferReceipt(string requestId)
+{
+    mapping ret = ([]);
+    mapping receipts =
+        tradingCompany["personal warehouse transfer receipts"];
+    if (stringp(requestId) && mappingp(receipts) &&
+        mappingp(receipts[requestId]))
+    {
+        ret = copyTraderValue(receipts[requestId]);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int recordPersonalWarehouseTransferReceipt(string requestId,
+    mapping receipt)
+{
+    int ret = 0;
+    if (stringp(requestId) && sizeof(requestId) > 0 &&
+        sizeof(requestId) <= 128 && mappingp(receipt) &&
+        (receipt["direction"] == "deposit" ||
+            receipt["direction"] == "withdraw") &&
+        stringp(receipt["item"]) && sizeof(receipt["item"]) > 0 &&
+        intp(receipt["quantity"]) && receipt["quantity"] > 0 &&
+        stringp(receipt["location"]) && sizeof(receipt["location"]) > 0)
+    {
+        mapping receipts =
+            tradingCompany["personal warehouse transfer receipts"];
+        string *order =
+            tradingCompany["personal warehouse transfer receipt order"];
+        if (!mappingp(receipts))
+        {
+            receipts = ([]);
+            tradingCompany["personal warehouse transfer receipts"] =
+                receipts;
+        }
+        if (!pointerp(order))
+        {
+            order = ({});
+        }
+        if (!member(receipts, requestId))
+        {
+            receipts[requestId] = copyTraderValue(receipt);
+            order += ({ requestId });
+            while (sizeof(order) > 64)
+            {
+                m_delete(receipts, order[0]);
+                order = order[1..];
+            }
+            tradingCompany["personal warehouse transfer receipt order"] =
+                order;
+            ret = 1;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int removePersonalWarehouseTransferReceipt(string requestId)
+{
+    int ret = 0;
+    mapping receipts =
+        tradingCompany["personal warehouse transfer receipts"];
+    string *order =
+        tradingCompany["personal warehouse transfer receipt order"];
+    if (stringp(requestId) && mappingp(receipts) &&
+        member(receipts, requestId))
+    {
+        m_delete(receipts, requestId);
+        if (pointerp(order))
+        {
+            string *updatedOrder = ({});
+            foreach (string entry in order)
+            {
+                if (entry != requestId)
+                {
+                    updatedOrder += ({ entry });
+                }
+            }
+            tradingCompany["personal warehouse transfer receipt order"] =
+                updatedOrder;
+        }
+        ret = 1;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getPendingPersonalWarehouseTransfer()
+{
+    mapping ret = ([]);
+    if (mappingp(tradingCompany["pending personal warehouse transfer"]))
+    {
+        ret = copyTraderValue(
+            tradingCompany["pending personal warehouse transfer"]);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int setPendingPersonalWarehouseTransfer(mapping transfer)
+{
+    int ret = 0;
+    mapping existing =
+        tradingCompany["pending personal warehouse transfer"];
+    if (mappingp(transfer) &&
+        stringp(transfer["request id"]) &&
+        sizeof(transfer["request id"]) > 0 &&
+        sizeof(transfer["request id"]) <= 128 &&
+        (transfer["direction"] == "deposit" ||
+            transfer["direction"] == "withdraw") &&
+        stringp(transfer["item"]) && sizeof(transfer["item"]) > 0 &&
+        intp(transfer["quantity"]) && transfer["quantity"] > 0 &&
+        stringp(transfer["location"]) && sizeof(transfer["location"]) > 0)
+    {
+        if (!mappingp(existing) || !sizeof(existing))
+        {
+            tradingCompany["pending personal warehouse transfer"] =
+                copyTraderValue(transfer);
+            ret = 1;
+        }
+        else
+        {
+            ret = existing["request id"] == transfer["request id"] &&
+                existing["direction"] == transfer["direction"] &&
+                existing["item"] == transfer["item"] &&
+                existing["quantity"] == transfer["quantity"] &&
+                existing["location"] == transfer["location"];
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int clearPendingPersonalWarehouseTransfer(string requestId)
+{
+    int ret = 0;
+    mapping pending =
+        tradingCompany["pending personal warehouse transfer"];
+    if (stringp(requestId) && mappingp(pending) &&
+        pending["request id"] == requestId)
+    {
+        tradingCompany["pending personal warehouse transfer"] = ([]);
+        ret = 1;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask int ensureWarehouseState(string location)
 {
     int ret = 0;
-    if (stringp(location) && sizeof(location))
+    if (stringp(location) && sizeof(location) &&
+        mappingp(tradingCompany["warehouses"]) &&
+        member(tradingCompany["warehouses"], location) &&
+        mappingp(tradingCompany["warehouses"][location]))
     {
-        initializeWarehouse(location);
+        ret = 1;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int removeWarehouseState(string location)
+{
+    int ret = 0;
+    if (stringp(location) && sizeof(location) &&
+        mappingp(tradingCompany["warehouses"]) &&
+        member(tradingCompany["warehouses"], location))
+    {
+        m_delete(tradingCompany["warehouses"], location);
         ret = 1;
     }
     return ret;
@@ -669,32 +824,20 @@ public nomask int ensureWarehouseState(string location)
 public mapping getWarehouse(string location)
 {
     mapping result = ([
-        "capacity": 10000,
+        "capacity": 0,
         "inventory": ([]),
-        "rent paid": time() + 2592000
+        "rent paid": 0
     ]);
     string useLocation = location;
     if (!useLocation)
     {
         useLocation = currentLocation;
     }
-    if (member(tradingCompany["warehouses"], useLocation))
+    if (mappingp(tradingCompany["warehouses"]) &&
+        member(tradingCompany["warehouses"], useLocation))
     {
-        mapping warehouse = tradingCompany["warehouses"][useLocation];
-        result = ([]);
-        foreach (string key in m_indices(warehouse))
-        {
-            result[key] = warehouse[key];
-        }
-        if (mappingp(warehouse["inventory"]))
-        {
-            mapping inventory = ([]);
-            foreach (string item in m_indices(warehouse["inventory"]))
-            {
-                inventory[item] = warehouse["inventory"][item];
-            }
-            result["inventory"] = inventory;
-        }
+        result = copyTraderValue(
+            tradingCompany["warehouses"][useLocation]);
     }
     return result;
 }

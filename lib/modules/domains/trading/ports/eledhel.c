@@ -29,6 +29,11 @@ public void Setup()
     addImportNeed("food", 1.3);          // 30% markup - large population
     addImportNeed("materials", 1.25);    // 25% markup - high consumption
     addImportNeed("textiles", 1.2);      // 20% markup - luxury demand
+    configureLocalMarketItemWithSpreadAndBudget(
+        "/lib/instances/items/materials/wood/oak.c", 0.85, 8, 10, 0,
+        1000000, 250);
+    configureLocalMarketSchedule(
+        "/lib/instances/items/materials/wood/oak.c", 1, 2, 21600);
     
     // Trade routes
     addTradeRoute("maritime", "Ethyl-Tirath", 6);

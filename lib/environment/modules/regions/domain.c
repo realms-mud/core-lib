@@ -38,6 +38,34 @@ public nomask string *getDomainSegmentKeys()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask int hasDomainPlayerOccupants()
+{
+    int ret = 0;
+
+    if (isDomainRegion())
+    {
+        foreach (string segment in getDomainSegmentKeys())
+        {
+            object room = this_object()->getEnvironment(segment);
+            if (objectp(room))
+            {
+                foreach (object occupant in all_inventory(room))
+                {
+                    if (objectp(occupant) &&
+                        function_exists("isRealizationOfPlayer", occupant) &&
+                        occupant->isRealizationOfPlayer())
+                    {
+                        ret = 1;
+                    }
+                }
+            }
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask int isDomainSegment(string location)
 {
     return member(mapIcons, location);

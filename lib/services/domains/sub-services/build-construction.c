@@ -137,13 +137,20 @@ private nomask int hasMaterials(object player, mapping requiredQuantities)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public nomask int consumeConstructionMaterials(object player,
+public nomask mapping consumeConstructionMaterials(object player,
     mapping requiredQuantities)
 {
-    int ret = hasMaterials(player, requiredQuantities);
+    mapping ret = 0;
+    mapping consumption = 0;
+    int valid = hasMaterials(player, requiredQuantities);
 
-    if (ret)
+    if (valid)
     {
+        consumption = ([
+            "original quantities": ([]),
+            "removed items": ({})
+        ]);
+
         foreach (string materialName, int required in requiredQuantities)
         {
             int remaining = required;
@@ -163,19 +170,75 @@ public nomask int consumeConstructionMaterials(object player,
                         remaining -= used;
                         if (stack == used)
                         {
-                            destruct(item);
+                            consumption["removed items"] += ({ item });
                         }
                         else
                         {
-                            item->set("quantity", stack - used);
+                            if (item->set("quantity", stack - used))
+                            {
+                                consumption["original quantities"][item] =
+                                    stack;
+                            }
+                            else
+                            {
+                                valid = 0;
+                            }
                         }
                     }
                 }
             }
-            ret &&= (remaining == 0);
+            valid &&= (remaining == 0);
+        }
+    }
+    if (valid)
+    {
+        ret = consumption;
+    }
+    else if (mappingp(consumption))
+    {
+        foreach (object item, int quantity
+            in consumption["original quantities"])
+        {
+            if (objectp(item))
+            {
+                item->set("quantity", quantity);
+            }
         }
     }
     return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void restoreConstructionMaterials(mapping consumption)
+{
+    if (mappingp(consumption) &&
+        mappingp(consumption["original quantities"]))
+    {
+        foreach (object item, int quantity
+            in consumption["original quantities"])
+        {
+            if (objectp(item))
+            {
+                item->set("quantity", quantity);
+            }
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void destroyConsumedConstructionMaterials(
+    mapping consumption)
+{
+    if (mappingp(consumption) && pointerp(consumption["removed items"]))
+    {
+        foreach (object item in consumption["removed items"])
+        {
+            if (objectp(item))
+            {
+                destruct(item);
+            }
+        }
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////

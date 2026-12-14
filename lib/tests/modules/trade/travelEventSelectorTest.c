@@ -16,6 +16,7 @@ void Init()
         "resetPlayerMessages",
         "findOptionByText",
         "setupWagon",
+        "learnVehicleCombatBasics",
         "createEventSelector",
         "onSelectorCompleted"
     });
@@ -42,6 +43,35 @@ private void setupWagon()
         Wagon->initializeVehicle(blueprint);
         Wagon->addCargo("grain", 3);
     }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private int learnVehicleCombatBasics()
+{
+    int ret = Player->addSkillPoints(20) &&
+        Player->addResearchPoints(2);
+
+    if (ret)
+    {
+        ret = Player->advanceSkill("carpentry", 2) &&
+            Player->advanceSkill("nautical skills", 1) &&
+            Player->initiateResearch(
+                "/lib/instances/research/crafting/materials/"
+                "craftCommonWood.c") &&
+            Player->addResearchTree(
+                "/lib/instances/research/vehicles/vehicleConstruction.c") &&
+            Player->isResearched(
+                "/lib/instances/research/vehicles/craftVehicles.c");
+    }
+    if (ret)
+    {
+        ret = Player->advanceSkill("weapon smithing", 3) &&
+            Player->advanceSkill("tactics", 2) &&
+            Player->addResearchTree(
+                "/lib/instances/research/vehicles/vehicleCombat.c");
+    }
+    return ret && Player->isResearched(
+        "/lib/instances/research/vehicles/vehicleCombatBasics.c");
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -207,6 +237,38 @@ void EngageCommitsItsResultBeforeApplyingVehicleDamage()
     ExpectTrue(Wagon->getCurrentStructure() < structureBefore);
     ExpectEq(cashBefore, Player->getCash(),
         "Engaging must not mint cash or rewards");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void VehicleCombatResearchImprovesOverlandEngagement()
+{
+    ExpectTrue(learnVehicleCombatBasics());
+    ExpectEq(1, Player->researchBonusTo("overland warfare"));
+    createEventSelector(([
+        "type": "overland",
+        "days": 3,
+        "danger": 80
+    ]), "pirates");
+    Selector->setEncounterRollsForTesting(([
+        "enemy power": 4,
+        "attack": 0,
+        "enemy defense": 0
+    ]));
+    resetPlayerMessages();
+    Selector->initiateSelector(Player);
+    command(findOptionByText("Engage"), Player);
+
+    mapping journey = getService("travel")->getPendingJourney(Player);
+    mapping result = journey["encounter result"];
+    int enemyDamage = Wagon->getWeaponPower() + 1 - 1;
+    if (enemyDamage < 1)
+    {
+        enemyDamage = 1;
+    }
+    ExpectEq(1, result["rolls"]["research warfare bonus"]);
+    ExpectEq(0, result["rolls"]["research attack bonus"]);
+    ExpectEq(0, result["rolls"]["research defense bonus"]);
+    ExpectEq(5 - enemyDamage, result["enemy strength after"]);
 }
 
 /////////////////////////////////////////////////////////////////////////////
