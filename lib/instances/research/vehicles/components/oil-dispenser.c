@@ -15,7 +15,7 @@ protected void Setup()
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
     addPrerequisite("carpentry", (["type": "skill", "value" : 2]));
-    addPrerequisite("alchemy", (["type": "skill", "value" : 2]));
+    addPrerequisite("brewing", (["type": "skill", "value" : 2]));
     addPrerequisite("/lib/instances/research/vehicles/components/basic-wagon-frame.c", 
         (["type": "research"]));
 

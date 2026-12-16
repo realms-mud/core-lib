@@ -54,6 +54,11 @@ protected mapping Vehicles = ([
         "default description": "A small pushcart, often used by vendors and peddlers.",
         "cost": 50,
         "crafting materials": ([ "wood": 4, "metal": 1 ]),
+        "hull construction": ([
+            "yard type": "wainwright",
+            "duration": 360,
+            "workers": ([ "carpenter": 1 ])
+        ]),
         "capacity": 1,
         "crew required": 1,
         "base speed": 4,
@@ -83,6 +88,11 @@ protected mapping Vehicles = ([
         "default description": "A four-wheeled vehicle for transporting goods over land.",
         "cost": 250,
         "crafting materials": ([ "wood": 12, "metal": 2, "leather": 1 ]),
+        "hull construction": ([
+            "yard type": "wainwright",
+            "duration": 1200,
+            "workers": ([ "carpenter": 1 ])
+        ]),
         "capacity": 8,
         "crew required": 2,
         "base speed": 2,
@@ -116,6 +126,11 @@ protected mapping Vehicles = ([
         "default description": "A four-wheeled wagon with a canvas cover, used for long journeys.",
         "cost": 400,
         "crafting materials": ([ "wood": 14, "metal": 2, "leather": 2, "textile": 4 ]),
+        "hull construction": ([
+            "yard type": "wainwright",
+            "duration": 1500,
+            "workers": ([ "carpenter": 1 ])
+        ]),
         "capacity": 10,
         "crew required": 2,
         "base speed": 2,
@@ -152,6 +167,11 @@ protected mapping Vehicles = ([
         "default description": "A battlefield wagon with reinforced sides and weapon mounts.",
         "cost": 900,
         "crafting materials": ([ "wood": 18, "metal": 6, "leather": 2 ]),
+        "hull construction": ([
+            "yard type": "wainwright",
+            "duration": 2100,
+            "workers": ([ "carpenter": 1 ])
+        ]),
         "capacity": 6,
         "crew required": 2,
         "base speed": 2,
@@ -192,6 +212,11 @@ protected mapping Vehicles = ([
         "default description": "A fast, enclosed coach for transporting passengers.",
         "cost": 600,
         "crafting materials": ([ "wood": 10, "metal": 2, "leather": 2, "textile": 2 ]),
+        "hull construction": ([
+            "yard type": "wainwright",
+            "duration": 1800,
+            "workers": ([ "carpenter": 1 ])
+        ]),
         "capacity": 6,
         "crew required": 1,
         "base speed": 3,
@@ -320,6 +345,11 @@ protected mapping Vehicles = ([
             "wood": 6,
             "textile": 1,
         ]),
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 600,
+            "workers": ([ "carpenter": 1 ])
+        ]),
         "capacity": 3,
         "crew required": 1,
         "base speed": 5,
@@ -354,6 +384,11 @@ protected mapping Vehicles = ([
             "metal": 1,
             "textile": 2,
         ]),
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 720,
+            "workers": ([ "carpenter": 1 ])
+        ]),
         "capacity": 4,
         "crew required": 1,
         "base speed": 6,
@@ -387,6 +422,11 @@ protected mapping Vehicles = ([
             "wood": 30,
             "metal": 4,
             "textile": 2,
+        ]),
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 2400,
+            "workers": ([ "carpenter": 1 ])
         ]),
         "capacity": 20,
         "crew required": 2,
@@ -427,6 +467,11 @@ protected mapping Vehicles = ([
         "default description": "A lightweight, twin-hulled vessel ideal for fast river travel.",
         "cost": 600,
         "crafting materials": ([ "wood": 14, "metal": 2, "textile": 2 ]),
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 1500,
+            "workers": ([ "carpenter": 1 ])
+        ]),
         "capacity": 4,
         "crew required": 2,
         "base speed": 8,
@@ -468,6 +513,11 @@ protected mapping Vehicles = ([
             "wood": 20,
             "metal": 3,
             "textile": 2,
+        ]),
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 1800,
+            "workers": ([ "carpenter": 1 ])
         ]),
         "capacity": 15,
         "crew required": 2,
@@ -1191,6 +1241,11 @@ protected mapping Vehicles = ([
         "default description": "A long, narrow ship powered by both oars and sail, ideal for coastal raids.",
         "cost": 1200,
         "crafting materials": ([ "wood": 60, "metal": 8, "textile": 10, "leather": 2 ]),
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 4800,
+            "workers": ([ "carpenter": 1 ])
+        ]),
         "capacity": 40,
         "crew required": 10,
         "base speed": 8,

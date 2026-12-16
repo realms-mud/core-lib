@@ -16,7 +16,7 @@ protected void Setup()
     addSpecification("research cost", 1);
     addPrerequisite("carpentry", (["type": "skill", "value" : 5]));
     addPrerequisite("spellcraft", (["type": "skill", "value" : 6]));
-    addPrerequisite("arcane crafting", (["type": "skill", "value" : 4]));
+    addPrerequisite("magical essence", (["type": "skill", "value" : 4]));
     addPrerequisite("/lib/instances/research/vehicles/components/reinforced-wagon-frame.c", 
         (["type": "research"]));
 

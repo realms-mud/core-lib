@@ -15,7 +15,7 @@ protected void Setup()
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
     addPrerequisite("spellcraft", (["type": "skill", "value" : 12]));
-    addPrerequisite("arcane crafting", (["type": "skill", "value" : 8]));
+    addPrerequisite("magical essence", (["type": "skill", "value" : 8]));
     addPrerequisite("carpentry", (["type": "skill", "value" : 5]));
     addPrerequisite("/lib/instances/research/vehicles/components/arcane-cargo.c", 
         (["type": "research"]));

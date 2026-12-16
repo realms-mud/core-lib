@@ -19,7 +19,7 @@ protected void Setup()
     addPrerequisite("metal crafting", (["type": "skill", "value" : 8]));
     addPrerequisite("engineering", (["type": "skill", "value" : 6]));
     addPrerequisite("spellcraft", (["type": "skill", "value" : 10]));
-    addPrerequisite("arcane crafting", (["type": "skill", "value" : 6]));
+    addPrerequisite("magical essence", (["type": "skill", "value" : 6]));
     addPrerequisite("/lib/instances/research/vehicles/ships/large-square-rigged-vessels.c", 
         (["type": "research"]));
 }

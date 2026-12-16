@@ -17,7 +17,7 @@ protected void Setup()
     addPrerequisite("sewing", (["type": "skill", "value" : 4]));
     addPrerequisite("nautical skills", (["type": "skill", "value" : 3]));
     addPrerequisite("spellcraft", (["type": "skill", "value" : 6]));
-    addPrerequisite("arcane crafting", (["type": "skill", "value" : 3]));
+    addPrerequisite("magical essence", (["type": "skill", "value" : 3]));
     addPrerequisite("/lib/instances/research/vehicles/components/square-sailmaking.c", 
         (["type": "research"]));
 

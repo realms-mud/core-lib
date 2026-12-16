@@ -46,6 +46,93 @@ private void expectCatalogResearchIsReachable(mapping definition,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private int hasCycleFrom(object tree, string researchPath, mapping state)
+{
+    int ret = 0;
+
+    if (state[researchPath] == 1)
+    {
+        ret = 1;
+    }
+    else if (state[researchPath] != 2)
+    {
+        state[researchPath] = 1;
+        foreach (string parent in tree->getParents(researchPath))
+        {
+            ret |= hasCycleFrom(tree, parent, state);
+        }
+        state[researchPath] = 2;
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private int treeHasCycle(object tree)
+{
+    int ret = 0;
+    mapping state = ([]);
+
+    foreach (string researchPath in tree->getResearchPaths())
+    {
+        if (!ret)
+        {
+            ret = hasCycleFrom(tree, researchPath, state);
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private int reachesRoot(object tree, string researchPath, string root,
+    mapping visited)
+{
+    int ret = 0;
+
+    if (researchPath == root)
+    {
+        ret = 1;
+    }
+    else if (!visited[researchPath])
+    {
+        visited[researchPath] = 1;
+        foreach (string parent in tree->getParents(researchPath))
+        {
+            ret |= reachesRoot(tree, parent, root, visited);
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private int hasParentAncestor(object tree, string researchPath,
+    string prerequisite, mapping visited)
+{
+    int ret = 0;
+
+    if (!visited[researchPath])
+    {
+        visited[researchPath] = 1;
+        foreach (string parent in tree->getParents(researchPath))
+        {
+            if (parent == prerequisite)
+            {
+                ret = 1;
+            }
+            else
+            {
+                ret |= hasParentAncestor(tree, parent, prerequisite,
+                    visited);
+            }
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void LearnsBasicHullConstructionThroughAvailableResearchTrees()
 {
     string constructionTree =
@@ -144,6 +231,7 @@ void VehicleCatalogResearchPrerequisitesBelongToResearchTrees()
 {
     object vehicleService = getService("vehicle");
     object researchService = getService("research");
+    object skillsService = getService("skills");
     string *treePaths = ({
         "/lib/instances/research/vehicles/vehicleConstruction.c",
         "/lib/instances/research/vehicles/vehicleComponents.c",
@@ -166,6 +254,23 @@ void VehicleCatalogResearchPrerequisitesBelongToResearchTrees()
 
     }
 
+    foreach (string researchPath in m_indices(reachableItems))
+    {
+        mapping prerequisites =
+            researchService->getResearchPrerequisites(researchPath);
+        foreach (string prerequisite in m_indices(prerequisites))
+        {
+            mapping requirement = prerequisites[prerequisite];
+            if (mappingp(requirement) &&
+                requirement["type"] == "skill")
+            {
+                ExpectTrue(skillsService->isValidSkill(prerequisite),
+                    sprintf("%s uses unknown skill prerequisite %s",
+                        researchPath, prerequisite));
+            }
+        }
+    }
+
     foreach (string vehicleType in vehicleService->queryAllVehicleTypes())
     {
         mapping blueprint =
@@ -179,6 +284,122 @@ void VehicleCatalogResearchPrerequisitesBelongToResearchTrees()
         mapping definition = vehicleService->queryComponent(component);
         expectCatalogResearchIsReachable(definition,
             sprintf("Component %s", component), reachableItems);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void VehicleResearchTreesHaveConsistentAcyclicGraphs()
+{
+    object researchService = getService("research");
+    string *treePaths = ({
+        "/lib/instances/research/vehicles/vehicleConstruction.c",
+        "/lib/instances/research/vehicles/vehicleComponents.c",
+        "/lib/instances/research/vehicles/vehicleCombat.c"
+    });
+    mapping trees = ([]);
+    mapping treeMembership = ([]);
+
+    foreach (string treePath in treePaths)
+    {
+        object tree = researchService->researchTree(treePath);
+        ExpectTrue(objectp(tree), sprintf("Missing research tree: %s",
+            treePath));
+        if (objectp(tree))
+        {
+            trees[treePath] = tree;
+            string root = tree->TreeRoot();
+            string *researchPaths = tree->getResearchPaths();
+
+            ExpectTrue(member(researchPaths, root) >= 0,
+                sprintf("%s root is not a registered research path",
+                    treePath));
+            ExpectFalse(treeHasCycle(tree),
+                sprintf("%s contains a research tree cycle", treePath));
+
+            foreach (string researchPath in researchPaths)
+            {
+                if (!treeMembership[researchPath])
+                {
+                    treeMembership[researchPath] = ({});
+                }
+                treeMembership[researchPath] += ({ treePath });
+
+                ExpectTrue(objectp(
+                    researchService->researchObject(researchPath)),
+                    sprintf("%s is not a real research item", researchPath));
+                ExpectTrue(reachesRoot(tree, researchPath, root, ([])),
+                    sprintf("%s is unreachable from the root of %s",
+                        researchPath, treePath));
+            }
+        }
+    }
+
+    foreach (string treePath in m_indices(trees))
+    {
+        object tree = trees[treePath];
+        foreach (string researchPath in tree->getResearchPaths())
+        {
+            mapping prerequisites =
+                researchService->getResearchPrerequisites(researchPath);
+            if (mappingp(prerequisites))
+            {
+                foreach (string prerequisite in m_indices(prerequisites))
+                {
+                    mapping requirement = prerequisites[prerequisite];
+                    if (mappingp(requirement) &&
+                        requirement["type"] == "research" &&
+                        strstr(prerequisite,
+                            "/lib/instances/research/vehicles/") == 0)
+                    {
+                        ExpectTrue(member(treeMembership, prerequisite),
+                            sprintf("%s vehicle research prerequisite is "
+                                "not in a vehicle tree: %s", researchPath,
+                                prerequisite));
+                        if (member(treeMembership, prerequisite))
+                        {
+                            foreach (string prerequisiteTree in
+                                treeMembership[prerequisite])
+                            {
+                                if (prerequisiteTree == treePath)
+                                {
+                                    ExpectTrue(hasParentAncestor(tree,
+                                        researchPath, prerequisite, ([])),
+                                        sprintf("%s requires %s but the "
+                                            "prerequisite is not an ancestor "
+                                            "in %s", researchPath,
+                                            prerequisite, treePath));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void AdvancedVehicleResearchUsesRegisteredLeatherworkingSkill()
+{
+    object researchService = getService("research");
+    object skillsService = getService("skills");
+    string *researchPaths = ({
+        "/lib/instances/research/vehicles/wagons/stagecoaches.c",
+        "/lib/instances/research/vehicles/ships/longships.c"
+    });
+
+    foreach (string researchPath in researchPaths)
+    {
+        mapping prerequisites =
+            researchService->getResearchPrerequisites(researchPath);
+        ExpectTrue(mappingp(prerequisites["leatherworking"]),
+            sprintf("%s should require the registered leatherworking skill",
+                researchPath));
+        ExpectTrue(skillsService->isValidSkill("leatherworking"),
+            "Leatherworking is a valid skill identifier");
+        ExpectFalse(member(prerequisites, "leather crafting"),
+            sprintf("%s must not use a nonexistent skill identifier",
+                researchPath));
     }
 }
 

@@ -26,6 +26,7 @@ void Setup()
     Player->colorConfiguration("none");
     Player->addCommands();
     Player->initializeTrader();
+    Player->setCurrentLocation("Port Alpha");
 
     MockPort = clone_object("/lib/tests/support/environment/mockTradePort.c");
     MockPort->setPortName("Port Alpha");
@@ -101,6 +102,42 @@ void PortMenuSelectorDisplaysMenu()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void RemotePortServicesAreDisabled()
+{
+    Player->setCurrentLocation("Port Beta");
+    navigateToPortMenuSelector();
+    string message = Player->caughtMessage();
+
+    ExpectSubStringMatch("Travel to Port Alpha before using its services",
+        message);
+    ExpectSubStringMatch("Buy Goods at Port Alpha", message);
+    ExpectSubStringMatch("Sell Goods at Port Alpha", message);
+    ExpectSubStringMatch("Manage Warehouse at Port Alpha", message);
+    ExpectSubStringMatch("Hire Crew at Port Alpha", message);
+
+    string buyOption = findMenuOption("Buy Goods at Port Alpha");
+    command(buyOption, Player);
+    ExpectFalse(sizeof(regexp(({ Player->caughtMessage() }),
+        "Spices")) > 0);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void PortServiceRechecksLocationWhenSelected()
+{
+    navigateToPortMenuSelector();
+    string buyOption = findMenuOption("Buy Goods at Port Alpha");
+    Player->setCurrentLocation("Port Beta");
+    resetPlayerMessages();
+
+    command(buyOption, Player);
+    string message = implode(Player->caughtMessages(), "\n");
+
+    ExpectSubStringMatch("You must be at Port Alpha to use its services",
+        message);
+    ExpectFalse(sizeof(regexp(({ message }), "Spices")) > 0);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void ConfiguredMarketExposesLeasedWarehouseRecurringOrderControls()
 {
     destruct(MockPort);
@@ -144,19 +181,43 @@ void RecurringOrderWizardSavesExplicitBuyPolicyAndBounds()
         "inventory": ([]),
         "rent paid": time() + 3600
     ]));
+    Player->succeedTradingStatePersistenceForTest(1);
     PortMenuSelector->setPort(MockPort);
     navigateToPortMenuSelector();
-    command(findMenuOption("Recurring Local-Market Orders at Port Alpha"),
-        Player);
+    string orderOption = findMenuOption(
+        "Recurring Local-Market Orders at Port Alpha");
+    ExpectTrue(orderOption != "0",
+        "A configured market and active lease should expose order controls");
+    command(orderOption, Player);
+    ExpectSubStringMatch("Create a recurring market order",
+        Player->caughtMessage());
     command("1", Player);
+    ExpectSubStringMatch("Choose which explicit action",
+        Player->caughtMessage());
     command("1", Player);
+    ExpectSubStringMatch("Choose a commodity explicitly traded",
+        Player->caughtMessage());
     command("1", Player);
+    ExpectSubStringMatch("Choose the maximum quantity",
+        Player->caughtMessage());
     command("1", Player);
+    ExpectSubStringMatch("Choose the recurring execution cadence",
+        Player->caughtMessage());
     command("1", Player);
+    ExpectSubStringMatch("Choose exactly how stock",
+        Player->caughtMessage());
     command("1", Player);
+    ExpectSubStringMatch("Set the maximum marginal unit price",
+        Player->caughtMessage());
     command("1", Player);
+    ExpectSubStringMatch("Set the cumulative maximum gold",
+        Player->caughtMessage());
     command("1", Player);
+    ExpectSubStringMatch("Review this recurring buy order",
+        Player->caughtMessage());
     command("1", Player);
+    ExpectSubStringMatch("is active at Port Alpha",
+        implode(Player->caughtMessages(), "\n"));
 
     mapping orders = Player->getRecurringLocalMarketOrders();
     ExpectEq(1, sizeof(orders));

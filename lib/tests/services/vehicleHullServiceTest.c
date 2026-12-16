@@ -164,6 +164,13 @@ void HullQuotesUseExactBlueprintAndEligibleYard()
     ExpectTrue(member(invalidId["blockers"],
         "unknown hull blueprint ID") > -1);
 
+    mapping wagon = Service->getHullConstructionQuote(Player, "wagon",
+        Wainwright, "eledhel trading post",
+        ([ "wood": 12, "metal": 2, "leather": 1 ]), AssignedWorkers);
+    ExpectTrue(wagon["requirements met"]);
+    ExpectEq(1200, wagon["duration"]);
+    ExpectEq(8, wagon["blueprint capacity"]);
+
     mapping unsupportedSiegeAsset = Service->getHullConstructionQuote(Player,
         "catapult", Wainwright, "eledhel trading post",
         ([ "wood": 3, "metal": 1 ]), AssignedWorkers);
@@ -171,17 +178,169 @@ void HullQuotesUseExactBlueprintAndEligibleYard()
     ExpectTrue(member(unsupportedSiegeAsset["blockers"],
         "unknown hull blueprint ID") > -1);
 
-    mapping unavailableHull = Service->getHullConstructionQuote(Player,
-        "wagon", Wainwright, "eledhel trading post",
-        ([ "wood": 12, "metal": 2, "leather": 1 ]), AssignedWorkers);
-    ExpectFalse(unavailableHull["requirements met"]);
-    ExpectTrue(member(unavailableHull["blockers"],
-        "hull blueprint is not enabled for fabrication") > -1);
+    mapping lockedCoveredWagon = Service->getHullConstructionQuote(Player,
+        "covered wagon", Wainwright, "eledhel trading post",
+        ([ "wood": 14, "metal": 2, "leather": 2, "textile": 4 ]),
+        AssignedWorkers);
+    ExpectFalse(lockedCoveredWagon["requirements met"]);
+    ExpectTrue(member(lockedCoveredWagon["blockers"],
+        "/lib/instances/research/vehicles/wagons/covered-wagons.c") > -1);
 
     mapping wrongYard = Service->getHullConstructionQuote(Player, "handcart",
         Shipyard, "eledhel trading post",
         ([ "wood": 3, "metal": 1 ]), AssignedWorkers);
     ExpectFalse(wrongYard["requirements met"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void AdvancedLandHullQuotesRequireTheirResearch()
+{
+    Player->addSkillPoints(100);
+    Player->advanceSkill("carpentry", 4);
+    Player->advanceSkill("sewing", 2);
+    Player->advanceSkill("leatherworking", 2);
+    Player->addResearchPoints(10);
+
+    string coveredWagonResearch =
+        "/lib/instances/research/vehicles/wagons/covered-wagons.c";
+    string stagecoachResearch =
+        "/lib/instances/research/vehicles/wagons/stagecoaches.c";
+
+    ExpectTrue(Player->initiateResearch(coveredWagonResearch),
+        "Covered wagon research should unlock from Basic Wagon Construction");
+    ExpectTrue(Player->canResearch(stagecoachResearch),
+        "Stagecoach research should unlock after Covered Wagons");
+    ExpectTrue(Player->initiateResearch(stagecoachResearch),
+        "Stagecoach research should be learnable");
+
+    mapping coveredWagon = Service->getHullConstructionQuote(Player,
+        "covered wagon", Wainwright, "eledhel trading post",
+        ([ "wood": 14, "metal": 2, "leather": 2, "textile": 4 ]),
+        AssignedWorkers);
+    ExpectTrue(coveredWagon["requirements met"],
+        sprintf("Covered wagon quote blockers: %O",
+            coveredWagon["blockers"]));
+    ExpectEq("wainwright", coveredWagon["yard type"]);
+    ExpectEq(1500, coveredWagon["duration"]);
+
+    mapping stagecoach = Service->getHullConstructionQuote(Player,
+        "stagecoach", Wainwright, "eledhel trading post",
+        ([ "wood": 10, "metal": 2, "leather": 2, "textile": 2 ]),
+        AssignedWorkers);
+    ExpectTrue(stagecoach["requirements met"],
+        sprintf("Stagecoach quote blockers: %O",
+            stagecoach["blockers"]));
+    ExpectEq("wainwright", stagecoach["yard type"]);
+    ExpectEq(1800, stagecoach["duration"]);
+
+    Player->advanceSkill("metal crafting", 3);
+    Player->advanceSkill("engineering", 3);
+    Player->addResearchPoints(10);
+    string warWagonsResearch =
+        "/lib/instances/research/vehicles/wagons/war-wagons.c";
+    ExpectTrue(Player->initiateResearch(warWagonsResearch),
+        "War Wagon research should follow Covered Wagons");
+
+    mapping warWagon = Service->getHullConstructionQuote(Player,
+        "war wagon", Wainwright, "eledhel trading post",
+        ([ "wood": 18, "metal": 6, "leather": 2 ]), AssignedWorkers);
+    ExpectTrue(warWagon["requirements met"],
+        sprintf("War wagon quote blockers: %O", warWagon["blockers"]));
+    ExpectEq("wainwright", warWagon["yard type"]);
+    ExpectEq(2100, warWagon["duration"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RiverHullQuotesRequireRiverVesselResearch()
+{
+    Player->addSkillPoints(100);
+    Player->advanceSkill("carpentry", 5);
+    Player->advanceSkill("nautical skills", 2);
+    Player->addResearchPoints(10);
+
+    string riverVesselsResearch =
+        "/lib/instances/research/vehicles/boats/river-vessels.c";
+    mapping lockedBarge = Service->getHullConstructionQuote(Player, "barge",
+        Shipyard, "eledhel trading post",
+        ([ "wood": 30, "metal": 4, "textile": 2 ]), AssignedWorkers);
+    ExpectFalse(lockedBarge["requirements met"]);
+    ExpectTrue(member(lockedBarge["blockers"], riverVesselsResearch) > -1);
+    ExpectTrue(Player->initiateResearch(riverVesselsResearch),
+        "River Vessels should be learnable after Basic Boatbuilding");
+
+    mapping ferry = Service->getHullConstructionQuote(Player, "ferry",
+        Shipyard, "eledhel trading post",
+        ([ "wood": 20, "metal": 3, "textile": 2 ]), AssignedWorkers);
+    ExpectTrue(ferry["requirements met"],
+        sprintf("Ferry quote blockers: %O", ferry["blockers"]));
+    ExpectEq("shipyard", ferry["yard type"]);
+    ExpectEq(1800, ferry["duration"]);
+
+    mapping barge = Service->getHullConstructionQuote(Player, "barge",
+        Shipyard, "eledhel trading post",
+        ([ "wood": 30, "metal": 4, "textile": 2 ]), AssignedWorkers);
+    ExpectTrue(barge["requirements met"],
+        sprintf("Barge quote blockers: %O", barge["blockers"]));
+    ExpectEq("shipyard", barge["yard type"]);
+    ExpectEq(2400, barge["duration"]);
+
+    Player->advanceSkill("carpentry", 5);
+    Player->advanceSkill("nautical skills", 3);
+    Player->advanceSkill("engineering", 2);
+    Player->addResearchPoints(10);
+    string multiHullResearch =
+        "/lib/instances/research/vehicles/ships/multi-hull-vessel.c";
+    ExpectTrue(Player->initiateResearch(multiHullResearch),
+        "Multi-Hull Vessel research should follow River Vessels");
+
+    mapping catamaran = Service->getHullConstructionQuote(Player,
+        "river catamaran", Shipyard, "eledhel trading post",
+        ([ "wood": 14, "metal": 2, "textile": 2 ]), AssignedWorkers);
+    ExpectTrue(catamaran["requirements met"],
+        sprintf("River catamaran quote blockers: %O",
+            catamaran["blockers"]));
+    ExpectEq("shipyard", catamaran["yard type"]);
+    ExpectEq(1500, catamaran["duration"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void LongshipQuoteRequiresReachableCoastalResearch()
+{
+    Player->addSkillPoints(100);
+    Player->advanceSkill("carpentry", 4);
+    Player->advanceSkill("nautical skills", 3);
+    Player->advanceSkill("sewing", 3);
+    Player->advanceSkill("leatherworking", 2);
+    Player->addResearchPoints(10);
+
+    string riverVesselsResearch =
+        "/lib/instances/research/vehicles/boats/river-vessels.c";
+    string coastalSailingResearch =
+        "/lib/instances/research/vehicles/ships/"
+            "coastal-sailing-vessels.c";
+    string longshipsResearch =
+        "/lib/instances/research/vehicles/ships/longships.c";
+
+    ExpectTrue(Player->initiateResearch(riverVesselsResearch));
+    ExpectTrue(Player->initiateResearch(coastalSailingResearch));
+
+    mapping lockedLongship = Service->getHullConstructionQuote(Player,
+        "longship", Shipyard, "eledhel trading post",
+        ([ "wood": 60, "metal": 8, "textile": 10, "leather": 2 ]),
+        AssignedWorkers);
+    ExpectFalse(lockedLongship["requirements met"]);
+    ExpectTrue(member(lockedLongship["blockers"], longshipsResearch) > -1);
+    ExpectTrue(Player->initiateResearch(longshipsResearch));
+
+    mapping longship = Service->getHullConstructionQuote(Player, "longship",
+        Shipyard, "eledhel trading post",
+        ([ "wood": 60, "metal": 8, "textile": 10, "leather": 2 ]),
+        AssignedWorkers);
+    ExpectTrue(longship["requirements met"],
+        sprintf("Longship quote blockers: %O", longship["blockers"]));
+    ExpectEq("shipyard", longship["yard type"]);
+    ExpectEq(4800, longship["duration"]);
+    ExpectEq(40, longship["blueprint capacity"]);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -207,6 +366,48 @@ void WaterHullQuoteChecksRecipeMaterialsAndWorker()
         "rowboat", Shipyard, "eledhel trading post",
         ([ "wood": 8, "metal": 1, "textile": 1 ]), ([]));
     ExpectFalse(missingWorker["requirements met"]);
+
+    mapping canoe = Service->getHullConstructionQuote(Player, "canoe",
+        Shipyard, "eledhel trading post",
+        ([ "wood": 6, "textile": 1 ]), AssignedWorkers);
+    ExpectTrue(canoe["requirements met"]);
+    ExpectEq(600, canoe["duration"]);
+    ExpectEq(3, canoe["blueprint capacity"]);
+
+    mapping skiff = Service->getHullConstructionQuote(Player, "skiff",
+        Shipyard, "eledhel trading post",
+        ([ "wood": 10, "metal": 1, "textile": 2 ]), AssignedWorkers);
+    ExpectTrue(skiff["requirements met"]);
+    ExpectEq(720, skiff["duration"]);
+    ExpectEq(4, skiff["blueprint capacity"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void HullSelectorListsCatalogBlueprintsWithRecipes()
+{
+    object selector = clone_object(
+        "/lib/modules/domains/trading/selectors/"
+        "hullConstructionSelector.c");
+    selector->setLocation("eledhel trading post");
+    selector->setYard(Wainwright);
+    move_object(selector, Player);
+    selector->initiateSelector(Player);
+
+    string message = Player->caughtMessage();
+    ExpectSubStringMatch("Review Handcart Commission", message);
+    ExpectSubStringMatch("Review Pushcart Commission", message);
+    ExpectSubStringMatch("Review Wagon Commission", message);
+    ExpectSubStringMatch("Review Rowboat Commission", message);
+    ExpectSubStringMatch("Review Canoe Commission", message);
+    ExpectSubStringMatch("Review Skiff Commission", message);
+    ExpectSubStringMatch("Review Ferry Commission", message);
+    ExpectSubStringMatch("Review Barge Commission", message);
+    ExpectSubStringMatch("Review River Catamaran Commission", message);
+    ExpectSubStringMatch("Review War Wagon Commission", message);
+    ExpectSubStringMatch("Review Siege Wagon Commission", message);
+    ExpectSubStringMatch("Review Covered Wagon Commission", message);
+    ExpectSubStringMatch("Review Stagecoach Commission", message);
+    destruct(selector);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -440,6 +641,12 @@ void HullSelectorDisplaysLockedBlueprints()
         message);
     ExpectSubStringMatch(
         "\x01selector.choice disabled\x02Review Siege Wagon Commission",
+        message);
+    ExpectSubStringMatch(
+        "\x01selector.choice disabled\x02Review Covered Wagon Commission",
+        message);
+    ExpectSubStringMatch(
+        "\x01selector.choice disabled\x02Review Stagecoach Commission",
         message);
     ExpectFalse(sizeof(regexp(({ message }),
         "Review (Ballista|Catapult|Trebuchet) Commission")) > 0);

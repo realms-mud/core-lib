@@ -15,7 +15,7 @@ protected void Setup()
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
     addPrerequisite("spellcraft", (["type": "skill", "value" : 14]));
-    addPrerequisite("arcane crafting", (["type": "skill", "value" : 7]));
+    addPrerequisite("magical essence", (["type": "skill", "value" : 7]));
     addPrerequisite("metal crafting", (["type": "skill", "value" : 5]));
     addPrerequisite("/lib/instances/research/vehicles/components/arcane-cannon.c", 
         (["type": "research"]));

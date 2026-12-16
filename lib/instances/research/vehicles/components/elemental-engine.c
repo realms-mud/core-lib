@@ -15,7 +15,7 @@ protected void Setup()
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
     addPrerequisite("spellcraft", (["type": "skill", "value" : 20]));
-    addPrerequisite("arcane crafting", (["type": "skill", "value" : 15]));
+    addPrerequisite("magical essence", (["type": "skill", "value" : 15]));
     addPrerequisite("metal crafting", (["type": "skill", "value" : 8]));
     addPrerequisite("engineering", (["type": "skill", "value" : 8]));
     addPrerequisite("/lib/instances/research/vehicles/components/elemental-binding.c", 

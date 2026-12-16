@@ -15,7 +15,7 @@ protected void Setup()
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
     addPrerequisite("carpentry", (["type": "skill", "value" : 4]));
-    addPrerequisite("leather crafting", (["type": "skill", "value" : 2]));
+    addPrerequisite("leatherworking", (["type": "skill", "value" : 2]));
     addPrerequisite("/lib/instances/research/vehicles/wagons/covered-wagons.c", 
         (["type": "research"]));
 }

@@ -17,7 +17,7 @@ protected void Setup()
     addPrerequisite("carpentry", (["type": "skill", "value" : 8]));
     addPrerequisite("nautical skills", (["type": "skill", "value" : 6]));
     addPrerequisite("spellcraft", (["type": "skill", "value" : 12]));
-    addPrerequisite("arcane crafting", (["type": "skill", "value" : 8]));
+    addPrerequisite("magical essence", (["type": "skill", "value" : 8]));
     addPrerequisite("/lib/instances/research/vehicles/boats/crystal-vessels.c", 
         (["type": "research"]));
 }

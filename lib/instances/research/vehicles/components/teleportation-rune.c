@@ -15,7 +15,7 @@ protected void Setup()
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
     addPrerequisite("spellcraft", (["type": "skill", "value" : 18]));
-    addPrerequisite("arcane crafting", (["type": "skill", "value" : 12]));
+    addPrerequisite("magical essence", (["type": "skill", "value" : 12]));
     addPrerequisite("gem crafting", (["type": "skill", "value" : 8]));
     addPrerequisite("/lib/instances/research/vehicles/components/levitation-matrix.c", 
         (["type": "research"]));

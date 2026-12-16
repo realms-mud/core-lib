@@ -17,7 +17,7 @@ protected void Setup()
     addPrerequisite("carpentry", (["type": "skill", "value" : 6]));
     addPrerequisite("nautical skills", (["type": "skill", "value" : 4]));
     addPrerequisite("spellcraft", (["type": "skill", "value" : 8]));
-    addPrerequisite("arcane crafting", (["type": "skill", "value" : 5]));
+    addPrerequisite("magical essence", (["type": "skill", "value" : 5]));
     addPrerequisite("/lib/instances/research/vehicles/components/reinforced-hull-construction.c", 
         (["type": "research"]));
 

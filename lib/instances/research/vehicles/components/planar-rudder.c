@@ -15,7 +15,7 @@ protected void Setup()
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
     addPrerequisite("spellcraft", (["type": "skill", "value" : 22]));
-    addPrerequisite("arcane crafting", (["type": "skill", "value" : 18]));
+    addPrerequisite("magical essence", (["type": "skill", "value" : 18]));
     addPrerequisite("gem crafting", (["type": "skill", "value" : 12]));
     addPrerequisite("metal crafting", (["type": "skill", "value" : 6]));
     addPrerequisite("/lib/instances/research/vehicles/components/teleportation-rune.c", 

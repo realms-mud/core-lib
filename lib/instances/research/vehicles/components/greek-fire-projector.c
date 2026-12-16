@@ -15,7 +15,7 @@ protected void Setup()
     addSpecification("research type", "points");
     addSpecification("research cost", 1);
     addPrerequisite("engineering", (["type": "skill", "value" : 5]));
-    addPrerequisite("alchemy", (["type": "skill", "value" : 4]));
+    addPrerequisite("brewing", (["type": "skill", "value" : 4]));
     addPrerequisite("/lib/instances/research/vehicles/components/oil-dispenser.c", 
         (["type": "research"]));
 

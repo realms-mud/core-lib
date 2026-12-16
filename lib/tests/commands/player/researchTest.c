@@ -8,6 +8,12 @@ object Player;
 object Selector;
 
 /////////////////////////////////////////////////////////////////////////////
+void Init()
+{
+    ignoreList += ({ "sourceOption" });
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void Setup()
 {
     Player = clone_object("/lib/tests/support/services/mockPlayer.c");
@@ -30,6 +36,27 @@ void CleanUp()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private string sourceOption(string source)
+{
+    string ret = "";
+    string *sources =
+        getService("research")->getResearchSourcesForUser(Player);
+    sources = sort_array(sources, (: $1 > $2 :));
+    int index = member(sources, source);
+
+    if (index >= 0)
+    {
+        ret = to_string(index + 1);
+    }
+    else
+    {
+        raise_error(sprintf("Research source '%s' is unavailable.\n",
+            source));
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void TopLevelResearchMenuDisplaysCorrectly()
 {
     ExpectTrue(Player.initiateResearch("/lib/tests/support/research/testLimitedByIntoxResearchItem.c"), "b");
@@ -39,11 +66,12 @@ void TopLevelResearchMenuDisplaysCorrectly()
     Selector.initiateSelector(Player);
 
     ExpectEq("\x1b[0;36mResearch - \x1b[0m\x1b[0;37;1mFrom this menu, you can view your character's known research\nas well as initiate new research\x1b[0m:\n"
-        "    [\x1b[0;31;1m1\x1b[0m] - \x1b[0;32mFighter guild       \x1b[0m\n"
-        "    [\x1b[0;31;1m2\x1b[0m] - \x1b[0;32mMage guild          \x1b[0m\n"
-        "    [\x1b[0;31;1m3\x1b[0m] - \x1b[0;32mTest                \x1b[0m\n"
-        "    [\x1b[0;31;1m4\x1b[0m] - \x1b[0;32mExit Research Menu  \x1b[0m\n"
-        "\x1b[0;32;1mYou must select a number from 1 to 4.\n\x1b[0m"
+        "    [\x1b[0;31;1m1\x1b[0m] - \x1b[0;32mDomains             \x1b[0m\n"
+        "    [\x1b[0;31;1m2\x1b[0m] - \x1b[0;32mFighter guild       \x1b[0m\n"
+        "    [\x1b[0;31;1m3\x1b[0m] - \x1b[0;32mMage guild          \x1b[0m\n"
+        "    [\x1b[0;31;1m4\x1b[0m] - \x1b[0;32mTest                \x1b[0m\n"
+        "    [\x1b[0;31;1m5\x1b[0m] - \x1b[0;32mExit Research Menu  \x1b[0m\n"
+        "\x1b[0;32;1mYou must select a number from 1 to 5.\n\x1b[0m"
         "\x1b[0;32mFor details on a given choice, type 'describe X' (or '? X') where\nX is the option about which you would like further details.\n\x1b[0m\x1b[0;32;1m\x1b[0m",
         Player.caughtMessage());
 }
@@ -58,7 +86,7 @@ void ResearchSubmenuDisplaysCorrectly()
     Selector.showTreeElements();
     Selector.initiateSelector(Player);
 
-    command("2", Player);
+    command(sourceOption("mage guild"), Player);
 
     ExpectEq("\x1b[0;36mResearch - \x1b[0m\x1b[0;37;1mSelect a research item to view in more detail\x1b[0m:\n"
         "    [\x1b[0;31;1m1\x1b[0m]  - \x1b[0;32mTree of researchi...\x1b[0m\x1b[0;32;1m (T)\x1b[0m"
@@ -91,7 +119,7 @@ void ResearchSubmenuDisplaysCorrectly()
 void ResearchDetailsAreShownWhenResearchItemWithModifierIsSelected()
 {
     Selector.initiateSelector(Player);
-    command("1", Player);
+    command(sourceOption("mage guild"), Player);
     command("1", Player);
     command("11", Player);
 
@@ -134,7 +162,7 @@ void OptionToBeginResearchShownWhenLearningIsPossible()
 {
     Player.addResearchPoints(1);
     Selector.initiateSelector(Player);
-    command("1", Player);
+    command(sourceOption("mage guild"), Player);
     command("12", Player);
 
     ExpectSubStringMatch("You have 1 research point left to assign.",
@@ -145,7 +173,7 @@ void OptionToBeginResearchShownWhenLearningIsPossible()
 void DescribeAsQuestionMarkShowsResearchDetails()
 {
     Selector.initiateSelector(Player);
-    command("1", Player);
+    command(sourceOption("mage guild"), Player);
     command("1", Player);
     command("? 11", Player);
 
@@ -175,7 +203,7 @@ void DescribeAsQuestionMarkShowsResearchDetails()
 void DescribeShowsResearchDetails()
 {
     Selector.initiateSelector(Player);
-    command("1", Player);
+    command(sourceOption("mage guild"), Player);
     command("1", Player);
     command("4", Player);
 
@@ -207,7 +235,7 @@ void ResearchInProcessOfBeingResearchedShowsTimeLeft()
 {
     ExpectTrue(Player.initiateResearch("/lib/tests/support/research/mockResearchTimed.c"), "d");
     Selector.initiateSelector(Player);
-    command("1", Player);
+    command(sourceOption("mage guild"), Player);
     command("1", Player);
     command("7", Player);
 
@@ -222,7 +250,7 @@ void ResearchTreesAreProperlyDisplayed()
     ExpectTrue(Player.initiateResearch("/lib/tests/support/research/mockResearchTimed.c"), "d");
     ExpectTrue(Player.initiateResearch("/lib/tests/support/research/itemWithModifier.c"), "d");
     Selector.initiateSelector(Player);
-    command("1", Player);
+    command(sourceOption("mage guild"), Player);
     command("1", Player);
 
     ExpectEq("\x1b[0;36mResearch - \x1b[0m\x1b[0;37;1mDetails:\n"
@@ -269,7 +297,7 @@ void SelectingToLearnResearchWhenPointsAvailableResearchesItem()
 {
     Player.addResearchPoints(1);
     Selector.initiateSelector(Player);
-    command("1", Player);
+    command(sourceOption("mage guild"), Player);
     command("1", Player);
     command("11", Player);
     ExpectFalse(Player.isResearched("/lib/tests/support/research/itemWithModifier.c"));
@@ -284,7 +312,7 @@ void SelectingToReturnDoesNotInitiateResearch()
 {
     Player.addResearchPoints(1);
     Selector.initiateSelector(Player);
-    command("1", Player);
+    command(sourceOption("mage guild"), Player);
     command("12", Player);
     ExpectFalse(Player.isResearched("/lib/tests/support/research/itemWithModifier.c"));
     ExpectEq(1, Player.researchPoints());
@@ -298,7 +326,7 @@ void SelectingToLearnTimedResearchDoesNotUsePointsAndInitiatesResearching()
 {
     Player.addResearchPoints(1);
     Selector.initiateSelector(Player);
-    command("1", Player);
+    command(sourceOption("mage guild"), Player);
     command("1", Player);
     command("8", Player);
     ExpectFalse(Player.isResearched("/lib/tests/support/research/testResearchB.c"));
@@ -317,7 +345,7 @@ void InvalidResearchDoesNotInterfereWithCommand()
     Player.initiateResearch("/lib/tests/support/research/mockResearch.c");
     Selector.initiateSelector(Player);
 
-    command("1", Player);
+    command(sourceOption("fighter guild"), Player);
     command("1", Player);
 
     ExpectSubStringMatch("Mock research", Player.caughtMessage());
@@ -338,7 +366,7 @@ void ResearchDisplaysNoColorCorrectly()
     Selector.showTreeElements();
     Selector.initiateSelector(Player);
 
-    command("2", Player);
+    command(sourceOption("mage guild"), Player);
 
     ExpectEq("Research - Select a research item to view in more detail:\n"
         "    [1]  - Tree of researchi... (T)"
@@ -381,7 +409,7 @@ void ResearchDisplaysThreeBitColorCorrectly()
     Selector.showTreeElements();
     Selector.initiateSelector(Player);
 
-    command("2", Player);
+    command(sourceOption("mage guild"), Player);
 
     ExpectEq("\x1b[0;36mResearch - \x1b[0m\x1b[0;37;1mSelect a research item to view in more detail\x1b[0m:\n"
         "    [\x1b[0;31;1m1\x1b[0m]  - \x1b[0;32mTree of researchi...\x1b[0m\x1b[0;32;1m (T)\x1b[0m"
@@ -425,7 +453,7 @@ void ResearchDisplaysEightBitColorCorrectly()
     Selector.showTreeElements();
     Selector.initiateSelector(Player);
 
-    command("2", Player);
+    command(sourceOption("mage guild"), Player);
 
     ExpectEq("\x1b[0;38;5;80mResearch - \x1b[0m\x1b[0;38;5;15;1mSelect a research item to view in more detail\x1b[0m:\n"
         "    [\x1b[0;38;5;9;1m1\x1b[0m]  - \x1b[0;38;5;2mTree of researchi...\x1b[0m\x1b[0;38;5;149;1m (T)\x1b[0m"
@@ -471,7 +499,7 @@ void ResearchDisplaysTwentyFourBitColorCorrectly()
     Selector.showTreeElements();
     Selector.initiateSelector(Player);
 
-    command("2", Player);
+    command(sourceOption("mage guild"), Player);
 
     ExpectEq("\x1b[0;38;2;180;180;190mResearch - \x1b[0m\x1b[0;38;2;255;255;255;1mSelect a research item to view in more detail\x1b[0m:\n"
         "    [\x1b[0;38;2;220;40;0;1m1\x1b[0m]  - \x1b[0;38;2;170;180;110mTree of researchi...\x1b[0m\x1b[0;38;2;100;220;150;1m (T)\x1b[0m"

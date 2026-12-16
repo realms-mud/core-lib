@@ -8,6 +8,28 @@ private object Port;
 private object SubselectorObj;
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int userIsAtPort()
+{
+    int ret = 0;
+    if (objectp(User) && objectp(Port) &&
+        function_exists("getCurrentLocation", User) &&
+        function_exists("getPortName", Port))
+    {
+        string location = User->getCurrentLocation();
+        string portName = Port->getPortName();
+        ret = stringp(location) && stringp(portName) &&
+            lower_case(location) == lower_case(portName);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask string portAccessMessage(string portName)
+{
+    return sprintf("You must be at %s to use its services.", portName);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public void setPort(object port)
 {
     Port = port;
@@ -30,24 +52,35 @@ protected nomask void setUpUserForSelection()
     int counter = 1;
 
     string portName = objectp(Port) ? Port->getPortName() : "Unknown Port";
+    int atPort = userIsAtPort();
+    string accessDescription = atPort ? "" :
+        portAccessMessage(portName);
+    Description = atPort ? "Select a task" :
+        sprintf("Travel to %s before using its services.", portName);
 
     Data[to_string(counter++)] = ([
         "name": sprintf("Buy Goods at %s", portName),
         "type": "buy",
-        "description": "Purchase goods for your vehicles or warehouse at this port.",
-        "canShow": 1
+        "description": atPort ?
+            "Purchase goods for your vehicles or warehouse at this port." :
+            accessDescription,
+        "canShow": atPort
     ]);
     Data[to_string(counter++)] = ([
         "name": sprintf("Sell Goods at %s", portName),
         "type": "sell",
-        "description": "Sell goods from your vehicles or warehouse at this port.",
-        "canShow": 1
+        "description": atPort ?
+            "Sell goods from your vehicles or warehouse at this port." :
+            accessDescription,
+        "canShow": atPort
     ]);
     Data[to_string(counter++)] = ([
         "name": sprintf("Manage Warehouse at %s", portName),
         "type": "warehouse",
-        "description": "Transfer cargo between your vehicles and warehouse at this port.",
-        "canShow": 1
+        "description": atPort ?
+            "Transfer cargo between your vehicles and warehouse at this "
+                "port." : accessDescription,
+        "canShow": atPort
     ]);
     mapping orders = getService("trading")->
         getRecurringLocalMarketOrders(User, portName);
@@ -63,23 +96,27 @@ protected nomask void setUpUserForSelection()
             "type": "recurring market orders",
             "description": "Create or manage bounded warehouse-only buy and "
                 "sell rules for this market.",
-            "canShow": (lease["active"] &&
+            "canShow": atPort && ((lease["active"] &&
                 function_exists("hasLocalMarket", Port) &&
                 Port->hasLocalMarket()) ||
-                sizeof(orders) > 0
+                sizeof(orders) > 0)
         ]);
     }
     Data[to_string(counter++)] = ([
         "name": sprintf("Travel to Another Port from %s", portName),
         "type": "travel",
-        "description": "Send a vehicle from this port to another destination.",
-        "canShow": 1
+        "description": atPort ?
+            "Send a vehicle from this port to another destination." :
+            accessDescription,
+        "canShow": atPort
     ]);
     Data[to_string(counter++)] = ([
         "name": sprintf("Hire Crew at %s", portName),
         "type": "hireCrew",
-        "description": "Hire crew members for your vehicles at this port.",
-        "canShow": 1
+        "description": atPort ?
+            "Hire crew members for your vehicles at this port." :
+            accessDescription,
+        "canShow": atPort
     ]);
     Data[to_string(counter++)] = ([
         "name": "Return to Previous Menu",
@@ -98,7 +135,13 @@ protected nomask int processSelection(string selection)
         string type = Data[selection]["type"];
         ret = (type == "exit");
 
-        switch(type)
+        if (!ret && !userIsAtPort())
+        {
+            tell_object(User, portAccessMessage(Port->getPortName()) +
+                "\n");
+            ret = -1;
+        }
+        else switch(type)
         {
             case "buy":
             {

@@ -20,7 +20,7 @@ protected void Setup()
     addPrerequisite("metal crafting", (["type": "skill", "value" : 12]));
     addPrerequisite("engineering", (["type": "skill", "value" : 10]));
     addPrerequisite("spellcraft", (["type": "skill", "value" : 15]));
-    addPrerequisite("arcane crafting", (["type": "skill", "value" : 10]));
+    addPrerequisite("magical essence", (["type": "skill", "value" : 10]));
     addPrerequisite("/lib/instances/research/vehicles/ships/mystical-man-of-war.c", 
         (["type": "research"]));
 }

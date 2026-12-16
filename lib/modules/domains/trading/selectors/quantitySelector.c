@@ -311,16 +311,12 @@ protected nomask void setUpUserForSelection()
                 }
             }
 
-            if (Port->hasLocalMarket() &&
-                Port->supportsLocalMarketItem(itemPath))
-            {
-                Data[to_string(counter++)] = ([
-                    "name": "Custom Quantity",
-                    "type": "custom",
-                    "description": "Enter a specific quantity.",
-                    "canShow": 1
-                ]);
-            }
+            Data[to_string(counter++)] = ([
+                "name": "Custom Quantity",
+                "type": "custom",
+                "description": "Enter a specific quantity.",
+                "canShow": 1
+            ]);
             Data[to_string(counter++)] = ([
                 "name": "Cancel",
                 "type": "exit",

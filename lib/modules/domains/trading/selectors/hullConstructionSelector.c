@@ -93,27 +93,33 @@ private void addHullOptions()
 {
     object service = getService("vehicleHull");
     int counter = 1;
+    string *blueprintIds =
+        getService("vehicle")->queryAllVehicleTypes();
 
-    foreach (string blueprintId in ({
-        "handcart", "rowboat", "siege wagon"
-    }))
+    blueprintIds = sort_array(blueprintIds, (: $1 < $2 :));
+    foreach (string blueprintId in blueprintIds)
     {
-        mapping quote = objectp(service) && objectp(Yard) ?
-            service->getHullConstructionQuoteForYard(User, blueprintId,
-                Yard, Location) : ([]);
         mapping blueprint = getService("vehicle")->
             queryVehicleBlueprint(blueprintId);
-        string displayName = member(blueprint, "display name") ?
-            blueprint["display name"] : capitalize(blueprintId);
 
-        Data[to_string(counter++)] = ([
-            "name": "Review " + displayName + " Commission",
-            "type": "review",
-            "blueprint": blueprintId,
-            "quote": quote,
-            "description": quoteDescription(quote),
-            "canShow": objectp(Yard) && quote["requirements met"]
-        ]);
+        if (mappingp(blueprint) &&
+            mappingp(blueprint["hull construction"]))
+        {
+            mapping quote = objectp(service) && objectp(Yard) ?
+                service->getHullConstructionQuoteForYard(User, blueprintId,
+                    Yard, Location) : ([]);
+            string displayName = member(blueprint, "display name") ?
+                blueprint["display name"] : capitalize(blueprintId);
+
+            Data[to_string(counter++)] = ([
+                "name": "Review " + displayName + " Commission",
+                "type": "review",
+                "blueprint": blueprintId,
+                "quote": quote,
+                "description": quoteDescription(quote),
+                "canShow": objectp(Yard) && quote["requirements met"]
+            ]);
+        }
     }
 }
 

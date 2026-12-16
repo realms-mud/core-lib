@@ -474,6 +474,11 @@ void RecurringShipmentWaitsForClaimAndStopsAfterItsPreloadedQueue()
     int firstDue = order["next dispatch minute"];
     mapping beforeDue = Service->processDueHoldingFleetRecurringOrders(
         Player, firstDue - 1);
+    mapping routeResult = Service->resolveHoldingFleetDispatchRoute(Player,
+        Player->getTraderVehicleId(first), "Eledhel");
+    ExpectTrue(routeResult["success"]);
+    ExpectTrue(Service->setEncounterForTesting(
+        routeResult["route"]["danger"], "", ([])));
     mapping started = getService("dueWork")->
         processDueWorkSnapshotForTesting(dispatchSnapshot(), firstDue);
     mapping startedOrder = started["data"]["trader"]["company"]
