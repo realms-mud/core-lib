@@ -416,6 +416,61 @@ void ConstructionStartPersistsProjectAndConsumedMaterialsTogether()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void LostConstructionCommitResponseDoesNotConsumeMaterialsAgain()
+{
+    object dataAccess =
+        clone_object("/lib/modules/secure/dataAccess.c");
+    OriginalGorthaurData = dataAccess->getPlayerData("gorthaur");
+    destruct(dataAccess);
+
+    move_object(Player, "/lib/tests/support/environment/fakeEnvironment.c");
+    Player.restore("gorthaur");
+    Player.addPlayerHolding("argalach castle");
+    addPersistenceBuildMaterials();
+    removePersistenceMaterial("granite");
+    enablePersistenceStorehouse((["granite": 1000]));
+    mapping initialMaterials = playerMaterialQuantities();
+    mapping draft = persistenceBuildDraft();
+    object domainService = getService("domain");
+
+    ExpectTrue(Player->setLostPlayerSaveResponseForTesting(1));
+    ExpectFalse(domainService->startDomainUpgrade(Player,
+        Player->getDomainHoldingsForService(), "argalach castle", "keep",
+        "stone keep", draft));
+    mixed saveFailure = catch(Player->save(); nolog);
+    ExpectTrue(stringp(saveFailure),
+        "An uncertain construction save must block further persistence.");
+
+    destruct(Player);
+    Player = clone_object("/lib/realizations/player.c");
+    move_object(Player, "/lib/tests/support/environment/fakeEnvironment.c");
+    Player.restore("gorthaur");
+
+    mapping savedProject = Player->getPendingDomainProjects(
+        "argalach castle")["keep"];
+    mapping committedMaterials = playerMaterialQuantities();
+    mapping committedStorehouse = domainService->getDomainStorehouse(Player,
+        "argalach castle")["inventory"];
+    ExpectTrue(mappingp(savedProject),
+        "A committed construction project should survive reconnect.");
+    ExpectTrue(committedMaterials["pine"] < initialMaterials["pine"]);
+    if (mappingp(savedProject) &&
+        mappingp(savedProject["required materials"]))
+    {
+        ExpectEq(1000 - savedProject["required materials"]["granite"],
+            committedStorehouse["granite"]);
+    }
+    ExpectFalse(domainService->startDomainUpgrade(Player,
+        Player->getDomainHoldingsForService(), "argalach castle", "keep",
+        "stone keep", ([])));
+    ExpectEq(savedProject, Player->getPendingDomainProjects(
+        "argalach castle")["keep"]);
+    ExpectEq(committedMaterials, playerMaterialQuantities());
+    ExpectEq(committedStorehouse, domainService->getDomainStorehouse(Player,
+        "argalach castle")["inventory"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void ConstructionStartPersistsStorehouseMaterialsAndProjectTogether()
 {
     object dataAccess =
@@ -936,6 +991,182 @@ void PersonalWarehouseTransfersPersistBothSidesBeforeReturning()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void LostPersonalTransferCommitResponsesReplayWithoutDuplicateMovement()
+{
+    object dataAccess = clone_object("/lib/modules/secure/dataAccess.c");
+    OriginalGorthaurData = dataAccess->getPlayerData("gorthaur");
+    destruct(dataAccess);
+
+    move_object(Player, "/lib/tests/support/environment/fakeEnvironment.c");
+    Player.restore("gorthaur");
+    Player.initializeTrader();
+    getService("trading")->setupStartingChoice(Player, 1);
+    Player.setCurrentLocation("Eledhel");
+    ExpectTrue(getService("warehouse")->leaseWarehouse(Player, "Eledhel"));
+
+    string oakPath = "/lib/instances/items/materials/wood/oak.c";
+    mapping personalInventory =
+        getService("warehouse")->getPersonalWarehouseInventory(Player);
+    int startingPersonal = member(personalInventory, oakPath) ?
+        personalInventory[oakPath] : 0;
+    mapping warehouse = Player->getWarehouse("Eledhel");
+    int startingWarehouse = member(warehouse["inventory"], oakPath) ?
+        warehouse["inventory"][oakPath] : 0;
+    object oak = clone_object(oakPath);
+    oak->set("quantity", 5);
+    move_object(oak, Player);
+    string depositRequestId = sprintf("ambiguous-deposit-%d-%d",
+        time(), random(1000000000));
+
+    ExpectTrue(Player->setLostPlayerSaveResponseForTesting(2));
+    ExpectFalse(getService("warehouse")->transferPersonalInventoryToWarehouse(
+        Player, oakPath, 2, "Eledhel", depositRequestId));
+    mixed saveFailure = catch(Player->save(); nolog);
+    ExpectTrue(stringp(saveFailure),
+        "An uncertain deposit save must block further persistence.");
+    ExpectEq(5, oak->query("quantity"));
+    ExpectEq(startingWarehouse,
+        Player->getWarehouse("Eledhel")["inventory"][oakPath]);
+
+    destruct(Player);
+    Player = clone_object("/lib/realizations/player.c");
+    move_object(Player, "/lib/tests/support/environment/fakeEnvironment.c");
+    Player.restore("gorthaur");
+    personalInventory =
+        getService("warehouse")->getPersonalWarehouseInventory(Player);
+    ExpectEq(startingPersonal + 3, personalInventory[oakPath]);
+    ExpectEq(startingWarehouse + 2,
+        Player->getWarehouse("Eledhel")["inventory"][oakPath]);
+    ExpectTrue(sizeof(Player->getPersonalWarehouseTransferReceipt(
+        depositRequestId)) > 0,
+        "The committed deposit receipt should survive reconnect.");
+
+    ExpectTrue(getService("warehouse")->transferPersonalInventoryToWarehouse(
+        Player, oakPath, 2, "Eledhel", depositRequestId),
+        "Retrying a committed deposit should return its receipt.");
+    personalInventory =
+        getService("warehouse")->getPersonalWarehouseInventory(Player);
+    ExpectEq(startingPersonal + 3, personalInventory[oakPath]);
+    ExpectEq(startingWarehouse + 2,
+        Player->getWarehouse("Eledhel")["inventory"][oakPath]);
+
+    int personalBeforeWithdrawal = personalInventory[oakPath];
+    string withdrawalRequestId = sprintf("ambiguous-withdrawal-%d-%d",
+        time(), random(1000000000));
+    ExpectTrue(Player->setLostPlayerSaveResponseForTesting(2));
+    ExpectFalse(getService("warehouse")->
+        transferWarehouseToPersonalInventory(Player, oakPath, 1, "Eledhel",
+            withdrawalRequestId));
+    saveFailure = catch(Player->save(); nolog);
+    ExpectTrue(stringp(saveFailure),
+        "An uncertain withdrawal save must block further persistence.");
+
+    destruct(Player);
+    Player = clone_object("/lib/realizations/player.c");
+    move_object(Player, "/lib/tests/support/environment/fakeEnvironment.c");
+    Player.restore("gorthaur");
+    personalInventory =
+        getService("warehouse")->getPersonalWarehouseInventory(Player);
+    ExpectEq(personalBeforeWithdrawal + 1, personalInventory[oakPath]);
+    ExpectEq(startingWarehouse + 1,
+        Player->getWarehouse("Eledhel")["inventory"][oakPath]);
+    ExpectTrue(sizeof(Player->getPersonalWarehouseTransferReceipt(
+        withdrawalRequestId)) > 0,
+        "The committed withdrawal receipt should survive reconnect.");
+
+    ExpectTrue(getService("warehouse")->transferWarehouseToPersonalInventory(
+        Player, oakPath, 1, "Eledhel", withdrawalRequestId),
+        "Retrying a committed withdrawal should return its receipt.");
+    personalInventory =
+        getService("warehouse")->getPersonalWarehouseInventory(Player);
+    ExpectEq(personalBeforeWithdrawal + 1, personalInventory[oakPath]);
+    ExpectEq(startingWarehouse + 1,
+        Player->getWarehouse("Eledhel")["inventory"][oakPath]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void LostBankTransactionCommitResponsesReplayWithoutDuplicateEffects()
+{
+    object dataAccess = clone_object("/lib/modules/secure/dataAccess.c");
+    OriginalGorthaurData = dataAccess->getPlayerData("gorthaur");
+    destruct(dataAccess);
+
+    move_object(Player, "/lib/tests/support/environment/fakeEnvironment.c");
+    Player.restore("gorthaur");
+    Player.initializeTrader();
+
+    string *types = ({ "deposit", "withdraw", "borrow", "repay" });
+    string requestPrefix = sprintf("bank-replay-%d", time());
+    for (int index = 0; index < sizeof(types); index++)
+    {
+        mapping state = Player->getTradingFinancialState();
+        state["cash"] = types[index] == "deposit" ||
+            types[index] == "borrow" || types[index] == "repay" ? 400 : 0;
+        state["bank"] = types[index] == "withdraw" ? 400 : 0;
+        state["debt"] = types[index] == "repay" ? 500 : 0;
+        Player->setTradingFinancialState(state);
+        Player.save();
+
+        string requestId = sprintf("%s-%d", requestPrefix, index);
+        ExpectTrue(Player->setLostPlayerSaveResponseForTesting(2));
+        ExpectEq(3, getService("trading")->executeBankTransaction(Player,
+            types[index], 100, requestId));
+        mixed saveFailure = catch(Player.save(); nolog);
+        ExpectTrue(stringp(saveFailure),
+            "An uncertain bank save must block persistence until reconnect.");
+
+        reloadPersistenceTestPlayer();
+        mapping restored = Player->getTradingFinancialState();
+        mapping receipt = Player->getBankTransactionReceipt(requestId);
+        ExpectEq(types[index], receipt["type"]);
+        ExpectEq(100, receipt["amount"]);
+
+        switch (types[index])
+        {
+            case "deposit":
+                ExpectEq(300, restored["cash"]);
+                ExpectEq(100, restored["bank"]);
+                break;
+            case "withdraw":
+                ExpectEq(100, restored["cash"]);
+                ExpectEq(300, restored["bank"]);
+                break;
+            case "borrow":
+                ExpectEq(500, restored["cash"]);
+                ExpectEq(100, restored["debt"]);
+                break;
+            case "repay":
+                ExpectEq(300, restored["cash"]);
+                ExpectEq(400, restored["debt"]);
+                break;
+        }
+
+        ExpectEq(4, getService("trading")->executeBankTransaction(Player,
+            types[index], 100, requestId));
+        restored = Player->getTradingFinancialState();
+        switch (types[index])
+        {
+            case "deposit":
+                ExpectEq(300, restored["cash"]);
+                ExpectEq(100, restored["bank"]);
+                break;
+            case "withdraw":
+                ExpectEq(100, restored["cash"]);
+                ExpectEq(300, restored["bank"]);
+                break;
+            case "borrow":
+                ExpectEq(500, restored["cash"]);
+                ExpectEq(100, restored["debt"]);
+                break;
+            case "repay":
+                ExpectEq(300, restored["cash"]);
+                ExpectEq(400, restored["debt"]);
+                break;
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void DomainStorehouseTransferPersistsLedgerAndInventoryTogether()
 {
     object dataAccess = clone_object("/lib/modules/secure/dataAccess.c");
@@ -978,6 +1209,118 @@ void DomainStorehouseTransferPersistsLedgerAndInventoryTogether()
         getService("warehouse")->getPersonalWarehouseInventory(Player);
     ExpectEq(2, storehouse["inventory"][oakPath]);
     ExpectEq(startingPersonal + 1, personalInventory[oakPath]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void HoldingDispatchPersistsThroughDatabaseRestoreAndFreshDueWork()
+{
+    object dataAccess = clone_object("/lib/modules/secure/dataAccess.c");
+    OriginalGorthaurData = dataAccess->getPlayerData("gorthaur");
+    destruct(dataAccess);
+
+    Player.restore("gorthaur");
+    Player.addPlayerHolding("argalach castle");
+    Player.initializeTrader();
+    getService("trading")->setupStartingChoice(Player, 1);
+    Player.addCash(2000);
+    Player.setCurrentLocation("argalach castle");
+
+    string oakPath = "/lib/instances/items/materials/wood/oak.c";
+    enablePersistenceStorehouse(([ oakPath: 3 ]));
+    ExpectTrue(getService("warehouse")->leaseWarehouse(Player, "Eledhel"));
+    mapping warehouse = Player->getWarehouse("Eledhel");
+    int startingWarehouseQuantity =
+        mappingp(warehouse["inventory"]) &&
+        member(warehouse["inventory"], oakPath) ?
+            warehouse["inventory"][oakPath] : 0;
+
+    object vehicle = Player.addVehicle("caravel", "argalach castle");
+    vehicle->initializeVehicle(
+        getService("vehicle")->queryVehicleBlueprint("caravel"));
+    vehicle->set("components", ([
+        "cargo1": "small cargo hold",
+        "cargo2": "small cargo hold"
+    ]));
+    string vehicleId = Player->getTraderVehicleId(vehicle);
+    string transferId = sprintf("domain-storehouse-%d-1", time());
+    object domainService = getService("domain");
+    ExpectTrue(domainService->transferDomainStorehouseToVehicleForPlayer(
+        Player, oakPath, 2, "argalach castle", transferId, vehicleId));
+    ExpectEq(1, domainService->getDomainStorehouse(Player,
+        "argalach castle")["inventory"][oakPath]);
+    ExpectEq(2, vehicle->getCargoQuantity(oakPath));
+
+    object dispatchService = getService("holdingFleetDispatch");
+    ExpectTrue(dispatchService->setEncounterForTesting(99, "", ([])));
+    string requestId = sprintf("holding-dispatch-%d-1", time());
+    mapping started = dispatchService->startHoldingFleetDispatch(Player,
+        requestId, vehicleId, "Eledhel");
+    ExpectTrue(started["success"], started["reason"]);
+    int arrivalMinute = started["dispatch"]["arrival minute"];
+
+    reloadPersistenceTestPlayer();
+    vehicle = Player->getTraderVehicleById(vehicleId);
+    ExpectTrue(objectp(vehicle));
+    ExpectEq(2, vehicle->getCargoQuantity(oakPath));
+    ExpectTrue(domainService->transferDomainStorehouseToVehicleForPlayer(
+        Player, oakPath, 2, "argalach castle", transferId, vehicleId));
+    ExpectEq(1, domainService->getDomainStorehouse(Player,
+        "argalach castle")["inventory"][oakPath]);
+    ExpectEq(2, vehicle->getCargoQuantity(oakPath));
+
+    dataAccess = clone_object("/lib/modules/secure/dataAccess.c");
+    mapping snapshot = dataAccess->getPlayerData("gorthaur");
+    destruct(dataAccess);
+    object dueWork = clone_object("/lib/services/dueWorkService.c");
+    mapping arrival = dueWork->processDueWorkSnapshotForTesting(snapshot,
+        arrivalMinute);
+    ExpectTrue(arrival["success"], arrival["error"]);
+    ExpectEq("arrived", arrival["data"]["trader"]["company"]
+        ["holding fleet dispatches"][requestId]["status"]);
+    ExpectTrue(dueWork->saveDueWorkSnapshotForTesting("gorthaur",
+        arrival["data"]));
+    destruct(dueWork);
+
+    reloadPersistenceTestPlayer();
+    vehicle = Player->getTraderVehicleById(vehicleId);
+    mapping dispatchStatus =
+        dispatchService->getHoldingFleetDispatchStatus(Player,
+        requestId);
+    ExpectEq("arrived", dispatchStatus["dispatch"]["status"]);
+    ExpectEq("holding-dispatch-arrival:" + requestId,
+        dispatchStatus["dispatch"]["arrival receipt"]);
+    ExpectEq("Eledhel", vehicle->getLocation());
+    ExpectEq(2, vehicle->getCargoQuantity(oakPath));
+
+    dataAccess = clone_object("/lib/modules/secure/dataAccess.c");
+    snapshot = dataAccess->getPlayerData("gorthaur");
+    destruct(dataAccess);
+    dueWork = clone_object("/lib/services/dueWorkService.c");
+    mapping replay = dueWork->processDueWorkSnapshotForTesting(snapshot,
+        arrivalMinute);
+    ExpectTrue(replay["success"]);
+    ExpectFalse(replay["changed"]);
+    ExpectEq("holding-dispatch-arrival:" + requestId,
+        replay["data"]["trader"]["company"]
+            ["holding fleet dispatches"][requestId]["arrival receipt"]);
+    destruct(dueWork);
+
+    mapping claimed = dispatchService->claimHoldingFleetDispatch(Player,
+        requestId);
+    ExpectTrue(claimed["success"], claimed["reason"]);
+    reloadPersistenceTestPlayer();
+    mapping repeatedClaim = dispatchService->claimHoldingFleetDispatch(
+        Player, requestId);
+    ExpectTrue(repeatedClaim["success"], repeatedClaim["reason"]);
+    reloadPersistenceTestPlayer();
+    vehicle = Player->getTraderVehicleById(vehicleId);
+    warehouse = Player->getWarehouse("Eledhel");
+    ExpectEq(startingWarehouseQuantity + 2,
+        warehouse["inventory"][oakPath]);
+    ExpectEq(0, vehicle->getCargoQuantity(oakPath));
+    mapping delivered =
+        dispatchService->getHoldingFleetDispatchStatus(Player, requestId);
+    ExpectEq("delivered", delivered["dispatch"]["status"]);
 }
 
 /////////////////////////////////////////////////////////////////////////////

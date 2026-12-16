@@ -778,7 +778,9 @@ public nomask int transferWarehouseToVehicle(object user, string item,
         stringp(location) && sizeof(location) &&
         getWarehouseLeaseStatus(user, location)["active"] &&
         ownsVehicleAtLocation(user, vehicle, location) &&
-        !getService("travel")->isVehicleOnPendingJourney(user, vehicle))
+        !getService("travel")->isVehicleOnPendingJourney(user, vehicle) &&
+        !getService("holdingFleetDispatch")->
+            isVehicleLockedForDispatch(user, vehicle))
     {
         mapping warehouse = user->getWarehouse(location);
         if (mappingp(warehouse["inventory"]) &&
@@ -823,6 +825,8 @@ public nomask int transferVehicleToWarehouse(object user, string item,
         getWarehouseLeaseStatus(user, location)["active"] &&
         ownsVehicleAtLocation(user, vehicle, location) &&
         !getService("travel")->isVehicleOnPendingJourney(user, vehicle) &&
+        !getService("holdingFleetDispatch")->
+            isVehicleLockedForDispatch(user, vehicle) &&
         vehicle->getCargoQuantity(item) >= quantity)
     {
         mapping warehouse = user->getWarehouse(location);

@@ -145,7 +145,7 @@ public nomask int processDomainFacilityWorkOrder(mapping workOrder,
 
         if (cycles > MAX_DOMAIN_PRODUCTION_CYCLES_PER_RUN)
         {
-            cycles = MAX_RESOURCE_SITE_HOURS_PER_RUN;
+            cycles = MAX_DOMAIN_PRODUCTION_CYCLES_PER_RUN;
         }
         if (cycles > workOrder["source remaining"])
         {

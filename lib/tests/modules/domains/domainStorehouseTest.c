@@ -6,6 +6,7 @@ inherit "/lib/tests/framework/testFixture.c";
 object Player;
 object TaskSelector;
 object StorehouseSelector;
+object VehicleSelector;
 private object Database;
 
 private string oak =
@@ -18,7 +19,8 @@ void Init()
 {
     ignoreList += ({ "findTaskOption", "findStorehouseOption", "addMaterial",
         "completeWarehouseConstruction", "operationId", "addMaterialTo",
-        "leasePortWarehouse", "seedStorehouseStock" });
+        "leasePortWarehouse", "seedStorehouseStock", "addHoldingWagon",
+        "makeCargoVehicle", "runtimeSnapshot", "findVehicleOption" });
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -41,6 +43,10 @@ void CleanUp()
     if (objectp(TaskSelector))
     {
         destruct(TaskSelector);
+    }
+    if (objectp(VehicleSelector))
+    {
+        destruct(VehicleSelector);
     }
     if (objectp(Database))
     {
@@ -96,6 +102,26 @@ private string findStorehouseOption(string optionText)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private string findVehicleOption(string optionText)
+{
+    string ret = "0";
+    string message = Player->caughtMessage();
+    if (stringp(message) && sizeof(message))
+    {
+        foreach (string line in explode(message, "\n"))
+        {
+            line = regreplace(line, "\x1B\\[[0-9;]*[A-Za-z]", "", 1);
+            if (sizeof(regexp(({ line }), optionText)))
+            {
+                ret = regreplace(line, "^[^0-9]*([0-9]+).*", "\\1", 1);
+                break;
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private string operationId(int sequence)
 {
     return sprintf("domain-storehouse-%d-%d", time(), sequence);
@@ -125,6 +151,43 @@ private int leasePortWarehouse(string portName)
     Player->initializeTrader();
     Player->addCash(2000);
     return getService("warehouse")->leaseWarehouse(Player, portName);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private object makeCargoVehicle(string type, string location)
+{
+    Player->initializeTrader();
+    object ret = Player->addVehicle(type, location);
+    if (objectp(ret))
+    {
+        ret->initializeVehicle(
+            getService("vehicle")->queryVehicleBlueprint(type));
+        ret->set("components", ([
+            "cargo1": "small cargo hold",
+            "cargo2": "small cargo hold"
+        ]));
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private object addHoldingWagon()
+{
+    return makeCargoVehicle("wagon", "argalach castle");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private mapping runtimeSnapshot()
+{
+    mapping domains = Player->snapshotDomainsForTest();
+    mapping trader = Player->snapshotTraderForTest();
+
+    return ([
+        "holdings": domains["holdings"],
+        "henchmen": domains["henchmen"],
+        "trader": trader["trader"],
+        "runtime domain revision": 0
+    ]);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -619,6 +682,236 @@ void StorehousePortTransferRecoveryReplaysReceiptWithoutMovingStockAgain()
 
     destruct(StorehouseSelector);
     destruct(restored);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void StorehouseVehicleTransferUsesStableReceiptAcrossRestore()
+{
+    ExpectTrue(seedStorehouseStock(iron, 3, 110));
+    object vehicle = addHoldingWagon();
+    string vehicleId = Player->getTraderVehicleId(vehicle);
+    string request = operationId(111);
+    object service = getService("domain");
+
+    ExpectTrue(service->transferDomainStorehouseToVehicleForPlayer(Player,
+        iron, 2, "argalach castle", request, vehicleId));
+    ExpectEq(1, service->getDomainStorehouse(Player,
+        "argalach castle")["inventory"][iron]);
+    ExpectEq(2, vehicle->getCargoQuantity(iron));
+
+    object restored = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    restored->addPlayerHolding("argalach castle");
+    restored->restoreDomainsForTest(Player->snapshotDomainsForTest());
+    restored->restoreTraderForTest(Player->snapshotTraderForTest());
+    object restoredVehicle = restored->getTraderVehicleById(vehicleId);
+    ExpectTrue(objectp(restoredVehicle));
+    ExpectTrue(service->transferDomainStorehouseToVehicleForPlayer(restored,
+        iron, 2, "argalach castle", request, vehicleId));
+    ExpectEq(2, restoredVehicle->getCargoQuantity(iron));
+    ExpectEq(1, service->getDomainStorehouse(restored,
+        "argalach castle")["inventory"][iron]);
+    ExpectFalse(service->transferDomainStorehouseToVehicleForPlayer(restored,
+        iron, 1, "argalach castle", request, vehicleId),
+        "A replay receipt must reject a changed quantity");
+    ExpectFalse(service->transferDomainStorehouseToVehicleForPlayer(restored,
+        iron, 2, "argalach castle", request, vehicleId + "-different"),
+        "A replay receipt must bind to the original fleet ID");
+
+    destruct(restored);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void StorehouseVehicleLoadingRequiresLocalRouteAndCapacity()
+{
+    ExpectTrue(seedStorehouseStock(iron, 3, 115));
+    object wagon = addHoldingWagon();
+    object distantWagon = makeCargoVehicle("wagon", "distant location");
+    object barge = makeCargoVehicle("barge", "argalach castle");
+    object caravel = makeCargoVehicle("caravel", "argalach castle");
+    int startingCargo = wagon->getCapacity() - 1;
+    wagon->addCargo(iron, startingCargo);
+    object service = getService("domain");
+
+    ExpectFalse(service->transferDomainStorehouseToVehicleForPlayer(Player,
+        iron, 2, "argalach castle", operationId(116),
+        Player->getTraderVehicleId(wagon)),
+        "A transfer must not exceed the vehicle's remaining capacity");
+    ExpectFalse(service->transferDomainStorehouseToVehicleForPlayer(Player,
+        iron, 1, "argalach castle", operationId(117),
+        Player->getTraderVehicleId(distantWagon)),
+        "A vehicle at another location cannot receive holding stock");
+    ExpectFalse(service->transferDomainStorehouseToVehicleForPlayer(Player,
+        iron, 1, "argalach castle", operationId(118),
+        Player->getTraderVehicleId(barge)),
+        "River craft cannot use Argalen's maritime routes");
+    ExpectTrue(service->transferDomainStorehouseToVehicleForPlayer(Player,
+        iron, 1, "argalach castle", operationId(119),
+        Player->getTraderVehicleId(caravel)),
+        "A holding storehouse can load a vessel supported by its port");
+    ExpectEq(2, service->getDomainStorehouse(Player,
+        "argalach castle")["inventory"][iron]);
+    ExpectEq(startingCargo, wagon->getCargoQuantity(iron));
+    ExpectEq(0, distantWagon->getCargoQuantity(iron));
+    ExpectEq(0, barge->getCargoQuantity(iron));
+    ExpectEq(1, caravel->getCargoQuantity(iron));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ArgalenStorehouseCargoCanSailToMinlach()
+{
+    Player->initializeTrader();
+    Player->setCurrentLocation("argalach castle");
+    Player->addCash(5000);
+    ExpectTrue(seedStorehouseStock(oak, 1, 120));
+
+    object caravel = makeCargoVehicle("caravel", "argalach castle");
+    object domainService = getService("domain");
+    string transferId = operationId(121);
+    ExpectTrue(domainService->transferDomainStorehouseToVehicleForPlayer(
+        Player, oak, 1, "argalach castle", transferId,
+        Player->getTraderVehicleId(caravel)));
+    ExpectEq(0, domainService->getDomainStorehouse(Player,
+        "argalach castle")["inventory"][oak]);
+    ExpectEq(1, caravel->getCargoQuantity(oak));
+
+    object argalenPort = getService("trading")->getPort("argalach castle");
+    mapping routeInfo = argalenPort->getTradeRoutes()["Minlach"] + ([]);
+    routeInfo["days"] = 0;
+    routeInfo["danger"] = 0;
+    string journeyId = operationId(122);
+    object travelService = getService("travel");
+    ExpectTrue(travelService->beginJourney(Player, journeyId,
+        "argalach castle", "Minlach", routeInfo, 0, caravel, ([])));
+
+    Player->setCurrentLocation("Minlach");
+    caravel->setLocation("Minlach");
+    ExpectTrue(travelService->completeJourney(Player, journeyId, 1));
+    mapping journey = Player->getTravelJourneyState();
+    ExpectEq("arrived", journey["status"]);
+    ExpectEq(1, caravel->getCargoQuantity(oak),
+        "The loaded holding cargo arrives aboard the caravel");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ArgalenStorehouseCargoCanBeDispatchedToEledhel()
+{
+    Player->initializeTrader();
+    Player->setCurrentLocation("argalach castle");
+    ExpectTrue(seedStorehouseStock(oak, 1, 123));
+    ExpectTrue(leasePortWarehouse("Eledhel"));
+
+    object caravel = makeCargoVehicle("caravel", "argalach castle");
+    object domainService = getService("domain");
+    string vehicleId = Player->getTraderVehicleId(caravel);
+    string transferId = operationId(124);
+    ExpectTrue(domainService->transferDomainStorehouseToVehicleForPlayer(
+        Player, oak, 1, "argalach castle", transferId, vehicleId));
+    ExpectEq(0, domainService->getDomainStorehouse(Player,
+        "argalach castle")["inventory"][oak]);
+    ExpectEq(1, caravel->getCargoQuantity(oak));
+
+    object dispatchService = getService("holdingFleetDispatch");
+    ExpectTrue(dispatchService->setEncounterForTesting(99, "", ([])));
+    VehicleSelector = clone_object(
+        "/lib/modules/domains/trading/selectors/vehicleSelector.c");
+    VehicleSelector->setLocation("argalach castle");
+    move_object(VehicleSelector, Player);
+    VehicleSelector->initiateSelector(Player);
+    string dispatchOption = findVehicleOption("Dispatch .* to Eledhel");
+    ExpectTrue(dispatchOption != "0",
+        "The local fleet menu exposes the registered dispatch route.");
+    if (dispatchOption != "0")
+    {
+        command(dispatchOption, Player);
+    }
+    mapping dispatches =
+        dispatchService->getOwnerHoldingFleetDispatches(Player);
+    string requestId;
+    mapping started;
+    foreach (string id, mapping dispatch in dispatches)
+    {
+        if (dispatch["destination"] == "Eledhel")
+        {
+            requestId = id;
+            started = dispatch;
+        }
+    }
+    ExpectTrue(stringp(requestId) && sizeof(requestId));
+    ExpectEq("in transit", started["status"]);
+    ExpectEq("argalach castle", Player->getCurrentLocation());
+
+    int arrivalMinute = started["arrival minute"];
+    mapping due = getService("dueWork")->
+        processDueWorkSnapshotForTesting(runtimeSnapshot(), arrivalMinute);
+    ExpectTrue(due["success"]);
+    ExpectEq(1, due["processed"]);
+    ExpectEq("arrived", due["data"]["trader"]["company"]
+        ["holding fleet dispatches"][requestId]["status"]);
+    Player->restoreTraderForTest(([
+        "trader": due["data"]["trader"]
+    ]));
+    caravel = Player->getTraderVehicleById(vehicleId);
+    ExpectEq("Eledhel", caravel->getLocation());
+    ExpectEq("argalach castle", caravel->query("home location"));
+
+    VehicleSelector->initiateSelector(Player);
+    string claimOption = findVehicleOption("Claim delivery at Eledhel");
+    ExpectTrue(claimOption != "0",
+        "The arrived dispatch exposes its warehouse claim in the fleet menu.");
+    if (claimOption != "0")
+    {
+        command(claimOption, Player);
+    }
+    mapping warehouse = Player->getWarehouseState("Eledhel");
+    caravel = Player->getTraderVehicleById(vehicleId);
+
+    ExpectEq(1, warehouse["inventory"][oak]);
+    ExpectEq(0, caravel->getCargoQuantity(oak));
+    ExpectEq("argalach castle", Player->getCurrentLocation());
+    ExpectEq("delivered",
+        dispatchService->getHoldingFleetDispatchStatus(Player,
+            requestId)["dispatch"]["status"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FailedStorehouseVehicleSaveRestoresStockAndCargo()
+{
+    ExpectTrue(seedStorehouseStock(iron, 3, 112));
+    object vehicle = addHoldingWagon();
+    string vehicleId = Player->getTraderVehicleId(vehicle);
+    Player->failPersonalWarehouseTransferPersistenceForTest(1);
+
+    ExpectFalse(getService("domain")->
+        transferDomainStorehouseToVehicleForPlayer(Player, iron, 2,
+            "argalach castle", operationId(113), vehicleId));
+    ExpectEq(3, getService("domain")->getDomainStorehouse(Player,
+        "argalach castle")["inventory"][iron]);
+    ExpectEq(0, vehicle->getCargoQuantity(iron));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void StorehouseSelectorLoadsMaterialsIntoHoldingVehicle()
+{
+    ExpectTrue(seedStorehouseStock(iron, 3, 114));
+    object vehicle = addHoldingWagon();
+    StorehouseSelector = clone_object(
+        "/lib/modules/domains/domainStorehouseSelector.c");
+    StorehouseSelector->setLocation("argalach castle");
+    move_object(StorehouseSelector, Player);
+    StorehouseSelector->initiateSelector(Player);
+
+    StorehouseSelector->applySelection(
+        findStorehouseOption("Load Materials into Vehicle"));
+    StorehouseSelector->applySelection(findStorehouseOption("Wagon"));
+    StorehouseSelector->applySelection(findStorehouseOption("Iron"));
+    StorehouseSelector->applySelection(findStorehouseOption("3 units"));
+
+    ExpectFalse(member(getService("domain")->getDomainStorehouse(Player,
+        "argalach castle")["inventory"], iron));
+    ExpectEq(3, vehicle->getCargoQuantity(iron));
+    ExpectSubStringMatch("Loaded 3 units",
+        implode(Player->caughtMessages(), "\n"));
 }
 
 /////////////////////////////////////////////////////////////////////////////

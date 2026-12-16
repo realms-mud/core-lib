@@ -19,11 +19,11 @@ public void Setup()
     setPortType("small");
 
     // Specialties (cheaper here)
-    addSpecialty("seafood", 0.7);         // 30% cheaper - local catch
     addSpecialty("wood", 0.85);           // 15% cheaper - coastal forests
 
     // Import needs (more expensive here)
-    addImportNeed("textiles", 1.2);       // 20% markup - limited local production
+    addImportNeed("clothing", 1.2);       // 20% markup - limited local production
+    addImportNeed("textile", 1.2);
     addImportNeed("weapons", 1.15);       // 15% markup - small city, imports arms
     configureLocalMarketItemWithBudget(
         "/lib/instances/items/materials/wood/oak.c", 0.85, 12, 12, 1701,

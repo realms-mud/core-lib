@@ -385,6 +385,84 @@ void DomainProductionUsesFiniteStockCapacityAndBoundedCatchup()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void OfflineMiningCompanyProductionIsBoundedCappedAndReplaySafe()
+{
+    Player->seedDomainUpgradeForTest("eledhel trading post", "trading",
+        "mining company");
+    object service = getService("dueWork");
+    service->reconcileDomainProductionForPlayer(Player, 0);
+
+    object miner = Player->addHenchman("eledhel trading post", ([
+        "name": "Offline Mine Worker",
+        "type": "miner",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    object foreman = Player->addHenchman("eledhel trading post", ([
+        "name": "Offline Mine Foreman",
+        "type": "foreman",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    object domainService = getService("domain");
+    ExpectTrue(domainService->assignHenchmanToFacilityWorkOrderForPlayer(
+        Player, "eledhel trading post", miner->rosterId()));
+    ExpectTrue(domainService->assignHenchmanToFacilityWorkOrderForPlayer(
+        Player, "eledhel trading post", foreman->rosterId()));
+
+    int now = time();
+    ExpectTrue(Player->setDomainFacilityProductionTimeForTest(
+        "eledhel trading post", now - 20 * 3600));
+    mapping snapshot = playerSnapshot();
+    mapping first = service->processDueWorkSnapshotForTesting(snapshot,
+        getService("environment")->worldMinute());
+    mapping replay = service->processDueWorkSnapshotForTesting(first["data"],
+        getService("environment")->worldMinute());
+    mapping firstOrder = first["data"]["holdings"]
+        ["eledhel trading post"]["facility work orders"]["mining company"];
+    mapping replayOrder = replay["data"]["holdings"]
+        ["eledhel trading post"]["facility work orders"]["mining company"];
+
+    ExpectTrue(first["success"]);
+    ExpectEq(8, first["processed"],
+        "Offline production catches up at most eight cycles per pass");
+    ExpectEq(16, firstOrder["stock"]);
+    ExpectEq(4, firstOrder["source remaining"]);
+    ExpectTrue(replay["success"]);
+    ExpectEq(4, replay["processed"],
+        "A later pass advances only the remaining due production");
+    ExpectEq(24, replayOrder["stock"]);
+    ExpectEq(0, replayOrder["source remaining"]);
+
+    mapping completedReplay = service->processDueWorkSnapshotForTesting(
+        replay["data"], getService("environment")->worldMinute());
+    mapping completedOrder = completedReplay["data"]["holdings"]
+        ["eledhel trading post"]["facility work orders"]["mining company"];
+    ExpectTrue(completedReplay["success"]);
+    ExpectFalse(completedReplay["changed"]);
+    ExpectEq(0, completedReplay["processed"]);
+    ExpectEq(replayOrder["stock"], completedOrder["stock"],
+        "Replaying completed production does not duplicate output");
+
+    mapping cappedSnapshot = deep_copy(snapshot);
+    mapping cappedOrder = cappedSnapshot["holdings"]
+        ["eledhel trading post"]["facility work orders"]["mining company"];
+    cappedOrder["stock"] = 20;
+    mapping capped = service->processDueWorkSnapshotForTesting(
+        cappedSnapshot, getService("environment")->worldMinute());
+    mapping cappedResult = capped["data"]["holdings"]
+        ["eledhel trading post"]["facility work orders"]["mining company"];
+
+    ExpectTrue(capped["success"]);
+    ExpectEq(2, capped["processed"]);
+    ExpectEq(24, cappedResult["stock"],
+        "Offline production never exceeds the facility stock capacity");
+    ExpectEq(10, cappedResult["source remaining"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void MiningCompanyWorkOrderInitializationIsIdempotent()
 {
     int completedAt = time() - 60;

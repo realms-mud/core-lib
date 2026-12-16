@@ -287,6 +287,24 @@ private void addDutyReleaseOption(object worker, string rosterId,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private void addFixedEmplacementCrewReleaseOption(object worker,
+    string rosterId, mapping duty, mapping state)
+{
+    state["menu"][to_string(state["next choice"])] = ([
+        "name": sprintf("Release %s from fixed emplacement crew",
+            this_object()->getHenchmanDisplayName(worker)),
+        "type": "release fixed emplacement crew",
+        "roster id": rosterId,
+        "duty": duty["duty"],
+        "reference": duty["reference"],
+        "description": sprintf("Release %s from fixed emplacement crew.\n",
+            this_object()->getHenchmanDisplayName(worker)),
+        "canShow": 1
+    ]);
+    state["next choice"] = state["next choice"] + 1;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private void addFacilityWorkAssignmentOption(object worker, string rosterId,
     string location, mapping workOrder, mapping state)
 {
@@ -379,6 +397,11 @@ private void addWorkerTaskOptions(object worker, string rosterId,
         addResourceSiteReleaseOptions(worker, rosterId, resourceOrders,
             state);
     }
+    else if (!projectBound && mappingp(duty) &&
+        duty["duty"] == "fixed emplacement crew")
+    {
+        addFixedEmplacementCrewReleaseOption(worker, rosterId, duty, state);
+    }
     else if (!projectBound && mappingp(duty))
     {
         addDutyReleaseOption(worker, rosterId, duty, state);
@@ -391,6 +414,63 @@ private void addWorkerTaskOptions(object worker, string rosterId,
         addResourceSiteWorkAssignmentOptions(worker, rosterId,
             resourceOrders, state);
         addGeneralDutyAssignmentOption(worker, rosterId, location, state);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void addFixedEmplacementCrewOptions(mapping workers,
+    mapping projects, mapping providers, mapping state)
+{
+    foreach (string providerKey, mapping provider in providers)
+    {
+        mapping blueprint = provider["blueprint"];
+        mapping crew = mappingp(blueprint) &&
+            mappingp(blueprint["crew"]) ? blueprint["crew"] : ([]);
+        mapping assignments = mappingp(provider["assigned workers"]) ?
+            provider["assigned workers"] : ([]);
+
+        foreach (string role, int required in crew)
+        {
+            mixed assignedIds = assignments[role];
+            int assignedCount = pointerp(assignedIds) ?
+                sizeof(assignedIds) : 0;
+            if (assignedCount < required)
+            {
+                foreach (string rosterId, object worker in workers)
+                {
+                    mapping duty = objectp(worker) ?
+                        worker->dutyAssignment() : 0;
+                    int projectBound = taskWorkerIsProjectBound(projects,
+                        rosterId) || (mappingp(duty) &&
+                        duty["duty"] == "pending project");
+
+                    if (objectp(worker) && worker->type() == role &&
+                        worker->activity() == "idle" &&
+                        !mappingp(duty) && !projectBound)
+                    {
+                        state["menu"][to_string(state["next choice"])] = ([
+                            "name": sprintf(
+                                "Assign %s to %s crew",
+                                this_object()->getHenchmanDisplayName(worker),
+                                blueprint["name"]),
+                            "type": "assign fixed emplacement crew",
+                            "roster id": rosterId,
+                            "provider section":
+                                provider["provider"]["section"],
+                            "blueprint": provider["provider"]["blueprint"],
+                            "duty": "fixed emplacement crew",
+                            "reference": provider["duty reference"],
+                            "description": sprintf(
+                                "Assign %s as an %s for the %s.\n",
+                                this_object()->getHenchmanDisplayName(worker),
+                                role, blueprint["name"]),
+                            "canShow": 1
+                        ]);
+                        state["next choice"] = state["next choice"] + 1;
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -447,6 +527,10 @@ public nomask mapping getTaskMenu(object user, string location)
         mapping workOrder = user->getDomainFacilityWorkOrder(location);
         mapping resourceOrders =
             user->getDomainResourceSiteWorkOrders(location);
+        object domainService = getService("domain");
+        mapping fixedEmplacements = objectp(domainService) ?
+            domainService->getCommittedFixedEmplacementProvidersForPlayer(
+                user, location) : ([]);
         state["description"] = sprintf("Staff at %s:\n", location);
 
         if (sizeof(workOrder))
@@ -481,8 +565,19 @@ public nomask mapping getTaskMenu(object user, string location)
             ]);
             state["next choice"] = state["next choice"] + 1;
         }
+        state["menu"][to_string(state["next choice"])] = ([
+            "name": "Manage Holding Fleet",
+            "type": "holding fleet",
+            "description": "Purchase and manage vehicles based at this "
+                "holding, and assign local staff as crew. Connected ports "
+                "allow vessels with matching routes.\n",
+            "canShow": 1
+        ]);
+        state["next choice"] = state["next choice"] + 1;
         addStaffRosterOptions(location, workers, projects, workOrder,
             resourceOrders, state);
+        addFixedEmplacementCrewOptions(workers, projects, fixedEmplacements,
+            state);
         state["menu"]["1"] = ([
             "name": "Review Staff Duties",
             "type": "status",

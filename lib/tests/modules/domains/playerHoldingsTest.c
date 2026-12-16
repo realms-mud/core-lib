@@ -102,42 +102,42 @@ void DisplaysPlayerHoldingInRegionMap()
     getService("environment");
 
     ToggleCallOutBypass();
-    Player.addPlayerHolding("argalach castle");
-    Player.seedDomainUpgradeForTest("argalach castle", "keep", "stone keep");
-    Player.seedDomainUpgradeForTest("argalach castle", "northwest tower", "mage northwest tower");
-    Player.seedDomainUpgradeForTest("argalach castle", "northeast tower", "mage northeast tower");
-    Player.seedDomainUpgradeForTest("argalach castle", "southwest tower", "mage southwest tower");
-    Player.seedDomainUpgradeForTest("argalach castle", "southeast tower", "mage southeast tower");
-    Player.seedDomainUpgradeForTest("argalach castle", "northwest castle tower", "mage northwest castle tower");
-    Player.seedDomainUpgradeForTest("argalach castle", "northeast castle tower", "mage northeast castle tower");
-    Player.seedDomainUpgradeForTest("argalach castle", "southwest castle tower", "ballista southwest castle tower");
-    Player.seedDomainUpgradeForTest("argalach castle", "north castle tower", "gate north castle tower");
-    Player.seedDomainUpgradeForTest("argalach castle", "south castle tower", "gate south castle tower");
-    Player.seedDomainUpgradeForTest("argalach castle", "west castle tower", "archer's west castle tower");
-    Player.seedDomainUpgradeForTest("argalach castle", "east castle tower", "gate east castle tower");
-    Player.seedDomainUpgradeForTest("argalach castle", "southeast castle tower", "mage southeast castle tower");
-    Player.seedDomainUpgradeForTest("argalach castle", "north tower", "ballista north tower");
-    Player.seedDomainUpgradeForTest("argalach castle", "south tower", "ballista south tower");
-    Player.seedDomainUpgradeForTest("argalach castle", "west tower", "gate west tower");
-    Player.seedDomainUpgradeForTest("argalach castle", "east tower", "ballista east tower");
-    Player.seedDomainUpgradeForTest("argalach castle", "western north wall", "stone western north wall");
-    Player.seedDomainUpgradeForTest("argalach castle", "eastern north wall", "stone eastern north wall");
-    Player.seedDomainUpgradeForTest("argalach castle", "western south wall", "stone western south wall");
-    Player.seedDomainUpgradeForTest("argalach castle", "eastern south wall", "stone eastern south wall");
-    Player.seedDomainUpgradeForTest("argalach castle", "northern west wall", "stone northern west wall");
-    Player.seedDomainUpgradeForTest("argalach castle", "southern west wall", "stone southern west wall");
-    Player.seedDomainUpgradeForTest("argalach castle", "northern east wall", "stone northern east wall");
-    Player.seedDomainUpgradeForTest("argalach castle", "southern east wall", "stone southern east wall");
-    Player.seedDomainUpgradeForTest("argalach castle", "western north castle wall", "stone western north castle wall");
-    Player.seedDomainUpgradeForTest("argalach castle", "western south castle wall", "stone western south castle wall");
-    Player.seedDomainUpgradeForTest("argalach castle", "eastern north castle wall", "stone eastern north castle wall");
-    Player.seedDomainUpgradeForTest("argalach castle", "eastern south castle wall", "stone eastern south castle wall");
-    Player.seedDomainUpgradeForTest("argalach castle", "northern west castle wall", "stone northern west castle wall");
-    Player.seedDomainUpgradeForTest("argalach castle", "northern east castle wall", "stone northern east castle wall");
-    Player.seedDomainUpgradeForTest("argalach castle", "southern west castle wall", "stone southern west castle wall");
-    Player.seedDomainUpgradeForTest("argalach castle", "southern east castle wall", "stone southern east castle wall");
+    Player.addPlayerHolding("durthan castle");
+    Player.seedDomainUpgradeForTest("durthan castle", "keep", "stone keep");
+    Player.seedDomainUpgradeForTest("durthan castle", "northwest tower", "mage northwest tower");
+    Player.seedDomainUpgradeForTest("durthan castle", "northeast tower", "mage northeast tower");
+    Player.seedDomainUpgradeForTest("durthan castle", "southwest tower", "mage southwest tower");
+    Player.seedDomainUpgradeForTest("durthan castle", "southeast tower", "mage southeast tower");
+    Player.seedDomainUpgradeForTest("durthan castle", "northwest castle tower", "mage northwest castle tower");
+    Player.seedDomainUpgradeForTest("durthan castle", "northeast castle tower", "mage northeast castle tower");
+    Player.seedDomainUpgradeForTest("durthan castle", "southwest castle tower", "ballista southwest castle tower");
+    Player.seedDomainUpgradeForTest("durthan castle", "north castle tower", "gate north castle tower");
+    Player.seedDomainUpgradeForTest("durthan castle", "south castle tower", "gate south castle tower");
+    Player.seedDomainUpgradeForTest("durthan castle", "west castle tower", "archer's west castle tower");
+    Player.seedDomainUpgradeForTest("durthan castle", "east castle tower", "gate east castle tower");
+    Player.seedDomainUpgradeForTest("durthan castle", "southeast castle tower", "mage southeast castle tower");
+    Player.seedDomainUpgradeForTest("durthan castle", "north tower", "ballista north tower");
+    Player.seedDomainUpgradeForTest("durthan castle", "south tower", "ballista south tower");
+    Player.seedDomainUpgradeForTest("durthan castle", "west tower", "gate west tower");
+    Player.seedDomainUpgradeForTest("durthan castle", "east tower", "ballista east tower");
+    Player.seedDomainUpgradeForTest("durthan castle", "western north wall", "stone western north wall");
+    Player.seedDomainUpgradeForTest("durthan castle", "eastern north wall", "stone eastern north wall");
+    Player.seedDomainUpgradeForTest("durthan castle", "western south wall", "stone western south wall");
+    Player.seedDomainUpgradeForTest("durthan castle", "eastern south wall", "stone eastern south wall");
+    Player.seedDomainUpgradeForTest("durthan castle", "northern west wall", "stone northern west wall");
+    Player.seedDomainUpgradeForTest("durthan castle", "southern west wall", "stone southern west wall");
+    Player.seedDomainUpgradeForTest("durthan castle", "northern east wall", "stone northern east wall");
+    Player.seedDomainUpgradeForTest("durthan castle", "southern east wall", "stone southern east wall");
+    Player.seedDomainUpgradeForTest("durthan castle", "western north castle wall", "stone western north castle wall");
+    Player.seedDomainUpgradeForTest("durthan castle", "western south castle wall", "stone western south castle wall");
+    Player.seedDomainUpgradeForTest("durthan castle", "eastern north castle wall", "stone eastern north castle wall");
+    Player.seedDomainUpgradeForTest("durthan castle", "eastern south castle wall", "stone eastern south castle wall");
+    Player.seedDomainUpgradeForTest("durthan castle", "northern west castle wall", "stone northern west castle wall");
+    Player.seedDomainUpgradeForTest("durthan castle", "northern east castle wall", "stone northern east castle wall");
+    Player.seedDomainUpgradeForTest("durthan castle", "southern west castle wall", "stone southern west castle wall");
+    Player.seedDomainUpgradeForTest("durthan castle", "southern east castle wall", "stone southern east castle wall");
 
-    Region.loadDomain(Player, "argalach castle");
+    Region.loadDomain(Player, "durthan castle");
 
     ExpectEq("\n                                                                           \n"
         "                              +====+            +==---==+            +====+\n"
@@ -178,8 +178,8 @@ void DisplaysPlayerHoldingInRegionMap()
 void DomainSegmentsAreAddressableAndOnlyExitToMappedNeighbors()
 {
     ToggleCallOutBypass();
-    Player.addPlayerHolding("argalach castle");
-    Region.loadDomain(Player, "argalach castle");
+    Player.addPlayerHolding("durthan castle");
+    Region.loadDomain(Player, "durthan castle");
 
     string *segments = Region.getDomainSegmentKeys();
     ExpectEq(153, sizeof(segments));

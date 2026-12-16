@@ -50,9 +50,13 @@ private nomask mapping defaultTradingCompany()
         "active contracts": ([]),
         "hull projects": ([]),
         "journey": ([]),
+        "holding fleet dispatches": ([]),
         "personal warehouse transfer receipts": ([]),
         "personal warehouse transfer receipt order": ({}),
-        "pending personal warehouse transfer": ([])
+        "pending personal warehouse transfer": ([]),
+        "bank transaction receipts": ([]),
+        "bank transaction receipt order": ({}),
+        "pending bank transaction": ([])
     ]);
 }
 
@@ -175,6 +179,8 @@ private nomask string validateSnapshot(mapping snapshot, int recordVersion)
             !mappingp(company["hull projects"])) ||
         (member(company, "journey") &&
             !mappingp(company["journey"])) ||
+        (member(company, "holding fleet dispatches") &&
+            !mappingp(company["holding fleet dispatches"])) ||
         (member(company, "personal warehouse transfer receipts") &&
             !mappingp(company["personal warehouse transfer receipts"])) ||
         (member(company, "personal warehouse transfer receipt order") &&
@@ -182,6 +188,12 @@ private nomask string validateSnapshot(mapping snapshot, int recordVersion)
                 company["personal warehouse transfer receipt order"])) ||
         (member(company, "pending personal warehouse transfer") &&
             !mappingp(company["pending personal warehouse transfer"])) ||
+        (member(company, "bank transaction receipts") &&
+            !mappingp(company["bank transaction receipts"])) ||
+        (member(company, "bank transaction receipt order") &&
+            !pointerp(company["bank transaction receipt order"])) ||
+        (member(company, "pending bank transaction") &&
+            !mappingp(company["pending bank transaction"])) ||
         !stringp(snapshot["location"]) ||
         !intp(snapshot["experience"]) ||
         !intp(snapshot["last interest calculation"]) ||
@@ -375,6 +387,15 @@ private nomask mapping prepareRestore(object user, mapping snapshot)
     {
         ret["failure"] = "Invalid saved trading journey.";
     }
+    if (!sizeof(ret["failure"]) &&
+        !getService("holdingFleetDispatch")->
+            validHoldingFleetDispatches(
+                mappingp(company["holding fleet dispatches"]) ?
+                    company["holding fleet dispatches"] : ([]),
+                ret["vehicles"]))
+    {
+        ret["failure"] = "Invalid saved holding fleet dispatch.";
+    }
     if (!sizeof(ret["failure"]))
     {
         mapping runs = restoreTradeRuns(
@@ -410,6 +431,22 @@ private nomask mapping normalizedCompany(mapping company)
     if (!mappingp(ret["pending personal warehouse transfer"]))
     {
         ret["pending personal warehouse transfer"] = ([]);
+    }
+    if (!mappingp(ret["bank transaction receipts"]))
+    {
+        ret["bank transaction receipts"] = ([]);
+    }
+    if (!pointerp(ret["bank transaction receipt order"]))
+    {
+        ret["bank transaction receipt order"] = ({});
+    }
+    if (!mappingp(ret["pending bank transaction"]))
+    {
+        ret["pending bank transaction"] = ([]);
+    }
+    if (!mappingp(ret["holding fleet dispatches"]))
+    {
+        ret["holding fleet dispatches"] = ([]);
     }
     return ret;
 }

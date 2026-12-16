@@ -20,9 +20,9 @@ public void Setup()
     setPortType("major");
 
     // Specialties (cheaper here)
-    addSpecialty("textiles", 0.8);        // 20% cheaper - renowned weaving
+    addSpecialty("clothing", 0.8);       // 20% cheaper - renowned weaving
+    addSpecialty("textile", 0.8);
     addSpecialty("grain", 0.85);          // 15% cheaper - fertile hinterlands
-    addSpecialty("seafood", 0.9);         // 10% cheaper - coastal abundance
 
     // Import needs (more expensive here)
     addImportNeed("spices", 1.2);         // 20% markup - imported luxury

@@ -28,7 +28,29 @@ public void Setup()
 
     // Import needs (more expensive here)
     addImportNeed("spices", 1.2);         // 20% markup - limited access
-    addImportNeed("textiles", 1.15);      // 15% markup - small market
+    addImportNeed("clothing", 1.15);     // 15% markup - small market
+    addImportNeed("textile", 1.15);
+    configureLocalMarketItemWithSpreadAndBudget(
+        "/lib/instances/items/food/plants/grains/wheat.c", 0.85,
+        10, 16, 0, 500000, 250);
+    configureLocalMarketSchedule(
+        "/lib/instances/items/food/plants/grains/wheat.c", 2, 1, 21600);
+    configureLocalMarketItemWithSpreadAndBudget(
+        "/lib/instances/items/food/plants/fruit/apple.c", 0.85,
+        8, 12, 0, 500000, 250);
+    configureLocalMarketSchedule(
+        "/lib/instances/items/food/plants/fruit/apple.c", 2, 1, 21600);
+    configureLocalMarketItemWithSpreadAndBudget(
+        "/lib/instances/items/food/plants/fruit/black-peppercorn.c", 1.20,
+        3, 10, 0, 500000, 250);
+    configureLocalMarketSchedule(
+        "/lib/instances/items/food/plants/fruit/black-peppercorn.c",
+        1, 2, 21600);
+    configureLocalMarketItemWithSpreadAndBudget(
+        "/lib/instances/items/materials/textile/silk.c", 1.15,
+        2, 8, 0, 500000, 250);
+    configureLocalMarketSchedule(
+        "/lib/instances/items/materials/textile/silk.c", 1, 2, 21600);
     configureLocalMarketItemWithSpreadAndBudget(
         "/lib/instances/items/materials/wood/oak.c", 0.9, 8, 10, 0,
         500000, 250);
@@ -50,6 +72,7 @@ public void Setup()
     // Trade routes
     addTradeRoute("maritime", "Eledhel", 3);
     addTradeRoute("maritime", "Ethyl-Tirath", 3);
+    addTradeRoute("maritime", "argalach castle", 3);
     addTradeRoute("maritime", "Adurin", 8);
 
     addObject("/lib/modules/domains/trading/priceBoard.c");

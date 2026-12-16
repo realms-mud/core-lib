@@ -32,8 +32,12 @@ protected nomask int vehicleBelongsToUserAtLocation(object user,
     int result = 0;
     int journeyUnavailable = objectp(user) &&
         getService("travel")->isVehicleOnPendingJourney(user, vehicle);
+    int dispatchUnavailable = objectp(user) && objectp(vehicle) &&
+        getService("holdingFleetDispatch")->
+            isVehicleLockedForDispatch(user, vehicle);
     if (objectp(user) && objectp(vehicle) && stringp(location) &&
-        vehicle->getLocation() == location && !journeyUnavailable)
+        vehicle->getLocation() == location && !journeyUnavailable &&
+        !dispatchUnavailable)
     {
         object *vehicles = user->getVehiclesAtLocation(location);
         result = member(vehicles, vehicle) > -1;

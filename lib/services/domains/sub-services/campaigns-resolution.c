@@ -63,6 +63,7 @@ private nomask mapping playerCampaignCombatContext(object player,
     object service = getService("domain");
     mapping attackerRecord = payload["attacker unit"];
     mapping defenderRecord = payload["defender unit"];
+    mapping edge = payload["target edge"];
 
     return ([
         "attacker location": attackerLocation,
@@ -81,7 +82,11 @@ private nomask mapping playerCampaignCombatContext(object player,
         "defender blueprint": mappingp(defenderRecord) &&
             objectp(service) ?
             service->getTroopBlueprint(defenderRecord["troop type"]) : 0,
-        "defender region": player->getDomainRegion(defenderLocation)
+        "defender region": player->getDomainRegion(defenderLocation),
+        "fixed emplacement defense": objectp(service) &&
+            mappingp(edge) ?
+            service->getFixedEmplacementDefenseForPlayer(player,
+                defenderLocation, edge["segment"]) : 0
     ]);
 }
 
@@ -118,9 +123,7 @@ private nomask int playerCampaignCombatContextIsValid(mapping holdings,
             defenderRecord["home provider"]) &&
         sameCampaignProvider(defender["station"],
             defenderRecord["station"]) &&
-        mappingp(edge) &&
-        campaignEdgeIsOpen(context["defender region"], edge["segment"],
-            edge["direction"], edge["destination"]);
+        campaignEdgeIsTargetable(context["defender region"], edge);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -133,26 +136,58 @@ private nomask mapping calculatePlayerCampaignResult(mapping payload,
     mapping defenderBlueprint = context["defender blueprint"];
     string attackerId = context["attacker id"];
     string defenderId = context["defender id"];
-    int attackPower = attacker["strength"] *
-        attackerBlueprint["ground attack"];
-    int defensePower = defender["strength"] *
-        defenderBlueprint["defense"];
-    int breach = attackPower > defensePower;
+    int fixedEmplacementDefense =
+        intp(context["fixed emplacement defense"]) ?
+        context["fixed emplacement defense"] : 0;
+    mapping ret = ([]);
 
-    return ([
-        "success": breach,
-        "breach": breach,
-        "objective": breach ?
-            "The assault breaches the mapped defense edge." :
-            "The defenders hold the mapped edge.",
-        "attack power": attackPower,
-        "defense power": defensePower,
-        "target edge": payload["target edge"],
-        "attacker casualties": ([ attackerId:
-            min(({ attacker["strength"], 1 + !breach })) ]),
-        "defender casualties": ([ defenderId:
-            min(({ defender["strength"], 1 })) ])
-    ]);
+    if (payload["order"] == "withdraw")
+    {
+        ret = ([
+            "order": "withdraw",
+            "success": 0,
+            "breach": 0,
+            "objective": "The force withdraws before the assault.",
+            "attack power": 0,
+            "defense power": 0,
+            "fixed emplacement defense": fixedEmplacementDefense,
+            "target edge": payload["target edge"],
+            "attacker casualties": ([ attackerId: 0 ]),
+            "defender casualties": ([ defenderId: 0 ])
+        ]);
+    }
+    else if (payload["order"] == "assault")
+    {
+        mapping edge = payload["target edge"];
+        string edgeAction = stringp(edge["edge action"]) ?
+            edge["edge action"] : "damage";
+        int attackPower = attacker["strength"] *
+            attackerBlueprint["ground attack"];
+        int defensePower = defender["strength"] *
+            defenderBlueprint["defense"] + fixedEmplacementDefense;
+        int breach = attackPower > defensePower;
+
+        ret = ([
+            "order": "assault",
+            "success": breach,
+            "breach": breach,
+            "edge action": edgeAction,
+            "objective": breach ?
+                (edgeAction == "breach" ?
+                    "The assault opens the designated gate." :
+                    "The assault closes the mapped edge.") :
+                "The defenders hold the mapped edge.",
+            "attack power": attackPower,
+            "defense power": defensePower,
+            "fixed emplacement defense": fixedEmplacementDefense,
+            "target edge": payload["target edge"],
+            "attacker casualties": ([ attackerId:
+                min(({ attacker["strength"], 1 + !breach })) ]),
+            "defender casualties": ([ defenderId:
+                min(({ defender["strength"], 1 })) ])
+        ]);
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -195,12 +230,47 @@ private nomask mapping resolveActivePlayerCampaign(object player,
     mapping ret = 0;
     mapping context = playerCampaignCombatContext(player, holdings,
         payload);
-    if (playerCampaignCombatContextIsValid(holdings, campaignId, payload,
-        context))
+    if (member(({ "assault", "withdraw" }), payload["order"]) >= 0 &&
+        playerCampaignCombatContextIsValid(holdings, campaignId, payload,
+            context))
     {
         mapping result = calculatePlayerCampaignResult(payload, context);
         ret = persistPlayerCampaignResolution(player, holdings, campaignId,
             record, payload, result);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int commitPlayerDomainCampaignOrder(object player,
+    mapping holdings, string attackerLocation, string campaignId,
+    string order)
+{
+    int ret = 0;
+    mapping record = getCampaignDataAccess()->loadSharedCampaign(
+        campaignId);
+    mapping payload = mappingp(record) ? record["payload"] : 0;
+
+    if (member(({ "assault", "withdraw" }), order) >= 0 &&
+        playerCampaignResolutionIsAuthorized(player, holdings,
+            attackerLocation, campaignId, record, payload) &&
+        record["status"] == "active" && payload["phase"] == "orders" &&
+        !member(payload, "order"))
+    {
+        mapping updated = 0;
+        mixed failure = catch(updated =
+            getCampaignDataAccess()->compareAndSwapSharedCampaign(
+                campaignId, record["revision"], "active",
+                payload + ([
+                    "order": order,
+                    "order committed by":
+                        "player:" + lower_case(player->RealName()),
+                    "order committed at": time()
+                ])); nolog);
+
+        ret = !failure && mappingp(updated) &&
+            mappingp(updated["payload"]) &&
+            updated["payload"]["order"] == order;
     }
     return ret;
 }
@@ -232,7 +302,8 @@ public nomask mapping resolvePlayerDomainCampaign(object player,
         attackerLocation, campaignId, record, payload))
     {
         if (record["status"] == "active" &&
-            payload["phase"] == "orders")
+            payload["phase"] == "orders" &&
+            member(({ "assault", "withdraw" }), payload["order"]) >= 0)
         {
             ret = resolveActivePlayerCampaign(player, holdings, campaignId,
                 record, payload);

@@ -61,6 +61,8 @@ protected nomask int processSelection(string selection)
             object vehicleMgmt = getService("vehicleManagement");
 
             if (objectp(vehicleMgmt) &&
+                vehicleMgmt->isVehicleTypeAllowedAtLocation(User, vehicleType,
+                    Location) &&
                 vehicleMgmt->purchaseVehicle(User, vehicleType, Location))
             {
                 tell_object(User, sprintf("You have purchased a %s for %d gold.",
@@ -69,7 +71,14 @@ protected nomask int processSelection(string selection)
             }
             else
             {
-                if (getService("trading")->getTradingCash(User) < cost)
+                if (objectp(vehicleMgmt) &&
+                    !vehicleMgmt->isVehicleTypeAllowedAtLocation(User,
+                        vehicleType, Location))
+                {
+                    tell_object(User,
+                        "This vehicle cannot be based at this location.\n");
+                }
+                else if (getService("trading")->getTradingCash(User) < cost)
                 {
                     tell_object(User, sprintf(
                         "You need %d gold to purchase this vehicle.",

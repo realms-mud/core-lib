@@ -13,6 +13,14 @@ private nomask int hasPendingJourney(object user)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int vehicleLockedByDispatch(object user, object vehicle)
+{
+    return objectp(user) && objectp(vehicle) &&
+        getService("holdingFleetDispatch")->
+            isVehicleLockedForDispatch(user, vehicle);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask mapping buildRepairEntries(object user,
     object *vehicles, int counter, int journeyPending)
 {
@@ -40,6 +48,7 @@ private nomask mapping buildRepairEntries(object user,
                     "structure. Cost: %d gold.\n",
                     vehicleName, repairCost),
                 "canShow": !journeyPending &&
+                    !vehicleLockedByDispatch(user, vehicle) &&
                     (getService("trading")->getTradingCash(user) >=
                         repairCost)
             ]);
@@ -50,7 +59,7 @@ private nomask mapping buildRepairEntries(object user,
 
 /////////////////////////////////////////////////////////////////////////////
 private nomask mapping buildSellEntries(object *vehicles, int counter,
-    int journeyPending)
+    int journeyPending, object user)
 {
     mapping ret = ([]);
     foreach (object vehicle in vehicles)
@@ -73,7 +82,8 @@ private nomask mapping buildSellEntries(object *vehicles, int counter,
                     "(half purchase price).%s\n", vehicleName,
                     sellPrice,
                     hasCargo ? " Must unload cargo first." : ""),
-                "canShow": !hasCargo && !journeyPending
+                "canShow": !hasCargo && !journeyPending &&
+                    !vehicleLockedByDispatch(user, vehicle)
             ]);
         }
     }
@@ -82,7 +92,7 @@ private nomask mapping buildSellEntries(object *vehicles, int counter,
 
 /////////////////////////////////////////////////////////////////////////////
 private nomask mapping buildManagementEntries(object *vehicles,
-    int counter, int journeyPending)
+    int counter, int journeyPending, object user)
 {
     mapping ret = ([]);
     foreach (object vehicle in vehicles)
@@ -98,7 +108,8 @@ private nomask mapping buildManagementEntries(object *vehicles,
                 "description": sprintf("Manage this %s - enhance "
                     "components, assign crew, and configure "
                     "settings.\n", type),
-                "canShow": !journeyPending
+                "canShow": !journeyPending &&
+                    !vehicleLockedByDispatch(user, vehicle)
             ]);
         }
     }
@@ -130,14 +141,14 @@ private nomask mapping buildMainVehicleEntries(object user,
             "canShow": 1
         ]);
         mapping management = buildManagementEntries(vehicles, counter,
-            journeyPending);
+            journeyPending, user);
         ret += management;
         counter += sizeof(management);
         mapping repairs = buildRepairEntries(user, vehicles, counter,
             journeyPending);
         ret += repairs;
         counter += sizeof(repairs);
-        ret += buildSellEntries(vehicles, counter, journeyPending);
+        ret += buildSellEntries(vehicles, counter, journeyPending, user);
     }
     return ret;
 }
@@ -246,6 +257,7 @@ public nomask mapping getPurchaseMenu(object user, string location,
     string vehicleType)
 {
     mapping ret = ([]);
+    object vehicleManagement = getService("vehicleManagement");
     if (objectp(user))
     {
         string *availableTypes =
@@ -255,7 +267,9 @@ public nomask mapping getPurchaseMenu(object user, string location,
         {
             mapping blueprint =
                 getService("vehicle")->queryVehicleBlueprint(type);
-            if (sizeof(blueprint))
+            if (sizeof(blueprint) && objectp(vehicleManagement) &&
+                vehicleManagement->isVehicleTypeAllowedAtLocation(user,
+                    type, location))
             {
                 ret[to_string(counter++)] =
                     purchaseMenuEntry(user, type, blueprint);

@@ -272,6 +272,25 @@ private nomask mapping resolveEncounterRound(object user, object vehicle,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask mapping calculateTravelEncounterResult(object user,
+    object vehicle, mapping routeInfo, string order, int round,
+    int enemyStrength, mapping rollOverrides)
+{
+    mapping ret = ([]);
+    if (objectp(user) && objectp(vehicle) && mappingp(routeInfo) &&
+        stringp(routeInfo["type"]) &&
+        intp(routeInfo["danger"]) && routeInfo["danger"] >= 0 &&
+        routeInfo["danger"] <= 100 && intp(round) && round > 0 &&
+        intp(enemyStrength) && enemyStrength > 0 &&
+        member(({ "engage", "guard", "retreat" }), order) >= 0)
+    {
+        ret = resolveEncounterRound(user, vehicle, routeInfo, order, round,
+            enemyStrength, rollOverrides);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask mapping resolveJourneyEncounterOrder(object user,
     object vehicle, mapping routeInfo, string requestId, string eventType,
     string order, int round, int enemyStrength, mapping rollOverrides)

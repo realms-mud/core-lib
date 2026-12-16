@@ -30,12 +30,14 @@ private mapping tradingItems = ([
     "food": ({
         "/lib/instances/items/food/bread/",
         "/lib/instances/items/food/plants/fruit/",
-        "/lib/instances/items/food/plants/grains/",
         "/lib/instances/items/food/plants/greens/",
         "/lib/instances/items/food/plants/legumes/",
         "/lib/instances/items/food/plants/nuts/",
         "/lib/instances/items/food/plants/roots/",
         "/lib/instances/items/food/plants/stems/",
+    }),
+    "grain": ({
+        "/lib/instances/items/food/plants/grains/",
     }),
     "spices": ({
         "/lib/instances/items/food/plants/herbs/",
@@ -124,6 +126,8 @@ private mapping tradingItems = ([
     }),
 ]);
 
+private mapping cachedTradingCategories = ([]);
+
 /////////////////////////////////////////////////////////////////////////////
 public string *getTradingTypes()
 {
@@ -153,6 +157,39 @@ public string *getItemListForType(string itemType)
     {
         raise_error(sprintf("tradingService.c: Invalid trading type '%s'.\n",
             itemType));
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public string *getTradingCategoriesForItem(string itemPath)
+{
+    string *ret = ({});
+    if (stringp(itemPath) && sizeof(itemPath))
+    {
+        string canonicalPath = lower_case(itemPath);
+        int cloneSuffix = strstr(canonicalPath, "#");
+        if (cloneSuffix >= 0)
+        {
+            canonicalPath = canonicalPath[0..cloneSuffix - 1];
+        }
+
+        if (member(cachedTradingCategories, canonicalPath))
+        {
+            ret = cachedTradingCategories[canonicalPath] + ({});
+        }
+        else
+        {
+            foreach (string itemType in getTradingTypes())
+            {
+                if (member(getItemListForType(itemType), canonicalPath) > -1)
+                {
+                    ret += ({ itemType });
+                }
+            }
+            ret = sort_array(ret, (: $1 > $2 :));
+            cachedTradingCategories[canonicalPath] = ret + ({});
+        }
     }
     return ret;
 }

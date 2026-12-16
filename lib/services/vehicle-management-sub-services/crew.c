@@ -20,7 +20,11 @@ private nomask int isEligibleVehicleCrewMember(object user, object vehicle,
     if (ret)
     {
         mapping assignment = worker->dutyAssignment();
-        string location = vehicle->getLocation();
+        string location = vehicle->query("home location");
+        if (!stringp(location) || !sizeof(location))
+        {
+            location = vehicle->getLocation();
+        }
         ret = worker->rosterId() == henchmanId &&
             stringp(location) && sizeof(location) &&
             worker->location() == location &&
@@ -318,12 +322,19 @@ public nomask int assignCrewMember(object user, object vehicle,
     if (objectp(user) && objectp(vehicle) && stringp(slot) &&
         stringp(henchmanId) && member(slots, slot) &&
         slots[slot] == "henchman" &&
-        vehicleBelongsToUserAtLocation(user, vehicle, location))
+        vehicleBelongsToUserAtLocation(user, vehicle, location) &&
+        (!stringp(vehicle->query("home location")) ||
+            vehicle->query("home location") == location))
     {
         mapping workers = user->getHenchmenAtLocation(location);
         if (member(workers, henchmanId) && objectp(workers[henchmanId]) &&
             workers[henchmanId]->activity() == "idle")
         {
+            if (!stringp(vehicle->query("home location")) ||
+                !sizeof(vehicle->query("home location")))
+            {
+                vehicle->set("home location", location);
+            }
             ret = assignCrewDuty(user, vehicle, slot, henchmanId);
         }
     }

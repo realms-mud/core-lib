@@ -52,7 +52,8 @@ void RegisterPortAndGetPort()
     object *ports = Service.getAvailablePorts();
 
     ExpectTrue(sizeof(ports) == initialPorts + 1, "Port registered successfully");
-    ExpectEq(MockPort, ports[0], "Registered port is returned by getAvailablePorts");
+    ExpectTrue(member(ports, MockPort) >= 0,
+        "Registered port is returned by getAvailablePorts");
 
     object port = Service.getPort(MockPort.getPortName());
     ExpectEq(MockPort, port, "getPort returns the registered port");
@@ -334,6 +335,119 @@ void SellRejectsRemoteAllocationWithoutPartialSale()
         "A rejected sale must not partially remove local cargo");
     ExpectEq(1, remoteVehicle->getCargoQuantity(item),
         "A rejected sale must preserve remote cargo");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void LegacyMarketPurchaseUsesAtomicSettlement()
+{
+    string item = "/lib/instances/items/materials/wood/oak.c";
+    MarketPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    MarketPort->setPortName("Legacy Market Purchase");
+    MarketPort->configureLocalMarketItemWithBudget(item, 0.85, 12, 12,
+        1701, 1000000);
+    MockTrader.initializeTrader();
+    MockTrader.addCash(100000);
+    object vehicle = MockTrader.addVehicle("wagon",
+        MarketPort.getPortName());
+    int startingCash = MockTrader.getCash();
+    int startingStock = MarketPort.getLocalMarketStock(item);
+    int startingBudget = MarketPort->getLocalMarketBudget(item);
+    mapping preview = MarketPort->previewLocalMarketOrder(item, 2, "buy");
+    int total = preview["total"];
+    int price = MarketPort.getItemPrice(item);
+    mapping allocation = ([ "Wagon #1": ([
+        "object": vehicle,
+        "quantity": 2
+    ]) ]);
+
+    ExpectTrue(Service.processBuy(MockTrader, MarketPort, item, allocation,
+        price), "The legacy purchase entry point should use settlement");
+    ExpectEq(startingStock - 2, MarketPort.getLocalMarketStock(item));
+    ExpectEq(2, vehicle->getCargoQuantity(item));
+    ExpectEq(startingCash - total, MockTrader.getCash());
+    ExpectEq(startingBudget + total, MarketPort->getLocalMarketBudget(item));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void LegacyMarketSaleUsesAtomicSettlement()
+{
+    string item = "/lib/instances/items/materials/wood/oak.c";
+    MarketPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    MarketPort->setPortName("Legacy Market Sale");
+    MarketPort->configureLocalMarketItemWithBudget(item, 0.85, 0, 12,
+        1701, 1000000);
+    MockTrader.initializeTrader();
+    object vehicle = MockTrader.addVehicle("wagon",
+        MarketPort.getPortName());
+    vehicle->addCargo(item, 2);
+    int startingCash = MockTrader.getCash();
+    int startingStock = MarketPort.getLocalMarketStock(item);
+    int startingBudget = MarketPort->getLocalMarketBudget(item);
+    mapping preview = MarketPort->previewLocalMarketOrder(item, 2, "sell");
+    int total = preview["total"];
+    int price = MarketPort.getItemPrice(item);
+    mapping allocation = ([ "Wagon #1": ([
+        "object": vehicle,
+        "quantity": 2
+    ]) ]);
+
+    ExpectTrue(Service.processSell(MockTrader, MarketPort, item, allocation,
+        price), "The legacy sale entry point should use settlement");
+    ExpectEq(startingStock + 2, MarketPort.getLocalMarketStock(item));
+    ExpectEq(0, vehicle->getCargoQuantity(item));
+    ExpectEq(startingCash + total, MockTrader.getCash());
+    ExpectEq(startingBudget - total, MarketPort->getLocalMarketBudget(item));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void NonLocalLegacyOrdersFailClosed()
+{
+    string item = "/lib/instances/items/materials/metal/iron.c";
+    MockTrader.initializeTrader();
+    MockTrader.addCash(1000);
+    object vehicle = MockTrader.addVehicle("wagon",
+        MockPort.getPortName());
+    vehicle->addCargo(item, 2);
+    MockPort.setTestItemPrice(item, 100);
+    mapping allocation = ([ "Wagon #1": ([
+        "object": vehicle,
+        "quantity": 1
+    ]) ]);
+    int startingCash = MockTrader.getCash();
+
+    ExpectFalse(Service.processBuy(MockTrader, MockPort, item, allocation,
+        100), "A non-local purchase without an atomic ledger must fail");
+    ExpectFalse(Service.processSell(MockTrader, MockPort, item, allocation,
+        100), "A non-local sale without an atomic ledger must fail");
+
+    string tradedItem = "/lib/instances/items/materials/wood/oak.c";
+    MarketPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    MarketPort->setPortName("Unsupported Legacy Market");
+    MarketPort->configureLocalMarketItemWithBudget(tradedItem, 0.85, 12, 12,
+        1701, 1000000);
+    object unsupportedVehicle = MockTrader.addVehicle("wagon",
+        MarketPort.getPortName());
+    unsupportedVehicle->addCargo(item, 2);
+    mapping unsupportedAllocation = ([ "Wagon #2": ([
+        "object": unsupportedVehicle,
+        "quantity": 1
+    ]) ]);
+
+    ExpectFalse(Service.processBuy(MockTrader, MarketPort, item,
+        unsupportedAllocation, 0),
+        "A local market must reject an unconfigured commodity");
+    ExpectFalse(Service.processSell(MockTrader, MarketPort, item,
+        unsupportedAllocation, 0),
+        "A local market must reject unsupported commodity sales");
+    ExpectEq(startingCash, MockTrader.getCash(),
+        "Rejected orders must not change trader cash");
+    ExpectEq(2, vehicle->getCargoQuantity(item),
+        "Rejected orders must not change vehicle cargo");
+    ExpectEq(2, unsupportedVehicle->getCargoQuantity(item),
+        "Unsupported orders must not change cargo");
 }
 
 /////////////////////////////////////////////////////////////////////////////

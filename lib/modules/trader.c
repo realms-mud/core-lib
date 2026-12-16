@@ -43,15 +43,20 @@ private mapping defaultTradingCompany()
         "bank": 0,
         "debt": 0,
         "starting choice": 0,
+        "next vehicle id": 1,
         "reputation": 0,
         "license level": 1,
         "warehouses": ([]),
         "active contracts": ([]),
         "hull projects": ([]),
         "journey": ([]),
+        "holding fleet dispatches": ([]),
         "personal warehouse transfer receipts": ([]),
         "personal warehouse transfer receipt order": ({}),
-        "pending personal warehouse transfer": ([])
+        "pending personal warehouse transfer": ([]),
+        "bank transaction receipts": ([]),
+        "bank transaction receipt order": ({}),
+        "pending bank transaction": ([])
     ]);
 }
 
@@ -313,11 +318,50 @@ public nomask int setStartingChoice(int choice)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int fleetVehicleIdInUse(string id, object excludedVehicle)
+{
+    int ret = 0;
+    foreach (object vehicle in vehicles)
+    {
+        if (objectp(vehicle) && vehicle != excludedVehicle &&
+            vehicle->query("fleet id") == id)
+        {
+            ret = 1;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask string assignFleetVehicleId(object vehicle)
+{
+    string ret = objectp(vehicle) ? vehicle->query("fleet id") : 0;
+    if (objectp(vehicle) &&
+        (!stringp(ret) || !sizeof(ret) ||
+            fleetVehicleIdInUse(ret, vehicle)))
+    {
+        int nextId = mappingp(tradingCompany) &&
+            intp(tradingCompany["next vehicle id"]) ?
+            tradingCompany["next vehicle id"] : 1;
+        ret = sprintf("fleet-%d", nextId);
+        while (fleetVehicleIdInUse(ret, vehicle))
+        {
+            nextId++;
+            ret = sprintf("fleet-%d", nextId);
+        }
+        tradingCompany["next vehicle id"] = nextId + 1;
+        vehicle->set("fleet id", ret);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask int addTraderVehicleState(object vehicle)
 {
     int ret = 0;
     if (objectp(vehicle) && member(vehicles, vehicle) == -1)
     {
+        assignFleetVehicleId(vehicle);
         vehicles += ({ vehicle });
         ret = 1;
     }
@@ -338,6 +382,7 @@ public object addVehicle(string type, string location)
             sizeof(filter(vehicles, 
             (: objectp($1) && $1->query("vehicle type") == $2 :), type)) + 1));
 
+        assignFleetVehicleId(vehicle);
         vehicles += ({ vehicle });
     }
     return vehicle;
@@ -351,6 +396,50 @@ public object *getVehiclesAtLocation(string location)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask string getTraderVehicleId(object vehicle)
+{
+    string ret = "";
+    if (objectp(vehicle) && member(vehicles, vehicle) > -1)
+    {
+        ret = assignFleetVehicleId(vehicle);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask object getTraderVehicleById(string id)
+{
+    object ret = 0;
+    int ambiguous = 0;
+    if (stringp(id) && sizeof(id))
+    {
+        foreach (object vehicle in vehicles)
+        {
+            if (objectp(vehicle) && assignFleetVehicleId(vehicle) == id)
+            {
+                if (objectp(ret))
+                {
+                    ambiguous = 1;
+                }
+                else
+                {
+                    ret = vehicle;
+                }
+            }
+        }
+    }
+    return ambiguous ? 0 : ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int vehicleLockedByHoldingDispatch(object vehicle)
+{
+    return objectp(vehicle) &&
+        getService("holdingFleetDispatch")->
+            isVehicleLockedForDispatch(this_object(), vehicle);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public int removeVehicle(object vehicle)
 {
     int ret = 0;
@@ -359,7 +448,7 @@ public int removeVehicle(object vehicle)
     int journeyPending = getService("travel")->activeJourney(journey);
 
     if (objectp(vehicle) && (member(vehicles, vehicle) > -1) &&
-        !journeyPending)
+        !journeyPending && !vehicleLockedByHoldingDispatch(vehicle))
     {
         // Unassign from any trade runs
         foreach (string key in m_indices(tradeRunVehicles))
@@ -382,7 +471,7 @@ public int assignVehicleToTradeRun(string tradeRunId, object vehicle)
     int ret = 0;
     if (objectp(vehicle) &&
         !getService("travel")->isVehicleOnPendingJourney(this_object(),
-            vehicle))
+            vehicle) && !vehicleLockedByHoldingDispatch(vehicle))
     {
         int alreadyAssigned = 0;
         foreach (string key in m_indices(tradeRunVehicles))
@@ -570,7 +659,7 @@ public int addCargoToVehicleForTradeRun(string tradeRunId, string item, int quan
     object vehicle = getVehicleForTradeRun(tradeRunId);
     if (objectp(vehicle) &&
         !getService("travel")->isVehicleOnPendingJourney(this_object(),
-            vehicle))
+            vehicle) && !vehicleLockedByHoldingDispatch(vehicle))
     {
         ret = vehicle->addCargo(item, quantity);
     }
@@ -584,7 +673,7 @@ public int removeCargoFromVehicleForTradeRun(string tradeRunId, string item, int
     object vehicle = getVehicleForTradeRun(tradeRunId);
     if (objectp(vehicle) &&
         !getService("travel")->isVehicleOnPendingJourney(this_object(),
-            vehicle))
+            vehicle) && !vehicleLockedByHoldingDispatch(vehicle))
     {
         ret = vehicle->removeCargo(item, quantity);
     }
@@ -793,6 +882,138 @@ public nomask int clearPendingPersonalWarehouseTransfer(string requestId)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask mapping getBankTransactionReceipt(string requestId)
+{
+    mapping ret = ([]);
+    mapping receipts = tradingCompany["bank transaction receipts"];
+    if (stringp(requestId) && mappingp(receipts) &&
+        mappingp(receipts[requestId]))
+    {
+        ret = copyTraderValue(receipts[requestId]);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int recordBankTransactionReceipt(string requestId,
+    mapping receipt)
+{
+    int ret = 0;
+    if (stringp(requestId) && sizeof(requestId) > 0 &&
+        sizeof(requestId) <= 128 && mappingp(receipt) &&
+        member(({ "deposit", "withdraw", "borrow", "repay" }),
+            receipt["type"]) >= 0 &&
+        intp(receipt["amount"]) && receipt["amount"] > 0)
+    {
+        mapping receipts = tradingCompany["bank transaction receipts"];
+        string *order =
+            tradingCompany["bank transaction receipt order"];
+        if (!mappingp(receipts))
+        {
+            receipts = ([]);
+            tradingCompany["bank transaction receipts"] = receipts;
+        }
+        if (!pointerp(order))
+        {
+            order = ({});
+        }
+        if (!member(receipts, requestId))
+        {
+            receipts[requestId] = copyTraderValue(receipt);
+            order += ({ requestId });
+            while (sizeof(order) > 64)
+            {
+                m_delete(receipts, order[0]);
+                order = order[1..];
+            }
+            tradingCompany["bank transaction receipt order"] = order;
+            ret = 1;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int removeBankTransactionReceipt(string requestId)
+{
+    int ret = 0;
+    mapping receipts = tradingCompany["bank transaction receipts"];
+    string *order = tradingCompany["bank transaction receipt order"];
+    if (stringp(requestId) && mappingp(receipts) &&
+        member(receipts, requestId))
+    {
+        m_delete(receipts, requestId);
+        if (pointerp(order))
+        {
+            string *updatedOrder = ({});
+            foreach (string entry in order)
+            {
+                if (entry != requestId)
+                {
+                    updatedOrder += ({ entry });
+                }
+            }
+            tradingCompany["bank transaction receipt order"] = updatedOrder;
+        }
+        ret = 1;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getPendingBankTransaction()
+{
+    mapping ret = ([]);
+    if (mappingp(tradingCompany["pending bank transaction"]))
+    {
+        ret = copyTraderValue(tradingCompany["pending bank transaction"]);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int setPendingBankTransaction(mapping transaction)
+{
+    int ret = 0;
+    mapping existing = tradingCompany["pending bank transaction"];
+    if (mappingp(transaction) && stringp(transaction["request id"]) &&
+        sizeof(transaction["request id"]) > 0 &&
+        sizeof(transaction["request id"]) <= 128 &&
+        member(({ "deposit", "withdraw", "borrow", "repay" }),
+            transaction["type"]) >= 0 &&
+        intp(transaction["amount"]) && transaction["amount"] > 0)
+    {
+        if (!mappingp(existing) || !sizeof(existing))
+        {
+            tradingCompany["pending bank transaction"] =
+                copyTraderValue(transaction);
+            ret = 1;
+        }
+        else
+        {
+            ret = existing["request id"] == transaction["request id"] &&
+                existing["type"] == transaction["type"] &&
+                existing["amount"] == transaction["amount"];
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int clearPendingBankTransaction(string requestId)
+{
+    int ret = 0;
+    mapping pending = tradingCompany["pending bank transaction"];
+    if (stringp(requestId) && mappingp(pending) &&
+        pending["request id"] == requestId)
+    {
+        tradingCompany["pending bank transaction"] = ([]);
+        ret = 1;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask int ensureWarehouseState(string location)
 {
     int ret = 0;
@@ -971,6 +1192,18 @@ protected int saveTraderStateForPersistence()
         ret = !saveError;
     }
     return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+protected int persistBankTransactionSnapshot()
+{
+    return this_object()->persistTraderBankSnapshot();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public int persistBankTransactionState()
+{
+    return persistBankTransactionSnapshot();
 }
 
 /////////////////////////////////////////////////////////////////////////////

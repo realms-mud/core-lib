@@ -125,21 +125,40 @@ public nomask mapping getPlayerData(string name)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public nomask void savePlayerData(mapping playerData)
+private nomask mapping savePlayerDataOutcome(mapping playerData)
 {
-    if (canAccessDatabase(previous_object()))
+    mapping ret = ([ "status": 1, "failure": "" ]);
+
+    if (member(playerData, "name") && playerData["name"] != "" &&
+        (!member(playerData, "is guest") || !playerData["is guest"]))
     {
-        if (member(playerData, "name") && (playerData["name"] != "") &&
-            (!member(playerData, "is guest") || !playerData["is guest"]))
+        int dbHandle = 0;
+        mixed failure = catch(dbHandle = connect(); nolog);
+        int hasDomainRevision =
+            member(playerData, "runtime domain revision");
+        mixed originalDomainRevision =
+            playerData["runtime domain revision"];
+
+        if (failure || !dbHandle)
         {
-            int dbHandle = connect();
-            int hasDomainRevision =
-                member(playerData, "runtime domain revision");
-            mixed originalDomainRevision =
-                playerData["runtime domain revision"];
-            db_exec(dbHandle, "start transaction;");
+            ret["status"] = 0;
+            ret["failure"] = sprintf("Could not connect to save player data: "
+                "%O", failure);
+        }
+        else
+        {
+            mixed startFailure = catch(
+                db_exec(dbHandle, "start transaction;"); nolog);
+            if (startFailure)
+            {
+                failure = startFailure;
+            }
+            else
+            {
+                failure = db_error(dbHandle);
+            }
+
             int playerId = 0;
-            mixed failure = db_error(dbHandle);
             if (!failure)
             {
                 failure = catch(
@@ -157,19 +176,35 @@ public nomask void savePlayerData(mapping playerData)
                     verifyPlayerSaveStep(dbHandle, "relationships");
                     nolog);
             }
+
             if (!failure)
             {
-                db_exec(dbHandle, "commit;");
-                if (db_error(dbHandle))
+                mixed commitFailure = catch(
+                    db_exec(dbHandle, "commit;"); nolog);
+                string commitError = db_error(dbHandle);
+                if (commitFailure || commitError)
                 {
-                    failure = "Player data commit failed: " +
-                        db_error(dbHandle);
+                    failure = sprintf("Player data commit outcome is "
+                        "uncertain: %O %s", commitFailure, commitError);
+                    ret["status"] = -1;
                 }
             }
-            if (failure)
+
+            if (failure && ret["status"] != -1)
             {
-                db_exec(dbHandle, "rollback;");
-                db_close(dbHandle);
+                mixed rollbackFailure = catch(
+                    db_exec(dbHandle, "rollback;"); nolog);
+                string rollbackError = db_error(dbHandle);
+                ret["status"] = (rollbackFailure || rollbackError) ?
+                    -1 : 0;
+            }
+            else if (ret["status"] == -1)
+            {
+                catch(db_exec(dbHandle, "rollback;"); nolog);
+            }
+
+            if (ret["status"] != 1)
+            {
                 if (hasDomainRevision)
                 {
                     playerData["runtime domain revision"] =
@@ -179,15 +214,47 @@ public nomask void savePlayerData(mapping playerData)
                 {
                     m_delete(playerData, "runtime domain revision");
                 }
-                raise_error(sprintf("%s\n", failure));
             }
+            ret["failure"] = failure;
             db_close(dbHandle);
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int savePlayerDataWithOutcome(mapping playerData)
+{
+    int ret = 0;
+    if (canAccessDatabase(previous_object()))
+    {
+        mapping result = savePlayerDataOutcome(playerData);
+        ret = result["status"];
+    }
+    else
+    {
+        raise_error("Unauthorized player data save.\n");
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void savePlayerData(mapping playerData)
+{
+    if (canAccessDatabase(previous_object()))
+    {
+        mapping result = savePlayerDataOutcome(playerData);
+        if (result["status"] != 1)
+        {
+            raise_error(sprintf("%s\n", result["failure"]));
         }
     }
     else
     {
         write("This is where a stern message about trying to circumvent "
-            "security should probably go: " + program_name(previous_object()) + "\n");
+            "security should probably go: " + program_name(previous_object()) +
+            "\n");
     }
 }
 

@@ -2,8 +2,11 @@
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
 virtual inherit "/lib/services/due-work/offline-resource-sites.c";
+virtual inherit "/lib/services/due-work/offline-domain-production.c";
 virtual inherit "/lib/services/due-work/offline-hull-work.c";
 virtual inherit "/lib/services/due-work/offline-vehicle-components.c";
+virtual inherit
+    "/lib/services/due-work/offline-holding-fleet-dispatches.c";
 
 #define MAX_HULL_WORK_PER_OWNER 16
 
@@ -166,6 +169,9 @@ protected nomask mapping processSnapshot(mapping source, int worldMinute)
     {
         mapping data = copyDueWorkValue(source);
         int processed = processOfflineResourceSites(data, time());
+        mapping facilityProduction =
+            processOfflineDomainFacilityWorkOrders(data, time());
+        processed += facilityProduction["processed"];
         mapping domainResult = getService("domain")->
             processOfflineDomainProjects(data, time());
         mapping trader = mappingp(data["trader"]) ? data["trader"] : ([]);
@@ -174,12 +180,17 @@ protected nomask mapping processSnapshot(mapping source, int worldMinute)
         mapping componentResult = processOfflineVehicleComponents(trader,
             time());
         processed += componentResult["processed"];
+        mapping dispatchResult = processOfflineHoldingFleetDispatches(
+            trader, data["henchmen"], worldMinute);
+        processed += dispatchResult["processed"];
         mapping hullResult = domainResult["success"] &&
-            componentResult["success"] ?
+            componentResult["success"] && dispatchResult["success"] ?
             processOfflineHullProjects(data, company, trader) :
             ([ "success": 0, "processed": 0,
-                "error": domainResult["success"] ?
-                    componentResult["error"] : domainResult["error"] ]);
+                "error": !domainResult["success"] ? domainResult["error"] :
+                    (!componentResult["success"] ?
+                        componentResult["error"] : dispatchResult["error"])
+            ]);
         processed += domainResult["processed"];
         processed += hullResult["processed"];
 
@@ -187,7 +198,8 @@ protected nomask mapping processSnapshot(mapping source, int worldMinute)
         {
             processed += processDueJourney(company, worldMinute);
             ret["success"] = 1;
-            ret["changed"] = processed > 0;
+            ret["changed"] = processed > 0 ||
+                facilityProduction["changed"];
             ret["processed"] = processed;
             ret["data"] = data;
         }

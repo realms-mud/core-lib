@@ -96,6 +96,16 @@ protected nomask void setUpUserForSelection()
 {
     Data = ([]);
     int counter = 1;
+    mapping pending = User->getPendingBankTransaction();
+    if (mappingp(pending) && sizeof(pending))
+    {
+        Data[to_string(counter++)] = ([
+            "name": "Resolve Pending Bank Transaction",
+            "type": "resume pending",
+            "description": "Retry the exact saved bank operation.",
+            "canShow": !User->bankTransactionNeedsReconnect()
+        ]);
+    }
 
     Data[to_string(counter++)] = ([
         "name": "View Account Status",
@@ -170,6 +180,7 @@ protected nomask void setUpUserForSelection()
 protected nomask int processSelection(string selection)
 {
     int ret = -1;
+    mapping pending = ([]);
 
     if (User)
     {
@@ -197,6 +208,17 @@ protected nomask int processSelection(string selection)
                 case "repay":
                     SubselectorObj = clone_object("/lib/modules/domains/trading/selectors/bankTransactionSelector.c");
                     SubselectorObj->setTransactionType("repay");
+                    break;
+                case "resume pending":
+                    pending = User->getPendingBankTransaction();
+                    if (mappingp(pending) && sizeof(pending))
+                    {
+                        SubselectorObj = clone_object(
+                            "/lib/modules/domains/trading/selectors/"
+                            "bankTransactionSelector.c");
+                        SubselectorObj->setTransactionType(
+                            pending["type"]);
+                    }
                     break;
             }
 

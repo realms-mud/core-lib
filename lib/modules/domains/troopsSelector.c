@@ -201,13 +201,32 @@ protected nomask int processSelection(string selection)
                 Data[selection]["target edge"]))
             {
                 tell_object(User, sprintf("Campaign %s created against "
-                    "%s. The selected unit has left its home defense.\n",
+                    "%s. The selected unit has left its home defense. "
+                    "Commit an assault or withdrawal order before "
+                    "resolution.\n",
                     campaignId, Data[selection]["defender holding"]));
             }
             else
             {
                 tell_object(User, "That campaign target or force is no "
                     "longer eligible.\n");
+            }
+            ret = -1;
+        }
+        else if (type == "campaign-domain-order")
+        {
+            if (service->commitPlayerDomainCampaignOrder(User, holdings,
+                Location, Data[selection]["campaign"],
+                Data[selection]["order"]))
+            {
+                tell_object(User, sprintf("The %s order was committed. "
+                    "Resolve the campaign from the attacking holding.\n",
+                    Data[selection]["order"]));
+            }
+            else
+            {
+                tell_object(User, "That campaign order is no longer "
+                    "available.\n");
             }
             ret = -1;
         }

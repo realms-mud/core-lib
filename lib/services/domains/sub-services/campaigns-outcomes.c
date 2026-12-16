@@ -40,9 +40,11 @@ private nomask void restoreCampaignOutcomeSnapshot(object player,
         object region = player->getDomainRegion(defenderLocation);
         if (objectp(region) && mappingp(payload["target edge"]))
         {
+            int isGateBreach =
+                payload["target edge"]["edge action"] == "breach";
             catch(region->setDomainEdge(
                 payload["target edge"]["segment"],
-                payload["target edge"]["direction"], 1); nolog);
+                payload["target edge"]["direction"], !isGateBreach); nolog);
         }
     }
 
@@ -60,9 +62,8 @@ private nomask int applyCampaignEdgeDamage(object player,
     object region = member(holdings, location) ?
         player->getDomainRegion(location) : 0;
 
-    if (mappingp(edge) &&
-        campaignEdgeIsMapped(region, edge["segment"],
-            edge["direction"], edge["destination"]))
+    if (campaignEdgeIsTargetable(region, edge) &&
+        edge["edge action"] != "breach")
     {
         mixed failure = catch(region->setDomainEdge(edge["segment"],
             edge["direction"], 0); nolog);
@@ -77,6 +78,42 @@ private nomask int applyCampaignEdgeDamage(object player,
                 edgeId))
             {
                 holdings[location]["campaign damaged edges"][edgeId] =
+                    edge + ([]);
+                holdings[location]["topology revision"] =
+                    to_int(holdings[location]["topology revision"]) + 1;
+            }
+            player->setDomainRegionRevisionForService(location,
+                to_int(holdings[location]["topology revision"]));
+            ret = 1;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int applyCampaignEdgeBreach(object player,
+    mapping holdings, string location, mapping edge)
+{
+    int ret = 0;
+    object region = member(holdings, location) ?
+        player->getDomainRegion(location) : 0;
+
+    if (campaignEdgeIsTargetable(region, edge) &&
+        edge["edge action"] == "breach")
+    {
+        mixed failure = catch(region->setDomainEdge(edge["segment"],
+            edge["direction"], 1); nolog);
+        if (!failure)
+        {
+            if (!mappingp(holdings[location]["campaign breached edges"]))
+            {
+                holdings[location]["campaign breached edges"] = ([]);
+            }
+            string edgeId = edge["segment"] + ":" + edge["direction"];
+            if (!member(holdings[location]["campaign breached edges"],
+                edgeId))
+            {
+                holdings[location]["campaign breached edges"][edgeId] =
                     edge + ([]);
                 holdings[location]["topology revision"] =
                     to_int(holdings[location]["topology revision"]) + 1;
@@ -252,8 +289,16 @@ protected nomask int applyPlayerCampaignOutcome(object player,
     {
         if (result["breach"] && !defenderDone)
         {
-            ret = applyCampaignEdgeDamage(player, holdings,
-                defenderLocation, payload["target edge"]);
+            if (payload["target edge"]["edge action"] == "breach")
+            {
+                ret = applyCampaignEdgeBreach(player, holdings,
+                    defenderLocation, payload["target edge"]);
+            }
+            else
+            {
+                ret = applyCampaignEdgeDamage(player, holdings,
+                    defenderLocation, payload["target edge"]);
+            }
         }
         else
         {

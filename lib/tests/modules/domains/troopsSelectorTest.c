@@ -41,6 +41,22 @@ private mapping playerDomainCampaignTargets(object player,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private mapping exitDestinations(mapping exits)
+{
+    mapping ret = ([]);
+    if (mappingp(exits))
+    {
+        foreach (string direction, mixed exit in exits)
+        {
+            ret[direction] = mappingp(exit) &&
+                member(exit, "destination") ?
+                exit["destination"] : exit;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private int startNpcCampaign(object player, string location,
     string campaignId)
 {
@@ -92,6 +108,17 @@ private int startPlayerDomainCampaign(object player, string attackerLocation,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private int commitPlayerDomainCampaignOrder(object player,
+    string attackerLocation, string campaignId, string order)
+{
+    int ret = getService("domain")->commitPlayerDomainCampaignOrder(player,
+        playerHoldingsForCampaign(player), attackerLocation, campaignId,
+        order);
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////
 private mapping playerDomainCampaign(object player, string location)
 {
     mapping ret = getService("domain")->getPlayerDomainCampaign(player,
@@ -133,9 +160,11 @@ void Init()
 {
     ignoreList += ({ "sqlRows", "playerHoldingsForCampaign",
         "playerNpcEnclaveCampaignTarget", "playerDomainCampaignTargets",
-        "startNpcCampaign", "resolveNpcEnclaveCampaign",
+        "exitDestinations", "startNpcCampaign",
+        "resolveNpcEnclaveCampaign",
         "startNpcEnclaveCampaign", "commitNpcEnclaveCampaignOrder",
-        "startPlayerDomainCampaign", "playerDomainCampaign",
+        "startPlayerDomainCampaign", "commitPlayerDomainCampaignOrder",
+        "playerDomainCampaign",
         "resolvePlayerDomainCampaign" });
 }
 
@@ -631,6 +660,15 @@ void CrossHoldingCampaignReplaysAfterOutcomeSnapshotInterruption()
     ExpectTrue(startPlayerDomainCampaign(Player, "argalach castle",
         "argalen keep", attackerId, campaignId,
         targets["argalen keep"]["target edge"]));
+    ExpectFalse(mappingp(resolvePlayerDomainCampaign(Player,
+        "argalach castle", campaignId)),
+        "campaign resolution requires a committed order");
+    ExpectFalse(commitPlayerDomainCampaignOrder(Player, "argalach castle",
+        campaignId, "invalid"), "unsupported orders are rejected");
+    ExpectTrue(commitPlayerDomainCampaignOrder(Player, "argalach castle",
+        campaignId, "assault"));
+    ExpectFalse(commitPlayerDomainCampaignOrder(Player, "argalach castle",
+        campaignId, "withdraw"), "the committed order cannot be replaced");
     beforeResolution = Player->snapshotDomainsForTest();
     Player->restoreDomainsForTest(beforeResolution);
     ExpectTrue(mappingp(resolvePlayerDomainCampaign(Player, "argalach castle",
@@ -659,6 +697,61 @@ void CrossHoldingCampaignReplaysAfterOutcomeSnapshotInterruption()
         [attackerId]["strength"]);
     ExpectEq(4, Restored->getDomainUnitRoster("argalen keep")
         [defenderId]["strength"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void PlayerDomainCampaignCanWithdrawWithoutCasualtiesOrMapChanges()
+{
+    mapping attackerProvider = ([
+        "type": "domain section",
+        "holding": "argalach castle",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    mapping defenderProvider = ([
+        "type": "domain section",
+        "holding": "argalen keep",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    string attackerId = "argalach:keep:knight:withdraw";
+    string defenderId = "argalen:keep:knight:withdraw";
+    string campaignId = sprintf("withdraw:%d", time());
+
+    Player->addPlayerHolding("argalen keep");
+    Player->seedDomainCampaignProviderForTest("argalach castle", "keep",
+        "Tall Square Stone Keep");
+    Player->seedDomainCampaignProviderForTest("argalen keep", "keep",
+        "Tall Square Stone Keep");
+    Player->seedDomainUnitForTest("argalach castle", attackerId, "knight",
+        attackerProvider, 5);
+    Player->seedDomainUnitForTest("argalen keep", defenderId, "knight",
+        defenderProvider, 5);
+
+    mapping targets = playerDomainCampaignTargets(Player,
+        "argalach castle", attackerId);
+    ExpectTrue(member(targets, "argalen keep"));
+    ExpectTrue(startPlayerDomainCampaign(Player, "argalach castle",
+        "argalen keep", attackerId, campaignId,
+        targets["argalen keep"]["target edge"]));
+    ExpectTrue(commitPlayerDomainCampaignOrder(Player, "argalach castle",
+        campaignId, "withdraw"));
+
+    mapping result = resolvePlayerDomainCampaign(Player, "argalach castle",
+        campaignId);
+    ExpectTrue(mappingp(result));
+    ExpectEq("withdraw", result["order"]);
+    ExpectFalse(result["breach"]);
+    ExpectEq(0, result["attacker casualties"][attackerId]);
+    ExpectEq(0, result["defender casualties"][defenderId]);
+    ExpectEq(5, Player->getDomainUnitRoster("argalach castle")
+        [attackerId]["strength"]);
+    ExpectEq("stationed",
+        Player->getDomainUnitRoster("argalach castle")[attackerId]["status"]);
+    ExpectEq(5, Player->getDomainUnitRoster("argalen keep")
+        [defenderId]["strength"]);
+    ExpectFalse(sizeof(Player->getDomainCampaignDamagedEdges(
+        "argalen keep")));
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -700,6 +793,378 @@ void CampaignTargetsRequireTwoOwnedActiveHoldingsAndForces()
         targets["argalen keep"]["target edge"]));
     ExpectEq("stationed",
         Player->getDomainUnitRoster("argalach castle")[attackerId]["status"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ArgalachCampaignMapIsAuthoredAndReachedFromItsHarbor()
+{
+    object service = getService("domain");
+    mapping holding = service->getPlayerHolding(Player, "argalach castle");
+    object authoredRegion =
+        load_object("/areas/argalach-castle/grounds/region.c");
+    object argalenRegion =
+        load_object("/areas/argalen-keep/keep-interior/region.c");
+    mapping entryCell = authoredRegion->coordinateToMapping(0, 2);
+    object port = load_object(
+        "/lib/modules/domains/trading/ports/argalach-castle.c");
+    mapping portExits = port->getExitDirections()["default"];
+    mapping projection = Player->getDomainProjectionEntry(
+        "/areas/argalach-castle/grounds/0x2.c");
+    object domainRegion = mappingp(projection) ?
+        projection["region"] : 0;
+    string *segments = objectp(domainRegion) ?
+        domainRegion->getDomainSegmentKeys() : ({});
+    mapping roomIdentities = ([]);
+    mapping visited = ([]);
+    string *pending = ({ "0x2" });
+    int argalenRoomCount = 0;
+
+    for (int x = 0; x < argalenRegion->xDimension(); x++)
+    {
+        for (int y = 0; y < argalenRegion->yDimension(); y++)
+        {
+            mapping cell = argalenRegion->coordinateToMapping(x, y);
+            if (mappingp(cell) && cell["is placed"])
+            {
+                argalenRoomCount++;
+            }
+        }
+    }
+
+    ExpectEq("/lib/modules/domains/trading/ports/argalach-castle.c",
+        holding["entry point"]);
+    ExpectEq("/areas/argalach-castle/grounds/region.c",
+        holding["authored region"]);
+    ExpectEq("0x2", holding["entry coordinate"]);
+    ExpectEq("entry", entryCell["room type"]);
+    ExpectEq("/areas/argalach-castle/grounds/0x2.c",
+        program_name(entryCell["environment"]));
+    ExpectEq("/areas/argalen-keep/patrol-coast/10x5.c",
+        portExits["east"]);
+    ExpectEq("/areas/argalach-castle/grounds/0x2.c",
+        portExits["west"]);
+    ExpectTrue(mappingp(projection));
+    ExpectEq("0x2", projection["destination"]);
+    ExpectEq(7, sizeof(segments));
+    ExpectTrue(domainRegion->isDomainSegment("0x2"));
+    ExpectEq("/areas/argalach-castle/grounds/0x2.c",
+        program_name(domainRegion->getEnvironment("0x2")));
+    mapping *breachableEdges =
+        domainRegion->getCampaignBreachableEdges();
+    ExpectEq(1, sizeof(breachableEdges));
+    ExpectEq("2x0", breachableEdges[0]["segment"]);
+    ExpectEq("north", breachableEdges[0]["direction"]);
+    ExpectFalse(member(domainRegion->getEnvironment("2x0")
+        ->getExitDirections()["default"], "north"),
+        "the authored campaign gate starts closed");
+    ExpectEq(29, argalenRoomCount);
+    ExpectEq("0x2",
+        holding["fixed emplacement segment anchors"]
+            ["northwest castle tower"]);
+
+    foreach (string segment in segments)
+    {
+        object room = domainRegion->getEnvironment(segment);
+        if (objectp(room))
+        {
+            string roomPath = program_name(room);
+            ExpectFalse(member(roomIdentities, roomPath));
+            roomIdentities[roomPath] = 1;
+        }
+    }
+    ExpectEq(7, sizeof(roomIdentities));
+
+    while (sizeof(pending))
+    {
+        string segment = pending[0];
+        pending = sizeof(pending) > 1 ? pending[1..] : ({});
+        if (!member(visited, segment))
+        {
+            visited[segment] = 1;
+            object room = domainRegion->getEnvironment(segment);
+            mapping exits = room->getExitDirections()["default"];
+            foreach (string direction, mixed exit in exits)
+            {
+                if (mappingp(exit) && exit["region"] == domainRegion &&
+                    !member(visited, exit["destination"]))
+                {
+                    pending += ({ exit["destination"] });
+                }
+            }
+        }
+    }
+    ExpectEq(7, sizeof(visited));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void CampaignBreachOpensOnlyTheAuthoredGateAndSurvivesRestore()
+{
+    Player->addPlayerHolding("argalen keep");
+    mapping attackerProvider = ([
+        "type": "domain section",
+        "holding": "argalen keep",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    mapping defenderProvider = ([
+        "type": "domain section",
+        "holding": "argalach castle",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    string attackerId = "argalen:knight:gate-breach";
+    string defenderId = "argalach:knight:gate-breach";
+    string campaignId = sprintf("gate-breach:%d", time());
+
+    Player->seedDomainCampaignProviderForTest("argalen keep", "keep",
+        "Tall Square Stone Keep");
+    Player->seedDomainCampaignProviderForTest("argalach castle", "keep",
+        "Tall Square Stone Keep");
+    Player->seedDomainUnitForTest("argalen keep", attackerId, "knight",
+        attackerProvider, 5);
+    Player->seedDomainUnitForTest("argalach castle", defenderId, "knight",
+        defenderProvider, 1);
+
+    mapping targets = playerDomainCampaignTargets(Player, "argalen keep",
+        attackerId);
+    mapping target = targets["argalach castle"];
+    mapping gate = 0;
+    if (!mappingp(target))
+    {
+        raise_error(sprintf("Argalach was not a campaign target: %O",
+            targets));
+    }
+    foreach (mapping edge in target["target edges"])
+    {
+        if (edge["segment"] == "2x0" && edge["direction"] == "north")
+        {
+            gate = edge;
+        }
+    }
+    ExpectTrue(mappingp(gate));
+    if (!mappingp(gate))
+    {
+        raise_error(sprintf("The authored gate was not targetable: %O",
+            target["target edges"]));
+    }
+    ExpectEq("breach", gate["edge action"]);
+
+    mapping menu = getService("domain")->getTroopsMenu(Player,
+        "argalen keep");
+    int gateIsNamedInMenu = 0;
+    foreach (string option in m_indices(menu))
+    {
+        if (menu[option]["type"] == "campaign-domain-start" &&
+            menu[option]["target edge"]["segment"] == "2x0" &&
+            menu[option]["target edge"]["direction"] == "north" &&
+            strstr(menu[option]["name"], "Breach ") == 0)
+        {
+            gateIsNamedInMenu = 1;
+        }
+    }
+    ExpectTrue(gateIsNamedInMenu);
+
+    object region = Player->getDomainRegion("argalach castle");
+    object gateRoom = region->getEnvironment("2x0");
+    object unrelatedRoom = region->getEnvironment("1x0");
+    mapping unrelatedExits = exitDestinations(
+        unrelatedRoom->getExitDirections()["default"]);
+    int initialRevision =
+        Player->getDomainTopologyRevision("argalach castle");
+    ExpectFalse(member(gateRoom->getExitDirections()["default"], "north"));
+    ExpectTrue(member(unrelatedExits, "east"));
+
+    mapping invalidGateAction = gate + ([]);
+    invalidGateAction["edge action"] = "damage";
+    ExpectFalse(startPlayerDomainCampaign(Player, "argalen keep",
+        "argalach castle", attackerId, "gate-as-damage",
+        invalidGateAction));
+    ExpectTrue(startPlayerDomainCampaign(Player, "argalen keep",
+        "argalach castle", attackerId, campaignId, gate));
+    ExpectTrue(commitPlayerDomainCampaignOrder(Player, "argalen keep",
+        campaignId, "assault"));
+    sqlRows("create trigger sharedCampaignSnapshotFailure before update "
+        "on npcs for each row signal sqlstate '45000' set message_text="
+        "'Injected campaign snapshot failure';");
+    mapping failedResult = resolvePlayerDomainCampaign(Player, "argalen keep",
+        campaignId);
+    ExpectFalse(mappingp(failedResult));
+    region = Player->getDomainRegion("argalach castle");
+    gateRoom = region->getEnvironment("2x0");
+    unrelatedRoom = region->getEnvironment("1x0");
+    ExpectFalse(member(gateRoom->getExitDirections()["default"], "north"));
+    ExpectFalse(member(Player->getDomainCampaignBreachedEdges(
+        "argalach castle"), "2x0:north"));
+    ExpectEq(initialRevision,
+        Player->getDomainTopologyRevision("argalach castle"));
+    sqlRows("drop trigger sharedCampaignSnapshotFailure;");
+
+    mapping result = resolvePlayerDomainCampaign(Player, "argalen keep",
+        campaignId);
+    ExpectTrue(mappingp(result));
+    ExpectTrue(result["breach"]);
+    ExpectEq("breach", result["edge action"]);
+    region = Player->getDomainRegion("argalach castle");
+    gateRoom = region->getEnvironment("2x0");
+    unrelatedRoom = region->getEnvironment("1x0");
+    ExpectTrue(member(gateRoom->getExitDirections()["default"], "north"));
+    ExpectTrue(member(region->getEnvironment("2x1")
+        ->getExitDirections()["default"], "south"));
+    ExpectEq(initialRevision + 1,
+        Player->getDomainTopologyRevision("argalach castle"));
+    mapping currentUnrelatedExits =
+        unrelatedRoom->getExitDirections()["default"];
+    ExpectEq(unrelatedExits, exitDestinations(currentUnrelatedExits));
+    foreach (string direction, mixed exit in currentUnrelatedExits)
+    {
+        if (mappingp(exit) && member(exit, "destination"))
+        {
+            ExpectEq(region, exit["region"]);
+        }
+    }
+    ExpectTrue(member(Player->getDomainCampaignBreachedEdges(
+        "argalach castle"), "2x0:north"));
+
+    move_object(Player, gateRoom);
+    command("north", Player);
+    ExpectEq(region->getEnvironment("2x1"), environment(Player),
+        "A successful breach opens ordinary northward movement");
+    command("south", Player);
+    ExpectEq(gateRoom, environment(Player),
+        "The breached passage works in both directions");
+
+    Restored = clone_object("/lib/realizations/player.c");
+    Restored->restore("testtroops");
+    object restoredRegion = Restored->getDomainRegion("argalach castle");
+    ExpectTrue(member(restoredRegion->getEnvironment("2x0")
+        ->getExitDirections()["default"], "north"));
+    ExpectTrue(member(restoredRegion->getEnvironment("2x1")
+        ->getExitDirections()["default"], "south"));
+    int savedRevision =
+        Restored->getDomainTopologyRevision("argalach castle");
+
+    mapping replay = resolvePlayerDomainCampaign(Restored, "argalen keep",
+        campaignId);
+    ExpectTrue(mappingp(replay));
+    ExpectEq(savedRevision,
+        Restored->getDomainTopologyRevision("argalach castle"));
+    ExpectTrue(member(Restored->getDomainRegion("argalach castle")
+        ->getEnvironment("2x0")->getExitDirections()["default"], "north"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void PlayerCampaignAgainstArgalachAddsAnchoredDefenseOnce()
+{
+    setRestoreCaller(this_object());
+    Player->addPlayerHolding("argalen keep");
+
+    mapping attackerProvider = ([
+        "type": "domain section",
+        "holding": "argalen keep",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    mapping defenderProvider = ([
+        "type": "domain section",
+        "holding": "argalach castle",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    string attackerId = "argalen:knight:argalach-defense";
+    string defenderId = "argalach:knight:argalach-defense";
+
+    Player->seedDomainCampaignProviderForTest("argalen keep", "keep",
+        "Tall Square Stone Keep");
+    Player->seedDomainCampaignProviderForTest("argalach castle", "keep",
+        "Tall Square Stone Keep");
+    Player->seedDomainCampaignProviderForTest("argalach castle",
+        "northwest castle tower", "Trebuchet Platform");
+    mapping towerProject = Player->getDomainHoldingsForService()
+        ["argalach castle"]["upgrades"]["northwest castle tower"];
+    towerProject["name"] = "trebuchet northwest castle tower";
+    towerProject["construction completion"] = time();
+    towerProject["selected sections"] = ([
+        "trebuchet platform": ([ "selection": "Trebuchet Platform" ])
+    ]);
+
+    Player->seedDomainUnitForTest("argalen keep", attackerId, "knight",
+        attackerProvider, 5);
+    Player->seedDomainUnitForTest("argalach castle", defenderId, "knight",
+        defenderProvider, 5);
+
+    object engineer = Player->addHenchman("argalach castle", ([
+        "name": "Argalach Tower Engineer",
+        "gender": "female",
+        "type": "engineer",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    object service = getService("domain");
+    ExpectTrue(service->assignHenchmanToFixedEmplacementForPlayer(Player,
+        "argalach castle", "northwest castle tower", "Trebuchet Platform",
+        engineer->rosterId()));
+
+    mapping targets = playerDomainCampaignTargets(Player, "argalen keep",
+        attackerId);
+    ExpectTrue(member(targets, "argalach castle"));
+    mapping target = targets["argalach castle"];
+    int compatibilityEdgePresent = 0;
+    foreach (mapping candidate in target["target edges"])
+    {
+        if (candidate["segment"] == target["target edge"]["segment"] &&
+            candidate["direction"] == target["target edge"]["direction"] &&
+            candidate["destination"] ==
+                target["target edge"]["destination"])
+        {
+            compatibilityEdgePresent = 1;
+        }
+    }
+    ExpectTrue(compatibilityEdgePresent);
+    ExpectEq(target["target edges"][0], target["target edge"]);
+
+    Selector->setLocation("argalen keep");
+    Selector->initiateSelector(Player);
+    mapping menu = service->getTroopsMenu(Player, "argalen keep");
+    string selection = 0;
+    foreach (string option in m_indices(menu))
+    {
+        mapping targetEdge = menu[option]["target edge"];
+        if (menu[option]["type"] == "campaign-domain-start" &&
+            menu[option]["defender holding"] == "argalach castle" &&
+            targetEdge["segment"] == "0x2" &&
+            targetEdge["direction"] == "east" &&
+            targetEdge["destination"] == "1x2")
+        {
+            selection = option;
+        }
+    }
+    ExpectTrue(stringp(selection));
+    command(selection, Player);
+
+    mapping campaign = playerDomainCampaign(Player, "argalen keep");
+    mapping edge = campaign["target edge"];
+    ExpectEq("0x2", edge["segment"]);
+    ExpectEq("east", edge["direction"]);
+    ExpectEq("1x2", edge["destination"]);
+    ExpectEq(2, service->getFixedEmplacementDefenseForPlayer(Player,
+        "argalach castle", "0x2"));
+    ExpectEq(2, service->getFixedEmplacementDefenseForPlayer(Player,
+        "argalach castle", edge["segment"]));
+    ExpectEq(0, service->getFixedEmplacementDefenseForPlayer(Player,
+        "argalach castle", "1x2"));
+
+    ExpectTrue(commitPlayerDomainCampaignOrder(Player, "argalen keep",
+        campaign["id"], "assault"));
+    mapping result = resolvePlayerDomainCampaign(Player, "argalen keep",
+        campaign["id"]);
+    mapping defenderBlueprint = service->getTroopBlueprint("knight");
+    int troopDefense = 5 * defenderBlueprint["defense"];
+
+    ExpectTrue(mappingp(result));
+    ExpectEq(edge, result["target edge"]);
+    ExpectEq(2, result["fixed emplacement defense"]);
+    ExpectEq(troopDefense + 2, result["defense power"]);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -746,6 +1211,25 @@ void SamePlayerCampaignChangesBothRostersAndMappedDefenseOnce()
     command(selection, Player);
     mapping campaign = playerDomainCampaign(Player, "argalach castle");
     ExpectEq("active", campaign["status"]);
+    ExpectFalse(mappingp(resolvePlayerDomainCampaign(Player,
+        "argalach castle", campaign["id"])),
+        "campaign cannot resolve before planning");
+    string assaultSelection = 0;
+    mapping orderMenu = getService("domain")->getTroopsMenu(Player,
+        "argalach castle");
+    foreach (string option in m_indices(orderMenu))
+    {
+        if (orderMenu[option]["type"] == "campaign-domain-order" &&
+            orderMenu[option]["order"] == "assault")
+        {
+            assaultSelection = option;
+        }
+    }
+    ExpectTrue(stringp(assaultSelection),
+        "assault and withdrawal are exposed during planning");
+    command(assaultSelection, Player);
+    campaign = playerDomainCampaign(Player, "argalach castle");
+    ExpectEq("assault", campaign["order"]);
     ExpectEq("mustered",
         Player->getDomainUnitRoster("argalach castle")[attackerId]["status"]);
     ExpectEq("stationed",

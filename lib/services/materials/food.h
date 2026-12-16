@@ -1026,6 +1026,7 @@ protected mapping food =
         "crafting materials": ([
             "wheat seed": 1
         ]),
+        "default value": 1,
         "default description": "Golden grain that forms the foundation of civilization itself. Its "
             "amber waves ripple like a sea of prosperity, promising bread, ale, "
             "and sustenance to those who cultivate it faithfully.",
@@ -1701,6 +1702,7 @@ protected mapping food =
         "crafting materials": ([
             "black peppercorn seed": 1
         ]),
+        "default value": 8,
         "default description": "Small, wrinkled dark spheres with fiery heat that awakens the "
             "palate and clears the sinuses. Once worth their weight in gold, these "
             "precious spice berries have launched expeditions and toppled empires.",
@@ -2760,6 +2762,7 @@ protected mapping food =
         "default description": "Round fruits with crisp flesh and a perfect balance of sweetness "
             "and acidity. These quintessential fruits have symbolized knowledge, "
             "temptation, and immortality across many cultures.",
+        "default value": 1,
         "base experience": 1,
     ]),
     "willow bark": ([

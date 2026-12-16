@@ -6,6 +6,9 @@ inherit "/lib/core/baseSelector.c";
 
 private string transactionType;
 private int awaitingCustomAmount = 0;
+private string lastTransactionSignature;
+private string lastTransactionRequestId;
+private int pendingTransactionSelection = 0;
 
 /////////////////////////////////////////////////////////////////////////////
 public void setTransactionType(string type)
@@ -59,13 +62,26 @@ private int getMaxAmount()
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private void executeTransaction(int amount)
+private string transactionRequestId(int amount)
+{
+    string signature = sprintf("%s:%d", transactionType, amount);
+    if (signature != lastTransactionSignature)
+    {
+        lastTransactionSignature = signature;
+        lastTransactionRequestId = sprintf("bank-%d-%d", time(),
+            random(1000000000));
+    }
+    return lastTransactionRequestId;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private int executeTransaction(int amount, string requestId)
 {
     string colorConfiguration = User->colorConfiguration();
     string eventName = "onBankTransactionCompleted";
     object configuration = getService("configuration");
     int result = getService("trading")->executeBankTransaction(User,
-        transactionType, amount);
+        transactionType, amount, requestId);
 
     if (result == 1)
     {
@@ -102,6 +118,19 @@ private void executeTransaction(int amount)
         tell_object(User, "The transaction could not be saved and was "
             "reversed. No balance was changed.\n");
     }
+    else if (result == 3)
+    {
+        tell_object(User, configuration->decorate(
+            "The transaction save outcome is unknown. Reconnect before "
+            "saving or retrying it.",
+            "failure", "selector", colorConfiguration));
+    }
+    else if (result == 4)
+    {
+        tell_object(User, configuration->decorate(
+            "This bank transaction was already completed.",
+            "success", "quests", colorConfiguration));
+    }
     else
     {
         tell_object(User, configuration->decorate(
@@ -128,6 +157,30 @@ private void executeTransaction(int amount)
         }
         catch(User->notifyCustomEvent(eventName); nolog);
     }
+    return result;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void setupPendingTransactionChoice(mapping pending)
+{
+    transactionType = pending["type"];
+    Type = sprintf("%s Money", capitalize(transactionType));
+    pendingTransactionSelection = 1;
+    Description = sprintf("A pending %s of %d gold needs resolution.",
+        transactionType, pending["amount"]);
+    Data["1"] = ([
+        "name": "Retry Pending Transaction",
+        "type": "resume pending",
+        "description": "Retry this exact bank operation without applying it "
+            "twice.",
+        "canShow": !User->bankTransactionNeedsReconnect()
+    ]);
+    Data["2"] = ([
+        "name": "Cancel",
+        "type": "exit",
+        "description": "Return to banking services.",
+        "canShow": 1
+    ]);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -161,7 +214,7 @@ private void processCustomAmount(string input)
 
     if (valid)
     {
-        executeTransaction(amount);
+        executeTransaction(amount, transactionRequestId(amount));
         notifySynchronous("onSelectorCompleted");
     }
 }
@@ -173,63 +226,77 @@ public nomask void InitializeSelector()
     AllowAbort = 1;
     HasDescription = 0;
     SuppressColon = 1;
+    lastTransactionSignature = "";
+    lastTransactionRequestId = "";
+    pendingTransactionSelection = 0;
     Data = ([]);
 }
 
 /////////////////////////////////////////////////////////////////////////////
 protected nomask void setUpUserForSelection()
 {
-    Description = sprintf("How much would you like to %s?", transactionType);
-    Type = sprintf("%s Money", capitalize(transactionType));
-
     Data = ([]);
-    int counter = 1;
-    int maxAmount = getMaxAmount();
-
-    // Preset amounts
-    int *amounts = ({ 100, 500, 1000, 5000, 10000 });
-    foreach (int amount in amounts)
+    mapping pending = User->getPendingBankTransaction();
+    if (mappingp(pending) && sizeof(pending))
     {
-        if (amount <= maxAmount && maxAmount > 0)
+        setupPendingTransactionChoice(pending);
+    }
+    else
+    {
+        pendingTransactionSelection = 0;
+        Type = sprintf("%s Money", capitalize(transactionType));
+        Description = sprintf("How much would you like to %s?",
+            transactionType);
+        int counter = 1;
+        int maxAmount = getMaxAmount();
+
+        // Preset amounts
+        int *amounts = ({ 100, 500, 1000, 5000, 10000 });
+        foreach (int amount in amounts)
+        {
+            if (amount <= maxAmount && maxAmount > 0)
+            {
+                Data[to_string(counter++)] = ([
+                    "name": sprintf("%d gold", amount),
+                    "type": "amount",
+                    "amount": amount,
+                    "description": sprintf("%s %d gold.",
+                        capitalize(transactionType), amount),
+                    "canShow": 1
+                ]);
+            }
+        }
+
+        // Custom amount option (always present)
+        Data[to_string(counter++)] = ([
+            "name": "Custom Amount",
+            "type": "custom",
+            "description": sprintf("Enter a specific amount to %s.",
+                transactionType),
+            "canShow": 1
+        ]);
+
+        // Maximum amount option (only if maxAmount > 0)
+        if (maxAmount > 0)
         {
             Data[to_string(counter++)] = ([
-                "name": sprintf("%d gold", amount),
+                "name": sprintf("Maximum (%d gold)", maxAmount),
                 "type": "amount",
-                "amount": amount,
-                "description": sprintf("%s %d gold.", capitalize(transactionType), amount),
+                "amount": maxAmount,
+                "description": sprintf("%s the maximum amount (%d gold).",
+                    capitalize(transactionType), maxAmount),
                 "canShow": 1
             ]);
         }
-    }
 
-    // Custom amount option (always present)
-    Data[to_string(counter++)] = ([
-        "name": "Custom Amount",
-        "type": "custom",
-        "description": sprintf("Enter a specific amount to %s.", transactionType),
-        "canShow": 1
-    ]);
-
-    // Maximum amount option (only if maxAmount > 0)
-    if (maxAmount > 0)
-    {
+        // Cancel option (always present)
         Data[to_string(counter++)] = ([
-            "name": sprintf("Maximum (%d gold)", maxAmount),
-            "type": "amount",
-            "amount": maxAmount,
-            "description": sprintf("%s the maximum amount (%d gold).",
-                capitalize(transactionType), maxAmount),
+            "name": "Cancel",
+            "type": "exit",
+            "description": "Cancel this transaction.",
             "canShow": 1
         ]);
     }
-
-    // Cancel option (always present)
-    Data[to_string(counter++)] = ([
-        "name": "Cancel",
-        "type": "exit",
-        "description": "Cancel this transaction.",
-        "canShow": 1
-    ]);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -252,12 +319,24 @@ protected nomask int processSelection(string selection)
             {
                 if (Data[selection]["type"] == "amount")
                 {
-                    executeTransaction(Data[selection]["amount"]);
+                    executeTransaction(Data[selection]["amount"],
+                        transactionRequestId(Data[selection]["amount"]));
                     ret = 1;
                 }
                 else if (Data[selection]["type"] == "custom")
                 {
                     ret = handleCustomAmount();
+                }
+                else if (Data[selection]["type"] == "resume pending" &&
+                    pendingTransactionSelection)
+                {
+                    mapping pending = User->getPendingBankTransaction();
+                    if (mappingp(pending) && sizeof(pending))
+                    {
+                        executeTransaction(pending["amount"],
+                            pending["request id"]);
+                        ret = 1;
+                    }
                 }
             }
         }

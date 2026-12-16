@@ -39,6 +39,7 @@ void Setup()
     Player->colorConfiguration("none");
     Player->charsetConfiguration("ascii");
     Player->addPlayerHolding("eledhel trading post");
+    Player->addPlayerHolding("argalach castle");
     Player->initializeTrader();
     Player->addCash(10000);
     Player->addSkillPoints(10);
@@ -161,6 +162,97 @@ void InvalidVehiclePurchaseDoesNotChargeOrChangeRoster()
     ExpectEq(initialCash, Player->getCash());
     ExpectEq(initialCount,
         sizeof(Player->getVehiclesAtLocation("eledhel")));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void HoldingFleetPurchaseAllowsVehiclesSupportedByItsPort()
+{
+    object vehicleMgmt = getService("vehicleManagement");
+    int initialCash = Player->getCash();
+    int initialHoldingFleet = sizeof(
+        Player->getVehiclesAtLocation("argalach castle"));
+
+    ExpectTrue(vehicleMgmt->isVehicleTypeAllowedAtLocation(Player,
+        "handcart", "argalach castle"));
+    ExpectTrue(vehicleMgmt->isVehicleTypeAllowedAtLocation(Player,
+        "caravel", "argalach castle"));
+    ExpectFalse(vehicleMgmt->isVehicleTypeAllowedAtLocation(Player,
+        "rowboat", "argalach castle"));
+    ExpectFalse(vehicleMgmt->purchaseVehicle(Player, "rowboat",
+        "argalach castle"));
+    ExpectEq(initialCash, Player->getCash());
+    ExpectEq(initialHoldingFleet, sizeof(
+        Player->getVehiclesAtLocation("argalach castle")));
+
+    ExpectTrue(vehicleMgmt->purchaseVehicle(Player, "handcart",
+        "argalach castle"));
+    ExpectEq(initialHoldingFleet + 1, sizeof(
+        Player->getVehiclesAtLocation("argalach castle")));
+
+    mapping snapshot = Player->snapshotTraderForTest();
+    object restored = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    restored->restoreTraderForTest(snapshot);
+    ExpectEq(initialHoldingFleet + 1, sizeof(
+        restored->getVehiclesAtLocation("argalach castle")),
+        "Holding vehicle location should survive trader restore");
+    destruct(restored);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void HoldingPurchaseMenuHidesWatercraftWithoutARoute()
+{
+    Selector->setLocation("argalach castle");
+    resetPlayerMessages();
+    Selector->initiateSelector(Player);
+
+    string message = Player->caughtMessage();
+    ExpectSubStringMatch("Handcart", message);
+    ExpectEq("0", findOptionByText("Rowboat"),
+        "River craft should not be offered without a matching port route");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void HoldingVehicleCanUseItsLocalDomainWorkerAsCrew()
+{
+    object wagon = Player->addVehicle("wagon", "argalach castle");
+    wagon->initializeVehicle(
+        getService("vehicle")->queryVehicleBlueprint("wagon"));
+    object worker = Player->addHenchman("argalach castle", ([
+        "name": "Holding Driver",
+        "type": "miner",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    object vehicleMgmt = getService("vehicleManagement");
+
+    ExpectTrue(vehicleMgmt->assignCrewMember(Player, wagon, "henchman",
+        worker->rosterId(), "argalach castle"));
+    ExpectEq(worker->rosterId(), wagon->getCrew()["henchman"]);
+    ExpectEq("vehicle crew", worker->activity());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FleetVehicleIdSurvivesTraderRestore()
+{
+    object vehicle = Player->addVehicle("handcart", "argalach castle");
+    string vehicleId = Player->getTraderVehicleId(vehicle);
+    mapping snapshot = Player->snapshotTraderForTest();
+    object restored = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    restored->restoreTraderForTest(snapshot);
+
+    object restoredVehicle = restored->getTraderVehicleById(vehicleId);
+    ExpectTrue(objectp(restoredVehicle),
+        "A vehicle should be addressable by its persistent fleet ID");
+    ExpectEq("argalach castle", restoredVehicle->getLocation());
+
+    object secondVehicle = restored->addVehicle("handcart",
+        "argalach castle");
+    ExpectTrue(vehicleId != restored->getTraderVehicleId(secondVehicle),
+        "New fleet IDs must not reuse restored IDs");
+    destruct(restored);
 }
 
 /////////////////////////////////////////////////////////////////////////////

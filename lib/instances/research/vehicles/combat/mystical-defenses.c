@@ -19,4 +19,5 @@ protected void Setup()
 
     addSpecification("bonus tactics", 1);
     addSpecification("bonus logistics", 1);
+    addSpecification("bonus defense", 1);
 }

@@ -54,7 +54,12 @@ private int vehicleHasHaulingQuote(object user, object target,
 {
     int ret = 1;
     object travel = getService("travel");
-    if (objectp(travel) &&
+    if (getService("holdingFleetDispatch")->
+        isVehicleLockedForDispatch(user, target))
+    {
+        ret = 0;
+    }
+    else if (objectp(travel) &&
         travel->isVehicleOnPendingJourney(user, target))
     {
         ret = 0;

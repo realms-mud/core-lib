@@ -21,13 +21,12 @@ public void Setup()
     setPortType("capital");
 
     // Specialties (cheaper here)
-    addSpecialty("administrative", 0.7);   // 30% cheaper - imperial bureaucracy
+    addSpecialty("books", 0.7);            // 30% cheaper - imperial bureaucracy
     addSpecialty("weapons", 0.85);         // 15% cheaper - imperial forges
     addSpecialty("grain", 0.8);            // 20% cheaper - fertile hinterlands
 
     // Import needs (more expensive here)
     addImportNeed("spices", 1.25);         // 25% markup - luxury demand
-    addImportNeed("seafood", 1.2);         // 20% markup - inland city
 
     // Trade routes
     addTradeRoute("overland", "Ethyl-Tirath", 16);

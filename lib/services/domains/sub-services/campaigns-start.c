@@ -52,8 +52,7 @@ private nomask int playerCampaignStartIsValid(
         (!mappingp(attackerNpcCampaign) ||
             attackerNpcCampaign["status"] != "orders") &&
         mappingp(defender) && mappingp(targetEdge) &&
-        campaignEdgeIsOpen(region, targetEdge["segment"],
-            targetEdge["direction"], targetEdge["destination"]) &&
+        campaignEdgeIsTargetable(region, targetEdge) &&
         !campaignLocksHolding(holdings, attackerLocation) &&
         !campaignLocksHolding(holdings, defenderLocation);
 }
@@ -120,16 +119,16 @@ private nomask int savePlayerCampaignStart(object player, mapping holdings,
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask mapping firstCampaignEdge(object player, string location)
+private nomask mapping *campaignEdges(object player, string location)
 {
-    mapping ret = 0;
+    mapping *ret = ({});
     object region = player->getDomainRegion(location);
     string *segments = sort_array(region->getDomainSegmentKeys(),
         (: $1 < $2 :));
     string *directions = ({ "north", "east", "south", "west" });
 
     for (int segmentIndex = 0;
-        segmentIndex < sizeof(segments) && !mappingp(ret); segmentIndex++)
+        segmentIndex < sizeof(segments); segmentIndex++)
     {
         string segment = segments[segmentIndex];
         object room = region->getEnvironment(segment);
@@ -137,21 +136,39 @@ private nomask mapping firstCampaignEdge(object player, string location)
             room->getExitDirections()["default"] : 0;
 
         for (int directionIndex = 0;
-            directionIndex < sizeof(directions) && !mappingp(ret);
-            directionIndex++)
+            directionIndex < sizeof(directions); directionIndex++)
         {
             string direction = directions[directionIndex];
             mapping exit = mappingp(exits) && member(exits, direction) ?
                 exits[direction] : 0;
-            if (mappingp(exit) && exit["region"] == region &&
-                campaignEdgeIsOpen(region, segment, direction,
-                    exit["destination"]))
-            {
-                ret = ([
+            mapping edge = mappingp(exit) && exit["region"] == region ?
+                ([
                     "segment": segment,
                     "direction": direction,
                     "destination": exit["destination"]
-                ]);
+                ]) : 0;
+            if (mappingp(edge) &&
+                campaignEdgeIsOpen(region, segment, direction,
+                    exit["destination"]) &&
+                !(function_exists("isCampaignBreachableEdge", region) &&
+                    region->isCampaignBreachableEdge(edge)))
+            {
+                edge["edge action"] = "damage";
+                ret += ({ edge });
+            }
+        }
+    }
+    if (function_exists("getCampaignBreachableEdges", region))
+    {
+        mapping *breachableEdges = region->getCampaignBreachableEdges();
+        foreach (mapping edge in breachableEdges)
+        {
+            if (mappingp(edge) &&
+                !campaignEdgeIsOpen(region, edge["segment"],
+                    edge["direction"], edge["destination"]))
+            {
+                edge["edge action"] = "breach";
+                ret += ({ edge });
             }
         }
     }
@@ -187,17 +204,18 @@ public nomask mapping getPlayerDomainCampaignTargets(object player,
             {
                 mapping defender = getCampaignDefenseUnit(player, holdings,
                     defenderLocation);
-                mapping edge = mappingp(defender) ?
-                    firstCampaignEdge(player, defenderLocation) : 0;
+                mapping *edges = mappingp(defender) ?
+                    campaignEdges(player, defenderLocation) : ({});
 
-                if (mappingp(defender) && mappingp(edge))
+                if (mappingp(defender) && sizeof(edges))
                 {
                     ret[defenderLocation] = ([
                         "attacker holding": attackerLocation,
                         "defender holding": defenderLocation,
                         "attacker unit id": attackerUnitId,
                         "defender unit id": defender["unit id"],
-                        "target edge": edge
+                        "target edge": edges[0] + ([]),
+                        "target edges": edges + ({})
                     ]);
                 }
             }

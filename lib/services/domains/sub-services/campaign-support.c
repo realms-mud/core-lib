@@ -114,3 +114,33 @@ protected nomask int campaignEdgeIsOpen(object region, string segment,
     }
     return ret;
 }
+
+/////////////////////////////////////////////////////////////////////////////
+protected nomask int campaignEdgeIsTargetable(object region, mapping edge)
+{
+    int ret = mappingp(edge) &&
+        campaignEdgeIsMapped(region, edge["segment"], edge["direction"],
+            edge["destination"]);
+    string action = mappingp(edge) && stringp(edge["edge action"]) ?
+        edge["edge action"] : "damage";
+
+    if (ret && action == "breach")
+    {
+        ret = function_exists("isCampaignBreachableEdge", region) &&
+            region->isCampaignBreachableEdge(edge) &&
+            !campaignEdgeIsOpen(region, edge["segment"],
+                edge["direction"], edge["destination"]);
+    }
+    else if (ret && action == "damage")
+    {
+        ret = campaignEdgeIsOpen(region, edge["segment"],
+            edge["direction"], edge["destination"]) &&
+            !(function_exists("isCampaignBreachableEdge", region) &&
+                region->isCampaignBreachableEdge(edge));
+    }
+    else
+    {
+        ret = 0;
+    }
+    return ret;
+}

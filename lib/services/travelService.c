@@ -103,7 +103,9 @@ private nomask int journeyCanBegin(object user, string requestId,
         !activeJourney(currentJourney) &&
         objectp(user) && user->getCurrentLocation() == origin &&
         departureMinute >= 0 && cash >= travelCost && vehicleIndex >= 0 &&
-        objectp(vehicle) && vehicle->getLocation() == origin;
+        objectp(vehicle) && vehicle->getLocation() == origin &&
+        !getService("holdingFleetDispatch")->
+            isVehicleLockedForDispatch(user, vehicle);
 }
 
 /////////////////////////////////////////////////////////////////////////////

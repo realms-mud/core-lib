@@ -10,6 +10,25 @@ private nomask int appendMenuEntry(mapping ret, mapping entry, int counter)
     return counter + 1;
 }
 
+private nomask int addDomainCampaignOrderOption(mapping ret,
+    mapping domainCampaign, string order, int counter)
+{
+    counter = appendMenuEntry(ret, ([
+        "name": order == "assault" ? "Commit assault order" :
+            "Commit withdrawal order",
+        "type": "campaign-domain-order",
+        "campaign": domainCampaign["id"],
+        "order": order,
+        "description": order == "assault" ?
+            "Commit to assault the mapped defense edge. This order cannot "
+                "be changed after it is saved.\n" :
+            "Commit to withdraw before the assault. This ends the campaign "
+                "without casualties or map changes.\n",
+        "canShow": 1
+    ]), counter);
+    return counter;
+}
+
 private nomask int addDomainCampaignMenu(mapping ret, mapping domainCampaign,
     int counter)
 {
@@ -21,23 +40,55 @@ private nomask int addDomainCampaignMenu(mapping ret, mapping domainCampaign,
         domainCampaign["campaign role"] == "attacker";
     int domainCampaignDefending = domainCampaignActive &&
         domainCampaign["campaign role"] == "defender";
+    string targetType =
+        mappingp(domainCampaign["target edge"]) &&
+        domainCampaign["target edge"]["edge action"] == "breach" ?
+        "designated gate" : "open edge";
 
     if (domainCampaignAttacking)
     {
-        counter = appendMenuEntry(ret, ([
-            "name": campaignActive ? "Resolve same-player campaign" :
-                "Retry campaign outcome recovery",
-            "type": "campaign-domain-resolve",
-            "campaign": domainCampaign["id"],
-            "description": sprintf("Attacker: %s; defender: %s.\n"
-                "Target edge: %s %s to %s.\n",
-                domainCampaign["attacker holding"],
-                domainCampaign["defender holding"],
-                domainCampaign["target edge"]["segment"],
-                domainCampaign["target edge"]["direction"],
-                domainCampaign["target edge"]["destination"]),
-            "canShow": 1
-        ]), counter);
+        if (campaignActive && !stringp(domainCampaign["order"]))
+        {
+            counter = appendMenuEntry(ret, ([
+                "name": "Choose campaign order",
+                "type": "campaign",
+                "campaign": domainCampaign["id"],
+                "description": sprintf("Attacker: %s; defender: %s.\n"
+                    "Target %s: %s %s to %s.\n"
+                    "Commit an assault or withdraw before resolution.\n",
+                    domainCampaign["attacker holding"],
+                    domainCampaign["defender holding"],
+                    targetType,
+                    domainCampaign["target edge"]["segment"],
+                    domainCampaign["target edge"]["direction"],
+                    domainCampaign["target edge"]["destination"]),
+                "canShow": 1
+            ]), counter);
+            counter = addDomainCampaignOrderOption(ret, domainCampaign,
+                "assault", counter);
+            counter = addDomainCampaignOrderOption(ret, domainCampaign,
+                "withdraw", counter);
+        }
+        else
+        {
+            counter = appendMenuEntry(ret, ([
+                "name": campaignActive ? "Resolve same-player campaign" :
+                    "Retry campaign outcome recovery",
+                "type": "campaign-domain-resolve",
+                "campaign": domainCampaign["id"],
+                "description": sprintf("Attacker: %s; defender: %s.\n"
+                    "Target %s: %s %s to %s.\nOrder: %s.\n",
+                    domainCampaign["attacker holding"],
+                    domainCampaign["defender holding"],
+                    targetType,
+                    domainCampaign["target edge"]["segment"],
+                    domainCampaign["target edge"]["direction"],
+                    domainCampaign["target edge"]["destination"],
+                    stringp(domainCampaign["order"]) ?
+                        domainCampaign["order"] : "unavailable"),
+                "canShow": 1
+            ]), counter);
+        }
     }
     else if (domainCampaignDefending)
     {
@@ -223,19 +274,33 @@ private nomask int addDomainCampaignOptions(mapping ret, object user,
     foreach (string defenderLocation in m_indices(campaignTargets))
     {
         mapping target = campaignTargets[defenderLocation];
-        mapping edge = target["target edge"];
-        counter = appendMenuEntry(ret, ([
-            "name": sprintf("Assault %s at %s %s", defenderLocation,
-                edge["segment"], edge["direction"]),
-            "type": "campaign-domain-start",
-            "unit id": unitId,
-            "defender holding": defenderLocation,
-            "target edge": edge,
-            "description": sprintf("Send %s against %s at mapped segment "
-                "%s, %s edge.\n", troopName, defenderLocation,
-                edge["segment"], edge["direction"]),
-            "canShow": 1
-        ]), counter);
+        mapping *edges = pointerp(target["target edges"]) ?
+            target["target edges"] : ({ target["target edge"] });
+
+        foreach (mapping edge in edges)
+        {
+            if (mappingp(edge))
+            {
+                string action = edge["edge action"] == "breach" ?
+                    "Breach" : "Assault";
+                string objective = edge["edge action"] == "breach" ?
+                    "the designated gate" : "the mapped defense edge";
+                counter = appendMenuEntry(ret, ([
+                    "name": sprintf("%s %s at %s %s", action,
+                        defenderLocation, edge["segment"],
+                        edge["direction"]),
+                    "type": "campaign-domain-start",
+                    "unit id": unitId,
+                    "defender holding": defenderLocation,
+                    "target edge": edge,
+                    "description": sprintf("Send %s against %s at %s, "
+                        "segment %s, %s edge.\n", troopName,
+                        defenderLocation, objective, edge["segment"],
+                        edge["direction"]),
+                    "canShow": 1
+                ]), counter);
+            }
+        }
     }
     return counter;
 }

@@ -106,6 +106,16 @@ private nomask mixed getBlueprintData(object item, string type)
     {
         ret = armorBlueprints[itemType][type];
     }
+    else if (isValidFoodBlueprint(itemType) &&
+        member(food[itemType], type))
+    {
+        ret = food[itemType][type];
+    }
+    else if (isValidDrinkBlueprint(itemType) &&
+        member(drinks[itemType], type))
+    {
+        ret = drinks[itemType][type];
+    }
     else if (isValidMaterial(itemType) &&
         member(materials[itemType], type))
     {

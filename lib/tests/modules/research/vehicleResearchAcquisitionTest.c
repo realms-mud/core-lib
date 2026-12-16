@@ -163,6 +163,7 @@ void VehicleCatalogResearchPrerequisitesBelongToResearchTrees()
                 reachableItems[researchPath] = treePath;
             }
         }
+
     }
 
     foreach (string vehicleType in vehicleService->queryAllVehicleTypes())
@@ -179,4 +180,60 @@ void VehicleCatalogResearchPrerequisitesBelongToResearchTrees()
         expectCatalogResearchIsReachable(definition,
             sprintf("Component %s", component), reachableItems);
     }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void EveryEnabledHullFabricationRecipeHasRequirements()
+{
+    object vehicleService = getService("vehicle");
+    int recipeCount = 0;
+
+    foreach (string vehicleType in vehicleService->queryAllVehicleTypes())
+    {
+        mapping blueprint =
+            vehicleService->queryVehicleBlueprint(vehicleType);
+
+        if (mappingp(blueprint) &&
+            mappingp(blueprint["hull construction"]))
+        {
+            mapping recipe = blueprint["hull construction"];
+            mapping workers = recipe["workers"];
+            mapping materials = blueprint["crafting materials"];
+            string yardType = recipe["yard type"];
+            string routeType = blueprint["route type"];
+
+            recipeCount++;
+            ExpectTrue(member(({ "wainwright", "shipyard" }),
+                yardType) >= 0);
+            ExpectTrue(intp(recipe["duration"]) &&
+                recipe["duration"] > 0);
+            ExpectTrue(mappingp(workers) && sizeof(workers));
+            ExpectTrue(mappingp(materials) && sizeof(materials));
+
+            if (yardType == "wainwright")
+            {
+                ExpectEq("overland", routeType);
+            }
+            else if (yardType == "shipyard")
+            {
+                ExpectTrue(member(({ "river", "maritime" }),
+                    routeType) >= 0);
+            }
+
+            foreach (string role, int count in workers)
+            {
+                ExpectTrue(count > 0,
+                    sprintf("%s has a non-positive %s requirement",
+                        vehicleType, role));
+            }
+            foreach (string material, int count in materials)
+            {
+                ExpectTrue(count > 0,
+                    sprintf("%s has a non-positive %s recipe quantity",
+                        vehicleType, material));
+            }
+        }
+    }
+
+    ExpectTrue(recipeCount > 0);
 }

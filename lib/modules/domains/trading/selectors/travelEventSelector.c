@@ -10,6 +10,7 @@ private mapping RouteInfo;
 private string Destination;
 private string EventType;
 private string JourneyId;
+private string HoldingFleetDispatchId;
 private int EventDamage;
 private int EventLoot;
 private int EventBribeCost;
@@ -47,6 +48,12 @@ public nomask void setDestination(string dest)
 public nomask void setJourneyId(string journeyId)
 {
     JourneyId = journeyId;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void setHoldingFleetDispatchId(string requestId)
+{
+    HoldingFleetDispatchId = requestId;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -388,18 +395,25 @@ private nomask int resolveEncounterOrder(string order)
     int ret = 0;
     object configDict = getService("configuration");
     string colorConfig = User->colorConfiguration();
-    mapping resolution =
+    mapping resolution = sizeof(HoldingFleetDispatchId) ?
+        getService("holdingFleetDispatch")->
+            resolveHoldingFleetDispatchCombat(User,
+                HoldingFleetDispatchId, EncounterRound, order) :
         getService("travel")->resolveJourneyEncounterOrder(User, Vehicle,
             RouteInfo, JourneyId, EventType, order, EncounterRound,
             RemainingEnemyStrength, encounterRollOverrides);
-    int saved = resolution["saved"];
+    int saved = sizeof(HoldingFleetDispatchId) ?
+        (resolution["success"] ? 1 : 0) : resolution["saved"];
+    int applied = resolution["applied"];
+    mapping progress = sizeof(HoldingFleetDispatchId) ?
+        resolution["dispatch"] : resolution["journey"];
 
     if (saved == 1)
     {
         eventResultRecorded = 1;
         shouldContinueJourney = resolution["result"]["continues"];
         ret = presentEncounterResult(order, resolution["result"],
-            resolution["applied"], resolution["journey"]);
+            applied, progress);
     }
     else
     {
@@ -421,7 +435,28 @@ private nomask int resolveBribe(int cost)
     object configDict = getService("configuration");
     string colorConfig = User->colorConfiguration();
 
-    if (intp(cost) && cost > 0 &&
+    if (sizeof(HoldingFleetDispatchId))
+    {
+        mapping result = getService("holdingFleetDispatch")->
+            resolveHoldingFleetDispatchEvent(User,
+                HoldingFleetDispatchId, "bribe");
+        if (result["success"])
+        {
+            eventResultRecorded = 1;
+            shouldContinueJourney = result["continues"];
+            tell_object(User, configDict->decorate(
+                sprintf("You pay %d gold; the delegated vehicle continues "
+                    "its route.", cost),
+                "success", "selector", colorConfig) + "\n");
+            ret = 1;
+        }
+        else
+        {
+            tell_object(User, configDict->decorate(result["reason"],
+                "failure", "selector", colorConfig) + "\n");
+        }
+    }
+    else if (intp(cost) && cost > 0 &&
         getService("trading")->getTradingCash(User) >= cost)
     {
         User->addCash(-cost);
@@ -442,15 +477,56 @@ private nomask int resolveBribe(int cost)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask void resolveContinuation()
+private nomask int resolveContinuation()
 {
+    int ret = 0;
     object configDict = getService("configuration");
     string colorConfig = User->colorConfiguration();
 
-    if (EventType == "storm")
+    if (sizeof(HoldingFleetDispatchId))
+    {
+        mapping result = getService("holdingFleetDispatch")->
+            resolveHoldingFleetDispatchEvent(User,
+                HoldingFleetDispatchId, "continue");
+        if (result["success"])
+        {
+            eventResultRecorded = 1;
+            shouldContinueJourney = result["continues"];
+            ret = 1;
+            if (EventType == "storm")
+            {
+                tell_object(User, configDict->decorate(
+                    sprintf("The delegated vehicle presses onward after "
+                        "taking %d structural damage.",
+                        EventDamage),
+                    result["continues"] ? "warning" : "failure",
+                    "selector", colorConfig) + "\n");
+            }
+            else if (EventType == "flotsam")
+            {
+                tell_object(User, configDict->decorate(
+                    sprintf("The delegated vehicle recovers goods worth "
+                        "%d gold.", EventLoot),
+                    "success", "quests", colorConfig) + "\n");
+            }
+            else
+            {
+                tell_object(User, configDict->decorate(
+                    "The delegated vehicle continues its route.",
+                    "success", "quests", colorConfig) + "\n");
+            }
+        }
+        else
+        {
+            tell_object(User, configDict->decorate(result["reason"],
+                "failure", "selector", colorConfig) + "\n");
+        }
+    }
+    else if (EventType == "storm")
     {
         Vehicle->takeDamage(EventDamage);
         shouldContinueJourney = !Vehicle->isDestroyed();
+        ret = 1;
         tell_object(User, configDict->decorate(
             sprintf("You press onward and suffer %d structural damage%s.",
                 EventDamage,
@@ -463,6 +539,7 @@ private nomask void resolveContinuation()
     {
         User->addCash(EventLoot);
         shouldContinueJourney = 1;
+        ret = 1;
         tell_object(User, configDict->decorate(
             sprintf("You recover goods worth %d gold.", EventLoot),
             "success", "quests", colorConfig) + "\n");
@@ -470,11 +547,13 @@ private nomask void resolveContinuation()
     else
     {
         shouldContinueJourney = 1;
+        ret = 1;
         tell_object(User, configDict->decorate(
             sprintf("You arrive at %s after %d days of travel.",
                 capitalize(Destination), RouteInfo["days"]),
             "success", "quests", colorConfig) + "\n");
     }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -535,15 +614,15 @@ protected nomask int processSelection(string selection)
             }
             case "continue":
             {
-                resolveContinuation();
-                ret = 1;
+                ret = resolveContinuation();
                 break;
             }
         }
         if (ret == 1)
         {
             eventResolved = 1;
-            if (!eventResultRecorded && stringp(JourneyId) &&
+            if (!eventResultRecorded &&
+                !sizeof(HoldingFleetDispatchId) && stringp(JourneyId) &&
                 sizeof(JourneyId))
             {
                 int saved = getService("travel")->recordJourneyEventResult(

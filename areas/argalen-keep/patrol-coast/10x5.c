@@ -17,4 +17,6 @@ public void Setup()
     addNonCombatCreature(({ "fisherman" }));
 
     addExit("north", "/areas/argalen-keep/patrol-coast/10x4.c");
+    addExit("west",
+        "/lib/modules/domains/trading/ports/argalach-castle.c");
 }

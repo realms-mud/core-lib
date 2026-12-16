@@ -742,6 +742,23 @@ void OngoingCombatRestoresAtTheNextPersistedRound()
     string guardOption = findOptionByTextFor(RestoredPlayer, "Guard");
     ExpectTrue(guardOption != "0",
         "The resumed encounter must offer a legal tactical order");
+    object eventSelector;
+    foreach (object selector in all_inventory(RestoredPlayer))
+    {
+        if (program_name(selector) ==
+            "/lib/modules/domains/trading/selectors/travelEventSelector.c")
+        {
+            eventSelector = selector;
+        }
+    }
+    ExpectTrue(objectp(eventSelector),
+        "The resumed encounter selector should be available for the test.");
+    if (objectp(eventSelector))
+    {
+        eventSelector->setEncounterRollsForTesting(([
+            "enemy power": 0
+        ]));
+    }
     command(guardOption, RestoredPlayer);
 
     journey = getService("travel")->getPendingJourney(RestoredPlayer);

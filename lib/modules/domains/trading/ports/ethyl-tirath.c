@@ -24,12 +24,28 @@ public void Setup()
 
     // Specialties (cheaper here)
     addSpecialty("spices", 0.8);         // 20% cheaper - trade crossroads
-    addSpecialty("textiles", 0.85);      // 15% cheaper - weaving industry
-    addSpecialty("seafood", 0.9);        // 10% cheaper - coastal abundance
+    addSpecialty("clothing", 0.85);     // 15% cheaper - weaving industry
+    addSpecialty("textile", 0.85);
 
     // Import needs (more expensive here)
     addImportNeed("wood", 1.2);          // 20% markup - high demand for shipbuilding
     addImportNeed("weapons", 1.15);      // 15% markup - strategic location
+    configureLocalMarketItemWithSpreadAndBudget(
+        "/lib/instances/items/food/plants/fruit/black-peppercorn.c", 0.80,
+        5, 12, 0, 1000000, 250);
+    configureLocalMarketSchedule(
+        "/lib/instances/items/food/plants/fruit/black-peppercorn.c",
+        2, 1, 21600);
+    configureLocalMarketItemWithSpreadAndBudget(
+        "/lib/instances/items/materials/textile/silk.c", 0.85,
+        8, 14, 0, 1000000, 250);
+    configureLocalMarketSchedule(
+        "/lib/instances/items/materials/textile/silk.c", 1, 1, 21600);
+    configureLocalMarketItemWithSpreadAndBudget(
+        "/lib/instances/items/weapons/swords/short-sword.c", 1.15,
+        2, 8, 0, 1000000, 250);
+    configureLocalMarketSchedule(
+        "/lib/instances/items/weapons/swords/short-sword.c", 1, 2, 21600);
     configureLocalMarketItemWithSpreadAndBudget(
         "/lib/instances/items/materials/wood/oak.c", 1.20, 8, 10, 2903,
         1000000, 250);
@@ -52,6 +68,7 @@ public void Setup()
     addTradeRoute("maritime", "Eledhel", 6);
     addTradeRoute("maritime", "Adurin", 2);
     addTradeRoute("maritime", "Minlach", 3);
+    addTradeRoute("maritime", "argalach castle", 6);
 
     addObject("/lib/modules/domains/trading/priceBoard.c");
     addExit("west", "/areas/ethyl-tirath/city/port-office/0x1.c");

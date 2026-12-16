@@ -6,7 +6,13 @@
 protected mapping Locations = ([
     "argalach castle":([
         "name": "Argalach Castle",
-        "entry point": "/lib/areas/eledhel/argalach/entry.c",
+        "entry point":
+            "/lib/modules/domains/trading/ports/argalach-castle.c",
+        "entry coordinate": "0x2",
+        "authored region": "/areas/argalach-castle/grounds/region.c",
+        "fixed emplacement segment anchors": ([
+            "northwest castle tower": "0x2"
+        ]),
         "title": "##Count## of Argalach",
         "type": "castle"
     ]),

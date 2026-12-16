@@ -65,6 +65,20 @@ private object createFacilityWorker(string name, string type, string activity)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private void seedFixedEmplacementProvider(string location)
+{
+    Player->seedDomainCampaignProviderForTest(location,
+        "northwest castle tower", "Trebuchet Platform");
+    mapping project = Player->getDomainHoldingsForService()[location]
+        ["upgrades"]["northwest castle tower"];
+    project["name"] = "trebuchet northwest castle tower";
+    project["construction completion"] = time();
+    project["selected sections"] = ([
+        "trebuchet platform": ([ "selection": "Trebuchet Platform" ])
+    ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private string findTaskOption(mapping menu, string type, string rosterId)
 {
     string ret = 0;
@@ -260,6 +274,120 @@ void ResourceSiteDutiesAreRoleCheckedReachableAndReleasable()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void FixedEmplacementCrewIsLocallyAssignedPersistedAndReleased()
+{
+    seedFixedEmplacementProvider("argalach castle");
+
+    object engineer = createFacilityWorker("Tower Engineer", "engineer",
+        "idle");
+    object architect = createFacilityWorker("Tower Architect", "architect",
+        "idle");
+    object busyEngineer = createFacilityWorker("Busy Engineer", "engineer",
+        "building");
+    object service = getService("domain");
+    mapping providers = service->getCommittedFixedEmplacementProvidersForPlayer(
+        Player, "argalach castle");
+    ExpectEq(1, sizeof(providers),
+        "Only an anchored, completed fixed emplacement is assignable");
+    ExpectEq(0, service->getFixedEmplacementDefenseForPlayer(Player,
+        "argalach castle", "0x2"),
+        "An uncrewed fixed emplacement contributes no defense");
+
+    ExpectFalse(service->assignHenchmanToFixedEmplacementForPlayer(Player,
+        "argalach castle", "northwest castle tower", "Trebuchet Platform",
+        architect->rosterId()),
+        "Crew assignments require the blueprint's engineer role");
+    ExpectFalse(service->assignHenchmanToFixedEmplacementForPlayer(Player,
+        "argalach castle", "northwest castle tower", "Trebuchet Platform",
+        busyEngineer->rosterId()),
+        "Busy engineers are not eligible");
+    ExpectFalse(service->assignHenchmanToFixedEmplacementForPlayer(Player,
+        "hillgarath trading post", "northwest castle tower",
+        "Trebuchet Platform", engineer->rosterId()),
+        "Assignments are restricted to the worker's local holding");
+
+    mapping menu = service->getTaskMenu(Player, "argalach castle");
+    string assignment = findTaskOption(menu,
+        "assign fixed emplacement crew", engineer->rosterId());
+    ExpectTrue(stringp(assignment));
+    ExpectFalse(findTaskOption(menu, "assign fixed emplacement crew",
+        architect->rosterId()));
+    ExpectFalse(findTaskOption(menu, "assign fixed emplacement crew",
+        busyEngineer->rosterId()));
+
+    Selector->initiateSelector(Player);
+    command(assignment, Player);
+    ExpectEq("fixed emplacement crew", engineer->activity());
+    providers = service->getCommittedFixedEmplacementProvidersForPlayer(
+        Player, "argalach castle");
+    string providerKey = m_indices(providers)[0];
+    ExpectEq(({ engineer->rosterId() }),
+        providers[providerKey]["assigned workers"]["engineer"]);
+    ExpectEq(2, service->getFixedEmplacementDefenseForPlayer(Player,
+        "argalach castle", "0x2"));
+    ExpectEq(0, service->getFixedEmplacementDefenseForPlayer(Player,
+        "argalach castle", "1x2"),
+        "The emplacement only defends its authored segment");
+
+    mapping snapshot = Player->snapshotDomainsForTest();
+    object restored = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    restored->restoreDomainsForTest(snapshot);
+    object restoredEngineer = restored->getHenchmanById(
+        engineer->rosterId());
+    ExpectEq("fixed emplacement crew", restoredEngineer->activity(),
+        "Snapshots preserve the worker's fixed emplacement duty");
+    mapping restoredProviders =
+        service->getCommittedFixedEmplacementProvidersForPlayer(restored,
+            "argalach castle");
+    string restoredKey = m_indices(restoredProviders)[0];
+    ExpectEq(({ engineer->rosterId() }),
+        restoredProviders[restoredKey]["assigned workers"]["engineer"]);
+
+    menu = service->getTaskMenu(Player, "argalach castle");
+    string release = findTaskOption(menu,
+        "release fixed emplacement crew", engineer->rosterId());
+    ExpectTrue(stringp(release));
+    command(release, Player);
+    ExpectEq("idle", engineer->activity());
+    providers = service->getCommittedFixedEmplacementProvidersForPlayer(
+        Player, "argalach castle");
+    ExpectFalse(pointerp(providers[providerKey]["assigned workers"]
+        ["engineer"]) &&
+        sizeof(providers[providerKey]["assigned workers"]["engineer"]));
+    ExpectEq(0, service->getFixedEmplacementDefenseForPlayer(Player,
+        "argalach castle", "0x2"));
+    destruct(restored);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FixedEmplacementCrewFailsClosedWithoutAnAuthoredSegmentAnchor()
+{
+    Player->addPlayerHolding("argalen keep");
+    seedFixedEmplacementProvider("argalen keep");
+
+    object engineer = Player->addHenchman("argalen keep", ([
+        "name": "Unanchored Engineer",
+        "gender": "female",
+        "type": "engineer",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    object service = getService("domain");
+
+    ExpectEq(([]),
+        service->getCommittedFixedEmplacementProvidersForPlayer(Player,
+            "argalen keep"),
+        "Authored regions need their own explicit provider anchors");
+    ExpectFalse(service->assignHenchmanToFixedEmplacementForPlayer(Player,
+        "argalen keep", "northwest castle tower", "Trebuchet Platform",
+        engineer->rosterId()));
+    ExpectEq(0, service->getFixedEmplacementDefenseForPlayer(Player,
+        "argalen keep", "3x6"),
+        "Unanchored fixed emplacements do not add defense");
+}
+/////////////////////////////////////////////////////////////////////////////
 void ResourceSiteStatusExplainsFullOutputStock()
 {
     string siteIdentity =
@@ -382,6 +510,27 @@ void GeneralDutyCanBeAssignedReleasedAndRestored()
 
     ExpectFalse(worker->dutyAssignment());
     ExpectEq("idle", worker->activity());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void OwnedHoldingExposesItsLocallyBasedFleet()
+{
+    mapping menu = getService("domain")->getTaskMenu(Player,
+        "argalach castle");
+    string fleetOption = findTaskOption(menu, "holding fleet", 0);
+
+    ExpectTrue(stringp(fleetOption),
+        "The holding task menu should expose its local fleet");
+
+    Selector->initiateSelector(Player);
+    command(fleetOption, Player);
+
+    string message = implode(Player.caughtMessages(), "\n");
+    ExpectSubStringMatch("Vehicle Management", message);
+    ExpectSubStringMatch("Purchase New Vehicle", message);
+    ExpectFalse(findTaskOption(getService("domain")->getTaskMenu(Player,
+        "hillgarath trading post"), "holding fleet", 0),
+        "A different holding must not be managed through this menu");
 }
 
 /////////////////////////////////////////////////////////////////////////////

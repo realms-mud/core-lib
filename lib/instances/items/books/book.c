@@ -11,5 +11,6 @@ protected void Setup()
     set("short", "Book");
     set("title", "Book");
     set("aliases", ({ "book" }));
+    set("value", 5);
     set("blueprint", "book");
 }

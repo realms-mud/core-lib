@@ -212,6 +212,45 @@ private nomask int removeWorkerFromFacilityWorkOrders(mapping holdings,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int removeWorkerFromFixedEmplacementCrews(
+    mapping holdings, string rosterId, object worker)
+{
+    int ret = 0;
+    foreach (string location, mapping holding in holdings)
+    {
+        mapping crews = mappingp(holding["fixed emplacement crews"]) ?
+            holding["fixed emplacement crews"] : ([]);
+        foreach (string providerKey, mapping record in crews)
+        {
+            mapping assigned = mappingp(record["assigned workers"]) ?
+                record["assigned workers"] : ([]);
+            foreach (string role, mixed rosterIds in assigned)
+            {
+                if (pointerp(rosterIds) && member(rosterIds, rosterId) >= 0)
+                {
+                    mixed *remaining = ({});
+                    foreach (string assignedId in rosterIds)
+                    {
+                        if (assignedId != rosterId)
+                        {
+                            remaining += ({ assignedId });
+                        }
+                    }
+                    assigned[role] = remaining;
+                    if (objectp(worker))
+                    {
+                        worker->releaseDuty("fixed emplacement crew",
+                            "fixed emplacement crew:" + providerKey);
+                    }
+                    ret = 1;
+                }
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask void removeWorkerFromPendingProjects(mapping holdings,
     string rosterId)
 {
@@ -314,6 +353,7 @@ public nomask int removeHenchmanForPlayer(object player, string location,
         worker->detachFromLeader();
         m_delete(henchmen[location], rosterId);
         removeWorkerFromFacilityWorkOrders(holdings, rosterId);
+        removeWorkerFromFixedEmplacementCrews(holdings, rosterId, worker);
         removeWorkerVehicleAssignments(player, rosterId);
         removeWorkerFromPendingProjects(holdings, rosterId);
         ret = 1;

@@ -162,6 +162,20 @@ public nomask mapping getDomainCampaignDamagedEdges(string location)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask mapping getDomainCampaignBreachedEdges(string location)
+{
+    mapping ret = ([]);
+
+    if (member(holdings, location) &&
+        mappingp(holdings[location]["campaign breached edges"]))
+    {
+        ret = copyDomainValue(
+            holdings[location]["campaign breached edges"]);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask void persistDomainFacilityState()
 {
     if (member(({ "/lib/realizations/player.c",

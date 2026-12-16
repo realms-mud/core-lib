@@ -134,13 +134,15 @@ public int getSupportBonus(int initialValue)
 /////////////////////////////////////////////////////////////////////////////
 public nomask int getAttack(object attacker)
 {
-    // TODO - 1091: Add commander stats & bonuses to attack
-    // TODO - 1092: Add player stats & bonuses to attack
-
     int ret = 0;
+    float bonuses = 1.0;
+
     if (objectp(attacker) &&
         (member(inherit_list(attacker), "/lib/items/unit.c") > -1))
     {
+        bonuses = getService("domain")->getAttackBonus(this_object(),
+            attacker);
+
         switch (attacker->query("unit type"))
         {
             case "air":
@@ -165,8 +167,9 @@ public nomask int getAttack(object attacker)
         raise_error(sprintf("unit.c: %O is not a valid unit.\n",
             attacker));
     }
-    return to_int(ret * ((10 + query("unit skill") + query("unit morale")) /
-        15.0) * (0.1 * query("troop count")));
+    return to_int(ret * bonuses *
+        ((10 + query("unit skill") + query("unit morale")) / 15.0) *
+        (0.1 * query("troop count")));
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -201,7 +204,7 @@ protected float randomnessFactor()
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask int calculateAttack(int offense, int opponentDefense, 
+private nomask float calculateAttack(int offense, int opponentDefense, 
     int troopCount)
 {
     float ret = 0.0;
@@ -221,7 +224,7 @@ private nomask int calculateAttack(int offense, int opponentDefense,
     {
         ret = 10.0;
     }
-    return to_int(ret);
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -411,10 +414,30 @@ public int attackUnit(string target)
 
         if (objectp(leader) && objectp(targetLeader))
         {
-            int attackerCarnage =
-                calculateAttack(offense, targetDefense, troopCount);
-            int targetCarnage = 
-                calculateAttack(targetOffense, defense, targetTroopCount);
+            int attackerCarnage = to_int(
+                calculateAttack(offense, targetDefense, troopCount) *
+                getService("domain")->getDamageBonus(this_object(),
+                    targetObj));
+            int targetCarnage = to_int(
+                calculateAttack(targetOffense, defense, targetTroopCount) *
+                getService("domain")->getDamageBonus(targetObj,
+                    this_object()));
+            if (attackerCarnage < 0)
+            {
+                attackerCarnage = 0;
+            }
+            else if (attackerCarnage > 10)
+            {
+                attackerCarnage = 10;
+            }
+            if (targetCarnage < 0)
+            {
+                targetCarnage = 0;
+            }
+            else if (targetCarnage > 10)
+            {
+                targetCarnage = 10;
+            }
 
             ret = 1;
             if (attackerCarnage || targetCarnage)

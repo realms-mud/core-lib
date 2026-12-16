@@ -334,6 +334,74 @@ private nomask int vehiclePurchaseAllowed(object user, mapping blueprint)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int holdingHasRouteType(string location, string routeType)
+{
+    int ret = 0;
+    object trading = getService("trading");
+    if (objectp(trading) &&
+        function_exists("getAvailablePorts", trading))
+    {
+        object *ports = trading->getAvailablePorts();
+        foreach (object port in ports)
+        {
+            if (objectp(port) &&
+                function_exists("getPortName", port) &&
+                lower_case(port->getPortName()) == lower_case(location) &&
+                function_exists("getPortAnchor", port) &&
+                sizeof(port->getPortAnchor()) &&
+                function_exists("getTradeRoutes", port))
+            {
+                mapping routes = port->getTradeRoutes();
+                if (mappingp(routes))
+                {
+                    foreach (string destination, mapping route in routes)
+                    {
+                        if (mappingp(route) &&
+                            route["type"] == routeType)
+                        {
+                            ret = 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int isVehicleTypeAllowedAtLocation(object user,
+    string vehicleType, string location)
+{
+    int ret = 0;
+    mapping blueprint = getService("vehicle")->queryVehicleBlueprint(
+        vehicleType);
+
+    if (objectp(user) && mappingp(blueprint) && sizeof(blueprint) &&
+        stringp(location) && sizeof(location))
+    {
+        ret = 1;
+        if (function_exists("getPlayerHoldingLocations", user) &&
+            member(user->getPlayerHoldingLocations(), location) > -1)
+        {
+            ret = member(blueprint, "route type") &&
+                (blueprint["route type"] == "overland" ||
+                    holdingHasRouteType(location,
+                        blueprint["route type"]));
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int vehiclePurchaseAllowedAtLocation(object user,
+    string vehicleType, string location, mapping blueprint)
+{
+    return vehiclePurchaseAllowed(user, blueprint) &&
+        isVehicleTypeAllowedAtLocation(user, vehicleType, location);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask int purchaseValidatedVehicle(object user,
     string vehicleType, string location, mapping blueprint)
 {
@@ -372,7 +440,8 @@ public nomask int purchaseVehicle(object user, string vehicleType,
     {
         mapping blueprint =
             getService("vehicle")->queryVehicleBlueprint(vehicleType);
-        if (vehiclePurchaseAllowed(user, blueprint))
+        if (vehiclePurchaseAllowedAtLocation(user, vehicleType, location,
+            blueprint))
         {
             ret = purchaseValidatedVehicle(user, vehicleType, location,
                 blueprint);

@@ -21,4 +21,5 @@ protected void Setup()
 
     addSpecification("bonus nautical skills", 3);
     addSpecification("bonus tactics", 2);
+    addSpecification("bonus nautical warfare", 1);
 }

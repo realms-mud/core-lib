@@ -63,9 +63,10 @@ private string getMenuOptionNumber(string optionText)
     {
         line = regreplace(line, "\x1B\\[[0-9;]*[A-Za-z]", "", 1);
 
-        if (sizeof(regexp(({ line }), optionText)))
+        if (sizeof(regexp(({ line }),
+            "^[ ]*\\[[0-9]+\\].*" + optionText)))
         {
-            ret = regreplace(line, "^[^0-9]*([0-9]+).*", "\\1", 1);
+            ret = regreplace(line, "^[^[]*\\[([0-9]+)\\].*", "\\1", 1);
             break;
         }
     }
@@ -248,6 +249,48 @@ void FailedBankTransactionSaveRollsBackDeposit()
         message);
     ExpectEq(400, Player.getCash());
     ExpectEq(0, Player.getBank());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DefiniteBankSaveFailureCanBeRetriedThroughTheSelector()
+{
+    Player.addCash(-1000);
+    getService("trading")->setupStartingChoice(Player, 1);
+    Player.failTradingStatePersistenceOnCallForTest(2);
+    TransactionSelector.setTransactionType("deposit");
+
+    resetPlayerMessages();
+    TransactionSelector.initiateSelector(Player);
+    command(getMenuOptionNumber("100 gold"), Player);
+
+    string message = implode(Player.caughtMessages(), "\n");
+    ExpectSubStringMatch("transaction could not be saved and was reversed",
+        message);
+    ExpectEq(400, Player.getCash());
+    ExpectEq(0, Player.getBank());
+    ExpectFalse(Player->bankTransactionNeedsReconnect());
+    mapping pending = Player->getPendingBankTransaction();
+    ExpectTrue(sizeof(pending) > 0);
+
+    Player.failTradingStatePersistenceOnCallForTest(0);
+    resetPlayerMessages();
+    TransactionSelector = clone_object(
+        "/lib/modules/domains/trading/selectors/"
+        "bankTransactionSelector.c");
+    move_object(TransactionSelector, Player);
+    TransactionSelector.initiateSelector(Player);
+    command(getMenuOptionNumber("Retry Pending Transaction"), Player);
+
+    message = implode(Player.caughtMessages(), "\n");
+    ExpectSubStringMatch("You deposited 100 gold into your bank account",
+        message);
+    ExpectEq(300, Player.getCash());
+    ExpectEq(100, Player.getBank());
+    ExpectEq(([]), Player->getPendingBankTransaction());
+    ExpectEq(4, getService("trading")->executeBankTransaction(Player,
+        "deposit", 100, pending["request id"]));
+    ExpectEq(300, Player.getCash());
+    ExpectEq(100, Player.getBank());
 }
 
 /////////////////////////////////////////////////////////////////////////////

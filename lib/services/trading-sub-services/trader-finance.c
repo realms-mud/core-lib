@@ -332,33 +332,271 @@ public nomask int repayDebt(object user, int amount)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public nomask int executeBankTransaction(object user, string transactionType,
-    int amount)
+private nomask int bankTransactionReceiptStatus(object user,
+    string requestId, string transactionType, int amount)
 {
     int ret = 0;
-    int success = 0;
-    mapping previous = this_object()->getFinancialState(user);
-    if (mappingp(previous) &&
-        member(({ "deposit", "withdraw", "borrow", "repay" }),
-            transactionType) >= 0 && amount > 0)
+    if (objectp(user) && function_exists("getBankTransactionReceipt", user))
     {
-        this_object()->calculateInterest(user);
-        if (transactionType == "deposit")
-            success = this_object()->depositMoney(user, amount);
-        else if (transactionType == "withdraw")
-            success = this_object()->withdrawMoney(user, amount);
-        else if (transactionType == "borrow")
-            success = this_object()->borrowMoney(user, amount);
-        else
-            success = this_object()->repayDebt(user, amount);
-        if (success)
+        mapping receipt = user->getBankTransactionReceipt(requestId);
+        if (mappingp(receipt) && sizeof(receipt))
         {
-            ret = user->persistTradingState() ? 1 : 2;
-        }
-        if (ret != 1)
-        {
-            this_object()->setFinancialState(user, previous);
+            ret = receipt["type"] == transactionType &&
+                receipt["amount"] == amount ? 1 : -1;
         }
     }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int canExecuteBankTransaction(object user,
+    string transactionType, int amount)
+{
+    int ret = 0;
+    mapping state = this_object()->getFinancialState(user);
+    if (mappingp(state) && amount > 0)
+    {
+        switch (transactionType)
+        {
+            case "deposit":
+                ret = amount <= state["cash"];
+                break;
+            case "withdraw":
+                ret = amount <= state["bank"];
+                break;
+            case "borrow":
+                ret = amount <= this_object()->getMaximumLoan(user);
+                break;
+            case "repay":
+                ret = amount <= state["cash"] &&
+                    amount <= state["debt"];
+                break;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int applyBankTransaction(object user,
+    string transactionType, int amount)
+{
+    int ret = 0;
+    switch (transactionType)
+    {
+        case "deposit":
+            ret = this_object()->depositMoney(user, amount);
+            break;
+        case "withdraw":
+            ret = this_object()->withdrawMoney(user, amount);
+            break;
+        case "borrow":
+            ret = this_object()->borrowMoney(user, amount);
+            break;
+        case "repay":
+            ret = this_object()->repayDebt(user, amount);
+            break;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int persistBankTransactionState(object user)
+{
+    int ret = 0;
+    if (objectp(user) && function_exists("persistBankTransactionState", user))
+    {
+        ret = user->persistBankTransactionState();
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int bankTransactionNeedsReconnect(object user)
+{
+    int ret = 0;
+    if (objectp(user) && function_exists("bankTransactionNeedsReconnect",
+        user))
+    {
+        ret = user->bankTransactionNeedsReconnect();
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask mapping bankTransactionIntent(string requestId,
+    string transactionType, int amount)
+{
+    return ([
+        "request id": requestId,
+        "type": transactionType,
+        "amount": amount
+    ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int setBankTransactionIntent(object user, string requestId,
+    string transactionType, int amount)
+{
+    int ret = 0;
+    if (objectp(user) && function_exists("setPendingBankTransaction", user))
+    {
+        ret = user->setPendingBankTransaction(bankTransactionIntent(
+            requestId, transactionType, amount));
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int clearBankTransactionIntent(object user, string requestId)
+{
+    int ret = 0;
+    if (objectp(user) && function_exists("clearPendingBankTransaction", user))
+    {
+        ret = user->clearPendingBankTransaction(requestId);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void restoreBankTransactionIntent(object user,
+    string requestId, string transactionType, int amount)
+{
+    if (objectp(user) && function_exists("setPendingBankTransaction", user))
+    {
+        user->setPendingBankTransaction(bankTransactionIntent(requestId,
+            transactionType, amount));
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int removeBankTransactionReceipt(object user,
+    string requestId)
+{
+    int ret = 0;
+    if (objectp(user) && function_exists("removeBankTransactionReceipt",
+        user))
+    {
+        ret = user->removeBankTransactionReceipt(requestId);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int recordBankTransactionReceipt(object user,
+    string requestId, string transactionType, int amount)
+{
+    int ret = 0;
+    if (objectp(user) && function_exists("recordBankTransactionReceipt",
+        user))
+    {
+        ret = user->recordBankTransactionReceipt(requestId, ([
+            "type": transactionType,
+            "amount": amount
+        ]));
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask varargs int executeBankTransaction(object user,
+    string transactionType, int amount, string requestId)
+{
+    int ret = 0;
+    string useRequestId = requestId;
+    if (!stringp(useRequestId) || !sizeof(useRequestId))
+    {
+        useRequestId = sprintf("bank-%d-%d", time(),
+            random(1000000000));
+    }
+
+    if (objectp(user) && sizeof(useRequestId) <= 128 &&
+        !bankTransactionNeedsReconnect(user))
+    {
+        int receiptStatus = bankTransactionReceiptStatus(user,
+            useRequestId, transactionType, amount);
+        if (receiptStatus == 1)
+        {
+            ret = 4;
+        }
+        else if (!receiptStatus)
+        {
+            mapping pending = user->getPendingBankTransaction();
+            int hasPending = mappingp(pending) && sizeof(pending);
+            if (!hasPending || (pending["request id"] == useRequestId &&
+                pending["type"] == transactionType &&
+                pending["amount"] == amount))
+            {
+                mapping original = this_object()->getFinancialState(user);
+                this_object()->calculateInterest(user);
+                mapping previous = this_object()->getFinancialState(user);
+                if (mappingp(original) &&
+                    canExecuteBankTransaction(user, transactionType,
+                        amount))
+                {
+                    if (hasPending || setBankTransactionIntent(user,
+                        useRequestId, transactionType, amount))
+                    {
+                        int intentSave = hasPending ? 1 :
+                            persistBankTransactionState(user);
+                        if (intentSave == 1)
+                        {
+                            int success = applyBankTransaction(user,
+                                transactionType, amount);
+                            if (success &&
+                                recordBankTransactionReceipt(user,
+                                    useRequestId, transactionType, amount) &&
+                                clearBankTransactionIntent(user, useRequestId))
+                            {
+                                int saveResult =
+                                    persistBankTransactionState(user);
+                                if (saveResult == 1)
+                                {
+                                    ret = 1;
+                                }
+                                else
+                                {
+                                    this_object()->setFinancialState(user,
+                                        previous);
+                                    removeBankTransactionReceipt(user,
+                                        useRequestId);
+                                    restoreBankTransactionIntent(user,
+                                        useRequestId, transactionType, amount);
+                                    ret = saveResult == -1 ? 3 : 2;
+                                }
+                            }
+                            else
+                            {
+                                this_object()->setFinancialState(user,
+                                    previous);
+                                removeBankTransactionReceipt(user,
+                                    useRequestId);
+                                restoreBankTransactionIntent(user,
+                                    useRequestId, transactionType, amount);
+                                ret = 2;
+                            }
+                        }
+                        else
+                        {
+                            this_object()->setFinancialState(user, original);
+                            if (intentSave == 0 && !hasPending)
+                            {
+                                clearBankTransactionIntent(user, useRequestId);
+                            }
+                            ret = intentSave == -1 ? 3 : 2;
+                        }
+                    }
+                }
+                else
+                {
+                    this_object()->setFinancialState(user, original);
+                }
+            }
+        }
+    }
+    else if (objectp(user) && bankTransactionNeedsReconnect(user))
+    {
+        ret = 3;
+    }
+
     return ret;
 }

@@ -10,6 +10,43 @@ object SecondMarketPort;
 object Traveler;
 
 /////////////////////////////////////////////////////////////////////////////
+private int categoryHasCatalogClassification(string category)
+{
+    int ret = 0;
+    object tradingService = getService("trading");
+    string *catalogTypes = tradingService->getTradingTypes();
+    string *matchingTypes = ({});
+
+    if (member(catalogTypes, category) > -1)
+    {
+        matchingTypes = ({ category });
+    }
+    else
+    {
+        switch (category)
+        {
+            case "materials":
+            {
+                matchingTypes = ({
+                    "metal", "wood", "clay", "stone", "leather",
+                    "textile", "trophy materials", "crystals"
+                });
+                break;
+            }
+        }
+    }
+
+    foreach (string itemType in matchingTypes)
+    {
+        if (sizeof(tradingService->getItemListForType(itemType)))
+        {
+            ret = 1;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void Setup()
 {
     Port = clone_object(
@@ -175,6 +212,305 @@ void AuthoredPortsQuoteScheduledWoodAndMetalCommodities()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void AnchoredPortsQuoteScheduledCommodityMarkets()
+{
+    mapping markets = ([
+        "Eledhel": ({
+            "/lib/instances/items/food/plants/grains/wheat.c",
+            "/lib/instances/items/food/plants/fruit/apple.c",
+            "/lib/instances/items/materials/crystal/quartz.c",
+            "/lib/instances/items/potions/healing.c",
+            "/lib/instances/items/books/book.c",
+            "/lib/instances/items/weapons/swords/short-sword.c",
+            "/lib/instances/items/materials/textile/silk.c"
+        }),
+        "Ethyl-Tirath": ({
+            "/lib/instances/items/food/plants/fruit/black-peppercorn.c",
+            "/lib/instances/items/materials/textile/silk.c",
+            "/lib/instances/items/weapons/swords/short-sword.c"
+        }),
+        "Minlach": ({
+            "/lib/instances/items/food/plants/grains/wheat.c",
+            "/lib/instances/items/food/plants/fruit/apple.c",
+            "/lib/instances/items/food/plants/fruit/black-peppercorn.c",
+            "/lib/instances/items/materials/textile/silk.c"
+        })
+    ]);
+    mapping factors = ([
+        "Eledhel": ([
+            "/lib/instances/items/food/plants/grains/wheat.c": 1.30,
+            "/lib/instances/items/food/plants/fruit/apple.c": 1.30,
+            "/lib/instances/items/materials/crystal/quartz.c": 0.70,
+            "/lib/instances/items/potions/healing.c": 0.70,
+            "/lib/instances/items/books/book.c": 0.75,
+            "/lib/instances/items/weapons/swords/short-sword.c": 0.80,
+            "/lib/instances/items/materials/textile/silk.c": 1.20
+        ]),
+        "Ethyl-Tirath": ([
+            "/lib/instances/items/food/plants/fruit/black-peppercorn.c": 0.80,
+            "/lib/instances/items/materials/textile/silk.c": 0.85,
+            "/lib/instances/items/weapons/swords/short-sword.c": 1.15
+        ]),
+        "Minlach": ([
+            "/lib/instances/items/food/plants/grains/wheat.c": 0.85,
+            "/lib/instances/items/food/plants/fruit/apple.c": 0.85,
+            "/lib/instances/items/food/plants/fruit/black-peppercorn.c": 1.20,
+            "/lib/instances/items/materials/textile/silk.c": 1.15
+        ])
+    ]);
+    object tradingService = getService("trading");
+
+    foreach (string portName in m_indices(markets))
+    {
+        object port = tradingService->getPort(portName);
+        foreach (string itemPath in markets[portName])
+        {
+            object item = load_object(itemPath);
+            int stock = port->getLocalMarketStock(itemPath);
+            int capacity = port->getLocalMarketCapacity(itemPath);
+            mapping market = port->previewLocalMarketOrder(itemPath, 1,
+                "buy");
+            mapping sale = port->previewLocalMarketOrder(itemPath, 1,
+                "sell");
+
+            ExpectTrue(item->query("value") > 0,
+                sprintf("%s should have a tradable base value", itemPath));
+            ExpectTrue(port->supportsLocalMarketItem(itemPath),
+                sprintf("%s should trade %s", portName, itemPath));
+            ExpectTrue(member(port->getScheduledLocalMarketItems(),
+                itemPath) >= 0,
+                sprintf("%s should schedule %s", portName, itemPath));
+            if (stock > 0)
+            {
+                ExpectTrue(market["valid"],
+                    sprintf("%s should quote available stock for %s",
+                        portName, itemPath));
+            }
+            else
+            {
+                ExpectFalse(market["valid"],
+                    sprintf("%s must reject a sold-out item %s",
+                        portName, itemPath));
+            }
+            if (capacity > 0)
+            {
+                ExpectTrue(sale["valid"] ||
+                    strstr(sale["failure"], "merchant has") >= 0,
+                    sprintf("%s should quote available capacity or explain "
+                        "its budget limit for %s", portName, itemPath));
+            }
+            else
+            {
+                ExpectFalse(sale["valid"],
+                    sprintf("%s must reject a full market for %s",
+                        portName, itemPath));
+            }
+            ExpectEq(to_int(item->query("value") * 100 *
+                factors[portName][itemPath]), port->getItemPrice(itemPath),
+                sprintf("%s should use its configured local factor for %s",
+                    portName, itemPath));
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ConfiguredLocalMarketsMatchTradingCatalogAndUseFiniteParameters()
+{
+    object tradingService = getService("trading");
+    object *ports = tradingService->getAvailablePorts();
+    string *catalogItems = tradingService->getAllTradingItems();
+    int auditedMarketItems = 0;
+
+    foreach (object port in ports)
+    {
+        foreach (string category in port->getSpecialties())
+        {
+            ExpectTrue(categoryHasCatalogClassification(category),
+                sprintf("%s specialty %s must match a catalog category",
+                    port->getPortName(), category));
+        }
+        foreach (string category in port->getImportNeeds())
+        {
+            ExpectTrue(categoryHasCatalogClassification(category),
+                sprintf("%s import need %s must match a catalog category",
+                    port->getPortName(), category));
+        }
+
+        if (port->hasLocalMarket())
+        {
+            string *marketItems = port->getLocalMarketItems();
+            ExpectTrue(sizeof(marketItems) > 0,
+                sprintf("%s must expose its configured local items",
+                    port->getPortName()));
+
+            foreach (string itemPath in marketItems)
+            {
+                auditedMarketItems++;
+                object item = load_object(itemPath);
+                mapping config =
+                    port->getLocalMarketConfiguration(itemPath);
+                string *categories =
+                    tradingService->getTradingCategoriesForItem(itemPath);
+                float localFactor = config["local factor"];
+                int normalPrice = port->getItemPrice(itemPath);
+                int stock = config["stock"];
+                int target = config["target"];
+                int marketCapacity = target - stock;
+                int spread = config["spread basis points"];
+                mapping schedule = config["schedule"];
+
+                ExpectTrue(objectp(item),
+                    sprintf("%s must load from the item catalog", itemPath));
+                ExpectTrue(tradingService->isValidTradingItem(itemPath),
+                    sprintf("%s must be a supported trading item", itemPath));
+                ExpectTrue(sizeof(categories) > 0,
+                    sprintf("%s must have a material or commodity "
+                        "classification", itemPath));
+                ExpectTrue(item->query("value") > 0,
+                    sprintf("%s must have a positive base value", itemPath));
+                ExpectTrue(normalPrice > 0,
+                    sprintf("%s at %s must have a usable normal price",
+                        itemPath, port->getPortName()));
+                ExpectEq(to_int(item->query("value") * 100 * localFactor),
+                    normalPrice,
+                    sprintf("%s at %s must use its configured normal "
+                        "price factor", itemPath, port->getPortName()));
+                ExpectEq(itemPath, config["blueprint"]);
+                ExpectTrue(floatp(localFactor) && localFactor > 0.0 &&
+                    localFactor < 1000000.0,
+                    sprintf("%s at %s must have a finite positive price "
+                        "factor", itemPath, port->getPortName()));
+                ExpectTrue(intp(config["stock"]) &&
+                    intp(config["target"]) && stock >= 0 && target > 0 &&
+                    stock <= target,
+                    sprintf("%s at %s must have finite bounded stock",
+                        itemPath, port->getPortName()));
+                ExpectTrue(intp(config["budget"]) &&
+                    intp(config["budget limit"]) &&
+                    config["budget"] >= 0 &&
+                    config["budget limit"] >= 0,
+                    sprintf("%s at %s must have finite budgets",
+                        itemPath, port->getPortName()));
+                ExpectTrue(intp(config["spread basis points"]) &&
+                    spread >= 0 && spread <= 5000,
+                    sprintf("%s at %s must have a bounded spread",
+                        itemPath, port->getPortName()));
+                ExpectEq(stock, port->getLocalMarketStock(itemPath));
+                ExpectEq(target - stock,
+                    port->getLocalMarketCapacity(itemPath));
+                ExpectEq(config["budget"],
+                    port->getLocalMarketBudget(itemPath));
+
+                if (mappingp(schedule))
+                {
+                    ExpectTrue(schedule["configured"] &&
+                        intp(schedule["restock rate"]) &&
+                        intp(schedule["consume rate"]) &&
+                        intp(schedule["interval"]),
+                        sprintf("%s at %s must have finite schedule "
+                            "parameters", itemPath, port->getPortName()));
+                    ExpectTrue(schedule["restock rate"] >= 0 &&
+                        schedule["restock rate"] <= 10000 &&
+                        schedule["consume rate"] >= 0 &&
+                        schedule["consume rate"] <= 10000 &&
+                        (schedule["restock rate"] ||
+                            schedule["consume rate"]) &&
+                        schedule["interval"] > 0 &&
+                        schedule["interval"] <= 604800,
+                        sprintf("%s at %s must use a supported market "
+                            "schedule", itemPath, port->getPortName()));
+                }
+
+                mapping buy = port->previewLocalMarketOrder(itemPath, 1,
+                    "buy");
+                if (stock > 0)
+                {
+                    ExpectTrue(buy["valid"] &&
+                        buy["first unit price"] > 0,
+                        sprintf("%s at %s must quote positive available "
+                            "units", itemPath, port->getPortName()));
+                }
+                else
+                {
+                    ExpectFalse(buy["valid"],
+                        sprintf("%s at %s must reject sold-out stock",
+                            itemPath, port->getPortName()));
+                }
+
+                mapping sell = port->previewLocalMarketOrder(itemPath, 1,
+                    "sell");
+                if (marketCapacity > 0)
+                {
+                    ExpectTrue(sell["valid"] ||
+                        strstr(sell["failure"], "merchant has") >= 0,
+                        sprintf("%s at %s must quote sell capacity or "
+                            "explain a budget limit", itemPath,
+                            port->getPortName()));
+                    if (sell["valid"])
+                    {
+                        ExpectEq(1, sell["executable quantity"]);
+                        ExpectTrue(sell["first unit price"] > 0);
+                        ExpectTrue(sell["total"] <= config["budget"]);
+                    }
+                }
+                else
+                {
+                    ExpectFalse(sell["valid"],
+                        sprintf("%s at %s must reject a full market",
+                            itemPath, port->getPortName()));
+                }
+            }
+
+            mapping catalogItemsSeen = ([]);
+            mapping configuredMarketItems = ([]);
+            foreach (string itemPath in marketItems)
+            {
+                configuredMarketItems[lower_case(itemPath)] = 1;
+            }
+            int configuredCatalogItems = 0;
+            int unsupportedCatalogItems = 0;
+            foreach (string candidate in catalogItems)
+            {
+                string canonicalCandidate = lower_case(candidate);
+                if (!member(catalogItemsSeen, canonicalCandidate))
+                {
+                    catalogItemsSeen[canonicalCandidate] = 1;
+                    if (port->supportsLocalMarketItem(candidate))
+                    {
+                        configuredCatalogItems++;
+                        ExpectTrue(member(configuredMarketItems,
+                            canonicalCandidate) >= 0,
+                            sprintf("%s has a configured item outside its "
+                                "trading catalog: %s", port->getPortName(),
+                                candidate));
+                    }
+                    else
+                    {
+                        unsupportedCatalogItems++;
+                        mapping unsupportedQuote =
+                            port->previewLocalMarketOrder(candidate, 1,
+                                "buy");
+                        ExpectEq(0, port->getItemPrice(candidate));
+                        ExpectFalse(unsupportedQuote["valid"]);
+                        ExpectSubStringMatch("does not trade that item",
+                            unsupportedQuote["failure"]);
+                    }
+                }
+            }
+            ExpectEq(sizeof(configuredMarketItems), configuredCatalogItems,
+                sprintf("%s should configure only catalog items",
+                    port->getPortName()));
+            ExpectTrue(unsupportedCatalogItems > 0,
+                sprintf("%s should retain unsupported catalog goods",
+                    port->getPortName()));
+        }
+    }
+
+    ExpectTrue(auditedMarketItems > 0,
+        "The catalog audit must cover configured finite market items");
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void TradeRoutesOnlyExposeRegisteredDestinations()
 {
     object tradingService = getService("trading");
@@ -254,6 +590,69 @@ void LocalMarketPricesUseBothPortFactors()
     ExpectEq(0, MarketPort->getItemPrice(
         "/lib/instances/items/materials/metal/iron.c"),
         "Unconfigured goods should not be priced as local-market supply");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void PortPriceProfilesUseSpecificCatalogCategories()
+{
+    string oakPath = "/lib/instances/items/materials/wood/oak.c";
+    string ironPath = "/lib/instances/items/materials/metal/iron.c";
+    string wheatPath = "/lib/instances/items/food/plants/grains/wheat.c";
+    string applePath = "/lib/instances/items/food/plants/fruit/apple.c";
+    string pepperPath =
+        "/lib/instances/items/food/plants/fruit/black-peppercorn.c";
+    string silkPath = "/lib/instances/items/materials/textile/silk.c";
+    object tradingService = getService("trading");
+    object oak = load_object(oakPath);
+    object iron = load_object(ironPath);
+    object wheat = load_object(wheatPath);
+    object apple = load_object(applePath);
+    object pepper = load_object(pepperPath);
+    object silk = load_object(silkPath);
+    MarketPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    MarketPort->reset();
+    MarketPort->addSpecialty("wood", 0.85);
+    MarketPort->addSpecialty("food", 1.1);
+    MarketPort->addSpecialty("grain", 0.8);
+    MarketPort->addSpecialty("spices", 0.75);
+    MarketPort->addSpecialty("textile", 0.7);
+    MarketPort->addImportNeed("materials", 1.25);
+    MarketPort->adjustMarketPrices("wood", 1.0, 3600);
+    MarketPort->adjustMarketPrices("materials", 1.0, 3600);
+    MarketPort->adjustMarketPrices("food", 1.0, 3600);
+    MarketPort->adjustMarketPrices("grain", 1.0, 3600);
+    MarketPort->adjustMarketPrices("spices", 1.0, 3600);
+    MarketPort->adjustMarketPrices("textile", 1.0, 3600);
+
+    ExpectTrue(member(tradingService->getTradingCategoriesForItem(pepperPath),
+        "food") > -1);
+    ExpectTrue(member(tradingService->getTradingCategoriesForItem(pepperPath),
+        "spices") > -1);
+    ExpectTrue(member(tradingService->getTradingCategoriesForItem(wheatPath),
+        "grain") > -1);
+    ExpectTrue(member(tradingService->getTradingCategoriesForItem(applePath),
+        "food") > -1);
+    ExpectTrue(apple->query("value") > 0,
+        "Common food must have a usable price basis");
+    ExpectEq(to_int(oak->query("value") * 100 * 0.85),
+        MarketPort->getItemPrice(oakPath),
+        "The specific wood profile overrides the broad materials need");
+    ExpectEq(to_int(iron->query("value") * 100 * 1.25),
+        MarketPort->getItemPrice(ironPath),
+        "Unmatched metal uses the broad materials profile");
+    ExpectEq(to_int(wheat->query("value") * 100 * 0.8),
+        MarketPort->getItemPrice(wheatPath),
+        "The grain profile overrides the broader food profile");
+    ExpectEq(to_int(apple->query("value") * 100 * 1.1),
+        MarketPort->getItemPrice(applePath),
+        "Other food uses the broad food profile");
+    ExpectEq(to_int(pepper->query("value") * 100 * 0.75),
+        MarketPort->getItemPrice(pepperPath),
+        "The spice profile overrides the broader food profile");
+    ExpectEq(to_int(silk->query("value") * 100 * 0.7),
+        MarketPort->getItemPrice(silkPath),
+        "Raw textile items use the textile profile");
 }
 
 /////////////////////////////////////////////////////////////////////////////

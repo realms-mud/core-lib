@@ -162,6 +162,25 @@ protected nomask int processSelection(string selection)
             }
             ret = 0;
         }
+        else if (Data[selection]["type"] == "holding fleet")
+        {
+            if (isTaskActionAvailable("holding fleet"))
+            {
+                SubselectorObj = clone_object(
+                    "/lib/modules/domains/trading/selectors/"
+                    "vehicleSelector.c");
+                SubselectorObj->setLocation(Location);
+                move_object(SubselectorObj, User);
+                SubselectorObj->registerEvent(this_object());
+                SubselectorObj->initiateSelector(User);
+            }
+            else
+            {
+                tell_object(User,
+                    "This is not one of your active holdings.\n");
+            }
+            ret = 0;
+        }
         else if (Data[selection]["type"] == "assign duty")
         {
             if (isDutyActionAvailable(Data[selection]["type"],
@@ -271,6 +290,55 @@ protected nomask int processSelection(string selection)
             else
             {
                 tell_object(User, "Could not release that site duty.\n");
+            }
+            setUpUserForSelection();
+            ret = 0;
+        }
+        else if (Data[selection]["type"] ==
+            "assign fixed emplacement crew")
+        {
+            if (isDutyActionAvailable(Data[selection]["type"],
+                Data[selection]["roster id"], Data[selection]["duty"],
+                Data[selection]["reference"]) &&
+                domainService->assignHenchmanToFixedEmplacementForPlayer(
+                    User, Location, Data[selection]["provider section"],
+                    Data[selection]["blueprint"],
+                    Data[selection]["roster id"]))
+            {
+                tell_object(User,
+                    "Staff member assigned to the fixed emplacement.\n");
+                catch(User->notifyCustomEvent("onDomainDutyAssigned");
+                    nolog);
+            }
+            else
+            {
+                tell_object(User, "Could not assign that staff member to "
+                    "the fixed emplacement. Check that the emplacement is "
+                    "completed and the worker is an idle local crew member.\n");
+            }
+            setUpUserForSelection();
+            ret = 0;
+        }
+        else if (Data[selection]["type"] ==
+            "release fixed emplacement crew")
+        {
+            int released =
+                isDutyActionAvailable(Data[selection]["type"],
+                    Data[selection]["roster id"], Data[selection]["duty"],
+                    Data[selection]["reference"]) &&
+                domainService->releaseHenchmanFromFixedEmplacementForPlayer(
+                    User, Location, Data[selection]["roster id"],
+                    Data[selection]["reference"]);
+            if (released)
+            {
+                tell_object(User, "Staff duty released.\n");
+                catch(User->notifyCustomEvent("onDomainDutyReleased");
+                    nolog);
+            }
+            else
+            {
+                tell_object(User,
+                    "Could not release that fixed emplacement duty.\n");
             }
             setUpUserForSelection();
             ret = 0;

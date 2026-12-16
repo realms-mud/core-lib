@@ -8,6 +8,8 @@ private nosave object dataAccess;
 private nosave string uncertainLocalMarketSettlement = 0;
 private nosave string uncertainContractDelivery = 0;
 private nosave int uncertainPlayerSaveOutcome = 0;
+private nosave int lostPlayerSaveResponseForTesting = 0;
+private nosave int playerSaveCallForTesting = 0;
 private int runtimeDomainRevision = 0;
 private string UserName = "";
 
@@ -17,7 +19,7 @@ private nomask void requireCertainPlayerSaveState()
     if (uncertainPlayerSaveOutcome)
     {
         raise_error("A player save has an uncertain outcome. Reconnect "
-            "before saving or retrying a transfer or project.\n");
+            "before saving or retrying a trade, transfer, or project.\n");
     }
 }
 
@@ -75,7 +77,8 @@ public int persistPlayerState(object *removedItems)
     int ret = 0;
     string caller = program_name(previous_object());
     if (member(({ "/lib/services/warehouseService.c",
-        "/lib/services/domainService.c" }), caller) > -1 &&
+        "/lib/services/domainService.c",
+        "/lib/services/holdingFleetDispatchService.c" }), caller) > -1 &&
         pointerp(removedItems))
     {
         mapping playerData = getPlayerInfo();
@@ -106,6 +109,16 @@ public int persistPlayerState(object *removedItems)
                 runtimeDomainRevision =
                     to_int(playerData["runtime domain revision"]);
                 ret = 1;
+                if (lostPlayerSaveResponseForTesting > 0)
+                {
+                    playerSaveCallForTesting++;
+                    if (playerSaveCallForTesting ==
+                        lostPlayerSaveResponseForTesting)
+                    {
+                        uncertainPlayerSaveOutcome = 1;
+                        ret = 0;
+                    }
+                }
             }
         }
     }
@@ -117,10 +130,119 @@ public int persistPlayerState(object *removedItems)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask int persistTraderBankSnapshot()
+{
+    int ret = 0;
+    if (canAccessDatabase(previous_object()))
+    {
+        if (uncertainPlayerSaveOutcome)
+        {
+            ret = -1;
+        }
+        else
+        {
+            mapping playerData = ([]);
+            mixed snapshotFailure =
+                catch(playerData = getPlayerInfo(); nolog);
+            if (!snapshotFailure)
+            {
+                if (function_exists("getDomainHoldingsForService",
+                    this_object()))
+                {
+                    getService("dueWork")->
+                        reconcileDomainProductionForPlayer(
+                            this_object(), 0);
+                    playerData = getPlayerInfo();
+                }
+
+                mixed saveFailure = catch(ret =
+                    DataAccess()->savePlayerDataWithOutcome(playerData);
+                    nolog);
+                if (saveFailure)
+                {
+                    ret = -1;
+                }
+                else if (ret == 1)
+                {
+                    runtimeDomainRevision =
+                        to_int(playerData["runtime domain revision"]);
+                    this_object()->notify("onSaveSucceeded");
+                    if (lostPlayerSaveResponseForTesting > 0)
+                    {
+                        playerSaveCallForTesting++;
+                        if (playerSaveCallForTesting ==
+                            lostPlayerSaveResponseForTesting)
+                        {
+                            ret = -1;
+                        }
+                    }
+                }
+            }
+            else
+            {
+                ret = 0;
+            }
+            if (ret == -1)
+            {
+                uncertainPlayerSaveOutcome = 1;
+            }
+        }
+    }
+    else
+    {
+        raise_error("Unauthorized bank transaction snapshot save.\n");
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public int bankTransactionNeedsReconnect()
+{
+    int ret = 0;
+    if (member(({ "/lib/services/tradingService.c",
+        "/lib/services/trading-sub-services/trader-finance.c",
+        "/lib/modules/domains/trading/selectors/"
+            "bankTransactionSelector.c",
+        "/lib/modules/domains/trading/selectors/bankSelector.c" }),
+        program_name(previous_object())) > -1)
+    {
+        ret = uncertainPlayerSaveOutcome;
+    }
+    else
+    {
+        raise_error("Unauthorized bank transaction status query.\n");
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int setLostPlayerSaveResponseForTesting(int callNumber)
+{
+    int ret = 0;
+    object caller = previous_object();
+
+    if (objectp(caller) &&
+        member(inherit_list(caller),
+            "/lib/tests/framework/testFixture.c") >= 0 &&
+        intp(callNumber) && callNumber > 0)
+    {
+        lostPlayerSaveResponseForTesting = callNumber;
+        playerSaveCallForTesting = 0;
+        ret = 1;
+    }
+    else
+    {
+        raise_error("Unauthorized player save test configuration.\n");
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public int personalWarehouseTransferNeedsReconnect()
 {
     int ret = 0;
     if (member(({ "/lib/services/warehouseService.c",
+        "/lib/services/holdingFleetDispatchService.c",
         "/lib/modules/domains/trading/selectors/"
             "warehousePersonalTransferSelector.c" }),
         program_name(previous_object())) > -1)

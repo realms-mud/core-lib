@@ -5,6 +5,7 @@
 inherit "/lib/tests/framework/testFixture.c";
 
 object Player;
+object ControlPlayer;
 object Selector;
 object Wagon;
 string JourneyId;
@@ -17,6 +18,10 @@ void Init()
         "findOptionByText",
         "setupWagon",
         "learnVehicleCombatBasics",
+        "learnAllVehicleCombatResearch",
+        "vehicleCombatResearchPaths",
+        "vehicleCombatEffects",
+        "calculateCombatProbe",
         "createEventSelector",
         "onSelectorCompleted"
     });
@@ -75,6 +80,317 @@ private int learnVehicleCombatBasics()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private string *vehicleCombatResearchPaths()
+{
+    return ({
+        "/lib/instances/research/vehicles/combat/basic-vehicle-tactics.c",
+        "/lib/instances/research/vehicles/combat/vehicle-formations.c",
+        "/lib/instances/research/vehicles/combat/ramming-techniques.c",
+        "/lib/instances/research/vehicles/combat/naval-tactics.c",
+        "/lib/instances/research/vehicles/combat/boarding-actions.c",
+        "/lib/instances/research/vehicles/combat/ship-to-ship-combat.c",
+        "/lib/instances/research/vehicles/combat/fleet-tactics.c",
+        "/lib/instances/research/vehicles/combat/siege-warfare.c",
+        "/lib/instances/research/vehicles/combat/fortification-assault.c",
+        "/lib/instances/research/vehicles/combat/mobile-artillery.c",
+        "/lib/instances/research/vehicles/combat/arcane-vehicle-combat.c",
+        "/lib/instances/research/vehicles/combat/mystical-defenses.c",
+        "/lib/instances/research/vehicles/combat/elemental-warfare.c",
+        "/lib/instances/research/vehicles/combat/planar-combat.c"
+    });
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private mapping vehicleCombatEffects()
+{
+    return ([
+        "/lib/instances/research/vehicles/combat/basic-vehicle-tactics.c":
+            (["bonus": "attack", "route": "both", "amount": 1]),
+        "/lib/instances/research/vehicles/combat/vehicle-formations.c":
+            (["bonus": "overland warfare", "route": "overland",
+                "amount": 1]),
+        "/lib/instances/research/vehicles/combat/ramming-techniques.c":
+            (["bonus": "attack", "route": "both", "amount": 1]),
+        "/lib/instances/research/vehicles/combat/naval-tactics.c":
+            (["bonus": "nautical warfare", "route": "maritime",
+                "amount": 1]),
+        "/lib/instances/research/vehicles/combat/boarding-actions.c":
+            (["bonus": "nautical warfare", "route": "maritime",
+                "amount": 1]),
+        "/lib/instances/research/vehicles/combat/ship-to-ship-combat.c":
+            (["bonus": "attack", "route": "both", "amount": 3]),
+        "/lib/instances/research/vehicles/combat/fleet-tactics.c":
+            (["bonus": "nautical warfare", "route": "maritime",
+                "amount": 1]),
+        "/lib/instances/research/vehicles/combat/siege-warfare.c":
+            (["bonus": "overland warfare", "route": "overland",
+                "amount": 1]),
+        "/lib/instances/research/vehicles/combat/fortification-assault.c":
+            (["bonus": "overland warfare", "route": "overland",
+                "amount": 1]),
+        "/lib/instances/research/vehicles/combat/mobile-artillery.c":
+            (["bonus": "overland warfare", "route": "overland",
+                "amount": 1]),
+        "/lib/instances/research/vehicles/combat/arcane-vehicle-combat.c":
+            (["bonus": "defense", "route": "both", "amount": 2]),
+        "/lib/instances/research/vehicles/combat/mystical-defenses.c":
+            (["bonus": "defense", "route": "both", "amount": 1]),
+        "/lib/instances/research/vehicles/combat/elemental-warfare.c":
+            (["bonus": "attack", "route": "both", "amount": 1]),
+        "/lib/instances/research/vehicles/combat/planar-combat.c":
+            (["bonus": "attack", "route": "both", "amount": 1])
+    ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private mapping calculateCombatProbe(object user, string routeType)
+{
+    return getService("travel")->calculateTravelEncounterResult(user, Wagon,
+        ([
+            "type": routeType,
+            "days": 1,
+            "danger": 80
+        ]), "engage", 1, 50, ([
+            "enemy power": 20,
+            "attack": 4,
+            "enemy defense": 0
+        ]));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private string combatProbeKey(string bonus)
+{
+    string ret = "";
+    if (bonus == "overland warfare" || bonus == "nautical warfare")
+    {
+        ret = "research warfare bonus";
+    }
+    else if (bonus == "attack")
+    {
+        ret = "research attack bonus";
+    }
+    else if (bonus == "defense")
+    {
+        ret = "research defense bonus";
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private int learnAllVehicleCombatResearch()
+{
+    int ret = Player->addSkillPoints(1000) &&
+        Player->addResearchPoints(30) &&
+        Player->addAttributePointsToSpend(5) &&
+        Player->spendAttributePoints("intelligence", 5);
+    string *prerequisiteSkills = ({
+        "carpentry", "weapon smithing", "tactics", "nautical skills",
+        "engineering", "spellcraft", "elemental air", "elemental earth"
+    });
+    int *prerequisiteLevels = ({ 2, 10, 10, 10, 10, 15, 6, 6 });
+
+    if (ret)
+    {
+        for (int index = 0;
+            index < sizeof(prerequisiteSkills) && ret; index++)
+        {
+            ret = Player->advanceSkill(prerequisiteSkills[index],
+                prerequisiteLevels[index]);
+            ExpectTrue(ret, sprintf("Could not advance %s to %d",
+                prerequisiteSkills[index], prerequisiteLevels[index]));
+        }
+    }
+    ExpectTrue(ret, "Vehicle combat prerequisite skills were not available");
+
+    if (ret)
+    {
+        ret = Player->initiateResearch(
+            "/lib/instances/research/crafting/materials/"
+            "craftCommonWood.c") &&
+            Player->addResearchTree(
+                "/lib/instances/research/vehicles/vehicleConstruction.c") &&
+            Player->isResearched(
+                "/lib/instances/research/vehicles/craftVehicles.c") &&
+            Player->addResearchTree(
+                "/lib/instances/research/vehicles/vehicleCombat.c") &&
+            Player->isResearched(
+                "/lib/instances/research/vehicles/vehicleCombatBasics.c");
+    }
+    ExpectTrue(ret,
+        "Vehicle combat research roots could not be discovered and learned");
+
+    if (ret)
+    {
+        mapping overland = calculateCombatProbe(Player, "overland");
+        mapping maritime = calculateCombatProbe(Player, "maritime");
+        mapping unrelatedOverland =
+            calculateCombatProbe(ControlPlayer, "overland");
+        mapping unrelatedMaritime =
+            calculateCombatProbe(ControlPlayer, "maritime");
+
+        ExpectEq(1, overland["rolls"]["research warfare bonus"]);
+        ExpectEq(1, maritime["rolls"]["research warfare bonus"]);
+        ExpectEq(0, unrelatedOverland["rolls"]["research warfare bonus"]);
+        ExpectEq(0, unrelatedMaritime["rolls"]["research warfare bonus"]);
+        ExpectTrue(overland["enemy strength after"] <
+            unrelatedOverland["enemy strength after"]);
+        ExpectTrue(maritime["enemy strength after"] <
+            unrelatedMaritime["enemy strength after"]);
+
+        string *paths = vehicleCombatResearchPaths();
+        mapping effects = vehicleCombatEffects();
+        object combatTree = getService("research")->researchTree(
+            "/lib/instances/research/vehicles/vehicleCombat.c");
+        string *declaredPaths = combatTree->getResearchPaths();
+
+        ExpectEq(sizeof(paths) + 1, sizeof(declaredPaths),
+            "The expected effects must cover every declared combat node");
+        foreach (string declaredPath in declaredPaths)
+        {
+            ExpectTrue(declaredPath ==
+                "/lib/instances/research/vehicles/vehicleCombatBasics.c" ||
+                member(effects, declaredPath),
+                sprintf("Combat node lacks an encounter-effect assertion: %s",
+                    declaredPath));
+        }
+
+        for (int index = 0; index < sizeof(paths) && ret; index++)
+        {
+            string path = paths[index];
+            mapping effect = effects[path];
+            string *parents = combatTree->getParents(path);
+            mapping beforeOverland =
+                calculateCombatProbe(Player, "overland");
+            mapping beforeMaritime =
+                calculateCombatProbe(Player, "maritime");
+
+            ret = mappingp(effect) && sizeof(parents) &&
+                Player->isResearched(parents[0]) &&
+                Player->canResearch(path);
+            ExpectTrue(ret, sprintf("Combat research is unreachable: %s",
+                path));
+
+            if (ret)
+            {
+                ret = Player->initiateResearch(path) &&
+                    Player->isResearched(path);
+                ExpectTrue(ret, sprintf(
+                    "Combat research did not complete: %s", path));
+            }
+
+            if (ret)
+            {
+                mapping afterOverland =
+                    calculateCombatProbe(Player, "overland");
+                mapping afterMaritime =
+                    calculateCombatProbe(Player, "maritime");
+                string resultKey = combatProbeKey(effect["bonus"]);
+                int amount = effect["amount"];
+
+                if (effect["route"] == "overland")
+                {
+                    ExpectEq(beforeOverland["rolls"][resultKey] + amount,
+                        afterOverland["rolls"][resultKey], path);
+                    ExpectEq(beforeMaritime["rolls"][resultKey],
+                        afterMaritime["rolls"][resultKey], path);
+                    if (effect["bonus"] == "defense")
+                    {
+                        ExpectEq(beforeOverland["damage"] - amount,
+                            afterOverland["damage"], path);
+                    }
+                    else
+                    {
+                        ExpectEq(beforeOverland["enemy strength after"] -
+                            amount, afterOverland["enemy strength after"],
+                            path);
+                    }
+                    ExpectEq(beforeMaritime["enemy strength after"],
+                        afterMaritime["enemy strength after"], path);
+                    ExpectEq(beforeMaritime["damage"],
+                        afterMaritime["damage"], path);
+                }
+                else if (effect["route"] == "maritime")
+                {
+                    ExpectEq(beforeMaritime["rolls"][resultKey] + amount,
+                        afterMaritime["rolls"][resultKey], path);
+                    ExpectEq(beforeOverland["rolls"][resultKey],
+                        afterOverland["rolls"][resultKey], path);
+                    if (effect["bonus"] == "defense")
+                    {
+                        ExpectEq(beforeMaritime["damage"] - amount,
+                            afterMaritime["damage"], path);
+                    }
+                    else
+                    {
+                        ExpectEq(beforeMaritime["enemy strength after"] -
+                            amount, afterMaritime["enemy strength after"],
+                            path);
+                    }
+                    ExpectEq(beforeOverland["enemy strength after"],
+                        afterOverland["enemy strength after"], path);
+                    ExpectEq(beforeOverland["damage"],
+                        afterOverland["damage"], path);
+                }
+                else
+                {
+                    ExpectEq(beforeOverland["rolls"][resultKey] + amount,
+                        afterOverland["rolls"][resultKey], path);
+                    ExpectEq(beforeMaritime["rolls"][resultKey] + amount,
+                        afterMaritime["rolls"][resultKey], path);
+                    if (effect["bonus"] == "defense")
+                    {
+                        ExpectEq(beforeOverland["damage"] - amount,
+                            afterOverland["damage"], path);
+                        ExpectEq(beforeMaritime["damage"] - amount,
+                            afterMaritime["damage"], path);
+                    }
+                    else
+                    {
+                        ExpectEq(beforeOverland["enemy strength after"] -
+                            amount, afterOverland["enemy strength after"],
+                            path);
+                        ExpectEq(beforeMaritime["enemy strength after"] -
+                            amount, afterMaritime["enemy strength after"],
+                            path);
+                    }
+                }
+            }
+        }
+
+        if (ret)
+        {
+            mapping finalOverland =
+                calculateCombatProbe(Player, "overland");
+            mapping finalMaritime =
+                calculateCombatProbe(Player, "maritime");
+            mapping finalRiver = calculateCombatProbe(Player, "river");
+            mapping finalControlOverland =
+                calculateCombatProbe(ControlPlayer, "overland");
+            mapping finalControlMaritime =
+                calculateCombatProbe(ControlPlayer, "maritime");
+
+            ExpectEq(5, finalOverland["rolls"]["research warfare bonus"]);
+            ExpectEq(4, finalMaritime["rolls"]["research warfare bonus"]);
+            ExpectEq(finalMaritime["rolls"]["research warfare bonus"],
+                finalRiver["rolls"]["research warfare bonus"]);
+            ExpectEq(0,
+                finalControlOverland["rolls"]["research warfare bonus"]);
+            ExpectEq(0,
+                finalControlMaritime["rolls"]["research warfare bonus"]);
+            ExpectEq(0,
+                finalControlOverland["rolls"]["research attack bonus"]);
+            ExpectEq(0,
+                finalControlMaritime["rolls"]["research attack bonus"]);
+            ExpectEq(0,
+                finalControlOverland["rolls"]["research defense bonus"]);
+            ExpectEq(0,
+                finalControlMaritime["rolls"]["research defense bonus"]);
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private void createEventSelector(mapping routeInfo, string eventType)
 {
     if (objectp(Selector))
@@ -112,6 +428,10 @@ void Setup()
     Player->addCash(5000);
     Player->setCurrentLocation("eledhel");
 
+    ControlPlayer = clone_object("/lib/tests/support/services/mockPlayer.c");
+    ControlPlayer->Name(sprintf("eventcontrol%d%d", time(),
+        random(1000000000)));
+
     setupWagon();
 }
 
@@ -125,6 +445,10 @@ void CleanUp()
     if (objectp(Player))
     {
         destruct(Player);
+    }
+    if (objectp(ControlPlayer))
+    {
+        destruct(ControlPlayer);
     }
 }
 
@@ -269,6 +593,13 @@ void VehicleCombatResearchImprovesOverlandEngagement()
     ExpectEq(0, result["rolls"]["research attack bonus"]);
     ExpectEq(0, result["rolls"]["research defense bonus"]);
     ExpectEq(5 - enemyDamage, result["enemy strength after"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void VehicleCombatBranchesAreLearnableAndConsumedByMatchingEncounters()
+{
+    ExpectTrue(learnAllVehicleCombatResearch(),
+        "Every combat node should be learned through its declared tree");
 }
 
 /////////////////////////////////////////////////////////////////////////////

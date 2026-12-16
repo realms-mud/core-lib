@@ -124,46 +124,79 @@ private mapping registeredTradeRoutes()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private int hasItemCategoryPriceRule(string category)
+{
+    return member(specialties, category) ||
+        member(imports, category) || member(marketModifiers, category);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private string getItemCategory(object item)
 {
     string ret = "general";
-    string type = item->query("type");
-    
-    // Map item types to trade categories
-    switch(type)
+    if (objectp(item))
     {
-        case "weapon": 
+        string *categoryPriority = ({
+            "spices", "grain", "wood", "metal", "clay", "stone",
+            "leather", "textile", "trophy materials", "crystals",
+            "jewelry", "potions", "musical instruments", "beer", "books",
+            "weapons", "clothing", "armor", "food"
+        });
+        object tradingService = getService("trading");
+        if (objectp(tradingService) &&
+            function_exists("getTradingCategoriesForItem", tradingService))
         {
-            ret = "weapons";
-            break;
+            string *categories = tradingService->
+                getTradingCategoriesForItem(program_name(item));
+            foreach (string category in categoryPriority)
+            {
+                if (member(categories, category) > -1 &&
+                    hasItemCategoryPriceRule(category))
+                {
+                    ret = category;
+                    break;
+                }
+            }
         }
-        case "armor": 
+
+        if (ret == "general")
         {
-            ret = "armor";
-            break;
-        }
-        case "clothing": 
-        {
-            ret = "textiles";
-            break;
-        }
-        case "food": 
-        {
-            ret = "food";
-            break;
-        }
-        case "material": 
-        {
-            ret = "materials";
-            break;
-        }
-        case "tool": 
-        {
-            ret = "tools";
-            break;
+            string type = item->query("type");
+            switch (type)
+            {
+                case "weapon":
+                {
+                    ret = "weapons";
+                    break;
+                }
+                case "armor":
+                {
+                    ret = "armor";
+                    break;
+                }
+                case "clothing":
+                {
+                    ret = "textiles";
+                    break;
+                }
+                case "food":
+                {
+                    ret = "food";
+                    break;
+                }
+                case "material":
+                {
+                    ret = "materials";
+                    break;
+                }
+                case "tool":
+                {
+                    ret = "tools";
+                    break;
+                }
+            }
         }
     }
-    
     return ret;
 }
 
@@ -924,6 +957,31 @@ public string *getLocalMarketItems()
     foreach(string itemKey in m_indices(localMarketItems))
     {
         ret += ({ localMarketItems[itemKey]["blueprint"] });
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public mapping getLocalMarketConfiguration(string itemBlueprint)
+{
+    mapping ret = ([]);
+    string itemKey = canonicalLocalMarketItem(itemBlueprint);
+    if (member(localMarketItems, itemKey))
+    {
+        mapping market = localMarketItems[itemKey];
+        ret = ([
+            "blueprint": market["blueprint"],
+            "local factor": market["local factor"],
+            "stock": market["stock"],
+            "target": market["target"],
+            "budget": market["budget"],
+            "budget limit": market["budget limit"],
+            "spread basis points": market["spread basis points"]
+        ]);
+        if (mappingp(market["schedule"]))
+        {
+            ret["schedule"] = market["schedule"] + ([]);
+        }
     }
     return ret;
 }

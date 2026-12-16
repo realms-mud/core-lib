@@ -184,6 +184,58 @@ void MinlachEthylTirathRouteArrivesAtItsAuthoredDestination()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void ArgalenDockConnectsToTheRegisteredPortByAuthoredExits()
+{
+    setupPlayer("caravel");
+    object dock = load_object(
+        "/areas/argalen-keep/patrol-coast/10x5.c");
+    object port = load_object(
+        "/lib/modules/domains/trading/ports/argalach-castle.c");
+    move_object(Player, dock);
+
+    command("west", Player);
+    ExpectEq(port, environment(Player),
+        "The coastal dock has a walkable exit into the authored port");
+    command("east", Player);
+    ExpectEq(dock, environment(Player),
+        "The port returns to the authored coastal dock");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ArgalenMinlachRouteArrivesAtTheAuthoredMinlachPort()
+{
+    setupPlayer("caravel");
+    object source = load_object(
+        "/lib/modules/domains/trading/ports/argalach-castle.c");
+    object destination = load_object(
+        "/lib/modules/domains/trading/ports/minlach.c");
+    Player->setCurrentLocation("argalach castle");
+    Vehicle->setLocation("argalach castle");
+    move_object(Player, source);
+
+    mapping routeInfo = source->getTradeRoutes()["Minlach"] + ([]);
+    routeInfo["days"] = 0;
+    routeInfo["danger"] = 0;
+    string journeyId = sprintf("arrival-argalen-minlach-%d-%d", time(),
+        random(1000000000));
+    ExpectTrue(getService("travel")->beginJourney(Player, journeyId,
+        "argalach castle", "Minlach", routeInfo, 0, Vehicle, ([])));
+
+    Selector = clone_object(
+        "/lib/modules/domains/trading/selectors/travelConfirmSelector.c");
+    Selector->setPendingJourney(
+        getService("travel")->getPendingJourney(Player));
+    move_object(Selector, Player);
+    Selector->registerEvent(this_object());
+    Selector->initiateSelector(Player);
+    command("1", Player);
+
+    ExpectEq(destination, environment(Player));
+    ExpectEq("Minlach", Player->getCurrentLocation());
+    ExpectEq("Minlach", Vehicle->getLocation());
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void UnanchoredPortArrivalKeepsLegacyPhysicalLocation()
 {
     resumeJourney("Fake Port", "maritime", "caravel");

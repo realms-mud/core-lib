@@ -78,9 +78,10 @@ private string getMenuOptionNumber(string optionText)
     {
         line = regreplace(line, "\x1B\\[[0-9;]*[A-Za-z]", "", 1);
 
-        if (sizeof(regexp(({ line }), optionText)))
+        if (sizeof(regexp(({ line }),
+            "^[ ]*\\[[0-9]+\\].*" + optionText)))
         {
-            ret = regreplace(line, "^.*([0-9]+).*", "\\1", 1);
+            ret = regreplace(line, "^[^[]*\\[([0-9]+)\\].*", "\\1", 1);
             break;
         }
     }
@@ -357,6 +358,35 @@ void DepositTransactionOpensTransactionSelector()
         ExpectSubStringMatch("Deposit Money", transactionMessage);
         ExpectSubStringMatch("How much would you like to deposit", transactionMessage);
     }
+}
+
+///////////////////////////////////////////////////////////////////////////////
+void PendingBankTransactionResumesFromTheMainBankSelector()
+{
+    getService("trading")->setupStartingChoice(Player, 1);
+    Player.failTradingStatePersistenceOnCallForTest(2);
+
+    resetPlayerMessages();
+    BankSelector.initiateSelector(Player);
+    command(getMenuOptionNumber("Deposit Money"), Player);
+    command(getMenuOptionNumber("100 gold"), Player);
+
+    ExpectEq(400, Player.getCash());
+    ExpectEq(0, Player.getBank());
+    ExpectTrue(sizeof(Player->getPendingBankTransaction()) > 0);
+
+    Player.failTradingStatePersistenceOnCallForTest(0);
+    resetPlayerMessages();
+    BankSelector.initiateSelector(Player);
+    command(getMenuOptionNumber("Resolve Pending Bank Transaction"), Player);
+    command(getMenuOptionNumber("Retry Pending Transaction"), Player);
+
+    string message = implode(Player.caughtMessages(), "\n");
+    ExpectSubStringMatch("You deposited 100 gold into your bank account",
+        message);
+    ExpectEq(300, Player.getCash());
+    ExpectEq(100, Player.getBank());
+    ExpectEq(([]), Player->getPendingBankTransaction());
 }
 
 ///////////////////////////////////////////////////////////////////////////////

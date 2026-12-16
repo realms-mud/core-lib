@@ -17,10 +17,12 @@ private int failContractDeliverySettlement = 0;
 private int loseContractDeliverySettlementResponse = 0;
 private int failDomainSnapshotSave = 0;
 private int failTradingStatePersistence = 0;
+private int failTradingStatePersistenceOnCall = 0;
+private int bankTransactionPersistenceCall = 0;
 private int forceTradingStatePersistenceSuccess = 0;
 private int failPersonalWarehouseTransferPersistence = 0;
 private int failPersonalWarehouseTransferPersistenceOnCall = 0;
-private int personalWarehouseTransferPersistenceCall = 0;
+private int playerStatePersistenceCall = 0;
 private int failDomainProjectPersistence = 0;
 private int uncertainPlayerSaveOutcome = 0;
 private int skipDomainSnapshotSave = 0;
@@ -149,6 +151,13 @@ public void failTradingStatePersistenceForTest(int value)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public void failTradingStatePersistenceOnCallForTest(int callNumber)
+{
+    failTradingStatePersistenceOnCall = callNumber;
+    bankTransactionPersistenceCall = 0;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public void succeedTradingStatePersistenceForTest(int value)
 {
     forceTradingStatePersistenceSuccess = value;
@@ -165,7 +174,7 @@ public void failPersonalWarehouseTransferPersistenceOnCallForTest(
     int callNumber)
 {
     failPersonalWarehouseTransferPersistenceOnCall = callNumber;
-    personalWarehouseTransferPersistenceCall = 0;
+    playerStatePersistenceCall = 0;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -176,8 +185,8 @@ public int persistPlayerState(object *removedItems)
         !failDomainProjectPersistence;
     if (failPersonalWarehouseTransferPersistenceOnCall > 0)
     {
-        personalWarehouseTransferPersistenceCall++;
-        ret &&= personalWarehouseTransferPersistenceCall !=
+        playerStatePersistenceCall++;
+        ret &&= playerStatePersistenceCall !=
             failPersonalWarehouseTransferPersistenceOnCall;
     }
     if (!ret)
@@ -216,6 +225,11 @@ public void resetPlayerSaveOutcomeForTest()
 {
     failPersonalWarehouseTransferPersistence = 0;
     failDomainProjectPersistence = 0;
+    failPersonalWarehouseTransferPersistenceOnCall = 0;
+    failTradingStatePersistence = 0;
+    failTradingStatePersistenceOnCall = 0;
+    bankTransactionPersistenceCall = 0;
+    playerStatePersistenceCall = 0;
     forceTradingStatePersistenceSuccess = 0;
     uncertainPlayerSaveOutcome = 0;
 }
@@ -227,6 +241,27 @@ protected int saveTraderStateForPersistence()
         (forceTradingStatePersistenceSuccess ? 1 :
             ::saveTraderStateForPersistence());
     return result;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+protected int persistBankTransactionSnapshot()
+{
+    int ret = 1;
+    bankTransactionPersistenceCall++;
+    if (failTradingStatePersistence ||
+        (failTradingStatePersistenceOnCall > 0 &&
+            bankTransactionPersistenceCall ==
+                failTradingStatePersistenceOnCall))
+    {
+        ret = 0;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public int bankTransactionNeedsReconnect()
+{
+    return uncertainPlayerSaveOutcome;
 }
 
 /////////////////////////////////////////////////////////////////////////////

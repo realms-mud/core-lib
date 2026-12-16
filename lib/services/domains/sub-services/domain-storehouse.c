@@ -155,7 +155,7 @@ private nomask mapping storehouseRecord(mapping state)
 /////////////////////////////////////////////////////////////////////////////
 private nomask mapping storehouseOperation(string operationId,
     string direction, string blueprint, int quantity, string location,
-    string portName)
+    string portName, string vehicleId)
 {
     mapping ret = ([
         "operation id": operationId,
@@ -168,13 +168,17 @@ private nomask mapping storehouseOperation(string operationId,
     {
         ret["port"] = portName;
     }
+    if (stringp(vehicleId) && sizeof(vehicleId))
+    {
+        ret["vehicle id"] = vehicleId;
+    }
     return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
 private nomask int storehouseReceiptStatus(mapping state,
     string operationId, string direction, string blueprint, mixed quantity,
-    string location, string portName)
+    string location, string portName, string vehicleId)
 {
     int ret = 0;
     mapping receipts = mappingp(state["transfer receipts"]) ?
@@ -188,7 +192,9 @@ private nomask int storehouseReceiptStatus(mapping state,
             receipt["quantity"] == quantity &&
             receipt["location"] == location &&
             (direction != "port transfer" ||
-                receipt["port"] == portName) ? 1 : -1;
+                receipt["port"] == portName) &&
+            (direction != "vehicle transfer" ||
+                receipt["vehicle id"] == vehicleId) ? 1 : -1;
     }
     return ret;
 }
@@ -196,13 +202,13 @@ private nomask int storehouseReceiptStatus(mapping state,
 /////////////////////////////////////////////////////////////////////////////
 private nomask int playerStorehouseOperationStatus(object user,
     mapping state, string operationId, string direction, string blueprint,
-    mixed quantity, string location, string portName)
+    mixed quantity, string location, string portName, string vehicleId)
 {
     int ret;
     mapping otherStorehouse;
     int operationStatus;
     ret = storehouseReceiptStatus(state, operationId, direction, blueprint,
-        quantity, location, portName);
+        quantity, location, portName, vehicleId);
     if (!ret && objectp(user) &&
         function_exists("getPlayerHoldingLocations", user))
     {
@@ -214,7 +220,7 @@ private nomask int playerStorehouseOperationStatus(object user,
                     user->getDomainStorehouseForService(holding);
                 operationStatus = storehouseReceiptStatus(otherStorehouse,
                     operationId, direction, blueprint, quantity, location,
-                    portName);
+                    portName, vehicleId);
                 if (operationStatus)
                 {
                     ret = -1;
@@ -228,14 +234,14 @@ private nomask int playerStorehouseOperationStatus(object user,
 /////////////////////////////////////////////////////////////////////////////
 private nomask void recordStorehouseOperation(mapping state,
     string operationId, string direction, string blueprint, int quantity,
-    string location, string portName)
+    string location, string portName, string vehicleId)
 {
     mapping receipts = mappingp(state["transfer receipts"]) ?
         state["transfer receipts"] + ([]) : ([]);
     string *order = pointerp(state["transfer receipt order"]) ?
         state["transfer receipt order"] + ({}) : ({});
     mapping operation = storehouseOperation(operationId, direction,
-        blueprint, quantity, location, portName);
+        blueprint, quantity, location, portName, vehicleId);
 
     receipts[operationId] = operation + (["status": "committed"]);
     order += ({ operationId });
@@ -359,6 +365,69 @@ private nomask int rollbackStorehousePortTransfer(object user,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int cargoMappingsMatch(mapping expected, mapping actual)
+{
+    int ret = mappingp(expected) && mappingp(actual) &&
+        sizeof(expected) == sizeof(actual);
+    if (ret)
+    {
+        foreach (mixed item, mixed quantity in expected)
+        {
+            if (!member(actual, item) || actual[item] != quantity)
+            {
+                ret = 0;
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int rollbackStorehouseVehicleTransfer(object user,
+    string location, mapping storehouse, object vehicle, mapping cargo)
+{
+    int storehouseRestored = setStorehouseInventory(user, location,
+        storehouse);
+    int cargoRestored = objectp(vehicle);
+    if (cargoRestored)
+    {
+        vehicle->set("cargo", cargo);
+        cargoRestored = cargoMappingsMatch(cargo, vehicle->getCargo());
+    }
+    if (!storehouseRestored || !cargoRestored)
+    {
+        raise_error("Could not roll back an unsaved domain storehouse "
+            "vehicle transfer.\n");
+    }
+    return storehouseRestored && cargoRestored;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask object holdingStorehouseVehicle(object user, string location,
+    string vehicleId)
+{
+    object ret = 0;
+    if (objectp(user) && stringp(vehicleId) && sizeof(vehicleId) &&
+        function_exists("getTraderVehicleById", user))
+    {
+        object vehicle = user->getTraderVehicleById(vehicleId);
+        object *vehicles = user->getVehiclesAtLocation(location);
+        if (objectp(vehicle) && vehicle->getLocation() == location &&
+            member(vehicles, vehicle) > -1 &&
+            getService("vehicleManagement")->isVehicleTypeAllowedAtLocation(
+                user, vehicle->query("vehicle type"), location) &&
+            getService("vehicle")->vehicleIsTradeCapable(vehicle) &&
+            !getService("travel")->isVehicleOnPendingJourney(user, vehicle) &&
+            !getService("holdingFleetDispatch")->
+                isVehicleLockedForDispatch(user, vehicle))
+        {
+            ret = vehicle;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask int persistStorehouseTransfer(object user,
     object *removedItems)
 {
@@ -444,7 +513,7 @@ public nomask varargs int transferDomainStorehouseToPortForPlayer(
         mappingp(state) && sizeof(state) &&
         !domainStorehouseTransferNeedsReconnect(user) &&
         playerStorehouseOperationStatus(user, state, operationId,
-            "port transfer", blueprint, quantity, location, portName) == 1)
+            "port transfer", blueprint, quantity, location, portName, 0) == 1)
     {
         ret = 1;
     }
@@ -452,7 +521,7 @@ public nomask varargs int transferDomainStorehouseToPortForPlayer(
         mappingp(state) && sizeof(state) && state["active"] &&
         !domainStorehouseTransferNeedsReconnect(user) &&
         !playerStorehouseOperationStatus(user, state, operationId,
-            "port transfer", blueprint, quantity, location, portName) &&
+            "port transfer", blueprint, quantity, location, portName, 0) &&
         stringp(portName) && portName == state["port link"] &&
         validStorehousePortConfiguration(user, location, portName,
             getService("warehouse")) &&
@@ -482,7 +551,7 @@ public nomask varargs int transferDomainStorehouseToPortForPlayer(
             }
             state["inventory"] = inventory;
             recordStorehouseOperation(state, operationId, "port transfer",
-                blueprint, quantity, location, portName);
+                blueprint, quantity, location, portName, 0);
             if (setStorehouseInventory(user, location,
                 storehouseRecord(state)))
             {
@@ -497,6 +566,89 @@ public nomask varargs int transferDomainStorehouseToPortForPlayer(
             {
                 rollbackStorehousePortTransfer(user, location,
                     originalStorehouse, portName, originalWarehouse);
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int transferDomainStorehouseToVehicleForPlayer(object user,
+    string blueprint, mixed quantity, string location, string operationId,
+    string vehicleId)
+{
+    int ret = 0;
+    mapping state = storehouseState(user, location);
+
+    if (objectp(user) && canonicalStorehouseOperationId(operationId) &&
+        mappingp(state) && sizeof(state) &&
+        !domainStorehouseTransferNeedsReconnect(user) &&
+        playerStorehouseOperationStatus(user, state, operationId,
+            "vehicle transfer", blueprint, quantity, location, 0,
+            vehicleId) == 1)
+    {
+        ret = 1;
+    }
+    else if (objectp(user) && canonicalStorehouseOperationId(operationId) &&
+        mappingp(state) && sizeof(state) && state["active"] &&
+        !domainStorehouseTransferNeedsReconnect(user) &&
+        !playerStorehouseOperationStatus(user, state, operationId,
+            "vehicle transfer", blueprint, quantity, location, 0,
+            vehicleId) &&
+        intp(quantity) && quantity > 0 &&
+        getService("warehouse")->isRegisteredWarehouseCommodity(user,
+            blueprint) &&
+        mappingp(state["inventory"]) &&
+        member(state["inventory"], blueprint) &&
+        intp(state["inventory"][blueprint]) &&
+        state["inventory"][blueprint] >= quantity)
+    {
+        object vehicle = holdingStorehouseVehicle(user, location, vehicleId);
+        if (objectp(vehicle) && vehicle->getFreeSpace() >= quantity)
+        {
+            mapping originalStorehouse = storehouseRecord(state);
+            mapping originalCargo = vehicle->getCargo();
+            mapping inventory = state["inventory"] + ([]);
+            int currentQuantity = vehicle->getCargoQuantity(blueprint);
+            int cargoUpdated = vehicle->addCargo(blueprint, quantity) &&
+                vehicle->getCargoQuantity(blueprint) ==
+                    currentQuantity + quantity;
+
+            if (cargoUpdated)
+            {
+                inventory[blueprint] -= quantity;
+                if (inventory[blueprint] <= 0)
+                {
+                    m_delete(inventory, blueprint);
+                }
+                state["inventory"] = inventory;
+                recordStorehouseOperation(state, operationId,
+                    "vehicle transfer", blueprint, quantity, location, 0,
+                    vehicleId);
+                if (setStorehouseInventory(user, location,
+                    storehouseRecord(state)))
+                {
+                    ret = persistStorehouseTransfer(user, ({}));
+                    if (!ret)
+                    {
+                        rollbackStorehouseVehicleTransfer(user, location,
+                            originalStorehouse, vehicle, originalCargo);
+                    }
+                }
+                else
+                {
+                    rollbackStorehouseVehicleTransfer(user, location,
+                        originalStorehouse, vehicle, originalCargo);
+                }
+            }
+            else
+            {
+                vehicle->set("cargo", originalCargo);
+                if (!cargoMappingsMatch(originalCargo, vehicle->getCargo()))
+                {
+                    raise_error("Could not restore vehicle cargo after a "
+                        "failed domain storehouse transfer.\n");
+                }
             }
         }
     }
@@ -543,7 +695,7 @@ public nomask int transferPersonalInventoryToDomainStorehouse(object user,
         mappingp(state) && sizeof(state) &&
         !domainStorehouseTransferNeedsReconnect(user) &&
         playerStorehouseOperationStatus(user, state, operationId, "deposit",
-            blueprint, quantity, location, 0) == 1)
+            blueprint, quantity, location, 0, 0) == 1)
     {
         ret = 1;
     }
@@ -552,7 +704,7 @@ public nomask int transferPersonalInventoryToDomainStorehouse(object user,
         state["active"] &&
         !domainStorehouseTransferNeedsReconnect(user) &&
         !playerStorehouseOperationStatus(user, state, operationId,
-            "deposit", blueprint, quantity, location, 0) &&
+            "deposit", blueprint, quantity, location, 0, 0) &&
         intp(quantity) && quantity > 0 &&
         getService("warehouse")->isRegisteredWarehouseCommodity(user,
             blueprint) &&
@@ -573,7 +725,7 @@ public nomask int transferPersonalInventoryToDomainStorehouse(object user,
                 inventory[blueprint] + quantity : quantity;
             state["inventory"] = inventory;
             recordStorehouseOperation(state, operationId, "deposit",
-                blueprint, quantity, location, 0);
+                blueprint, quantity, location, 0, 0);
             if (setStorehouseInventory(user, location,
                 storehouseRecord(state)))
             {
@@ -611,7 +763,7 @@ public nomask int transferDomainStorehouseToPersonalInventory(object user,
         mappingp(state) && sizeof(state) &&
         !domainStorehouseTransferNeedsReconnect(user) &&
         playerStorehouseOperationStatus(user, state, operationId, "withdraw",
-            blueprint, quantity, location, 0) == 1)
+            blueprint, quantity, location, 0, 0) == 1)
     {
         ret = 1;
     }
@@ -619,7 +771,7 @@ public nomask int transferDomainStorehouseToPersonalInventory(object user,
         mappingp(state) && sizeof(state) &&
         !domainStorehouseTransferNeedsReconnect(user) &&
         !playerStorehouseOperationStatus(user, state, operationId,
-            "withdraw", blueprint, quantity, location, 0) &&
+            "withdraw", blueprint, quantity, location, 0, 0) &&
         intp(quantity) && quantity > 0 &&
         getService("warehouse")->isRegisteredWarehouseCommodity(user,
             blueprint) &&
@@ -648,7 +800,7 @@ public nomask int transferDomainStorehouseToPersonalInventory(object user,
                 }
                 state["inventory"] = inventory;
                 recordStorehouseOperation(state, operationId, "withdraw",
-                    blueprint, quantity, location, 0);
+                    blueprint, quantity, location, 0, 0);
                 if (setStorehouseInventory(user, location,
                     storehouseRecord(state)))
                 {

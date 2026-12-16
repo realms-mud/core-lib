@@ -8,6 +8,7 @@ private string direction;
 private string selectedBlueprint;
 private string selectedOperationId;
 private string selectedPortName;
+private string selectedVehicleId;
 private int maximumQuantity;
 private int awaitingCustomQuantity;
 private int mode;
@@ -94,6 +95,58 @@ private mapping availablePortNames()
         }
     }
     return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private object *availableHoldingVehicles()
+{
+    object *ret = ({});
+    object vehicleService = getService("vehicle");
+    object vehicleManagement = getService("vehicleManagement");
+    object travelService = getService("travel");
+
+    if (User && objectp(vehicleService) && objectp(vehicleManagement) &&
+        objectp(travelService))
+    {
+        foreach (object vehicle in User->getVehiclesAtLocation(Location))
+        {
+            if (objectp(vehicle) && vehicle->getFreeSpace() > 0 &&
+                vehicleService->vehicleIsTradeCapable(vehicle) &&
+                vehicleManagement->isVehicleTypeAllowedAtLocation(User,
+                    vehicle->query("vehicle type"), Location) &&
+                !travelService->isVehicleOnPendingJourney(User, vehicle) &&
+                sizeof(User->getTraderVehicleId(vehicle)))
+            {
+                ret += ({ vehicle });
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void setupVehicleChoices()
+{
+    int counter = 1;
+    Description = "Select an overland vehicle based at this holding.";
+    foreach (object vehicle in availableHoldingVehicles())
+    {
+        string vehicleId = User->getTraderVehicleId(vehicle);
+        Data[to_string(counter++)] = ([
+            "name": vehicle->query("name"),
+            "type": "vehicle",
+            "vehicle id": vehicleId,
+            "description": sprintf("Load materials into %s.",
+                vehicle->query("name")),
+            "canShow": 1
+        ]);
+    }
+    if (counter == 1)
+    {
+        Description = "No eligible overland vehicles with available capacity "
+            "based at this holding.";
+    }
+    addCancelOption(counter);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -257,7 +310,15 @@ private void setupDirectionChoices()
                 availablePortCapacity(state["port link"]) > 0 &&
                 hasItems(inventory)
         ]);
-        addCancelOption(5);
+        Data["5"] = ([
+            "name": "Load Materials into Vehicle",
+            "type": "load vehicle",
+            "description": "Load stored materials into an overland vehicle "
+                "based at this holding.",
+            "canShow": state["active"] && !uncertain &&
+                hasItems(inventory) && sizeof(availableHoldingVehicles())
+        ]);
+        addCancelOption(6);
     }
 }
 
@@ -267,6 +328,8 @@ private void setupItemChoices()
     mapping state = storehouse();
     mapping inventory = mappingp(state["inventory"]) ?
         state["inventory"] : ([]);
+    object vehicle = direction == "vehicle transfer" ?
+        User->getTraderVehicleById(selectedVehicleId) : 0;
     mapping items = direction == "deposit" ?
         getService("warehouse")->getPersonalWarehouseInventory(User) :
         inventory;
@@ -275,13 +338,20 @@ private void setupItemChoices()
 
     Description = direction == "deposit" ?
         "Select a personal material blueprint to deposit." :
-        "Select a stored material blueprint to withdraw.";
+        direction == "vehicle transfer" ?
+            "Select stored materials to load into the vehicle." :
+            "Select a stored material blueprint to withdraw.";
     foreach (string blueprint, mixed available in items)
     {
         int maxQuantity = intp(available) ? available : 0;
         if (direction == "deposit" && space < maxQuantity)
         {
             maxQuantity = space;
+        }
+        if (direction == "vehicle transfer" &&
+            (!objectp(vehicle) || vehicle->getFreeSpace() < maxQuantity))
+        {
+            maxQuantity = objectp(vehicle) ? vehicle->getFreeSpace() : 0;
         }
         if (intp(available) && available > 0 && maxQuantity > 0 &&
             getService("warehouse")->isRegisteredWarehouseCommodity(User,
@@ -353,7 +423,12 @@ protected nomask void setUpUserForSelection()
     {
         setupPortTransferItems();
     }
-    else if (direction == "deposit" || direction == "withdraw")
+    else if (mode == 3)
+    {
+        setupVehicleChoices();
+    }
+    else if (direction == "deposit" || direction == "withdraw" ||
+        direction == "vehicle transfer")
     {
         setupItemChoices();
     }
@@ -391,6 +466,12 @@ private nomask int completeTransfer(int quantity, string operationId)
             selectedBlueprint, quantity, Location, operationId,
             selectedPortName);
     }
+    else if (direction == "vehicle transfer")
+    {
+        ret = service->transferDomainStorehouseToVehicleForPlayer(User,
+            selectedBlueprint, quantity, Location, operationId,
+            selectedVehicleId);
+    }
 
     if (ret)
     {
@@ -413,6 +494,12 @@ private nomask int completeTransfer(int quantity, string operationId)
                     "storehouse to %s. No cargo was hauled.",
                     quantity, quantity == 1 ? "" : "s", selectedBlueprint,
                     selectedPortName) :
+                direction == "vehicle transfer" ?
+                    sprintf("Loaded %d unit%s of %s into %s.",
+                        quantity, quantity == 1 ? "" : "s",
+                        selectedBlueprint,
+                        User->getTraderVehicleById(selectedVehicleId)->
+                            query("name")) :
                 sprintf("Transferred %d unit%s of %s %s the domain "
                     "storehouse.", quantity, quantity == 1 ? "" : "s",
                     selectedBlueprint,
@@ -442,13 +529,15 @@ private nomask int recoverTransfer(mapping action)
     if (mappingp(action) &&
         (action["direction"] == "deposit" ||
             action["direction"] == "withdraw" ||
-            action["direction"] == "port transfer") &&
+            action["direction"] == "port transfer" ||
+            action["direction"] == "vehicle transfer") &&
         stringp(action["item"]) && intp(action["quantity"]))
     {
         direction = action["direction"];
         selectedBlueprint = action["item"];
         selectedOperationId = action["operation id"];
         selectedPortName = action["port"];
+        selectedVehicleId = action["vehicle id"];
         ret = completeTransfer(action["quantity"], selectedOperationId);
     }
     return ret;
@@ -466,6 +555,7 @@ public nomask void InitializeSelector()
     selectedBlueprint = "";
     selectedOperationId = "";
     selectedPortName = "";
+    selectedVehicleId = "";
     maximumQuantity = 0;
     awaitingCustomQuantity = 0;
     mode = 0;
@@ -523,6 +613,19 @@ protected nomask int processSelection(string selection)
             {
                 mode = 2;
                 selectedPortName = storehouse()["port link"];
+                setUpUserForSelection();
+            }
+            else if (type == "load vehicle")
+            {
+                mode = 3;
+                setUpUserForSelection();
+            }
+            else if (type == "vehicle")
+            {
+                selectedVehicleId = Data[selection]["vehicle id"];
+                direction = "vehicle transfer";
+                selectedBlueprint = "";
+                mode = 0;
                 setUpUserForSelection();
             }
             else if (type == "port")

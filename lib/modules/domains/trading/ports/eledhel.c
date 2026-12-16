@@ -21,14 +21,47 @@ public void Setup()
     setPortType("capital");
     
     // Specialties (cheaper here)
-    addSpecialty("magical", 0.7);        // 30% cheaper - capital magic
+    addSpecialty("crystals", 0.7);       // 30% cheaper - capital magic
+    addSpecialty("potions", 0.7);
     addSpecialty("weapons", 0.8);        // 20% cheaper - royal armories
-    addSpecialty("administrative", 0.75); // 25% cheaper - government surplus
+    addSpecialty("books", 0.75);         // 25% cheaper - government surplus
     
     // Import needs (more expensive here)
     addImportNeed("food", 1.3);          // 30% markup - large population
     addImportNeed("materials", 1.25);    // 25% markup - high consumption
-    addImportNeed("textiles", 1.2);      // 20% markup - luxury demand
+    addImportNeed("clothing", 1.2);      // 20% markup - luxury demand
+    addImportNeed("textile", 1.2);
+    configureLocalMarketItemWithSpreadAndBudget(
+        "/lib/instances/items/food/plants/grains/wheat.c", 1.30,
+        12, 20, 0, 1000000, 250);
+    configureLocalMarketSchedule(
+        "/lib/instances/items/food/plants/grains/wheat.c", 1, 2, 21600);
+    configureLocalMarketItemWithSpreadAndBudget(
+        "/lib/instances/items/food/plants/fruit/apple.c", 1.30,
+        10, 20, 0, 1000000, 250);
+    configureLocalMarketSchedule(
+        "/lib/instances/items/food/plants/fruit/apple.c", 1, 2, 21600);
+    string *capitalGoods = ({
+        "/lib/instances/items/materials/crystal/quartz.c",
+        "/lib/instances/items/potions/healing.c",
+        "/lib/instances/items/books/book.c",
+        "/lib/instances/items/weapons/swords/short-sword.c"
+    });
+    float *capitalFactors = ({ 0.7, 0.7, 0.75, 0.8 });
+    int *capitalStocks = ({ 4, 2, 4, 2 });
+    int *capitalTargets = ({ 10, 8, 10, 6 });
+    for (int i = 0; i < sizeof(capitalGoods); i++)
+    {
+        configureLocalMarketItemWithSpreadAndBudget(capitalGoods[i],
+            capitalFactors[i], capitalStocks[i], capitalTargets[i], 0,
+            1000000, 250);
+        configureLocalMarketSchedule(capitalGoods[i], 1, 1, 21600);
+    }
+    configureLocalMarketItemWithSpreadAndBudget(
+        "/lib/instances/items/materials/textile/silk.c", 1.20,
+        3, 10, 0, 1000000, 250);
+    configureLocalMarketSchedule(
+        "/lib/instances/items/materials/textile/silk.c", 1, 2, 21600);
     configureLocalMarketItemWithSpreadAndBudget(
         "/lib/instances/items/materials/wood/oak.c", 0.85, 8, 10, 0,
         1000000, 250);
@@ -50,6 +83,7 @@ public void Setup()
     // Trade routes
     addTradeRoute("maritime", "Ethyl-Tirath", 6);
     addTradeRoute("maritime", "Minlach", 3);
+    addTradeRoute("maritime", "argalach castle", 1);
     addTradeRoute("maritime", "Orothysse", 3);
     addTradeRoute("overland", "Hillgarath", 5);
     addTradeRoute("overland", "Naecis", 7);
