@@ -897,11 +897,14 @@ void ResearchTreeCriteriaAppliedCorrectly()
     Guild.guildName("fake mage");
 
     ExpectFalse(User.isResearched("/lib/tests/support/guilds/testGuildTreeRoot.c"), "research is not completed");
-    ExpectEq(({}), User.availableResearchTrees(), "no research trees available");
+    ExpectEq(({ "/lib/instances/research/domains/domainStewardship.c" }),
+        User.availableResearchTrees(), "domain research tree is available");
 
     ExpectTrue(Guild.advanceLevel(User), "advance to level 5");
     ExpectTrue(User.isResearched("/lib/tests/support/guilds/testGuildTreeRoot.c"), "research is completed");
-    ExpectEq(({ "/lib/tests/support/guilds/testGuildResearchTree.c" }), User.availableResearchTrees(), "no research trees available");
+    ExpectEq(({ "/lib/instances/research/domains/domainStewardship.c",
+        "/lib/tests/support/guilds/testGuildResearchTree.c" }),
+        User.availableResearchTrees(), "guild research tree is available");
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -942,11 +945,13 @@ void ApplyIfChosenResearchTreeCriteriaNotAppliedIfCriteriaNotMet()
     Guild.guildName("fake mage");
 
     ExpectFalse(User.isResearched("/lib/tests/support/guilds/testGuildTreeRoot.c"), "research is not completed");
-    ExpectEq(({}), User.availableResearchTrees(), "no research trees available");
+    ExpectEq(({ "/lib/instances/research/domains/domainStewardship.c" }),
+        User.availableResearchTrees(), "domain research tree is available");
 
     ExpectTrue(Guild.advanceLevel(User), "advance to level 5");
     ExpectFalse(User.isResearched("/lib/tests/support/guilds/testGuildTreeRoot.c"), "research is completed");
-    ExpectEq(({  }), User.availableResearchTrees(), "no research trees available");
+    ExpectEq(({ "/lib/instances/research/domains/domainStewardship.c" }),
+        User.availableResearchTrees(), "domain research tree is available");
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -969,11 +974,13 @@ void ApplyIfAnyChosenResearchTreeCriteriaNotAppliedIfCriteriaNotMet()
     Guild.guildName("fake mage");
 
     ExpectFalse(User.isResearched("/lib/tests/support/guilds/testGuildTreeRoot.c"), "research is not completed");
-    ExpectEq(({}), User.availableResearchTrees(), "no research trees available");
+    ExpectEq(({ "/lib/instances/research/domains/domainStewardship.c" }),
+        User.availableResearchTrees(), "domain research tree is available");
 
     ExpectTrue(Guild.advanceLevel(User), "advance to level 5");
     ExpectFalse(User.isResearched("/lib/tests/support/guilds/testGuildTreeRoot.c"), "research is completed");
-    ExpectEq(({  }), User.availableResearchTrees(), "no research trees available");
+    ExpectEq(({ "/lib/instances/research/domains/domainStewardship.c" }),
+        User.availableResearchTrees(), "domain research tree is available");
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -994,11 +1001,14 @@ void ApplyIfChosenResearchTreeCriteriaAppliedIfCriteriaMet()
     Guild.guildName("fake mage");
     User.initiateResearch("/lib/tests/support/research/testGrantedResearchItem.c");
     ExpectFalse(User.isResearched("/lib/tests/support/guilds/testGuildTreeRoot.c"), "research is not completed");
-    ExpectEq(({}), User.availableResearchTrees(), "no research trees available");
+    ExpectEq(({ "/lib/instances/research/domains/domainStewardship.c" }),
+        User.availableResearchTrees(), "domain research tree is available");
 
     ExpectTrue(Guild.advanceLevel(User), "advance to level 5");
     ExpectTrue(User.isResearched("/lib/tests/support/guilds/testGuildTreeRoot.c"), "research is completed");
-    ExpectEq(({ "/lib/tests/support/guilds/testGuildResearchTree.c" }), User.availableResearchTrees(), "no research trees available");
+    ExpectEq(({ "/lib/instances/research/domains/domainStewardship.c",
+        "/lib/tests/support/guilds/testGuildResearchTree.c" }),
+        User.availableResearchTrees(), "guild research tree is available");
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -1021,11 +1031,14 @@ void ApplyIfAnyChosenResearchTreeCriteriaAppliedIfCriteriaMet()
     Guild.guildName("fake mage");
     User.initiateResearch("/lib/tests/support/research/testGrantedResearchItem.c");
     ExpectFalse(User.isResearched("/lib/tests/support/guilds/testGuildTreeRoot.c"), "research is not completed");
-    ExpectEq(({}), User.availableResearchTrees(), "no research trees available");
+    ExpectEq(({ "/lib/instances/research/domains/domainStewardship.c" }),
+        User.availableResearchTrees(), "domain research tree is available");
 
     ExpectTrue(Guild.advanceLevel(User), "advance to level 5");
     ExpectTrue(User.isResearched("/lib/tests/support/guilds/testGuildTreeRoot.c"), "research is completed");
-    ExpectEq(({ "/lib/tests/support/guilds/testGuildResearchTree.c" }), User.availableResearchTrees(), "no research trees available");
+    ExpectEq(({ "/lib/instances/research/domains/domainStewardship.c",
+        "/lib/tests/support/guilds/testGuildResearchTree.c" }),
+        User.availableResearchTrees(), "guild research tree is available");
 }
 
 /////////////////////////////////////////////////////////////////////////////

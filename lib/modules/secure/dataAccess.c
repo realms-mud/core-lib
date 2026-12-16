@@ -259,15 +259,15 @@ public nomask void savePlayerData(mapping playerData)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public nomask mapping settleLocalMarketOrder(mapping playerData,
+private nomask mapping settleLocalMarketOrderData(mapping playerData,
     string portName, string commodity, string quoteId, string action,
     int quantity, int total, int expectedRevision, int expectedStock,
-    int expectedBudget, int target, int newStock, int newBudget)
+    int expectedBudget, int target, int newStock, int newBudget,
+    int authorized)
 {
     mapping ret = ([]);
     string player = mappingp(playerData) &&
         member(playerData, "name") ? playerData["name"] : "";
-    int authorized = canAccessDatabase(previous_object());
 
     if (!authorized)
     {
@@ -387,6 +387,33 @@ public nomask mapping settleLocalMarketOrder(mapping playerData,
     }
 
     return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping settleLocalMarketOrder(mapping playerData,
+    string portName, string commodity, string quoteId, string action,
+    int quantity, int total, int expectedRevision, int expectedStock,
+    int expectedBudget, int target, int newStock, int newBudget)
+{
+    return settleLocalMarketOrderData(playerData, portName, commodity,
+        quoteId, action, quantity, total, expectedRevision, expectedStock,
+        expectedBudget, target, newStock, newBudget,
+        canAccessDatabase(previous_object()));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping settleRecurringLocalMarketOrderForDueWork(
+    mapping playerData, string portName, string commodity, string quoteId,
+    string action, int quantity, int total, int expectedRevision,
+    int expectedStock, int expectedBudget, int target, int newStock,
+    int newBudget)
+{
+    int authorized = program_name(previous_object()) ==
+        "/lib/services/dueWorkService.c";
+
+    return settleLocalMarketOrderData(playerData, portName, commodity,
+        quoteId, action, quantity, total, expectedRevision, expectedStock,
+        expectedBudget, target, newStock, newBudget, authorized);
 }
 
 /////////////////////////////////////////////////////////////////////////////

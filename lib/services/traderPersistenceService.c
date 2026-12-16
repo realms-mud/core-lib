@@ -51,6 +51,7 @@ private nomask mapping defaultTradingCompany()
         "hull projects": ([]),
         "journey": ([]),
         "holding fleet dispatches": ([]),
+        "recurring local market orders": ([]),
         "personal warehouse transfer receipts": ([]),
         "personal warehouse transfer receipt order": ({}),
         "pending personal warehouse transfer": ([]),
@@ -160,6 +161,59 @@ public nomask mapping serializeTrader(object user)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int validRecurringLocalMarketOrders(mapping orders)
+{
+    int ret = mappingp(orders) && sizeof(orders) <= 16;
+    if (ret)
+    {
+        foreach (string orderId, mapping order in orders)
+        {
+            ret = stringp(orderId) && sizeof(orderId) > 0 &&
+                sizeof(orderId) <= 80 && mappingp(order) &&
+                stringp(order["port"]) && sizeof(order["port"]) > 0 &&
+                sizeof(order["port"]) <= 128 &&
+                stringp(order["commodity"]) &&
+                sizeof(order["commodity"]) > 0 &&
+                sizeof(order["commodity"]) <= 256 &&
+                member(({ "buy", "sell" }), order["action"]) >= 0 &&
+                intp(order["quantity"]) && order["quantity"] > 0 &&
+                order["quantity"] <= 100 && intp(order["cadence"]) &&
+                order["cadence"] >= 60 &&
+                order["cadence"] <= 604800 &&
+                intp(order["next execution"]) &&
+                order["next execution"] >= 0 &&
+                intp(order["unit price limit"]) &&
+                order["unit price limit"] > 0 &&
+                intp(order["total spend cap"]) &&
+                (order["action"] == "buy" ?
+                    order["total spend cap"] > 0 :
+                    order["total spend cap"] == 0) &&
+                intp(order["spent"]) && order["spent"] >= 0 &&
+                (order["action"] == "buy" ?
+                    order["spent"] <= order["total spend cap"] :
+                    order["spent"] == 0) &&
+                intp(order["reserve stock"]) &&
+                order["reserve stock"] >= 0 &&
+                order["reserve stock"] <= 1000000 &&
+                member(({ "all-or-nothing", "allow-partial" }),
+                    order["partial policy"]) >= 0 &&
+                member(({ "active", "paused" }), order["status"]) >= 0 &&
+                (!member(order, "last result") ||
+                    (stringp(order["last result"]) &&
+                        sizeof(order["last result"]) <= 512)) &&
+                (!member(order, "last operation id") ||
+                    (stringp(order["last operation id"]) &&
+                        sizeof(order["last operation id"]) <= 512));
+            if (!ret)
+            {
+                break;
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask string validateSnapshot(mapping snapshot, int recordVersion)
 {
     string ret = "";
@@ -181,6 +235,9 @@ private nomask string validateSnapshot(mapping snapshot, int recordVersion)
             !mappingp(company["journey"])) ||
         (member(company, "holding fleet dispatches") &&
             !mappingp(company["holding fleet dispatches"])) ||
+        (member(company, "recurring local market orders") &&
+            !validRecurringLocalMarketOrders(
+                company["recurring local market orders"])) ||
         (member(company, "personal warehouse transfer receipts") &&
             !mappingp(company["personal warehouse transfer receipts"])) ||
         (member(company, "personal warehouse transfer receipt order") &&
@@ -447,6 +504,10 @@ private nomask mapping normalizedCompany(mapping company)
     if (!mappingp(ret["holding fleet dispatches"]))
     {
         ret["holding fleet dispatches"] = ([]);
+    }
+    if (!mappingp(ret["recurring local market orders"]))
+    {
+        ret["recurring local market orders"] = ([]);
     }
     return ret;
 }

@@ -49,6 +49,26 @@ protected nomask void setUpUserForSelection()
         "description": "Transfer cargo between your vehicles and warehouse at this port.",
         "canShow": 1
     ]);
+    mapping orders = getService("trading")->
+        getRecurringLocalMarketOrders(User, portName);
+    if (objectp(Port) &&
+        ((function_exists("hasLocalMarket", Port) &&
+            Port->hasLocalMarket()) || sizeof(orders) > 0))
+    {
+        mapping lease = getService("warehouse")->
+            getWarehouseLeaseStatus(User, portName);
+        Data[to_string(counter++)] = ([
+            "name": sprintf("Recurring Local-Market Orders at %s",
+                portName),
+            "type": "recurring market orders",
+            "description": "Create or manage bounded warehouse-only buy and "
+                "sell rules for this market.",
+            "canShow": (lease["active"] &&
+                function_exists("hasLocalMarket", Port) &&
+                Port->hasLocalMarket()) ||
+                sizeof(orders) > 0
+        ]);
+    }
     Data[to_string(counter++)] = ([
         "name": sprintf("Travel to Another Port from %s", portName),
         "type": "travel",
@@ -95,6 +115,14 @@ protected nomask int processSelection(string selection)
             case "warehouse":
             {
                 SubselectorObj = clone_object("/lib/modules/domains/trading/selectors/warehouseSelector.c");
+                SubselectorObj->setPort(Port);
+                break;
+            }
+            case "recurring market orders":
+            {
+                SubselectorObj = clone_object(
+                    "/lib/modules/domains/trading/selectors/"
+                    "recurringLocalMarketOrderSelector.c");
                 SubselectorObj->setPort(Port);
                 break;
             }

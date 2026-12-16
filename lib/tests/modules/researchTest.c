@@ -3,6 +3,8 @@
 //                      the accompanying LICENSE file for details.
 //*****************************************************************************
 inherit "/lib/tests/framework/testFixture.c";
+#define DomainStewardshipTree \
+    "/lib/instances/research/domains/domainStewardship.c"
 #include "/lib/include/inventory.h"
 
 object Research;
@@ -459,62 +461,72 @@ void InitiateTreeResearchSucceedsWhenAllConditionsMet()
 /////////////////////////////////////////////////////////////////////////////
 void AvailableResearchTreesIsEmptyByDefault()
 {
-    ExpectEq(({}), Research.availableResearchTrees());
+    ExpectEq(({ DomainStewardshipTree }), Research.availableResearchTrees());
 }
 
 /////////////////////////////////////////////////////////////////////////////
 void AvailableResearchTreesReturnsAllTreesWithResearchedItems()
 {
     Research.advanceSkill("long sword", 10);
-    ExpectEq(({}), Research.availableResearchTrees());
+    ExpectEq(({ DomainStewardshipTree }), Research.availableResearchTrees());
     ExpectTrue(Research.addResearchTree("/lib/tests/support/research/testResearchTree.c"));
-    ExpectEq(({ "/lib/tests/support/research/testResearchTree.c" }), Research.availableResearchTrees(), "tree added");
+    ExpectEq(({ DomainStewardshipTree,
+        "/lib/tests/support/research/testResearchTree.c" }),
+        Research.availableResearchTrees(), "tree added");
     ExpectTrue(Research.addResearchTree("/lib/tests/support/research/testSecondResearchTree.c"));
-    ExpectEq(({ "/lib/tests/support/research/testResearchTree.c", "/lib/tests/support/research/testSecondResearchTree.c" }), 
+    ExpectEq(({ DomainStewardshipTree,
+        "/lib/tests/support/research/testResearchTree.c",
+        "/lib/tests/support/research/testSecondResearchTree.c" }),
         Research.availableResearchTrees());
 }
 
 /////////////////////////////////////////////////////////////////////////////
 void AvailableResearchTreesReturnsTreesAvailableFromGuilds()
 {
-    ExpectEq(({}), Research.availableResearchTrees());
+    ExpectEq(({ DomainStewardshipTree }), Research.availableResearchTrees());
 
     Research.ToggleMockGuilds();
 
-    ExpectEq(({ "/lib/tests/support/guilds/testGuildResearchTree.c" }),
+    ExpectEq(({ DomainStewardshipTree,
+        "/lib/tests/support/guilds/testGuildResearchTree.c" }),
         Research.availableResearchTrees());
 }
 
 /////////////////////////////////////////////////////////////////////////////
 void AvailableResearchTreesReturnsTreesAvailableFromRaces()
 {
-    ExpectEq(({}), Research.availableResearchTrees());
+    ExpectEq(({ DomainStewardshipTree }), Research.availableResearchTrees());
 
     Research.Race("high elf");
 
-    ExpectEq(({ "/lib/instances/research/races/highElfResearchTree.c" }),
+    ExpectEq(({ DomainStewardshipTree,
+        "/lib/instances/research/races/highElfResearchTree.c" }),
         Research.availableResearchTrees());
 }
 
 /////////////////////////////////////////////////////////////////////////////
 void AvailableResearchTreesReturnsTreesAvailableFromTraits()
 {
-    ExpectEq(({}), Research.availableResearchTrees());
+    ExpectEq(({ DomainStewardshipTree }), Research.availableResearchTrees());
 
     Research.ToggleMockTrait();
 
-    ExpectEq(({ "does/not/exist/traitResearchTree.c", "some/other/locale/traitResearchTree.c" }),
+    ExpectEq(({ DomainStewardshipTree,
+        "does/not/exist/traitResearchTree.c",
+        "some/other/locale/traitResearchTree.c" }),
         Research.availableResearchTrees());
 }
 
 /////////////////////////////////////////////////////////////////////////////
 void AvailableResearchTreesReturnsTreesAvailableFromBackground()
 {
-    ExpectEq(({}), Research.availableResearchTrees());
+    ExpectEq(({ DomainStewardshipTree }), Research.availableResearchTrees());
 
     Research.ToggleMockBackground();
 
-    ExpectEq(({ "does/not/exist/backgroundResearchTree.c", "some/other/locale/backgroundResearchTree.c" }),
+    ExpectEq(({ DomainStewardshipTree,
+        "does/not/exist/backgroundResearchTree.c",
+        "some/other/locale/backgroundResearchTree.c" }),
         Research.availableResearchTrees());
 }
 
@@ -528,9 +540,10 @@ void AvailableResearchTreesReturnsTreesAvailableFromAllRelevantServices()
         "some/other/locale/traitResearchTree.c",
         "/lib/tests/support/guilds/testGuildResearchTree.c",
         "/lib/instances/research/races/highElfResearchTree.c",
-        "/lib/tests/support/research/testResearchTree.c"
+        "/lib/tests/support/research/testResearchTree.c",
+        DomainStewardshipTree
     });
-    ExpectEq(({}), Research.availableResearchTrees());
+    ExpectEq(({ DomainStewardshipTree }), Research.availableResearchTrees());
 
     Research.advanceSkill("long sword", 10);
     ExpectTrue(Research.addResearchTree("/lib/tests/support/research/testResearchTree.c"));
@@ -1041,7 +1054,8 @@ void RemoveResearchBySourceCorrectlyRemovesResearch()
         "/lib/tests/support/research/testGrantedResearchItem.c",
         "/lib/tests/support/research/testTreeRoot.c" }), Research->completedResearch());
 
-    ExpectEq(({ "/lib/tests/support/research/testDeepResearchTree.c",
+    ExpectEq(({ DomainStewardshipTree,
+        "/lib/tests/support/research/testDeepResearchTree.c",
         "/lib/tests/support/research/testBlargTree.c" }), Research->availableResearchTrees());
 
     Research.removeResearchBySource("blarg");
@@ -1051,5 +1065,7 @@ void RemoveResearchBySourceCorrectlyRemovesResearch()
         "/lib/tests/support/research/testGrantedResearchItem.c",
         "/lib/tests/support/research/testTreeRoot.c" }), Research->completedResearch());
 
-    ExpectEq(({ "/lib/tests/support/research/testDeepResearchTree.c" }), Research->availableResearchTrees());
+    ExpectEq(({ DomainStewardshipTree,
+        "/lib/tests/support/research/testDeepResearchTree.c" }),
+        Research->availableResearchTrees());
 }

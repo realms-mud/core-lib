@@ -7,6 +7,7 @@ inherit "/lib/tests/framework/testFixture.c";
 private object Database;
 private object MarketData;
 private object DataAccess;
+private object RecurringPort;
 
 /////////////////////////////////////////////////////////////////////////////
 void Init()
@@ -36,6 +37,10 @@ void CleanUp()
     if (objectp(Database))
     {
         destruct(Database);
+    }
+    if (objectp(RecurringPort))
+    {
+        destruct(RecurringPort);
     }
 }
 
@@ -93,6 +98,96 @@ void PlayerSettlementUsesTheRuntimeDomainRevision()
         quoteId);
     ExpectEq(startingRevision + 1,
         receipt["runtime domain revision"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DueWorkRecurringOrderAtomicallySavesMarketAndOwnerSnapshot()
+{
+    string portName = "Atomic Recurring Market";
+    string commodity = "/lib/instances/items/materials/wood/oak.c";
+    mapping playerData = Database.Gorthaur();
+    playerData["name"] = "recurringmarketowner";
+    playerData["holdings"] = ([]);
+    playerData["henchmen"] = ([]);
+    playerData["trader"] = ([ "company": ([ "cash": 100000 ]) ]);
+    DataAccess = clone_object("/lib/modules/secure/dataAccess.c");
+    DataAccess.savePlayerData(playerData);
+    playerData = DataAccess.getPlayerData("recurringmarketowner");
+    int startingRevision =
+        to_int(playerData["runtime domain revision"]);
+
+    MarketData.initializeLocalMarketStock(portName, commodity, 5, 10,
+        1000000);
+    RecurringPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    RecurringPort->setMarketDataServiceForTest(MarketData);
+    RecurringPort->setPortName(portName);
+    RecurringPort->configureLocalMarketItemWithBudget(commodity, 1.0, 5,
+        10, 0, 1000000);
+    mapping quote = RecurringPort->previewLocalMarketOrder(commodity, 1,
+        "buy");
+
+    int now = time();
+    mapping company = playerData["trader"]["company"];
+    company["cash"] = 100000;
+    company["warehouses"] = ([
+        portName: ([
+            "capacity": 100,
+            "inventory": ([]),
+            "rent paid": now + 3600
+        ])
+    ]);
+    company["recurring local market orders"] = ([
+        "atomic-buy": ([
+            "port": portName,
+            "commodity": commodity,
+            "action": "buy",
+            "quantity": 1,
+            "cadence": 3600,
+            "next execution": now - 1,
+            "unit price limit": quote["last unit price"],
+            "total spend cap": 1000000,
+            "spent": 0,
+            "reserve stock": 0,
+            "partial policy": "all-or-nothing",
+            "status": "active",
+            "last result": "Waiting for its first scheduled execution."
+        ])
+    ]);
+    DataAccess.savePlayerData(playerData);
+    playerData = DataAccess.getPlayerData("recurringmarketowner");
+    startingRevision =
+        to_int(playerData["runtime domain revision"]);
+
+    string unauthorized = catch(DataAccess->
+        settleRecurringLocalMarketOrderForDueWork(playerData, portName,
+            commodity, "recurring-market:unauthorized", "buy", 1,
+            quote["total"], quote["revision"], quote["stock"],
+            quote["budget"], quote["target"], quote["stock"] - 1,
+            quote["budget"] + quote["total"]); nolog);
+    ExpectTrue(stringp(unauthorized) && sizeof(unauthorized),
+        "Only the due-work service may use the offline settlement boundary");
+
+    mapping result = getService("dueWork")->
+        processRecurringLocalMarketOrdersForTesting(playerData,
+            ({ RecurringPort }), now, DataAccess);
+    mapping persisted = DataAccess.getPlayerData("recurringmarketowner");
+    mapping savedCompany = persisted["trader"]["company"];
+    mapping market = MarketData.initializeLocalMarketStock(portName,
+        commodity, 5, 10, 1000000);
+
+    ExpectEq(1, result["atomic committed"]);
+    ExpectEq(startingRevision + 1,
+        persisted["runtime domain revision"]);
+    ExpectEq(100000 - quote["total"], savedCompany["cash"]);
+    ExpectEq(1, savedCompany["warehouses"][portName]["inventory"]
+        [commodity]);
+    ExpectSubStringMatch("Filled 1 units",
+        savedCompany["recurring local market orders"]["atomic-buy"]
+            ["last result"]);
+    ExpectEq(4, market["stock"]);
+    ExpectEq(1, market["revision"]);
+    ExpectEq(1000000 + quote["total"], market["budget"]);
 }
 
 /////////////////////////////////////////////////////////////////////////////

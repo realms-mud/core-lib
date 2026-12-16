@@ -283,7 +283,8 @@ void CanSelectResearchChoice()
     command("1", Player);
     command("3", Player);
     ExpectFalse(Player.isResearched("/guilds/scion/paths/sword/root.c"));
-    ExpectEq(({ "/lib/instances/research/races/highElfResearchTree.c",
+    ExpectEq(({ "/lib/instances/research/domains/domainStewardship.c",
+        "/lib/instances/research/races/highElfResearchTree.c",
         "/guilds/scion/common/mana-shield/mana-shield.c" }), 
         Player.availableResearchTrees());
 
@@ -301,7 +302,8 @@ void CanSelectResearchChoice()
 
     command("1", Player);
     ExpectTrue(Player.isResearched("/guilds/scion/paths/sword/root.c"));
-    ExpectEq(({ "/lib/instances/research/races/highElfResearchTree.c",
+    ExpectEq(({ "/lib/instances/research/domains/domainStewardship.c",
+        "/lib/instances/research/races/highElfResearchTree.c",
         "/guilds/scion/common/mana-shield/mana-shield.c",
         "/guilds/scion/paths/sword.c" }),
         Player.availableResearchTrees());
@@ -335,7 +337,8 @@ void CanSelectResearchWhenAllChoicesMade()
 
     ExpectTrue(Player.isResearched("/guilds/scion/paths/sword/root.c"));
     ExpectTrue(Player.isResearched("/guilds/scion/paths/sword/flame/root.c"));
-    ExpectEq(({ "/lib/instances/research/races/highElfResearchTree.c",
+    ExpectEq(({ "/lib/instances/research/domains/domainStewardship.c",
+        "/lib/instances/research/races/highElfResearchTree.c",
         "/guilds/scion/paths/sword.c", "/guilds/scion/paths/sword/flame.c",
         "/guilds/scion/common/mana-shield/mana-shield.c" }),
         Player.availableResearchTrees());

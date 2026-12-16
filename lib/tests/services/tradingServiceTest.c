@@ -133,6 +133,59 @@ void GetTradingHelpDisplayReturnsString()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void MarketPricesDisplayShowsExecutableQuotesAndStockCondition()
+{
+    string item = "/lib/instances/items/materials/wood/oak.c";
+    string surplusItem =
+        "/lib/instances/items/materials/metal/iron.c";
+    MarketPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    MarketPort->setPortName("Price Display Market");
+    MarketPort->configureLocalMarketItemWithBudget(item, 0.85, 2, 12,
+        1701, 1000000);
+    MarketPort->configureLocalMarketItemWithBudget(surplusItem, 1.0, 10, 12,
+        1701, 1000000);
+
+    string display = Service.getMarketPricesDisplay(MockPlayer, MarketPort);
+
+    ExpectSubStringMatch("One-unit executable quotes generated at", display);
+    ExpectSubStringMatch("you pay [0-9]+ gold", display);
+    ExpectSubStringMatch("merchant pays [0-9]+ gold", display);
+    ExpectSubStringMatch("stock 2/12 \\(shortage\\)", display);
+    ExpectSubStringMatch("stock 10/12 \\(surplus\\)", display);
+    ExpectSubStringMatch("local -15% from base", display);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void MarketPricesDisplayLabelsUnconfiguredPricesAsIndicative()
+{
+    string item = "/lib/instances/items/materials/wood/oak.c";
+    MockPort->setTestItemPrice(item, 250);
+
+    string display = Service.getMarketPricesDisplay(MockPlayer, MockPort);
+
+    ExpectSubStringMatch("indicative price 250 gold", display);
+    ExpectSubStringMatch("local tradeability is not configured", display);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void MarketPricesDisplayDoesNotTreatUnsupportedGoodsAsScarce()
+{
+    string item = "/lib/instances/items/materials/wood/oak.c";
+    MarketPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    MarketPort->setPortName("Unsupported Price Display Market");
+    MarketPort->configureLocalMarketItemWithBudget(item, 0.85, 2, 12,
+        1701, 1000000);
+
+    string display = Service.getMarketPricesDisplay(MockPlayer, MarketPort);
+
+    ExpectSubStringMatch("not traded at this market", display);
+    ExpectEq(-1, strstr(display, "indicative price"),
+        "A configured market must not show unsupported goods as priced");
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void GetAvailableGoodsReturnsMapping()
 {
     Service.registerPort(MockPort);
@@ -168,11 +221,64 @@ void GetAvailableGoodsOmitsItemsWithNonpositivePrices()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void GetAvailableGoodsUsesExecutableLocalBuyPrice()
+{
+    string item = "/lib/instances/items/materials/wood/oak.c";
+    MarketPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    MarketPort->setPortName("Available Goods Market");
+    MarketPort->configureLocalMarketItemWithBudget(item, 0.85, 2, 12,
+        1701, 1000000);
+    MockTrader.addCash(100000);
+    mapping quote = MarketPort->previewLocalMarketOrder(item, 1, "buy");
+
+    mapping goods = Service.getAvailableGoods(MarketPort, MockTrader);
+    mapping oak = ([]);
+    foreach (string key, mapping good in goods)
+    {
+        if (good["item path"] == item)
+        {
+            oak = good;
+        }
+    }
+
+    ExpectTrue(mappingp(oak) && sizeof(oak),
+        "A stocked local-market item should be available");
+    ExpectEq(quote["first unit price"], oak["price"]);
+    ExpectEq(2, oak["available quantity"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void GetCargoForSaleReturnsMapping()
 {
     Service.registerPort(MockPort);
     mapping cargo = Service.getCargoForSale(MockTrader, MockPort);
     ExpectTrue(mappingp(cargo), "getCargoForSale returns a mapping");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void GetCargoForSaleUsesExecutableSellQuoteAndSharedMarketCapacity()
+{
+    string item = "/lib/instances/items/materials/wood/oak.c";
+    MarketPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    MarketPort->setPortName("Cargo For Sale Market");
+    MarketPort->configureLocalMarketItemWithBudget(item, 0.85, 10, 12,
+        1701, 1000000);
+    object firstVehicle = MockTrader.addVehicle("wagon",
+        MarketPort.getPortName());
+    object secondVehicle = MockTrader.addVehicle("wagon",
+        MarketPort.getPortName());
+    firstVehicle->addCargo(item, 3);
+    secondVehicle->addCargo(item, 3);
+    mapping quote = MarketPort->previewLocalMarketOrder(item, 2, "sell");
+
+    mapping cargo = Service.getCargoForSale(MockTrader, MarketPort);
+
+    ExpectEq(2, cargo[item]["total quantity"],
+        "Cargo offers must share the market's remaining capacity");
+    ExpectEq(quote["average unit price"], cargo[item]["price"]);
+    ExpectEq(quote["total"], cargo[item]["total value"]);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -500,6 +606,58 @@ void LocalMarketPurchaseSettlesExactlyOnce()
     ExpectEq(startingBudget + quote["total"],
         MarketPort->getLocalMarketBudget(item),
         "A replay must not credit the merchant budget twice");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RecurringMarketOrderCreationRequiresAnActiveLocalWarehouse()
+{
+    string item = "/lib/instances/items/materials/wood/oak.c";
+    MarketPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    MarketPort->setPortName("Recurring Order Market");
+    MarketPort->configureLocalMarketItemWithBudget(item, 1.0, 8, 10, 0,
+        1000000);
+    mapping request = ([
+        "action": "buy",
+        "commodity": item,
+        "quantity": 5,
+        "cadence": 3600,
+        "partial policy": "allow-partial",
+        "unit price limit": 100000,
+        "total spend cap": 500000,
+        "reserve stock": 0
+    ]);
+
+    mapping rejected = Service->createRecurringLocalMarketOrder(MockTrader,
+        MarketPort, request);
+    ExpectFalse(rejected["success"],
+        "An owner without an active local lease cannot create an order");
+
+    MockPlayer->setWarehouseState(MarketPort->getPortName(), ([
+        "capacity": 100,
+        "inventory": ([]),
+        "rent paid": time() + 3600
+    ]));
+    MockPlayer->succeedTradingStatePersistenceForTest(1);
+    mapping created = Service->createRecurringLocalMarketOrder(MockPlayer,
+        MarketPort, request);
+    ExpectTrue(created["success"]);
+    mapping orders = Service->getRecurringLocalMarketOrders(MockPlayer,
+        MarketPort->getPortName());
+    ExpectEq(1, sizeof(orders));
+    ExpectEq(5, orders[created["order id"]]["quantity"]);
+    ExpectEq("active", orders[created["order id"]]["status"]);
+
+    mapping paused = Service->setRecurringLocalMarketOrderStatus(MockPlayer,
+        MarketPort, created["order id"], "paused");
+    ExpectTrue(paused["success"]);
+    ExpectEq("paused", Service->getRecurringLocalMarketOrders(MockPlayer,
+        MarketPort->getPortName())[created["order id"]]["status"]);
+    mapping cancelled = Service->setRecurringLocalMarketOrderStatus(
+        MockPlayer, MarketPort, created["order id"], "cancelled");
+    ExpectTrue(cancelled["success"]);
+    ExpectEq(0, sizeof(Service->getRecurringLocalMarketOrders(MockPlayer,
+        MarketPort->getPortName())));
 }
 
 /////////////////////////////////////////////////////////////////////////////

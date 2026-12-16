@@ -37,7 +37,18 @@ void Setup()
     Player.addCommands();
     Player.initializeTrader();
 
-    MockPort = clone_object("/lib/tests/support/environment/mockTradePort.c");
+    MockPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    MockPort->setPortName("Mock Trading Port");
+    string *items = ({
+        "/lib/instances/items/materials/metal/iron.c",
+        "/lib/instances/items/materials/wood/oak.c"
+    });
+    foreach (string item in items)
+    {
+        MockPort->configureLocalMarketItemWithBudget(item, 0.85, 0, 100,
+            1701, 1000000);
+    }
 
     Player.addVehicle("wagon", MockPort->getPortName());
     foreach (object vehicle in Player->getVehicles())
@@ -374,13 +385,14 @@ void SellSelectorMultipleVehiclesShowCorrectly()
     vehicle2->set("name", "Cart Beta");
 
     setupPlayerWithCargo("/lib/instances/items/materials/metal/iron.c", 4, vehicle1);
-    setupPlayerWithCargo("/lib/instances/items/food/bread/wheat-bread.c", 7, vehicle2);
+    setupPlayerWithCargo("/lib/instances/items/materials/wood/oak.c", 7,
+        vehicle2);
 
     navigateToSellMenu();
 
     string message = Player.caughtMessage();
     ExpectSubStringMatch("Iron x4.*Wagon Alpha", message);
-    ExpectSubStringMatch("Wheat Bread x7.*Cart Beta", message);
+    ExpectSubStringMatch("Oak x7.*Cart Beta", message);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -393,31 +405,33 @@ void SellSelectorSellsFromCorrectVehicle()
     vehicle2->set("name", "Cart Beta");
 
     setupPlayerWithCargo("/lib/instances/items/materials/metal/iron.c", 4, vehicle1);
-    setupPlayerWithCargo("/lib/instances/items/food/bread/wheat-bread.c", 7, vehicle2);
+    setupPlayerWithCargo("/lib/instances/items/materials/wood/oak.c", 7,
+        vehicle2);
 
-    // Sell 3 wheat bread from Cart Beta
+    // Sell 3 oak from Cart Beta
     navigateToSellMenu();
-    string breadOption = findItemOption("Wheat Bread x7.*Cart Beta");
-    ExpectTrue(breadOption != "0", "Wheat Bread x7 from Cart Beta should be present");
-    command(breadOption, Player);
+    string oakOption = findItemOption("Oak x7.*Cart Beta");
+    ExpectTrue(oakOption != "0", "Oak x7 from Cart Beta should be present");
+    command(oakOption, Player);
 
     // Should go straight to quantity selection for Cart Beta
     string message = Player.caughtMessage();
-    ExpectSubStringMatch("How many Wheat Bread would you like to sell", message);
+    ExpectSubStringMatch("How many Oak would you like to sell", message);
 
     // Select custom quantity
     string customOption = findCustomQuantityOption();
     command(customOption, Player);
     command("3", Player);
 
-    int remainingBread = getPlayerCargoQuantity("/lib/instances/items/food/bread/wheat-bread.c", vehicle2);
+    int remainingOak = getPlayerCargoQuantity(
+        "/lib/instances/items/materials/wood/oak.c", vehicle2);
     int remainingIron = getPlayerCargoQuantity("/lib/instances/items/materials/metal/iron.c", vehicle1);
 
-    ExpectEq(4, remainingBread, "Should have 4 wheat bread left in Cart Beta after selling 3");
+    ExpectEq(4, remainingOak, "Should have 4 oak left in Cart Beta after selling 3");
     ExpectEq(4, remainingIron, "Iron in Wagon Alpha should be unchanged");
 
     string result = implode(Player->caughtMessages(), "\n");
-    ExpectSubStringMatch("Sold 3 units of Wheat Bread", result);
+    ExpectSubStringMatch("Sold 3 units of Oak", result);
 }
 
 /////////////////////////////////////////////////////////////////////////////

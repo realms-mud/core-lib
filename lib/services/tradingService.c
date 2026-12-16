@@ -8,6 +8,8 @@ virtual inherit "/lib/services/trading-sub-services/market-displays.c";
 virtual inherit "/lib/services/trading-sub-services/contracts.c";
 virtual inherit "/lib/services/trading-sub-services/contract-delivery.c";
 virtual inherit "/lib/services/trading-sub-services/local-market-orders.c";
+virtual inherit
+    "/lib/services/trading-sub-services/recurring-local-market-orders.c";
 virtual inherit "/lib/services/trading-sub-services/trade-orders.c";
 virtual inherit "/lib/services/trading-sub-services/market-quotes.c";
 virtual inherit "/lib/services/trading-sub-services/trader-finance.c";

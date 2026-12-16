@@ -4,8 +4,34 @@
 //*****************************************************************************
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int maxExecutableLocalSaleQuantity(object port, string item,
+    int available)
+{
+    int ret = 0;
+    int low = 1;
+    int high = available;
+
+    while (low <= high)
+    {
+        int quantity = low + (high - low) / 2;
+        mapping quote = port->previewLocalMarketOrder(item, quantity, "sell");
+        if (mappingp(quote) && quote["valid"])
+        {
+            ret = quantity;
+            low = quantity + 1;
+        }
+        else
+        {
+            high = quantity - 1;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask void addCargoSourceForSale(mapping cargo, mapping inventory,
-    object source, string sourceName, string sourceType, object port)
+    object source, string sourceName, string sourceType, object port,
+    mapping marketRemaining)
 {
     if (mappingp(inventory))
     {
@@ -18,9 +44,15 @@ private nomask void addCargoSourceForSale(mapping cargo, mapping inventory,
                 quantity = 0;
             }
             if (port->hasLocalMarket() &&
-                quantity > port->getLocalMarketCapacity(item))
+                !member(marketRemaining, item))
             {
-                quantity = port->getLocalMarketCapacity(item);
+                marketRemaining[item] = maxExecutableLocalSaleQuantity(port,
+                    item, port->getLocalMarketCapacity(item));
+            }
+            if (port->hasLocalMarket() &&
+                quantity > marketRemaining[item])
+            {
+                quantity = marketRemaining[item];
             }
 
             if (quantity > 0)
@@ -28,7 +60,8 @@ private nomask void addCargoSourceForSale(mapping cargo, mapping inventory,
                 object itemObject = load_object(item);
                 if (objectp(itemObject))
                 {
-                    int price = port->getItemPrice(item);
+                    int price = port->hasLocalMarket() ? 0 :
+                        port->getItemPrice(item);
                     if (!member(cargo, item))
                     {
                         cargo[item] = ([
@@ -43,12 +76,41 @@ private nomask void addCargoSourceForSale(mapping cargo, mapping inventory,
                     cargo[item]["sources"][sourceName] = ([
                         "object": source,
                         "quantity": quantity,
-                        "value": price * quantity,
+                        "value": 0,
                         "type": sourceType
                     ]);
                     cargo[item]["total quantity"] += quantity;
-                    cargo[item]["total value"] += price * quantity;
+                    if (!port->hasLocalMarket())
+                    {
+                        cargo[item]["total value"] += price * quantity;
+                    }
+                    else
+                    {
+                        marketRemaining[item] -= quantity;
+                    }
                 }
+            }
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void updateLocalMarketSaleQuotes(mapping cargo, object port)
+{
+    if (port->hasLocalMarket())
+    {
+        foreach (string item, mapping itemData in cargo)
+        {
+            mapping quote = port->previewLocalMarketOrder(item,
+                itemData["total quantity"], "sell");
+            if (mappingp(quote) && quote["valid"])
+            {
+                itemData["price"] = quote["average unit price"];
+                itemData["total value"] = quote["total"];
+            }
+            else
+            {
+                m_delete(cargo, item);
             }
         }
     }
@@ -58,6 +120,7 @@ private nomask void addCargoSourceForSale(mapping cargo, mapping inventory,
 public mapping getCargoForSale(object trader, object port)
 {
     mapping cargo = ([]);
+    mapping marketRemaining = ([]);
 
     if (trader && port && port->isPort())
     {
@@ -75,8 +138,8 @@ public mapping getCargoForSale(object trader, object port)
                 function_exists("getCargo", vehicle))
             {
                 addCargoSourceForSale(cargo, vehicle->getCargo(), vehicle,
-                    vehicle->query("name") ||
-                        vehicle->query("vehicle type"), "vehicle", port);
+                    vehicle->query("name") || vehicle->query("vehicle type"),
+                    "vehicle", port, marketRemaining);
             }
         }
 
@@ -88,9 +151,11 @@ public mapping getCargoForSale(object trader, object port)
                 function_exists("getCargo", warehouse))
             {
                 addCargoSourceForSale(cargo, warehouse->getCargo(),
-                    warehouse, "Warehouse", "warehouse", port);
+                    warehouse, "Warehouse", "warehouse", port,
+                    marketRemaining);
             }
         }
+        updateLocalMarketSaleQuotes(cargo, port);
     }
     return cargo;
 }

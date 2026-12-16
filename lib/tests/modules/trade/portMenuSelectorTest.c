@@ -101,6 +101,79 @@ void PortMenuSelectorDisplaysMenu()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void ConfiguredMarketExposesLeasedWarehouseRecurringOrderControls()
+{
+    destruct(MockPort);
+    MockPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    MockPort->setPortName("Port Alpha");
+    MockPort->configureLocalMarketItemWithBudget(
+        "/lib/instances/items/materials/wood/oak.c", 1.0, 5, 10, 0,
+        1000000);
+    Player->setWarehouseState("Port Alpha", ([
+        "capacity": 100,
+        "inventory": ([]),
+        "rent paid": time() + 3600
+    ]));
+    Player->succeedTradingStatePersistenceForTest(1);
+    PortMenuSelector->setPort(MockPort);
+
+    navigateToPortMenuSelector();
+    string orderOption = findMenuOption(
+        "Recurring Local-Market Orders at Port Alpha");
+    ExpectTrue(orderOption != "0",
+        "A configured market and active lease should expose order controls");
+    command(orderOption, Player);
+    string message = implode(Player->caughtMessages(), "\n");
+    ExpectSubStringMatch("Create a recurring market order", message);
+    ExpectSubStringMatch("no vehicles are sourced", message);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RecurringOrderWizardSavesExplicitBuyPolicyAndBounds()
+{
+    destruct(MockPort);
+    MockPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    MockPort->setPortName("Port Alpha");
+    MockPort->configureLocalMarketItemWithBudget(
+        "/lib/instances/items/materials/wood/oak.c", 1.0, 5, 10, 0,
+        1000000);
+    Player->setWarehouseState("Port Alpha", ([
+        "capacity": 100,
+        "inventory": ([]),
+        "rent paid": time() + 3600
+    ]));
+    PortMenuSelector->setPort(MockPort);
+    navigateToPortMenuSelector();
+    command(findMenuOption("Recurring Local-Market Orders at Port Alpha"),
+        Player);
+    command("1", Player);
+    command("1", Player);
+    command("1", Player);
+    command("1", Player);
+    command("1", Player);
+    command("1", Player);
+    command("1", Player);
+    command("1", Player);
+    command("1", Player);
+
+    mapping orders = Player->getRecurringLocalMarketOrders();
+    ExpectEq(1, sizeof(orders));
+    string orderId = m_indices(orders)[0];
+    mapping order = orders[orderId];
+    ExpectEq("buy", order["action"]);
+    ExpectEq("/lib/instances/items/materials/wood/oak.c",
+        order["commodity"]);
+    ExpectEq(1, order["quantity"]);
+    ExpectEq(3600, order["cadence"]);
+    ExpectEq("all-or-nothing", order["partial policy"]);
+    ExpectTrue(order["unit price limit"] > 0);
+    ExpectTrue(order["total spend cap"] > 0);
+    ExpectEq("active", order["status"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void PortMenuSelectorHandlesBuySelection()
 {
     navigateToPortMenuSelector();

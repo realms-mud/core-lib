@@ -3,6 +3,8 @@
 //*****************************************************************************
 virtual inherit "/lib/services/due-work/offline-snapshot.c";
 virtual inherit "/lib/services/due-work/market-schedules.c";
+virtual inherit
+    "/lib/services/due-work/offline-local-market-orders.c";
 
 #define OWNER_BATCH_SIZE 64
 #define OWNER_OFFLINE_GRACE 60
@@ -94,6 +96,31 @@ private nomask void saveOwnerSnapshot(string name, mapping data,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask mapping stageOwnerSnapshot(mapping owner, int worldMinute,
+    object access)
+{
+    mapping ret = processSnapshot(owner, worldMinute);
+    if (ret["success"])
+    {
+        mapping company = mappingp(ret["data"]["trader"]) &&
+            mappingp(ret["data"]["trader"]["company"]) ?
+            ret["data"]["trader"]["company"] : ([]);
+        mapping orders = mappingp(company["recurring local market orders"]) ?
+            company["recurring local market orders"] : ([]);
+        object trading = sizeof(orders) ? getService("trading") : 0;
+        object *ports = objectp(trading) ?
+            trading->getAvailablePorts() : ({});
+        mapping marketOrders = processOfflineRecurringLocalMarketOrders(
+            ret["data"], ports, access, time());
+        ret["processed"] += marketOrders["processed"];
+        ret["changed"] ||= marketOrders["changed"];
+        ret["needs save"] = marketOrders["atomic committed"] ?
+            marketOrders["needs save"] : ret["changed"];
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask void processOwnerSnapshot(string name, mapping owner,
     object access)
 {
@@ -104,7 +131,8 @@ private nomask void processOwnerSnapshot(string name, mapping owner,
 
     if (worldMinute >= 0)
     {
-        processError = catch(result = processSnapshot(owner, worldMinute);
+        processError = catch(result = stageOwnerSnapshot(owner,
+            worldMinute, access);
             nolog);
     }
     else
@@ -121,7 +149,7 @@ private nomask void processOwnerSnapshot(string name, mapping owner,
     {
         logRunnerFailure(sprintf("%s: %s", name, result["error"]));
     }
-    else if (result["changed"])
+    else if (result["changed"] && result["needs save"])
     {
         saveOwnerSnapshot(name, result["data"], access);
     }

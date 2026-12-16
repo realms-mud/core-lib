@@ -9,12 +9,19 @@ object Selector;
 object OriginPort;
 object DestinationPort;
 object SchedulePort;
+object RecurringMarketPort;
+object RecurringMarketAccess;
+private string recurringOak =
+    "/lib/instances/items/materials/wood/oak.c";
 
 /////////////////////////////////////////////////////////////////////////////
 void Init()
 {
     ignoreList += ({ "playerSnapshot", "departedJourney",
-        "pendingVehicleComponentSnapshot", "restoreVehicleRecordForTest" });
+        "pendingVehicleComponentSnapshot", "restoreVehicleRecordForTest",
+        "resourceSiteOrder", "setupRecurringMarket",
+        "recurringMarketOrder", "recurringMarketSnapshot",
+        "processRecurringOrder" });
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -123,6 +130,82 @@ private object restoreVehicleRecordForTest(mapping record)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private void setupRecurringMarket(int stock, int target, int budget)
+{
+    if (objectp(RecurringMarketPort))
+    {
+        destruct(RecurringMarketPort);
+    }
+    if (objectp(RecurringMarketAccess))
+    {
+        destruct(RecurringMarketAccess);
+    }
+    RecurringMarketPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    RecurringMarketPort->setPortName(sprintf("Due Work Market %d",
+        random(1000000000)));
+    RecurringMarketPort->configureLocalMarketItemWithBudget(recurringOak,
+        1.0, stock, target, 0, budget);
+    RecurringMarketAccess = clone_object(
+        "/lib/tests/support/services/"
+        "mockRecurringLocalMarketDataAccess.c");
+    RecurringMarketAccess->seedMarket(
+        RecurringMarketPort->getPortName(), recurringOak, ([
+            "stock": stock,
+            "target": target,
+            "budget": budget,
+            "revision": 0
+        ]));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private mapping recurringMarketOrder(string action, int quantity,
+    string policy, int priceLimit, int spendCap, int reserve, int nextRun)
+{
+    return ([
+        "port": RecurringMarketPort->getPortName(),
+        "commodity": recurringOak,
+        "action": action,
+        "quantity": quantity,
+        "cadence": 3600,
+        "next execution": nextRun,
+        "unit price limit": priceLimit,
+        "total spend cap": spendCap,
+        "spent": 0,
+        "reserve stock": reserve,
+        "partial policy": policy,
+        "status": "active",
+        "last result": "Waiting for its first scheduled execution."
+    ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private mapping recurringMarketSnapshot(string orderId, mapping order,
+    int cash, int warehouseStock, int leaseExpiry)
+{
+    mapping snapshot = playerSnapshot();
+    snapshot["name"] = "duework-recurring-test";
+    mapping company = snapshot["trader"]["company"];
+    company["cash"] = cash;
+    company["warehouses"][order["port"]] = ([
+        "capacity": 100,
+        "inventory": warehouseStock > 0 ?
+            ([ recurringOak: warehouseStock ]) : ([]),
+        "rent paid": leaseExpiry
+    ]);
+    company["recurring local market orders"] = ([ orderId: order ]);
+    return snapshot;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private mapping processRecurringOrder(mapping snapshot, int now)
+{
+    return getService("dueWork")->
+        processRecurringLocalMarketOrdersForTesting(snapshot,
+            ({ RecurringMarketPort }), now, RecurringMarketAccess);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void OfflineResourceSiteProductionIsBoundedFiniteAndReplaySafe()
 {
     string siteIdentity =
@@ -185,6 +268,204 @@ void OfflineResourceSiteProductionIsBoundedFiniteAndReplaySafe()
     ExpectEq(4, cappedOrder["stock"]);
     ExpectEq(4, cappedOrder["capacity"]);
     ExpectTrue(capped["changed"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RecurringBuyHonorsPriceAndLifetimeSpendCaps()
+{
+    int now = time();
+    setupRecurringMarket(10, 10, 1000000);
+    mapping reference = RecurringMarketPort->previewLocalMarketOrder(
+        recurringOak, 1, "buy");
+    mapping order = recurringMarketOrder("buy", 1, "all-or-nothing",
+        reference["last unit price"] - 1, 1000000, 0, now - 60);
+    mapping snapshot = recurringMarketSnapshot("buy-price", order, 100000,
+        0, now + 3600);
+
+    mapping result = processRecurringOrder(snapshot, now);
+    ExpectTrue(result["changed"]);
+    ExpectEq(0, RecurringMarketAccess->querySettlementCount(),
+        "A buy above its explicit marginal price limit must not settle");
+    ExpectSubStringMatch("buy limit",
+        snapshot["trader"]["company"]["recurring local market orders"]
+            ["buy-price"]["last result"]);
+    ExpectEq(10, RecurringMarketPort->getLocalMarketStock(recurringOak));
+
+    order = recurringMarketOrder("buy", 1, "all-or-nothing",
+        reference["last unit price"], reference["total"] - 1, 0,
+        now - 60);
+    snapshot = recurringMarketSnapshot("buy-cap", order, 100000, 0,
+        now + 3600);
+    result = processRecurringOrder(snapshot, now);
+    ExpectEq(0, RecurringMarketAccess->querySettlementCount(),
+        "A buy above its cumulative spend cap must not settle");
+    ExpectSubStringMatch("spend cap",
+        snapshot["trader"]["company"]["recurring local market orders"]
+            ["buy-cap"]["last result"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RecurringSaleHonorsPriceFloorAndWarehouseReserve()
+{
+    int now = time();
+    setupRecurringMarket(0, 10, 1000000);
+    mapping reference = RecurringMarketPort->previewLocalMarketOrder(
+        recurringOak, 1, "sell");
+    mapping order = recurringMarketOrder("sell", 3, "allow-partial",
+        reference["last unit price"], 0, 5, now - 60);
+    mapping snapshot = recurringMarketSnapshot("sell-partial", order, 0,
+        6, now + 3600);
+
+    mapping result = processRecurringOrder(snapshot, now);
+    mapping savedOrder = snapshot["trader"]["company"]
+        ["recurring local market orders"]["sell-partial"];
+    ExpectEq(1, result["processed"]);
+    ExpectEq(1, RecurringMarketAccess->querySettlementCount());
+    ExpectEq(5, snapshot["trader"]["company"]["warehouses"]
+        [order["port"]]["inventory"][recurringOak],
+        "Allow-partial may sell only the unit above the reserve");
+    ExpectEq(1, RecurringMarketPort->getLocalMarketStock(recurringOak));
+    ExpectSubStringMatch("Filled 1 units", savedOrder["last result"]);
+
+    setupRecurringMarket(0, 10, 1000000);
+    reference = RecurringMarketPort->previewLocalMarketOrder(recurringOak,
+        1, "sell");
+    order = recurringMarketOrder("sell", 1, "all-or-nothing",
+        reference["last unit price"] + 1, 0, 0, now - 60);
+    snapshot = recurringMarketSnapshot("sell-price", order, 0, 2,
+        now + 3600);
+    result = processRecurringOrder(snapshot, now);
+    ExpectEq(0, RecurringMarketAccess->querySettlementCount(),
+        "A sell below its explicit unit-price floor must remain blocked");
+    ExpectEq(2, snapshot["trader"]["company"]["warehouses"]
+        [order["port"]]["inventory"][recurringOak]);
+    ExpectSubStringMatch("sell limit",
+        snapshot["trader"]["company"]["recurring local market orders"]
+            ["sell-price"]["last result"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RecurringAllOrNothingAndAllowPartialPoliciesAreDistinct()
+{
+    int now = time();
+    setupRecurringMarket(1, 10, 1000000);
+    mapping reference = RecurringMarketPort->previewLocalMarketOrder(
+        recurringOak, 1, "buy");
+    mapping order = recurringMarketOrder("buy", 2, "all-or-nothing",
+        reference["last unit price"] * 2, 1000000, 0, now - 60);
+    mapping snapshot = recurringMarketSnapshot("buy-whole", order, 100000,
+        0, now + 3600);
+
+    processRecurringOrder(snapshot, now);
+    ExpectEq(0, RecurringMarketAccess->querySettlementCount(),
+        "All-or-nothing must not fill a quantity larger than stock");
+    ExpectEq(1, RecurringMarketPort->getLocalMarketStock(recurringOak));
+
+    order = recurringMarketOrder("buy", 2, "allow-partial",
+        reference["last unit price"] * 2, 1000000, 0, now - 60);
+    snapshot = recurringMarketSnapshot("buy-partial", order, 100000, 0,
+        now + 3600);
+    processRecurringOrder(snapshot, now);
+    ExpectEq(1, RecurringMarketAccess->querySettlementCount());
+    ExpectEq(1, snapshot["trader"]["company"]["warehouses"]
+        [order["port"]]["inventory"][recurringOak]);
+    ExpectEq(0, RecurringMarketPort->getLocalMarketStock(recurringOak));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RecurringMarketExecutionsAreBoundedPerOwnerAndPass()
+{
+    int now = time();
+    setupRecurringMarket(10, 10, 1000000);
+    mapping snapshot = recurringMarketSnapshot("seed", ([
+        "port": RecurringMarketPort->getPortName(),
+        "commodity": recurringOak,
+        "action": "buy",
+        "quantity": 1,
+        "cadence": 3600,
+        "next execution": now - 60,
+        "unit price limit": 100000,
+        "total spend cap": 1000000,
+        "spent": 0,
+        "reserve stock": 0,
+        "partial policy": "all-or-nothing",
+        "status": "active",
+        "last result": "Waiting."
+    ]), 1000000, 0, now + 3600);
+    mapping company = snapshot["trader"]["company"];
+    mapping orders = ([]);
+    for (int index = 0; index < 10; index++)
+    {
+        string orderId = sprintf("order-%02d", index);
+        orders[orderId] = recurringMarketOrder("buy", 1,
+            "all-or-nothing", 100000, 1000000, 0, now - 60);
+    }
+    company["recurring local market orders"] = orders;
+
+    mapping result = processRecurringOrder(snapshot, now);
+    ExpectEq(8, result["processed"]);
+    ExpectEq(8, RecurringMarketAccess->querySettlementCount());
+    ExpectTrue(orders["order-08"]["next execution"] <= now,
+        "Orders beyond the per-pass cap remain due for a later pass");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RecurringOrdersPauseWhenTheWarehouseLeaseExpires()
+{
+    int now = time();
+    setupRecurringMarket(5, 10, 1000000);
+    mapping reference = RecurringMarketPort->previewLocalMarketOrder(
+        recurringOak, 1, "buy");
+    mapping order = recurringMarketOrder("buy", 1, "all-or-nothing",
+        reference["last unit price"] * 2, 1000000, 0, now - 60);
+    mapping snapshot = recurringMarketSnapshot("expired-lease", order,
+        100000, 0, now - 1);
+
+    mapping result = processRecurringOrder(snapshot, now);
+    mapping savedOrder = snapshot["trader"]["company"]
+        ["recurring local market orders"]["expired-lease"];
+    ExpectTrue(result["changed"]);
+    ExpectEq("paused", savedOrder["status"]);
+    ExpectSubStringMatch("lease has expired", savedOrder["last result"]);
+    ExpectEq(0, RecurringMarketAccess->querySettlementCount());
+    ExpectEq(5, RecurringMarketPort->getLocalMarketStock(recurringOak));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RecurringMarketReceiptReplayDoesNotSettleTwice()
+{
+    int now = time();
+    setupRecurringMarket(5, 10, 1000000);
+    mapping quote = RecurringMarketPort->previewLocalMarketOrder(
+        recurringOak, 1, "buy");
+    mapping order = recurringMarketOrder("buy", 1, "all-or-nothing",
+        quote["last unit price"], 1000000, 0, now - 60);
+    mapping snapshot = recurringMarketSnapshot("buy-replay", order, 100000,
+        0, now + 3600);
+
+    mapping first = processRecurringOrder(snapshot, now);
+    mapping savedOrder = snapshot["trader"]["company"]
+        ["recurring local market orders"]["buy-replay"];
+    string operationId = savedOrder["last operation id"];
+    int stockAfterFirst = RecurringMarketPort->getLocalMarketStock(
+        recurringOak);
+    int cashAfterFirst = snapshot["trader"]["company"]["cash"];
+
+    mapping duplicate = RecurringMarketAccess->
+        settleRecurringLocalMarketOrderForDueWork(snapshot,
+            order["port"], recurringOak, operationId, "buy", 1,
+            quote["total"], quote["revision"], quote["stock"],
+            quote["budget"], quote["target"], quote["stock"] - 1,
+            quote["budget"] + quote["total"]);
+
+    ExpectEq(1, RecurringMarketAccess->querySettlementCount());
+    ExpectEq(1, duplicate["settled"]);
+    ExpectEq(stockAfterFirst,
+        RecurringMarketPort->getLocalMarketStock(recurringOak));
+    ExpectEq(cashAfterFirst, snapshot["trader"]["company"]["cash"]);
+    ExpectEq(1, first["atomic committed"]);
+    ExpectEq(1, snapshot["runtime domain revision"],
+        "Settlement and the owner runtime snapshot advance together");
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -833,5 +1114,13 @@ void CleanUp()
     if (objectp(SchedulePort))
     {
         destruct(SchedulePort);
+    }
+    if (objectp(RecurringMarketPort))
+    {
+        destruct(RecurringMarketPort);
+    }
+    if (objectp(RecurringMarketAccess))
+    {
+        destruct(RecurringMarketAccess);
     }
 }

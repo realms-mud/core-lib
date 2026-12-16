@@ -334,21 +334,24 @@ private nomask int vehiclePurchaseAllowed(object user, mapping blueprint)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask int holdingHasRouteType(string location, string routeType)
+private nomask int holdingHasRouteType(object user, string location,
+    string routeType)
 {
     int ret = 0;
     object trading = getService("trading");
-    if (objectp(trading) &&
+    object domain = getService("domain");
+    mapping holding = objectp(domain) ?
+        domain->getPlayerHolding(user, location) : 0;
+    string entryPoint = mappingp(holding) ? holding["entry point"] : 0;
+    if (objectp(trading) && stringp(entryPoint) &&
         function_exists("getAvailablePorts", trading))
     {
         object *ports = trading->getAvailablePorts();
         foreach (object port in ports)
         {
             if (objectp(port) &&
-                function_exists("getPortName", port) &&
-                lower_case(port->getPortName()) == lower_case(location) &&
                 function_exists("getPortAnchor", port) &&
-                sizeof(port->getPortAnchor()) &&
+                lower_case(port->getPortAnchor()) == lower_case(entryPoint) &&
                 function_exists("getTradeRoutes", port))
             {
                 mapping routes = port->getTradeRoutes();
@@ -386,7 +389,7 @@ public nomask int isVehicleTypeAllowedAtLocation(object user,
         {
             ret = member(blueprint, "route type") &&
                 (blueprint["route type"] == "overland" ||
-                    holdingHasRouteType(location,
+                    holdingHasRouteType(user, location,
                         blueprint["route type"]));
         }
     }

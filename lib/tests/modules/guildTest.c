@@ -459,7 +459,9 @@ void RemovingGuildRemovesLearnedGuildSkills()
     ExpectEq(175, User.maxHitPoints(), "maxHitPoints is 175 after advancing");
     ExpectTrue(User.isResearched("/lib/tests/support/research/testGrantedResearchItem.c"), "test research is researched");
     ExpectTrue(User.isResearched("/lib/tests/support/guilds/testGuildTreeRoot.c"), "test research is researched");
-    ExpectEq(({ "/lib/tests/support/guilds/testGuildResearchTree.c" }), User.availableResearchTrees(), "test tree is researched");
+    ExpectEq(({ "/lib/instances/research/domains/domainStewardship.c",
+        "/lib/tests/support/guilds/testGuildResearchTree.c" }),
+        User.availableResearchTrees(), "test tree is researched");
     ExpectEq(19, User.getSkill("long sword"), "long sword skill after advancing");
 
     ExpectTrue(User.removeGuild("test"), "user leaves the guild");
@@ -467,7 +469,8 @@ void RemovingGuildRemovesLearnedGuildSkills()
     ExpectEq(150, User.maxHitPoints(), "maxHitPoints is reverted after leaving");
     ExpectFalse(User.isResearched("/lib/tests/support/research/testGrantedResearchItem.c"), "test research is not researched");
     ExpectFalse(User.isResearched("/lib/tests/support/research/testGuildTreeRoot.c"), "test research is not researched");
-    ExpectEq(({ }), User.availableResearchTrees(), "test tree is not researched");
+    ExpectEq(({ "/lib/instances/research/domains/domainStewardship.c" }),
+        User.availableResearchTrees(), "test tree is not researched");
     ExpectEq(10, User.getSkill("long sword"), "long sword skill is reverted");
 }
 
@@ -497,12 +500,16 @@ void GuildsResearchTreesCorrectlyAppliesResearchTrees()
 {
     User.addSkillPoints(100);
     User.advanceSkill("long sword", 10);
-    ExpectEq("", User.availableResearchTrees(), "no trees before joining");
+    ExpectEq(({ "/lib/instances/research/domains/domainStewardship.c" }),
+        User.availableResearchTrees(), "domain tree is available before joining");
     User.joinGuild("test");
     AdvanceToLevel(4, "test");
-    ExpectEq("", User.availableResearchTrees(), "still no trees before level 5");
+    ExpectEq(({ "/lib/instances/research/domains/domainStewardship.c" }),
+        User.availableResearchTrees(), "domain tree is available before level 5");
     AdvanceToLevel(5, "test");
-    ExpectEq(({ "/lib/tests/support/guilds/testGuildResearchTree.c" }), User.availableResearchTrees(), "correct trees after advancing to level 5");
+    ExpectEq(({ "/lib/instances/research/domains/domainStewardship.c",
+        "/lib/tests/support/guilds/testGuildResearchTree.c" }),
+        User.availableResearchTrees(), "correct trees after advancing to level 5");
 }
 
 /////////////////////////////////////////////////////////////////////////////

@@ -33,6 +33,28 @@ public nomask mapping processDueWorkSnapshotForTesting(mapping snapshot,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask mapping processRecurringLocalMarketOrdersForTesting(
+    mapping snapshot, object *ports, int now, object access)
+{
+    mapping ret = ([ "changed": 0, "processed": 0,
+        "atomic committed": 0, "needs save": 0 ]);
+    object caller = previous_object();
+    int testCaller = objectp(caller) &&
+        member(inherit_list(caller),
+            "/lib/tests/framework/testFixture.c") >= 0;
+
+    if ((member(inherit_list(this_object()),
+            "/secure/simulated-efuns/testing.c") > -1 || testCaller) &&
+        mappingp(snapshot) && pointerp(ports) && objectp(access) &&
+        intp(now) && now > 0)
+    {
+        ret = processOfflineRecurringLocalMarketOrders(snapshot, ports,
+            access, now);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask int saveDueWorkSnapshotForTesting(string player,
     mapping snapshot)
 {

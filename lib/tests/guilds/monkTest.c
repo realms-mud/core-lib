@@ -84,7 +84,7 @@ void RepeatedSetupDoesNotDuplicateMonkBonuses()
 }
 
 /////////////////////////////////////////////////////////////////////////////
-void JoiningAppliesInitialAwardsAndOpensAllElevenTrees()
+void JoiningAppliesInitialAwardsAndOpensAllMonkTrees()
 {
     int hp = User.maxHitPoints();
     int sp = User.maxSpellPoints();
@@ -97,7 +97,7 @@ void JoiningAppliesInitialAwardsAndOpensAllElevenTrees()
     ExpectEq(stamina + 3, User.maxStaminaPoints());
     ExpectEq(5, User.AvailableSkillPoints());
     ExpectEq(6, User.researchPoints());
-    ExpectEq(11, sizeof(User.availableResearchTrees()));
+    ExpectEq(12, sizeof(User.availableResearchTrees()));
     foreach(string tree in ({ "discipline", "unarmed", "katana",
         "bludgeon", "pure-chi", "mana-shield", "paired-swords", "odachi",
         "archery", "kama", "claw" }))

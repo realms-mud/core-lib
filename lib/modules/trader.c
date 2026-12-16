@@ -51,6 +51,7 @@ private mapping defaultTradingCompany()
         "hull projects": ([]),
         "journey": ([]),
         "holding fleet dispatches": ([]),
+        "recurring local market orders": ([]),
         "personal warehouse transfer receipts": ([]),
         "personal warehouse transfer receipt order": ({}),
         "pending personal warehouse transfer": ([]),
@@ -712,6 +713,88 @@ public nomask mapping getWarehouseState(string location)
         member(tradingCompany["warehouses"], location))
     {
         ret = copyTraderValue(tradingCompany["warehouses"][location]);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getRecurringLocalMarketOrders()
+{
+    mapping ret = ([]);
+    if (mappingp(tradingCompany["recurring local market orders"]))
+    {
+        ret = copyTraderValue(
+            tradingCompany["recurring local market orders"]);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int setRecurringLocalMarketOrder(string orderId,
+    mapping order)
+{
+    int ret = 0;
+    mapping existingOrders =
+        tradingCompany["recurring local market orders"];
+    if (stringp(orderId) && sizeof(orderId) > 0 &&
+        sizeof(orderId) <= 80 && mappingp(order) &&
+        stringp(order["port"]) && sizeof(order["port"]) > 0 &&
+        sizeof(order["port"]) <= 128 &&
+        stringp(order["commodity"]) &&
+        sizeof(order["commodity"]) > 0 &&
+        sizeof(order["commodity"]) <= 256 &&
+        member(({ "buy", "sell" }), order["action"]) >= 0 &&
+        intp(order["quantity"]) && order["quantity"] > 0 &&
+        order["quantity"] <= 100 && intp(order["cadence"]) &&
+        order["cadence"] >= 60 && order["cadence"] <= 604800 &&
+        intp(order["next execution"]) &&
+        order["next execution"] >= 0 &&
+        intp(order["unit price limit"]) &&
+        order["unit price limit"] > 0 &&
+        intp(order["total spend cap"]) &&
+        (order["action"] == "buy" ?
+            order["total spend cap"] > 0 :
+            order["total spend cap"] == 0) &&
+        intp(order["spent"]) && order["spent"] >= 0 &&
+        (order["action"] == "buy" ?
+            order["spent"] <= order["total spend cap"] :
+            order["spent"] == 0) &&
+        intp(order["reserve stock"]) &&
+        order["reserve stock"] >= 0 &&
+        order["reserve stock"] <= 1000000 &&
+        member(({ "all-or-nothing", "allow-partial" }),
+            order["partial policy"]) >= 0 &&
+        member(({ "active", "paused" }), order["status"]) >= 0 &&
+        (!member(order, "last result") ||
+            (stringp(order["last result"]) &&
+                sizeof(order["last result"]) <= 512)) &&
+        (!member(order, "last operation id") ||
+            (stringp(order["last operation id"]) &&
+                sizeof(order["last operation id"]) <= 512)) &&
+        (!mappingp(existingOrders) || member(existingOrders, orderId) ||
+            sizeof(existingOrders) < 16))
+    {
+        if (!mappingp(tradingCompany["recurring local market orders"]))
+        {
+            tradingCompany["recurring local market orders"] = ([]);
+        }
+        tradingCompany["recurring local market orders"][orderId] =
+            copyTraderValue(order);
+        ret = 1;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int removeRecurringLocalMarketOrder(string orderId)
+{
+    int ret = 0;
+    mapping orders = tradingCompany["recurring local market orders"];
+    if (stringp(orderId) && mappingp(orders) &&
+        member(orders, orderId))
+    {
+        m_delete(orders, orderId);
+        ret = 1;
     }
     return ret;
 }

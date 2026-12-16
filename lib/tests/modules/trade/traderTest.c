@@ -46,6 +46,51 @@ void TraderPersistenceWorkflowsLiveInService()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void RecurringMarketOrdersHaveBackwardCompatibleDefaultsAndValidation()
+{
+    object persistence = clone_object("/lib/realizations/player.c");
+    object traderPersistence = getService("traderPersistence");
+    object trader = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    trader->Name("recurring-order-persistence-test");
+    trader->initializeTrader();
+    trader->addVehicle("wagon", "Eledhel");
+    mapping saved = traderPersistence->serializeTrader(trader);
+    ExpectTrue(mappingp(saved["trader"]["company"]
+        ["recurring local market orders"]));
+
+    m_delete(saved["trader"]["company"],
+        "recurring local market orders");
+    traderPersistence->loadTrader(trader, saved, persistence);
+    ExpectEq(0, sizeof(trader->getRecurringLocalMarketOrders()),
+        "Older trader snapshots default to an empty recurring-order map");
+
+    saved = traderPersistence->serializeTrader(trader);
+    saved["trader"]["company"]["recurring local market orders"] = ([
+        "invalid-order": ([
+            "port": "Eledhel",
+            "commodity": "/lib/instances/items/materials/wood/oak.c",
+            "action": "buy",
+            "quantity": 101,
+            "cadence": 3600,
+            "next execution": time() + 3600,
+            "unit price limit": 1000,
+            "total spend cap": 10000,
+            "spent": 0,
+            "reserve stock": 0,
+            "partial policy": "allow-partial",
+            "status": "active"
+        ])
+    ]);
+    string failure = catch(traderPersistence->loadTrader(trader, saved,
+        persistence); nolog);
+    ExpectTrue(stringp(failure) && sizeof(failure),
+        "Saved order quantities above the execution bound are rejected");
+    destruct(persistence);
+    destruct(trader);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void TradingBusinessOperationsLiveInService()
 {
     object service = getService("trading");

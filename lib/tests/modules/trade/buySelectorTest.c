@@ -18,6 +18,7 @@ void Init()
         "findItemOption",
         "findDisabledItemOption",
         "findEnabledItemOption",
+        "findEnabledCategoryOption",
         "setupPlayerWithCash",
         "selectCategory",
         "navigateToItems"
@@ -82,9 +83,35 @@ private string getMenuOptionNumber(string optionText)
 
             if (sizeof(regexp(({ line }), optionText)))
             {
-                ret = regreplace(line, "^[^0-9]*([0-9]+).*", "\\1", 1);
+                string optionPattern = sprintf("^.*\\[([0-9]+)\\].*%s.*$",
+                    optionText);
+                string optionNumber =
+                    regreplace(line, optionPattern, "\\1", 1);
+                if (optionNumber != line)
+                {
+                    ret = optionNumber;
+                }
                 break;
             }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private string findEnabledCategoryOption()
+{
+    string ret = "0";
+    string message = Player.caughtMessage();
+    string *lines = explode(message, "\n");
+    foreach (string line in lines)
+    {
+        line = regreplace(line, "\x1B\\[[0-9;]*[A-Za-z]", "", 1);
+        if (sizeof(regexp(({ line }),
+            "\\([1-9][0-9]*/[0-9]+ available\\)")))
+        {
+            ret = regreplace(line, "^[^0-9]*([0-9]+).*", "\\1", 1);
+            break;
         }
     }
     return ret;
@@ -143,10 +170,17 @@ private string findDisabledItemOption()
         // Remove ANSI codes for matching
         line = regreplace(line, "\x1B\\[[0-9;]*[A-Za-z]", "", 1);
         // Look for lines that contain X marker (disabled items)
-        if (sizeof(regexp(({ line }), " X")) > 0 && 
-            sizeof(regexp(({ line }), "^[^0-9]*[0-9]+")))
+        string *options = explode(line, "[");
+        foreach (string option in options)
         {
-            ret = regreplace(line, "^[^0-9]*([0-9]+).*", "\\1", 1);
+            if (sizeof(regexp(({ option }), "^[0-9]+\\].* X")))
+            {
+                ret = regreplace(option, "^([0-9]+)\\].*", "\\1", 1);
+                break;
+            }
+        }
+        if (ret != "0")
+        {
             break;
         }
     }
@@ -197,7 +231,11 @@ private void setupPlayerWithCash(int cashAmount)
 /////////////////////////////////////////////////////////////////////////////
 private void selectCategory()
 {
-    string categoryOption = findCategoryOption();
+    string categoryOption = findEnabledCategoryOption();
+    if (categoryOption == "0")
+    {
+        categoryOption = findCategoryOption();
+    }
     if (categoryOption != "0")
     {
         command(categoryOption, Player);
@@ -475,7 +513,7 @@ void EnabledCategoriesDoNotShowXIndicator()
 /////////////////////////////////////////////////////////////////////////////
 void ItemsShowXIndicatorWhenUnaffordable()
 {
-    setupPlayerWithCash(300); // Limited cash
+    setupPlayerWithCash(1000); // Limited cash
     
     navigateToItems();
     
@@ -505,7 +543,7 @@ void ItemsWithoutXIndicatorAreSelectable()
 /////////////////////////////////////////////////////////////////////////////
 void ItemsWithXIndicatorAreNotSelectable()
 {
-    setupPlayerWithCash(300); // Limited cash to create disabled items
+    setupPlayerWithCash(1000); // Limited cash to create disabled items
     
     navigateToItems();
     
@@ -769,7 +807,7 @@ void DisabledItemsShowXIndicator()
 /////////////////////////////////////////////////////////////////////////////
 void DisabledItemsCannotBeSelected()
 {
-    setupPlayerWithCash(500); // Limited cash
+    setupPlayerWithCash(1000); // Limited cash
     
     navigateToItems();
     

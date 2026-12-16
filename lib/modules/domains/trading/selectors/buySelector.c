@@ -371,10 +371,10 @@ protected nomask int processSelection(string selection)
 /////////////////////////////////////////////////////////////////////////////
 public nomask void onSelectorCompleted(object caller) 
 {
-    if (User) 
+    if (User && objectp(caller) && caller == SubselectorObj)
     {
         object configuration = getService("configuration");
-        if (caller == SubselectorObj && objectp(caller) &&
+        if (objectp(caller) &&
             function_exists("transactionSucceeded", caller) &&
             caller->transactionSucceeded())
         {
@@ -387,35 +387,34 @@ public nomask void onSelectorCompleted(object caller)
         
         setUpUserForSelection();
         tell_object(User, displayMessage());
+        caller->cleanUp();
+        SubselectorObj = 0;
     }
-    if (objectp(caller))
+    else if (objectp(caller) && caller == this_object())
     {
         caller->cleanUp();
     }
-    SubselectorObj = 0;
 }
 
 /////////////////////////////////////////////////////////////////////////////
 public nomask void onSelectorAborted(object caller) 
 {
-    if (User) 
+    if (User && objectp(caller) && caller == SubselectorObj)
     {
         object configuration = getService("configuration");
-        if (caller == SubselectorObj)
-        {
-            tell_object(User, configuration->decorate(
-                "Purchase cancelled.",
-                "info", "selector", User->colorConfiguration()));
-        }
+        tell_object(User, configuration->decorate(
+            "Purchase cancelled.",
+            "info", "selector", User->colorConfiguration()));
         
         setUpUserForSelection();
         tell_object(User, displayMessage());
+        caller->cleanUp();
+        SubselectorObj = 0;
     }
-    if (objectp(caller))
+    else if (objectp(caller) && caller == this_object())
     {
         caller->cleanUp();
     }
-    SubselectorObj = 0;
 }
 
 /////////////////////////////////////////////////////////////////////////////

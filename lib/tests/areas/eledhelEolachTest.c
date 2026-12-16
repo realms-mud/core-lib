@@ -171,19 +171,26 @@ void EolachApproachShowsFarmsAndManagedBowwood()
     mapping notice = noticeRoom->buildRoomSnapshot();
 
     ExpectTrue(sizeof(filter(barley["features"],
-        (: $1["name"] == "tenant barley field" :))) > 0);
+        (: $1["name"] == "tenant barley field" :))) > 0,
+        "tenant barley field feature");
     ExpectTrue(sizeof(filter(barley["features"],
-        (: $1["name"] == "field drain" :))) > 0);
+        (: $1["name"] == "field drain" :))) > 0,
+        "field drain feature");
     ExpectTrue(sizeof(filter(coppice["features"],
-        (: $1["name"] == "managed ash coppice" :))) > 0);
+        (: $1["name"] == "claimable managed ash coppice" :))) > 0,
+        "claimable managed ash coppice feature");
     ExpectTrue(sizeof(filter(markedTimber["features"],
-        (: $1["name"] == "marked timber plot" :))) > 0);
+        (: $1["name"] == "marked timber plot" :))) > 0,
+        "marked timber plot feature");
     ExpectTrue(sizeof(filter(harvest["features"],
-        (: $1["name"] == "tenant threshing floor" :))) > 0);
+        (: $1["name"] == "tenant threshing floor" :))) > 0,
+        "tenant threshing floor feature");
     ExpectTrue(sizeof(filter(harvest["items"],
-        (: $1["name"] == "hand cart" :))) > 0);
+        (: $1["name"] == "hand cart" :))) > 0,
+        "hand cart item");
     ExpectTrue(sizeof(filter(notice["items"],
-        (: $1["name"] == "Eolach forester's board" :))) > 0);
+        (: $1["name"] == "Eolach forester's board" :))) > 0,
+        "Eolach forester's board item");
 
     expectEolachResidentAt(
         "/areas/eledhel/estates/eolach/approach/8x1.c", "Eolach archer");
