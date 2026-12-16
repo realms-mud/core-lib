@@ -18,9 +18,9 @@ public void Setup()
     setPortName("argalach castle");
     setPortType("coastal");
 
-    addTradeRoute("maritime", "Eledhel", 1);
-    addTradeRoute("maritime", "Minlach", 3);
-    addTradeRoute("maritime", "Ethyl-Tirath", 6);
+    addTradeRoute("maritime", "Eledhel", 1, ({ "pirates" }));
+    addTradeRoute("maritime", "Minlach", 3, ({ "pirates" }));
+    addTradeRoute("maritime", "Ethyl-Tirath", 6, ({ "pirates" }));
 
     addObject("/lib/modules/domains/trading/priceBoard.c");
     addExit("east", "/areas/argalen-keep/patrol-coast/10x5.c");

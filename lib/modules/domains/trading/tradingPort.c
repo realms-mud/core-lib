@@ -675,13 +675,27 @@ public string *getAvailableGoods()
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public void addTradeRoute(string routeType, string destination, int days)
+public varargs void addTradeRoute(string routeType, string destination,
+    int days, string *combatEvents, string factionPatrol)
 {
-    tradeRoutes[destination] = ([
+    mapping route = ([
         "type": routeType,
         "days": days,
-        "danger": calculateRouteDanger(routeType, days)
+        "danger": calculateRouteDanger(routeType, days),
+        "combat events configured": 1,
+        "pirates present": pointerp(combatEvents) &&
+            member(combatEvents, "pirates") >= 0,
+        "bandits present": pointerp(combatEvents) &&
+            member(combatEvents, "bandits") >= 0
     ]);
+    object factionService = getService("factions");
+    if (stringp(factionPatrol) && sizeof(factionPatrol) &&
+        objectp(factionService) &&
+        factionService->isValidFaction(factionPatrol))
+    {
+        route["faction patrol"] = factionPatrol;
+    }
+    tradeRoutes[destination] = route;
 }
 
 /////////////////////////////////////////////////////////////////////////////

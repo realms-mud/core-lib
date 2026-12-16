@@ -4,6 +4,43 @@
 virtual inherit "/lib/services/domains/sub-services/campaign-support.c";
 
 /////////////////////////////////////////////////////////////////////////////
+protected nomask string playerCampaignRoundId(string campaignId,
+    mapping payload)
+{
+    string ret = 0;
+    if (mappingp(payload) && stringp(payload["round id"]))
+    {
+        ret = payload["round id"];
+    }
+    else
+    {
+        ret = campaignId + ":round:1";
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask string playerCampaignOutcomeId(string campaignId,
+    mapping payload)
+{
+    string ret = 0;
+    if (mappingp(payload) && stringp(payload["round id"]))
+    {
+        ret = payload["round id"];
+    }
+    else if (mappingp(payload) && mappingp(payload["result"]) &&
+        stringp(payload["result"]["round id"]))
+    {
+        ret = payload["result"]["round id"];
+    }
+    else
+    {
+        ret = campaignId;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask mixed copyCampaignSnapshotValue(mixed value)
 {
     mixed ret = value;
@@ -167,14 +204,19 @@ private nomask int campaignOutcomeUnitsMatch(mapping context,
 {
     mapping attacker = context["attacker"];
     mapping defender = context["defender"];
-    int attackerDone = member(context["attacker applied"], campaignId);
-    int defenderDone = member(context["defender applied"], campaignId);
+    string appliedId = playerCampaignOutcomeId(campaignId, payload);
+    int attackerDone = member(context["attacker applied"], appliedId);
+    int defenderDone = member(context["defender applied"], appliedId);
     int ret = mappingp(attacker) && mappingp(defender);
 
     if (ret && !attackerDone)
     {
         ret = attacker["status"] == "mustered" &&
             attacker["deployment"] == "campaign:" + campaignId &&
+            attacker["strength"] ==
+                payload["attacker unit"]["strength"] &&
+            attacker["troop type"] ==
+                payload["attacker unit"]["troop type"] &&
             sameCampaignProvider(attacker["home provider"],
                 payload["attacker unit"]["home provider"]) &&
             sameCampaignProvider(attacker["return station"],
@@ -198,36 +240,42 @@ private nomask void applyAttackerCampaignResult(mapping holdings,
 {
     string location = context["attacker location"];
     string unitId = context["attacker id"];
+    string roundId = playerCampaignOutcomeId(campaignId, payload);
     mapping attacker = context["attacker"];
     mapping applied = context["attacker applied"];
 
-    if (!member(applied, campaignId))
+    if (!member(applied, roundId))
     {
         int lost = payload["result"]["attacker casualties"][unitId];
-        object service = getService("domain");
-        int providerActive =
-            (!member(attacker, "provider active") ||
-                attacker["provider active"]) &&
-            objectp(service) &&
-            service->isCommittedDomainUnitProvider(holdings, location,
-                attacker["return station"]);
         attacker["strength"] = max(({ 0, attacker["strength"] - lost }));
-        attacker["station"] = providerActive ?
-            attacker["return station"] + ([]) : 0;
-        attacker["return station"] = 0;
-        attacker["deployment"] = 0;
-        attacker["status"] = attacker["strength"] > 0 ?
-            (providerActive ? "stationed" : "unavailable") : "destroyed";
-        if (attacker["status"] == "destroyed")
+        if (!member(payload["result"], "campaign complete") ||
+            payload["result"]["campaign complete"])
         {
-            attacker["station"] = 0;
+            object service = getService("domain");
+            int providerActive =
+                (!member(attacker, "provider active") ||
+                    attacker["provider active"]) &&
+                objectp(service) &&
+                service->isCommittedDomainUnitProvider(holdings, location,
+                    attacker["return station"]);
+            attacker["station"] = providerActive ?
+                attacker["return station"] + ([]) : 0;
+            attacker["return station"] = 0;
+            attacker["deployment"] = 0;
+            attacker["status"] = attacker["strength"] > 0 ?
+                (providerActive ? "stationed" : "unavailable") :
+                "destroyed";
+            if (attacker["status"] == "destroyed")
+            {
+                attacker["station"] = 0;
+            }
         }
         context["attacker roster"]["revision"]++;
         if (!mappingp(holdings[location]["applied campaigns"]))
         {
             holdings[location]["applied campaigns"] = ([]);
         }
-        holdings[location]["applied campaigns"][campaignId] = 1;
+        holdings[location]["applied campaigns"][roundId] = 1;
     }
 }
 
@@ -237,9 +285,10 @@ private nomask void applyDefenderCampaignResult(mapping holdings,
 {
     string location = context["defender location"];
     string unitId = context["defender id"];
+    string roundId = playerCampaignOutcomeId(campaignId, payload);
     mapping defender = context["defender"];
 
-    if (!member(context["defender applied"], campaignId))
+    if (!member(context["defender applied"], roundId))
     {
         int lost = payload["result"]["defender casualties"][unitId];
         defender["strength"] = max(({ 0, defender["strength"] - lost }));
@@ -253,7 +302,7 @@ private nomask void applyDefenderCampaignResult(mapping holdings,
         {
             holdings[location]["applied campaigns"] = ([]);
         }
-        holdings[location]["applied campaigns"][campaignId] = 1;
+        holdings[location]["applied campaigns"][roundId] = 1;
     }
 }
 
@@ -271,6 +320,23 @@ private nomask void recordPlayerCampaignOutcome(mapping holdings,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int campaignOutcomeApplied(mapping holdings,
+    string campaignId, mapping payload)
+{
+    string attackerLocation = payload["attacker holding"];
+    string defenderLocation = payload["defender holding"];
+    string roundId = playerCampaignOutcomeId(campaignId, payload);
+    mapping attackerApplied = member(holdings, attackerLocation) &&
+        mappingp(holdings[attackerLocation]["applied campaigns"]) ?
+        holdings[attackerLocation]["applied campaigns"] : ([]);
+    mapping defenderApplied = member(holdings, defenderLocation) &&
+        mappingp(holdings[defenderLocation]["applied campaigns"]) ?
+        holdings[defenderLocation]["applied campaigns"] : ([]);
+    return member(attackerApplied, roundId) &&
+        member(defenderApplied, roundId);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 protected nomask int applyPlayerCampaignOutcome(object player,
     mapping holdings, string campaignId, mapping payload)
 {
@@ -280,8 +346,9 @@ protected nomask int applyPlayerCampaignOutcome(object player,
     mapping result = payload["result"];
     mapping context = playerCampaignOutcomeContext(player, holdings,
         payload);
+    string roundId = playerCampaignOutcomeId(campaignId, payload);
     int defenderDone = mappingp(context) &&
-        member(context["defender applied"], campaignId);
+        member(context["defender applied"], roundId);
 
     if (mappingp(result) && member(holdings, attackerLocation) &&
         member(holdings, defenderLocation) &&
@@ -310,8 +377,65 @@ protected nomask int applyPlayerCampaignOutcome(object player,
                 payload, context);
             applyDefenderCampaignResult(holdings, campaignId, payload,
                 context);
-            recordPlayerCampaignOutcome(holdings, campaignId, context);
+            if (!member(result, "campaign complete") ||
+                result["campaign complete"])
+            {
+                recordPlayerCampaignOutcome(holdings, campaignId,
+                    context);
+            }
         }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask mapping playerCampaignNextRoundPayload(object player,
+    string campaignId, mapping payload, mapping result)
+{
+    string attackerLocation = payload["attacker holding"];
+    string defenderLocation = payload["defender holding"];
+    string attackerId = payload["attacker unit id"];
+    string defenderId = payload["defender unit id"];
+    string oldRoundId = playerCampaignRoundId(campaignId, payload);
+    int currentRound = intp(payload["round"]) ? payload["round"] : 1;
+    int nextRound = currentRound + 1;
+    mapping attackerRoster =
+        player->getDomainUnitRosterForService(attackerLocation);
+    mapping defenderRoster =
+        player->getDomainUnitRosterForService(defenderLocation);
+    mapping attacker = attackerRoster["units"][attackerId];
+    mapping defender = defenderRoster["units"][defenderId];
+    mapping results = mappingp(payload["round results"]) ?
+        payload["round results"] + ([]) : ([]);
+    object service = getService("domain");
+    mapping ret = 0;
+
+    results[oldRoundId] = result + ([]);
+    if (mappingp(attacker) && mappingp(defender))
+    {
+        ret = payload + ([
+            "phase": "orders",
+            "round": nextRound,
+            "round id": sprintf("%s:round:%d", campaignId, nextRound),
+            "round results": results,
+            "last round id": oldRoundId,
+            "last round result": result + ([]),
+            "attacker attack bonus": objectp(service) ?
+                to_int(service->getOwnerCombatBonus(player, "attack") *
+                    100.0) : payload["attacker attack bonus"],
+            "defender defense bonus": objectp(service) ?
+                to_int(service->getOwnerCombatBonus(player, "defense") *
+                    100.0) : payload["defender defense bonus"],
+            "attacker unit": attacker + ([]),
+            "defender unit": defender + ([])
+        ]);
+        m_delete(ret, "order");
+        m_delete(ret, "order committed by");
+        m_delete(ret, "order committed at");
+        m_delete(ret, "defender order");
+        m_delete(ret, "defender ready by");
+        m_delete(ret, "defender ready at");
+        m_delete(ret, "result");
     }
     return ret;
 }
@@ -322,6 +446,9 @@ protected nomask mapping commitCampaignOutcome(object player,
     mapping payload)
 {
     mapping ret = 0;
+    mapping persistedPayload = 0;
+    string expectedStatus = payload["result"]["campaign complete"] ?
+        "completed" : "active";
     string attackerLocation = payload["attacker holding"];
     string defenderLocation = payload["defender holding"];
     mapping attackerSnapshot = copyCampaignSnapshotValue(
@@ -334,11 +461,31 @@ protected nomask mapping commitCampaignOutcome(object player,
 
     if (!failure && applied)
     {
-        failure = catch(ret = player->persistDomainCampaignCompletion(
-            campaignId, expectedCampaignRevision, payload); nolog);
+        if (payload["result"]["campaign complete"])
+        {
+            failure = catch(ret =
+                player->persistDomainCampaignCompletion(campaignId,
+                    expectedCampaignRevision, payload); nolog);
+        }
+        else
+        {
+            persistedPayload = playerCampaignNextRoundPayload(player,
+                campaignId, payload, payload["result"]);
+            if (mappingp(persistedPayload))
+            {
+                failure = catch(ret =
+                    player->persistDomainCampaignRoundProgression(
+                        campaignId, expectedCampaignRevision,
+                        persistedPayload); nolog);
+            }
+            else
+            {
+                failure = 1;
+            }
+        }
     }
 
-    if (failure || !mappingp(ret) || ret["status"] != "completed")
+    if (failure || !mappingp(ret) || ret["status"] != expectedStatus)
     {
         restoreCampaignOutcomeSnapshot(player, holdings, attackerLocation,
             defenderLocation, attackerSnapshot, defenderSnapshot, payload);
@@ -348,21 +495,6 @@ protected nomask mapping commitCampaignOutcome(object player,
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask int campaignOutcomeApplied(mapping holdings,
-    string campaignId, mapping payload)
-{
-    string attackerLocation = payload["attacker holding"];
-    string defenderLocation = payload["defender holding"];
-    mapping attackerApplied = member(holdings, attackerLocation) &&
-        mappingp(holdings[attackerLocation]["applied campaigns"]) ?
-        holdings[attackerLocation]["applied campaigns"] : ([]);
-    mapping defenderApplied = member(holdings, defenderLocation) &&
-        mappingp(holdings[defenderLocation]["applied campaigns"]) ?
-        holdings[defenderLocation]["applied campaigns"] : ([]);
-    return member(attackerApplied, campaignId) &&
-        member(defenderApplied, campaignId);
-}
-
 /////////////////////////////////////////////////////////////////////////////
 private nomask mapping playerCampaignReference(mapping holdings,
     string location)
@@ -452,6 +584,9 @@ public nomask mapping getPlayerDomainCampaign(object player,
                 "status": record["status"],
                 "revision": record["revision"],
                 "effects applied": effectsApplied,
+                "round": intp(payload["round"]) ? payload["round"] : 1,
+                "round id": playerCampaignRoundId(reference["id"],
+                    payload),
                 "campaign role": reference["role"]
             ]);
         }

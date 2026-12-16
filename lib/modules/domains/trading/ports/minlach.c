@@ -70,9 +70,9 @@ public void Setup()
     }
 
     // Trade routes
-    addTradeRoute("maritime", "Eledhel", 3);
-    addTradeRoute("maritime", "Ethyl-Tirath", 3);
-    addTradeRoute("maritime", "argalach castle", 3);
+    addTradeRoute("maritime", "Eledhel", 3, ({ "pirates" }));
+    addTradeRoute("maritime", "Ethyl-Tirath", 3, ({ "pirates" }));
+    addTradeRoute("maritime", "argalach castle", 3, ({ "pirates" }));
     addTradeRoute("maritime", "Adurin", 8);
 
     addObject("/lib/modules/domains/trading/priceBoard.c");

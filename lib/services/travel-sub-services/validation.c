@@ -29,19 +29,206 @@ protected nomask mixed copyTravelValue(mixed value)
 /////////////////////////////////////////////////////////////////////////////
 protected nomask int validTravelEventData(mapping eventData)
 {
-    return mappingp(eventData) &&
-        member(({ "pirates", "bandits", "storm", "merchant", "flotsam" }),
+    int ret = mappingp(eventData) &&
+        member(({ "pirates", "bandits", "storm", "merchant", "flotsam",
+            "none" }),
             eventData["type"]) >= 0 &&
         intp(eventData["damage"]) && eventData["damage"] >= 0 &&
         intp(eventData["loot"]) && eventData["loot"] >= 0 &&
         intp(eventData["bribe cost"]) && eventData["bribe cost"] >= 0;
+
+    if (ret && member(eventData, "provider"))
+    {
+        ret = stringp(eventData["provider"]) &&
+            sizeof(eventData["provider"]) > 0 &&
+            sizeof(eventData["provider"]) <= 128;
+        if (ret)
+        {
+            if (eventData["provider"] == "pirate crew")
+            {
+                ret = eventData["type"] == "pirates";
+            }
+            else if (eventData["provider"] == "outlaw band")
+            {
+                ret = eventData["type"] == "bandits";
+            }
+            else if (eventData["provider"] == "faction patrol")
+            {
+                ret = member(({ "pirates", "bandits" }),
+                    eventData["type"]) >= 0;
+            }
+            else if (eventData["provider"] == "weather")
+            {
+                ret = eventData["type"] == "storm";
+            }
+            else if (eventData["provider"] == "passing merchant")
+            {
+                ret = eventData["type"] == "merchant";
+            }
+            else if (eventData["provider"] == "abandoned goods")
+            {
+                ret = eventData["type"] == "flotsam";
+            }
+            else if (eventData["provider"] == "quiet route")
+            {
+                ret = eventData["type"] == "none";
+            }
+            else
+            {
+                ret = 0;
+            }
+        }
+    }
+    if (ret && member(eventData, "objective"))
+    {
+        ret = stringp(eventData["objective"]) &&
+            sizeof(eventData["objective"]) > 0 &&
+            sizeof(eventData["objective"]) <= 256;
+    }
+    if (ret && member(eventData, "outcome policy"))
+    {
+        ret = member(({ "vehicle combat", "vehicle damage",
+            "no settlement", "cash salvage", "no effect" }),
+            eventData["outcome policy"]) >= 0;
+    }
+    if (ret && member(eventData, "peaceful options"))
+    {
+        ret = pointerp(eventData["peaceful options"]) &&
+            sizeof(eventData["peaceful options"]) <= 8;
+        if (ret)
+        {
+            foreach (mixed option in eventData["peaceful options"])
+            {
+                ret &&= member(({ "bribe", "retreat", "continue" }),
+                    option) >= 0;
+            }
+        }
+    }
+    if (ret && member(eventData, "cooldown key"))
+    {
+        ret = stringp(eventData["cooldown key"]) &&
+            sizeof(eventData["cooldown key"]) <= 192 &&
+            intp(eventData["cooldown minutes"]) &&
+            eventData["cooldown minutes"] >= 0 &&
+            eventData["cooldown minutes"] <= 10080;
+    }
+    else if (ret && member(eventData, "cooldown minutes"))
+    {
+        ret = 0;
+    }
+    if (ret && member(eventData, "faction path"))
+    {
+        object factionService = getService("factions");
+        ret = objectp(factionService) &&
+            eventData["provider"] == "faction patrol" &&
+            stringp(eventData["faction path"]) &&
+            factionService->isValidFaction(eventData["faction path"]) &&
+            stringp(eventData["faction disposition"]) &&
+            member(({ "hostile", "enemy", "betrayed" }),
+                eventData["faction disposition"]) >= 0;
+    }
+    else if (ret && eventData["provider"] == "faction patrol")
+    {
+        ret = 0;
+    }
+    if (ret && member(eventData, "opponent provider"))
+    {
+        object factionService = getService("factions");
+        ret = objectp(factionService) &&
+            stringp(eventData["opponent provider"]) &&
+            factionService->isValidFaction(
+                eventData["opponent provider"]) &&
+            ((eventData["provider"] == "pirate crew" &&
+                eventData["opponent provider"] ==
+                    "/lib/modules/factions/pirates.c") ||
+            (eventData["provider"] == "outlaw band" &&
+                eventData["opponent provider"] ==
+                    "/lib/modules/factions/brigands.c") ||
+            (eventData["provider"] == "faction patrol" &&
+                eventData["opponent provider"] ==
+                    eventData["faction path"]));
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int validTravelEventForRoute(mapping routeInfo,
+    mapping eventData)
+{
+    int ret = mappingp(routeInfo) && stringp(routeInfo["type"]) &&
+        validTravelEventData(eventData);
+    int hasCombatConfiguration = mappingp(routeInfo) &&
+        member(m_indices(routeInfo), "combat events configured") >= 0;
+
+    if (ret && eventData["type"] == "pirates")
+    {
+        ret = routeInfo["type"] == "maritime";
+    }
+    else if (ret && eventData["type"] == "bandits")
+    {
+        ret = member(({ "land", "overland", "river" }),
+            routeInfo["type"]) >= 0;
+    }
+    if (ret && hasCombatConfiguration)
+    {
+        ret = routeInfo["combat events configured"] == 1 &&
+            intp(routeInfo["pirates present"]) &&
+            (routeInfo["pirates present"] == 0 ||
+                routeInfo["pirates present"] == 1) &&
+            intp(routeInfo["bandits present"]) &&
+            (routeInfo["bandits present"] == 0 ||
+                routeInfo["bandits present"] == 1);
+        if (ret && eventData["type"] == "pirates")
+        {
+            ret = routeInfo["pirates present"];
+        }
+        else if (ret && eventData["type"] == "bandits")
+        {
+            ret = routeInfo["bandits present"];
+        }
+    }
+    if (ret && eventData["provider"] == "faction patrol")
+    {
+        ret = stringp(routeInfo["faction patrol"]) &&
+            routeInfo["faction patrol"] == eventData["faction path"];
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int validTravelEventForUser(object user, mapping routeInfo,
+    mapping eventData)
+{
+    int ret = validTravelEventForRoute(routeInfo, eventData);
+
+    if (ret && eventData["provider"] == "faction patrol")
+    {
+        object factionModule = 0;
+        if (objectp(user) &&
+            function_exists("factionDispositionToward", user))
+        {
+            factionModule = user;
+        }
+        else if (objectp(user) && function_exists("getModule", user))
+        {
+            factionModule = user->getModule("factions");
+        }
+        string disposition = objectp(factionModule) &&
+            function_exists("factionDispositionToward", factionModule) ?
+            factionModule->factionDispositionToward(eventData["faction path"])
+            : "";
+        ret = member(({ "hostile", "enemy", "betrayed" }),
+            disposition) >= 0;
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
 protected nomask int validTravelEncounterResult(mapping result)
 {
     return mappingp(result) &&
-        member(({ "engage", "guard", "retreat" }), result["order"]) >= 0 &&
+        member(({ "engage", "guard", "retreat", "surrender" }),
+            result["order"]) >= 0 &&
         mappingp(result["rolls"]) &&
         intp(result["damage"]) && result["damage"] >= 0 &&
         intp(result["structure after"]) &&
@@ -135,7 +322,8 @@ private nomask int validJourneyRounds(mapping journey)
 /////////////////////////////////////////////////////////////////////////////
 private nomask int validResolvedJourney(mapping journey)
 {
-    int ret = validTravelEventData(journey["event data"]) &&
+    int ret = validTravelEventForRoute(journey["route info"],
+        journey["event data"]) &&
         intp(journey["continues"]) &&
         (journey["continues"] == 0 || journey["continues"] == 1);
 
@@ -148,6 +336,20 @@ private nomask int validResolvedJourney(mapping journey)
                 journey["encounter result"]["order"] &&
             journey["continues"] ==
                 journey["encounter result"]["continues"];
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int validJourneyEventData(mapping journey)
+{
+    int ret = !member(journey, "event data");
+
+    if (!ret && mappingp(journey["event data"]))
+    {
+        ret = !sizeof(journey["event data"]) ||
+            validTravelEventForRoute(journey["route info"],
+                journey["event data"]);
     }
     return ret;
 }
@@ -206,7 +408,8 @@ public nomask int validJourney(mapping journey, mapping vehicleIds)
     if (mappingp(journey) && sizeof(journey))
     {
         ret = validJourneyFields(journey) &&
-            validOptionalJourneyFields(journey);
+            validOptionalJourneyFields(journey) &&
+            validJourneyEventData(journey);
         if (ret && member(journey, "hauling order"))
         {
             ret = validHaulingOrder(journey["hauling order"]) &&
@@ -223,7 +426,8 @@ public nomask int validJourney(mapping journey, mapping vehicleIds)
         }
         if (ret && journey["status"] == "encounter")
         {
-            ret = validTravelEventData(journey["event data"]);
+            ret = validTravelEventForRoute(journey["route info"],
+                journey["event data"]);
         }
         if (ret && journey["status"] == "event resolved")
         {

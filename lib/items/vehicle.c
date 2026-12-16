@@ -632,7 +632,8 @@ public nomask int applyTravelEncounterResult(string requestId,
     mapping previousReceipt = query("travel encounter receipt");
 
     if (stringp(requestId) && sizeof(requestId) && mappingp(result) &&
-        member(({ "engage", "guard", "retreat" }), result["order"]) >= 0 &&
+        member(({ "engage", "guard", "retreat", "surrender" }),
+            result["order"]) >= 0 &&
         mappingp(result["rolls"]) &&
         intp(result["damage"]) && result["damage"] >= 0 &&
         intp(result["structure after"]) &&

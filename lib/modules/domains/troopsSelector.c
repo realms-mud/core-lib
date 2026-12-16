@@ -217,7 +217,7 @@ protected nomask int processSelection(string selection)
         {
             if (service->commitPlayerDomainCampaignOrder(User, holdings,
                 Location, Data[selection]["campaign"],
-                Data[selection]["order"]))
+                Data[selection]["order"], Data[selection]["round id"]))
             {
                 tell_object(User, sprintf("The %s order was committed. "
                     "Resolve the campaign from the attacking holding.\n",
@@ -230,16 +230,37 @@ protected nomask int processSelection(string selection)
             }
             ret = -1;
         }
+        else if (type == "campaign-domain-defense-order")
+        {
+            if (service->commitPlayerDomainCampaignDefenseOrder(User,
+                holdings, Location, Data[selection]["campaign"],
+                Data[selection]["order"], Data[selection]["round id"]))
+            {
+                tell_object(User, "The defensive hold order was committed. "
+                    "The campaign can now resolve from the attacker "
+                    "holding.\n");
+            }
+            else
+            {
+                tell_object(User, "That defensive order is no longer "
+                    "available.\n");
+            }
+            ret = -1;
+        }
         else if (type == "campaign-domain-resolve")
         {
             mapping result = service->resolvePlayerDomainCampaign(User,
-                holdings, Location, Data[selection]["campaign"]);
+                holdings, Location, Data[selection]["campaign"],
+                Data[selection]["round id"]);
             if (mappingp(result))
             {
                 mapping attackerLosses = result["attacker casualties"];
                 mapping defenderLosses = result["defender casualties"];
                 int attackerCasualties = 0;
                 int defenderCasualties = 0;
+                int campaignComplete =
+                    !member(result, "campaign complete") ||
+                    result["campaign complete"];
                 if (mappingp(attackerLosses))
                 {
                     foreach (string attackerUnit in m_indices(
@@ -258,9 +279,13 @@ protected nomask int processSelection(string selection)
                             defenderLosses[defenderUnit];
                     }
                 }
-                tell_object(User, sprintf("%s Attacker casualties: %d; "
+                tell_object(User, sprintf("Round %d: %s %s "
+                    "Attacker casualties: %d; "
                     "defender casualties: %d; breach: %s.\n",
-                    result["objective"], attackerCasualties,
+                    to_int(result["round"]), result["objective"],
+                    campaignComplete ? "Campaign ended." :
+                        "The campaign continues.",
+                    attackerCasualties,
                     defenderCasualties, result["breach"] ? "yes" : "no"));
             }
             else

@@ -458,3 +458,33 @@ void EveryEnabledHullFabricationRecipeHasRequirements()
 
     ExpectTrue(recipeCount > 0);
 }
+
+/////////////////////////////////////////////////////////////////////////////
+void EveryVehicleBlueprintHasAnExplicitFabricationDecision()
+{
+    object vehicleService = getService("vehicle");
+
+    foreach (string vehicleType in vehicleService->queryAllVehicleTypes())
+    {
+        mapping blueprint =
+            vehicleService->queryVehicleBlueprint(vehicleType);
+        int hasRecipe = mappingp(blueprint) &&
+            mappingp(blueprint["hull construction"]);
+        string unavailableReason = mappingp(blueprint) &&
+            stringp(blueprint["hull construction unavailable reason"]) ?
+            blueprint["hull construction unavailable reason"] : "";
+        int hasUnavailableReason = sizeof(unavailableReason) > 0;
+
+        ExpectTrue(hasRecipe != hasUnavailableReason,
+            sprintf("%s must have a hull recipe or an explicit "
+                "unavailability reason", vehicleType));
+        if (hasUnavailableReason)
+        {
+            mapping quote = getService("vehicleHull")->
+                getHullConstructionQuote(0, vehicleType, 0, "", ([]), ([]));
+            ExpectTrue(member(quote["blockers"], unavailableReason) >= 0,
+                sprintf("%s must expose its hull unavailability reason",
+                    vehicleType));
+        }
+    }
+}

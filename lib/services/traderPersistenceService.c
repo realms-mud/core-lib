@@ -50,6 +50,7 @@ private nomask mapping defaultTradingCompany()
         "active contracts": ([]),
         "hull projects": ([]),
         "journey": ([]),
+        "travel encounter cooldowns": ([]),
         "holding fleet dispatches": ([]),
         "recurring local market orders": ([]),
         "personal warehouse transfer receipts": ([]),
@@ -214,6 +215,26 @@ private nomask int validRecurringLocalMarketOrders(mapping orders)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int validTravelEncounterCooldowns(mapping cooldowns)
+{
+    int ret = mappingp(cooldowns) && sizeof(cooldowns) <= 32;
+
+    if (ret)
+    {
+        foreach (mixed key, mixed expiry in cooldowns)
+        {
+            ret = stringp(key) && sizeof(key) > 0 && sizeof(key) <= 192 &&
+                intp(expiry) && expiry >= 0;
+            if (!ret)
+            {
+                break;
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask string validateSnapshot(mapping snapshot, int recordVersion)
 {
     string ret = "";
@@ -233,6 +254,9 @@ private nomask string validateSnapshot(mapping snapshot, int recordVersion)
             !mappingp(company["hull projects"])) ||
         (member(company, "journey") &&
             !mappingp(company["journey"])) ||
+        (member(company, "travel encounter cooldowns") &&
+            !validTravelEncounterCooldowns(
+                company["travel encounter cooldowns"])) ||
         (member(company, "holding fleet dispatches") &&
             !mappingp(company["holding fleet dispatches"])) ||
         (member(company, "recurring local market orders") &&
@@ -476,6 +500,10 @@ private nomask mapping normalizedCompany(mapping company)
     if (!mappingp(ret["journey"]))
     {
         ret["journey"] = ([]);
+    }
+    if (!mappingp(ret["travel encounter cooldowns"]))
+    {
+        ret["travel encounter cooldowns"] = ([]);
     }
     if (!mappingp(ret["personal warehouse transfer receipts"]))
     {

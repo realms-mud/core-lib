@@ -209,6 +209,69 @@ void ConfirmSelectorShowsConfirmAndCancel()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void TravelJourneyCreationAndSnapshotValidationEnforceEventRoutes()
+{
+    object travel = getService("travel");
+    mapping pirates = ([
+        "type": "pirates",
+        "damage": 0,
+        "loot": 0,
+        "bribe cost": 100
+    ]);
+    mapping bandits = ([
+        "type": "bandits",
+        "damage": 0,
+        "loot": 0,
+        "bribe cost": 100
+    ]);
+    mapping routeInfo = ([
+        "type": "overland",
+        "days": 1,
+        "danger": 20
+    ]);
+
+    ExpectFalse(travel->beginJourney(Player, "invalid-pirates-land",
+        "eledhel", "Hillgarath", routeInfo, 0, Wagon, pirates),
+        "Journey creation must reject pirates on overland routes");
+    routeInfo["type"] = "maritime";
+    ExpectFalse(travel->beginJourney(Player, "invalid-bandits-sea",
+        "eledhel", "Ethyl-Tirath", routeInfo, 0, Wagon, bandits),
+        "Journey creation must reject bandits on maritime routes");
+
+    string *routeTypes = ({ "maritime", "river", "overland" });
+    mapping *events = ({ pirates, bandits, bandits });
+    for (int index = 0; index < sizeof(routeTypes); index++)
+    {
+        routeInfo["type"] = routeTypes[index];
+        string destination = routeTypes[index] == "maritime" ?
+            "Ethyl-Tirath" : "Hillgarath";
+        string requestId = sprintf("valid-travel-event-%d-%d",
+            time(), index);
+        ExpectTrue(travel->beginJourney(Player, requestId, "eledhel",
+            destination, routeInfo, 0, Wagon, events[index]),
+            sprintf("The %s event should be valid on a %s route",
+                events[index]["type"], routeTypes[index]));
+
+        mapping journey = travel->getPendingJourney(Player);
+        mapping vehicleIds = ([ journey["vehicle id"]: Wagon ]);
+        ExpectTrue(travel->validJourney(journey, vehicleIds),
+            "A valid generated travel event must pass snapshot validation");
+
+        if (events[index]["type"] == "pirates")
+        {
+            journey["route info"]["type"] = "overland";
+        }
+        else
+        {
+            journey["route info"]["type"] = "maritime";
+        }
+        ExpectFalse(travel->validJourney(journey, vehicleIds),
+            "Snapshot validation must reject an ineligible route/event pair");
+        Player->setTravelJourneyState(([]));
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void EledhelEthylRouteRequiresAMaritimeVessel()
 {
     object port = getService("trading")->getPort("Eledhel");
@@ -619,7 +682,7 @@ void CommittedCombatResultReconcilesAfterRestoreWithoutRepeating()
         "days": 2,
         "danger": 100
     ]), 250);
-    Selector->setEventTypeForTesting("pirates");
+    Selector->setEventTypeForTesting("bandits");
     Selector->initiateSelector(Player);
     command(findOptionByText("Confirm Travel"), Player);
 
@@ -641,7 +704,7 @@ void CommittedCombatResultReconcilesAfterRestoreWithoutRepeating()
     ]);
 
     ExpectEq(1, getService("travel")->commitJourneyEncounterResult(Player,
-        journey["request id"], "pirates", "guard", result));
+        journey["request id"], "bandits", "guard", result));
     ExpectEq(startingStructure, Wagon->getCurrentStructure(),
         "The result is persisted before any vehicle effect is applied");
     ExpectEq(3, Wagon->getCargoQuantity("grain"));
@@ -677,6 +740,81 @@ void CommittedCombatResultReconcilesAfterRestoreWithoutRepeating()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void SurrenderResultReconcilesAfterRestoreExactlyOnce()
+{
+    createConfirmSelector("Hillgarath", ([
+        "type": "overland",
+        "days": 2,
+        "danger": 100
+    ]), 250);
+    Selector->setEventTypeForTesting("bandits");
+    Selector->initiateSelector(Player);
+    command(findOptionByText("Confirm Travel"), Player);
+
+    mapping journey = getService("travel")->getPendingJourney(Player);
+    string requestId = journey["request id"];
+    mapping offer = getService("travel")->getTravelEncounterSurrenderCargo(
+        Player, Wagon, requestId);
+    string cargoItem = mappingp(offer) && sizeof(offer) ?
+        offer["item"] : "grain";
+    int startingCargo = Wagon->getCargoQuantity(cargoItem);
+    int startingStructure = Wagon->getCurrentStructure();
+    int enemyStrength = 3 + journey["route info"]["danger"] / 40;
+    mapping result = ([
+        "order": "surrender",
+        "round": 1,
+        "rolls": ([ "cargo lost": 1 ]),
+        "damage": 0,
+        "structure after": startingStructure,
+        "cargo item": cargoItem,
+        "cargo after": startingCargo - 1,
+        "cargo lost": 1,
+        "continues": 1,
+        "outcome": "surrendered",
+        "enemy strength before": enemyStrength,
+        "enemy strength after": enemyStrength,
+        "loot": 0
+    ]);
+
+    ExpectTrue(sizeof(offer) > 0,
+        "The persisted surrender result needs permitted cargo");
+    ExpectEq(1, getService("travel")->commitJourneyEncounterResult(Player,
+        requestId, "bandits", "surrender", result));
+    ExpectEq(0, getService("travel")->commitJourneyEncounterResult(Player,
+        requestId, "bandits", "surrender", result),
+        "A surrendered result cannot be committed more than once");
+    ExpectEq(startingCargo, Wagon->getCargoQuantity(cargoItem),
+        "The committed result must not apply cargo loss before persistence");
+
+    RestoredPlayer =
+        clone_object("/lib/tests/support/services/mockPlayer.c");
+    RestoredPlayer->Name(sprintf("restoredsurrender%d%d", time(),
+        random(1000000000)));
+    RestoredPlayer->addCommands();
+    RestoredPlayer->colorConfiguration("none");
+    RestoredPlayer->charsetConfiguration("ascii");
+    RestoredPlayer->restoreTraderForTest(
+        Player->snapshotTraderForTest());
+    object restoredVehicle = getService("travel")->getJourneyVehicle(
+        RestoredPlayer, requestId);
+
+    ExpectTrue(objectp(restoredVehicle));
+    resumePendingJourneyFor(RestoredPlayer);
+    ExpectEq(startingCargo - 1,
+        restoredVehicle->getCargoQuantity(cargoItem),
+        "Reconnect applies the persisted surrender loss once");
+    getService("travel")->applyJourneyEncounterResult(RestoredPlayer,
+        requestId);
+    getService("travel")->applyJourneyEncounterResult(RestoredPlayer,
+        requestId);
+    ExpectEq(startingCargo - 1,
+        restoredVehicle->getCargoQuantity(cargoItem),
+        "Replaying a surrendered encounter cannot remove cargo again");
+    ExpectEq(startingStructure, restoredVehicle->getCurrentStructure(),
+        "Surrender does not cause structural damage");
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void OngoingCombatRestoresAtTheNextPersistedRound()
 {
     createConfirmSelector("Hillgarath", ([
@@ -684,7 +822,7 @@ void OngoingCombatRestoresAtTheNextPersistedRound()
         "days": 0,
         "danger": 100
     ]), 250);
-    Selector->setEventTypeForTesting("pirates");
+    Selector->setEventTypeForTesting("bandits");
     Selector->initiateSelector(Player);
     command(findOptionByText("Confirm Travel"), Player);
 
@@ -706,7 +844,7 @@ void OngoingCombatRestoresAtTheNextPersistedRound()
     ]);
 
     ExpectEq(1, getService("travel")->commitJourneyEncounterResult(Player,
-        journey["request id"], "pirates", "guard", result));
+        journey["request id"], "bandits", "guard", result));
     journey = getService("travel")->getPendingJourney(Player);
     ExpectTrue(getService("travel")->validJourney(journey,
         ([ journey["vehicle id"]: Wagon ])),
@@ -784,7 +922,7 @@ void PlayerCombatOrderAppliesExactlyOnceThroughArrival()
         "days": 0,
         "danger": 100
     ]), 250);
-    Selector->setEventTypeForTesting("pirates");
+    Selector->setEventTypeForTesting("bandits");
     Selector->setEncounterRollsForTesting(([
         "enemy power": 0,
         "attack": 0,

@@ -6,15 +6,19 @@ inherit "/lib/core/baseSelector.c";
 
 private object SubselectorObj;
 private object Vehicle;
+private object EncounterUser;
 private mapping RouteInfo;
+private mapping JourneyEventData = ([]);
+private mapping EncounterCooldowns;
 private string Destination;
 private string EventType;
+private string EventProvider;
+private string EventFaction;
 private string JourneyId;
 private string HoldingFleetDispatchId;
 private int EventDamage;
 private int EventLoot;
 private int EventBribeCost;
-private int eventDataGenerated;
 private int eventResolved;
 private int eventResultRecorded;
 private int shouldContinueJourney;
@@ -26,6 +30,18 @@ private mapping encounterRollOverrides = ([]);
 public nomask void setVehicle(object vehicle)
 {
     Vehicle = vehicle;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void setEncounterUser(object user)
+{
+    EncounterUser = user;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void setEncounterCooldowns(mapping cooldowns)
+{
+    EncounterCooldowns = mappingp(cooldowns) ? cooldowns + ([]) : 0;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -72,51 +88,39 @@ public nomask void setJourneyEncounterProgress(mapping journey)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public nomask void setJourneyEventData(mapping eventData)
+public nomask int setJourneyEventData(mapping eventData)
 {
-    if (mappingp(eventData) &&
-        member(({ "pirates", "bandits", "storm", "merchant", "flotsam" }),
-            eventData["type"]) >= 0 &&
-        intp(eventData["damage"]) && eventData["damage"] >= 0 &&
-        intp(eventData["loot"]) && eventData["loot"] >= 0 &&
-        intp(eventData["bribe cost"]) &&
-        eventData["bribe cost"] >= 0)
+    int ret = getService("travel")->validTravelEventForRoute(RouteInfo,
+        eventData);
+
+    if (ret)
     {
+        JourneyEventData = eventData + ([]);
         EventType = eventData["type"];
         EventDamage = eventData["damage"];
         EventLoot = eventData["loot"];
         EventBribeCost = eventData["bribe cost"];
-        eventDataGenerated = 1;
+        EventProvider = eventData["provider"];
+        EventFaction = eventData["faction path"];
     }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private string rollEvent()
+private string encounterLabel()
 {
-    int roll = random(100);
-    string routeType = RouteInfo["type"];
-
-    if (routeType == "maritime")
+    string ret = EventType == "pirates" ? "pirates" : "bandits";
+    if (EventProvider == "faction patrol" &&
+        stringp(EventFaction) && sizeof(EventFaction))
     {
-        if (roll < 40) { return "pirates"; }
-        if (roll < 70) { return "storm"; }
-        if (roll < 85) { return "merchant"; }
-        return "flotsam";
+        object faction = getService("factions")->factionObject(EventFaction);
+        ret = objectp(faction) ?
+            faction->name() : "faction patrol";
     }
-    else if (routeType == "river")
-    {
-        if (roll < 30) { return "bandits"; }
-        if (roll < 55) { return "storm"; }
-        if (roll < 80) { return "merchant"; }
-        return "flotsam";
-    }
-
-    if (roll < 45) { return "bandits"; }
-    if (roll < 65) { return "storm"; }
-    if (roll < 85) { return "merchant"; }
-    return "flotsam";
+    return ret;
 }
 
+/////////////////////////////////////////////////////////////////////////////
 private string getEventDescription()
 {
     string desc = "";
@@ -127,18 +131,27 @@ private string getEventDescription()
     {
         case "pirates":
         {
-            desc = configDict->decorate(
+            string pirateDescription =
+                EventProvider == "faction patrol" ?
+                sprintf("A patrol from %s moves to intercept your vessel. "
+                    "You must decide quickly how to respond.",
+                    encounterLabel()) :
                 "Sails on the horizon! Pirates bear down on your vessel, "
                 "weapons drawn and hungry for plunder. You must decide "
-                "quickly how to respond.",
+                "quickly how to respond.";
+            desc = configDict->decorate(pirateDescription,
                 "failure", "selector", colorConfig);
             break;
         }
         case "bandits":
         {
-            desc = configDict->decorate(
+            string banditDescription =
+                EventProvider == "faction patrol" ?
+                sprintf("A patrol from %s blocks the road ahead. You must "
+                    "decide quickly how to respond.", encounterLabel()) :
                 "Riders emerge from the treeline, blocking the road ahead. "
-                "Bandits, armed and bold, demand tribute or blood.",
+                "Bandits, armed and bold, demand tribute or blood.";
+            desc = configDict->decorate(banditDescription,
                 "failure", "selector", colorConfig);
             break;
         }
@@ -158,9 +171,8 @@ private string getEventDescription()
         case "merchant":
         {
             desc = configDict->decorate(
-                "You encounter a friendly merchant caravan heading "
-                "the opposite direction. They offer to trade goods "
-                "at a fair price.",
+                "A friendly merchant caravan passes in the opposite "
+                "direction. No cargo or money changes hands.",
                 "success", "quests", colorConfig);
             break;
         }
@@ -176,6 +188,13 @@ private string getEventDescription()
                 "success", "quests", colorConfig);
             break;
         }
+        case "none":
+        {
+            desc = configDict->decorate(
+                "The route is quiet. No encounter interrupts your journey.",
+                "description", "quests", colorConfig);
+            break;
+        }
     }
     return desc;
 }
@@ -185,28 +204,17 @@ private void prepareEventData()
 {
     if (!stringp(EventType) || !sizeof(EventType))
     {
-        EventType = rollEvent();
+        mapping eventData = getService("travel")->selectJourneyEventData(
+            EncounterUser, RouteInfo, Vehicle, "", encounterRollOverrides,
+            EncounterCooldowns);
+        setJourneyEventData(eventData);
     }
-
-    if (!eventDataGenerated)
+    else if (!sizeof(JourneyEventData))
     {
-        if (EventType == "storm")
-        {
-            int damage = 2 + random(RouteInfo["danger"] / 5);
-            int protection = Vehicle->getTradeProtection();
-            EventDamage = (damage > protection) ?
-                (damage - protection) : 1;
-        }
-        else if (EventType == "flotsam")
-        {
-            EventLoot = 50 + random(150);
-        }
-        if (EventType == "pirates" || EventType == "bandits")
-        {
-            EventBribeCost = 100 + random(200) +
-                (RouteInfo["danger"] * 5);
-        }
-        eventDataGenerated = 1;
+        mapping eventData = getService("travel")->
+            selectJourneyEventData(EncounterUser, RouteInfo, Vehicle,
+                EventType, encounterRollOverrides, EncounterCooldowns);
+        setJourneyEventData(eventData);
     }
 }
 
@@ -214,12 +222,7 @@ private void prepareEventData()
 public nomask mapping getJourneyEventData()
 {
     prepareEventData();
-    return ([
-        "type": EventType,
-        "damage": EventDamage,
-        "loot": EventLoot,
-        "bribe cost": EventBribeCost
-    ]);
+    return JourneyEventData + ([]);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -255,7 +258,7 @@ protected nomask void setUpUserForSelection()
 
     if (EventType == "pirates" || EventType == "bandits")
     {
-        string enemyLabel = (EventType == "pirates") ? "pirates" : "bandits";
+        string enemyLabel = encounterLabel();
 
         Data[to_string(counter++)] = ([
             "name": sprintf("Engage the %s", enemyLabel),
@@ -292,6 +295,24 @@ protected nomask void setUpUserForSelection()
             "canShow": (getService("trading")->getTradingCash(User) >=
                 EventBribeCost)
         ]);
+        if (!sizeof(HoldingFleetDispatchId))
+        {
+            mapping surrender = getService("travel")->
+                getTravelEncounterSurrenderCargo(User, Vehicle, JourneyId);
+            if (mappingp(surrender) && sizeof(surrender))
+            {
+                Data[to_string(counter++)] = ([
+                    "name": sprintf("Surrender 1 unit of %s",
+                        surrender["item"]),
+                    "type": "surrender",
+                    "description": sprintf("Give the attackers one unit "
+                        "of %s to end the encounter and continue. Cargo "
+                        "reserved for active contracts or a hauling order "
+                        "is protected.", surrender["item"]),
+                    "canShow": 1
+                ]);
+            }
+        }
     }
     else
     {
@@ -314,6 +335,13 @@ private nomask mapping encounterOutcomeMessage(string order, mapping result)
     {
         ret["description"] = "You escape the attackers without injury.";
         ret["type"] = "success";
+    }
+    else if (result["outcome"] == "surrendered")
+    {
+        ret["description"] = sprintf("You surrender one unit of %s. The "
+            "attackers accept it and let your journey continue.",
+            result["cargo item"]);
+        ret["type"] = "warning";
     }
     else if (result["outcome"] == "destroyed")
     {
@@ -565,10 +593,11 @@ public nomask int journeyContinues()
 /////////////////////////////////////////////////////////////////////////////
 public nomask void setEventTypeForTesting(string eventType)
 {
-    if (member(({ "pirates", "bandits", "storm", "merchant", "flotsam" }),
-        eventType) >= 0)
+    if (member(({ "pirates", "bandits", "storm", "merchant", "flotsam",
+        "none", "faction patrol" }), eventType) >= 0)
     {
         EventType = eventType;
+        JourneyEventData = ([]);
     }
 }
 
@@ -605,6 +634,11 @@ protected nomask int processSelection(string selection)
             case "retreat":
             {
                 ret = resolveEncounterOrder("retreat");
+                break;
+            }
+            case "surrender":
+            {
+                ret = resolveEncounterOrder("surrender");
                 break;
             }
             case "bribe":

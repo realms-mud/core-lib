@@ -400,18 +400,157 @@ private void createEventSelector(mapping routeInfo, string eventType)
     Selector = clone_object(
         "/lib/modules/domains/trading/selectors/travelEventSelector.c");
     Selector->setVehicle(Wagon);
+    Selector->setEncounterUser(Player);
     Selector->setRouteInfo(routeInfo);
     Selector->setDestination("Hillgarath");
+    Player->setTravelEncounterCooldowns(([]));
     Selector->setEventTypeForTesting(eventType);
     JourneyId = sprintf("event-test-%d-%d", time(), random(1000000000));
     mapping eventData = Selector->getJourneyEventData();
     Player->setCurrentLocation("eledhel");
     getService("travel")->beginJourney(Player, JourneyId, "eledhel",
         "Hillgarath", routeInfo, 0, Wagon, eventData);
+    if (stringp(eventData["cooldown key"]) &&
+        sizeof(eventData["cooldown key"]) > 0 &&
+        eventData["cooldown minutes"] > 0)
+    {
+        ExpectTrue(Player->getTravelEncounterCooldowns()[
+            eventData["cooldown key"]] > getService("environment")->
+                worldMinute(),
+            "Committed journey persists its event cooldown");
+    }
     Selector->setJourneyId(JourneyId);
     Selector->setJourneyEventData(eventData);
     move_object(Selector, Player);
     Selector->registerEvent(this_object());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void EventDataSetterEnforcesCombatEventRouteEligibility()
+{
+    Selector = clone_object(
+        "/lib/modules/domains/trading/selectors/travelEventSelector.c");
+    mapping pirates = ([
+        "type": "pirates",
+        "damage": 0,
+        "loot": 0,
+        "bribe cost": 100
+    ]);
+    mapping bandits = ([
+        "type": "bandits",
+        "damage": 0,
+        "loot": 0,
+        "bribe cost": 100
+    ]);
+
+    Selector->setRouteInfo(([ "type": "overland" ]));
+    ExpectFalse(Selector->setJourneyEventData(pirates),
+        "Pirates must not be accepted for an overland route");
+    ExpectTrue(Selector->setJourneyEventData(bandits),
+        "Bandits are valid on overland routes");
+    Selector->setRouteInfo(([
+        "type": "overland",
+        "combat events configured": 1,
+        "pirates present": 0,
+        "bandits present": 0
+    ]));
+    ExpectFalse(Selector->setJourneyEventData(bandits),
+        "A route without bandit presence must reject a bandit event");
+    Selector->setRouteInfo(([
+        "type": "overland",
+        "combat events configured": 1,
+        "pirates present": 0,
+        "bandits present": 1
+    ]));
+    ExpectTrue(Selector->setJourneyEventData(bandits),
+        "A route with bandit presence may select a bandit event");
+
+    Selector->setRouteInfo(([ "type": "river" ]));
+    ExpectTrue(Selector->setJourneyEventData(bandits),
+        "Bandits are valid on river routes");
+
+    Selector->setRouteInfo(([ "type": "maritime" ]));
+    ExpectTrue(Selector->setJourneyEventData(pirates),
+        "Pirates are valid on maritime routes");
+    ExpectFalse(Selector->setJourneyEventData(bandits),
+        "Bandits must not be accepted for a maritime route");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void EncounterCatalogSelectsOnlyHostileConfiguredFactionPatrols()
+{
+    string factionPath = "/lib/modules/factions/portAuthorities.c";
+    object patrolPlayer = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    patrolPlayer->Name(sprintf("patroltest%d", random(1000000000)));
+    patrolPlayer->initializeTrader();
+    mapping routeInfo = ([
+        "type": "maritime",
+        "days": 6,
+        "danger": 40,
+        "combat events configured": 1,
+        "pirates present": 1,
+        "bandits present": 0,
+        "faction patrol": factionPath
+    ]);
+    patrolPlayer->setTravelEncounterCooldowns(([]));
+
+    Selector = clone_object(
+        "/lib/modules/domains/trading/selectors/travelEventSelector.c");
+    Selector->setVehicle(Wagon);
+    Selector->setEncounterUser(patrolPlayer);
+    Selector->setRouteInfo(routeInfo);
+    Selector->setEventTypeForTesting("faction patrol");
+    mapping eventData = Selector->getJourneyEventData();
+    ExpectEq("none", eventData["type"],
+        "Neutral faction standing does not create an attacking patrol");
+
+    patrolPlayer->updateFactionDisposition(factionPath, 5, 1);
+    patrolPlayer->setTravelEncounterCooldowns(([]));
+    Selector->setEventTypeForTesting("faction patrol");
+    eventData = Selector->getJourneyEventData();
+    ExpectEq("pirates", eventData["type"],
+        "A maritime faction patrol uses the route's tactical rules");
+    ExpectEq("faction patrol", eventData["provider"]);
+    ExpectEq(factionPath, eventData["faction path"]);
+    ExpectEq(factionPath, eventData["opponent provider"]);
+    ExpectEq("hostile", eventData["faction disposition"]);
+    ExpectTrue(getService("travel")->validTravelEventForUser(patrolPlayer,
+        routeInfo, eventData));
+
+    int currentMinute = getService("environment")->worldMinute();
+    string cooldownKey = "travel-event:faction:" + factionPath;
+    patrolPlayer->setTravelEncounterCooldowns(
+        ([ cooldownKey: currentMinute + 60 ]));
+    Selector->setEventTypeForTesting("faction patrol");
+    eventData = Selector->getJourneyEventData();
+    ExpectEq("none", eventData["type"],
+        "An active faction cooldown prevents an immediate repeat patrol");
+    destruct(Selector);
+    Selector = 0;
+    destruct(patrolPlayer);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void EncounterCatalogPreservesConfiguredWeightsWithoutCombatPresence()
+{
+    Player->setTravelEncounterCooldowns(([]));
+    Selector = clone_object(
+        "/lib/modules/domains/trading/selectors/travelEventSelector.c");
+    Selector->setVehicle(Wagon);
+    Selector->setEncounterUser(Player);
+    Selector->setRouteInfo(([
+        "type": "maritime",
+        "danger": 20,
+        "combat events configured": 1,
+        "pirates present": 0,
+        "bandits present": 0
+    ]));
+    Selector->setEncounterRollsForTesting((["event selection": 0]));
+
+    mapping eventData = Selector->getJourneyEventData();
+    ExpectEq("storm", eventData["type"],
+        "Removing pirate presence redistributes its encounter weight");
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -492,7 +631,7 @@ void EventSelectorDisplaysEventDescription()
         "type": "overland",
         "days": 5,
         "danger": 50
-    ]), "pirates");
+    ]), "bandits");
     resetPlayerMessages();
     Selector->initiateSelector(Player);
 
@@ -507,7 +646,7 @@ void EventSelectorPresentsTacticalOrders()
         "type": "overland",
         "days": 5,
         "danger": 50
-    ]), "pirates");
+    ]), "bandits");
     resetPlayerMessages();
     Selector->initiateSelector(Player);
 
@@ -527,7 +666,7 @@ void EngageCommitsItsResultBeforeApplyingVehicleDamage()
         "type": "overland",
         "days": 3,
         "danger": 80
-    ]), "pirates");
+    ]), "bandits");
     Selector->setEncounterRollsForTesting(([
         "enemy power": 4,
         "attack": 0,
@@ -572,7 +711,7 @@ void VehicleCombatResearchImprovesOverlandEngagement()
         "type": "overland",
         "days": 3,
         "danger": 80
-    ]), "pirates");
+    ]), "bandits");
     Selector->setEncounterRollsForTesting(([
         "enemy power": 4,
         "attack": 0,
@@ -609,7 +748,7 @@ void EngagementRequiresAndPersistsEveryCombatRound()
         "type": "overland",
         "days": 3,
         "danger": 80
-    ]), "pirates");
+    ]), "bandits");
     Selector->setEncounterRollsForTesting(([
         "enemy power": 0,
         "attack": 4,
@@ -623,7 +762,7 @@ void EngagementRequiresAndPersistsEveryCombatRound()
     int rounds = sizeof(journey["encounter rounds"]);
     mapping firstRound = journey["encounter rounds"][0];
     ExpectEq(0, getService("travel")->commitJourneyEncounterResult(Player,
-        JourneyId, "pirates", firstRound["order"], firstRound),
+        JourneyId, "bandits", firstRound["order"], firstRound),
         "A previous round's order cannot be replayed against current forces");
 
     while (journey["status"] == "encounter" && rounds < 10)
@@ -715,7 +854,7 @@ void SuccessfulRetreatEscapesWithoutDamageOrCargoLoss()
         "type": "overland",
         "days": 3,
         "danger": 80
-    ]), "pirates");
+    ]), "bandits");
     Selector->setEncounterRollsForTesting(([ "retreat": 0 ]));
     int structureBefore = Wagon->getCurrentStructure();
     resetPlayerMessages();
@@ -731,13 +870,167 @@ void SuccessfulRetreatEscapesWithoutDamageOrCargoLoss()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void SurrenderOffersOnlyCargoOutsideActiveContractReservations()
+{
+    Wagon->removeCargo("grain", 3);
+    string *grainItems =
+        getService("trading")->getItemListForType("grain");
+    ExpectTrue(sizeof(grainItems) > 0,
+        "The grain contract must have a valid cargo blueprint");
+    string grainItem = sizeof(grainItems) ? grainItems[0] : "grain";
+    if (sizeof(grainItems))
+    {
+        Wagon->addCargo(grainItem, 2);
+    }
+    Wagon->addCargo("unreserved cargo", 2);
+    Player->acceptContract("surrender-grain", ([
+        "item type": "grain",
+        "quantity": 2,
+        "delivered": 0
+    ]));
+    ExpectTrue(Player->assignVehicleToTradeRun("surrender-grain", Wagon));
+
+    createEventSelector(([
+        "type": "overland",
+        "days": 3,
+        "danger": 80
+    ]), "bandits");
+    resetPlayerMessages();
+    Selector->initiateSelector(Player);
+
+    string surrenderOption = findOptionByText("Surrender 1 unit");
+    ExpectTrue(surrenderOption != "0",
+        "Surrender is offered when permitted cargo is available");
+    if (surrenderOption != "0")
+    {
+        command(surrenderOption, Player);
+    }
+
+    mapping journey = getService("travel")->getPendingJourney(Player);
+    mapping result = journey["encounter result"];
+    ExpectEq("surrender", result["order"]);
+    ExpectEq("unreserved cargo", result["cargo item"]);
+    ExpectEq(1, result["cargo lost"]);
+    ExpectEq(2, Wagon->getCargoQuantity(grainItem),
+        "Cargo reserved for the assigned contract is protected");
+    ExpectEq(1, Wagon->getCargoQuantity("unreserved cargo"),
+        "Surrender removes exactly one unit of permitted cargo");
+    ExpectSubStringMatch("surrender one unit of unreserved cargo",
+        implode(Player->caughtMessages(), "\n"));
+    ExpectEq(1, journey["continues"],
+        "Surrender ends the encounter but allows the journey to continue");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void SurrenderIsHiddenWhenAllCargoIsContractReserved()
+{
+    Wagon->removeCargo("grain", 3);
+    string *grainItems =
+        getService("trading")->getItemListForType("grain");
+    ExpectTrue(sizeof(grainItems) > 0);
+    string grainItem = sizeof(grainItems) ? grainItems[0] : "grain";
+    if (sizeof(grainItems))
+    {
+        Wagon->addCargo(grainItem, 2);
+    }
+    Player->acceptContract("surrender-grain-only", ([
+        "item type": "grain",
+        "quantity": 2,
+        "delivered": 0
+    ]));
+    Player->assignVehicleToTradeRun("surrender-grain-only", Wagon);
+
+    createEventSelector(([
+        "type": "overland",
+        "days": 3,
+        "danger": 80
+    ]), "bandits");
+    resetPlayerMessages();
+    Selector->initiateSelector(Player);
+
+    ExpectEq("0", findOptionByText("Surrender 1 unit"),
+        "Reserved cargo is never offered as surrender tribute");
+    mapping journey = getService("travel")->getPendingJourney(Player);
+    int currentCargo = Wagon->getCargoQuantity(grainItem);
+    int enemyStrength = 3 + journey["route info"]["danger"] / 40;
+    mapping reservedCargoSurrender = ([
+        "order": "surrender",
+        "round": 1,
+        "rolls": ([ "cargo lost": 1 ]),
+        "damage": 0,
+        "structure after": Wagon->getCurrentStructure(),
+        "cargo item": grainItem,
+        "cargo after": currentCargo - 1,
+        "cargo lost": 1,
+        "continues": 1,
+        "outcome": "surrendered",
+        "enemy strength before": enemyStrength,
+        "enemy strength after": enemyStrength,
+        "loot": 0
+    ]);
+    ExpectEq(0, getService("travel")->commitJourneyEncounterResult(Player,
+        JourneyId, "bandits", "surrender", reservedCargoSurrender),
+        "The persisted resolver must also reject reserved cargo loss");
+    ExpectEq(currentCargo, Wagon->getCargoQuantity(grainItem));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void SurrenderPreservesCargoReservedByTheJourneyHaulingOrder()
+{
+    mapping routeInfo = ([
+        "type": "overland",
+        "days": 3,
+        "danger": 80
+    ]);
+    if (objectp(Selector))
+    {
+        destruct(Selector);
+    }
+    Selector = clone_object(
+        "/lib/modules/domains/trading/selectors/travelEventSelector.c");
+    Selector->setVehicle(Wagon);
+    Selector->setEncounterUser(Player);
+    Selector->setRouteInfo(routeInfo);
+    Selector->setDestination("Hillgarath");
+    Selector->setEventTypeForTesting("bandits");
+    JourneyId = sprintf("haul-surrender-%d-%d", time(),
+        random(1000000000));
+    mapping eventData = Selector->getJourneyEventData();
+    Player->setCurrentLocation("eledhel");
+    ExpectEq(1, getService("travel")->beginHaulingJourney(Player, JourneyId,
+        "eledhel", "Hillgarath", routeInfo, 0, Wagon, eventData, ([
+            "item": "grain",
+            "max batch": 2,
+            "reserve floor": 1,
+            "minimum sell price": 0,
+            "allow partial fill": 0,
+            "failure policy": "pause"
+        ])));
+    Selector->setJourneyId(JourneyId);
+    Selector->setJourneyEventData(eventData);
+    move_object(Selector, Player);
+    Selector->registerEvent(this_object());
+
+    resetPlayerMessages();
+    Selector->initiateSelector(Player);
+    command(findOptionByText("Surrender 1 unit"), Player);
+
+    mapping journey = getService("travel")->getPendingJourney(Player);
+    ExpectEq(2, journey["hauling order"]["quantity"]);
+    ExpectEq("grain", journey["encounter result"]["cargo item"]);
+    ExpectEq(1, journey["encounter result"]["cargo lost"]);
+    ExpectEq(2, Wagon->getCargoQuantity("grain"),
+        "The committed hauling quantity remains aboard after surrender");
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void StaleOrderDoesNotChangeTheVehicle()
 {
     createEventSelector(([
         "type": "overland",
         "days": 3,
         "danger": 80
-    ]), "pirates");
+    ]), "bandits");
     resetPlayerMessages();
     Selector->initiateSelector(Player);
 
@@ -755,7 +1048,7 @@ void StaleOrderDoesNotChangeTheVehicle()
         "loot": 0
     ]);
     ExpectEq(1, getService("travel")->commitJourneyEncounterResult(Player,
-        JourneyId, "pirates", "guard", result));
+        JourneyId, "bandits", "guard", result));
     ExpectEq(1,
         getService("travel")->applyJourneyEncounterResult(Player, JourneyId));
     command(engage, Player);
@@ -774,7 +1067,7 @@ void InvalidTacticalOrderIsRejected()
         "type": "overland",
         "days": 3,
         "danger": 80
-    ]), "pirates");
+    ]), "bandits");
     int structureBefore = Wagon->getCurrentStructure();
     mapping invalidResult = ([
         "order": "plunder",
@@ -789,7 +1082,7 @@ void InvalidTacticalOrderIsRejected()
     ]);
 
     ExpectEq(0, getService("travel")->commitJourneyEncounterResult(Player,
-        JourneyId, "pirates", "plunder", invalidResult));
+        JourneyId, "bandits", "plunder", invalidResult));
     ExpectEq("encounter",
         getService("travel")->getPendingJourney(Player)["status"]);
     ExpectEq(structureBefore, Wagon->getCurrentStructure());
@@ -802,7 +1095,7 @@ void EngagingCanDestroyTheVehicleAndStopTheJourney()
         "type": "overland",
         "days": 3,
         "danger": 80
-    ]), "pirates");
+    ]), "bandits");
     Wagon->takeDamage(Wagon->getMaxStructure() - 1);
     resetPlayerMessages();
     Selector->initiateSelector(Player);
@@ -925,6 +1218,59 @@ void FlotsamRewardIsAppliedOnlyWhenTheEventIsResolved()
         implode(Player->caughtMessages(), "\n"));
     ExpectTrue(Player->getCash() > initialCash,
         "Resolving flotsam should grant its reward");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void NoneEventContinuesWithoutChangingVehicleOrCash()
+{
+    createEventSelector(([
+        "type": "overland",
+        "days": 3,
+        "danger": 80
+    ]), "none");
+    int initialCash = Player->getCash();
+    int initialStructure = Wagon->getCurrentStructure();
+    mapping journey = getService("travel")->getPendingJourney(Player);
+    ExpectEq("none", journey["event data"]["type"],
+        "The selected no-incident event must be saved with the journey");
+
+    resetPlayerMessages();
+    Selector->initiateSelector(Player);
+    ExpectSubStringMatch("route is quiet",
+        implode(Player->caughtMessages(), "\n"));
+    ExpectEq(initialCash, Player->getCash(),
+        "Displaying a quiet route must not change cash");
+    ExpectEq(initialStructure, Wagon->getCurrentStructure(),
+        "Displaying a quiet route must not damage the vehicle");
+
+    string continueOption = findOptionByText("Continue Journey");
+    command(continueOption, Player);
+    ExpectSubStringMatch("arrive",
+        implode(Player->caughtMessages(), "\n"));
+    ExpectEq(initialCash, Player->getCash(),
+        "A quiet route must not grant or deduct cash");
+    ExpectEq(initialStructure, Wagon->getCurrentStructure(),
+        "A quiet route must not damage the vehicle");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RouteWithoutCombatPresenceCannotRollACombatEvent()
+{
+    Selector = clone_object(
+        "/lib/modules/domains/trading/selectors/travelEventSelector.c");
+    Selector->setVehicle(Wagon);
+    Selector->setRouteInfo(([
+        "type": "overland",
+        "days": 3,
+        "danger": 80,
+        "combat events configured": 1,
+        "pirates present": 0,
+        "bandits present": 0
+    ]));
+
+    mapping eventData = Selector->getJourneyEventData();
+    ExpectFalse(member(({ "pirates", "bandits" }), eventData["type"]) >= 0,
+        "Combat events require an explicitly present opponent");
 }
 
 /////////////////////////////////////////////////////////////////////////////

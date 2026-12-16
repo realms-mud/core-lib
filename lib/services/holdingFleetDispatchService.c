@@ -33,8 +33,9 @@ private nomask object registeredPort(string portName)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask mapping dispatchEventData(object vehicle, mapping route,
-    string destination, string eventType)
+private nomask mapping dispatchEventData(object user, object vehicle,
+    mapping route, string destination, string eventType,
+    mapping cooldowns)
 {
     mapping ret = ([]);
     object selector = clone_object(
@@ -43,10 +44,12 @@ private nomask mapping dispatchEventData(object vehicle, mapping route,
     if (objectp(selector) && objectp(vehicle) && mappingp(route))
     {
         selector->setVehicle(vehicle);
+        selector->setEncounterUser(user);
+        selector->setEncounterCooldowns(cooldowns);
         selector->setRouteInfo(route);
         selector->setDestination(destination);
         if (member(({ "pirates", "bandits", "storm", "merchant",
-            "flotsam" }), eventType) >= 0)
+            "flotsam", "none", "faction patrol" }), eventType) >= 0)
         {
             selector->setEventTypeForTesting(eventType);
         }
@@ -185,7 +188,7 @@ public nomask int setEncounterForTesting(int dangerRoll, string eventType,
             "/lib/tests/framework/testFixture.c") >= 0 &&
         intp(dangerRoll) && dangerRoll >= 0 && dangerRoll < 100 &&
         member(({ "", "pirates", "bandits", "storm", "merchant",
-            "flotsam" }), eventType) >= 0 &&
+            "flotsam", "none", "faction patrol" }), eventType) >= 0 &&
         mappingp(rollOverrides))
     {
         dispatchEncounterRollForTesting = dangerRoll;
@@ -198,7 +201,7 @@ public nomask int setEncounterForTesting(int dangerRoll, string eventType,
 
 /////////////////////////////////////////////////////////////////////////////
 public nomask mapping getRecurringDispatchEncounterForDueWork(
-    object vehicle, mapping route, string destination)
+    object vehicle, mapping route, string destination, mapping cooldowns)
 {
     int dangerRoll = dispatchEncounterRollForTesting >= 0 ?
         dispatchEncounterRollForTesting : random(100);
@@ -206,7 +209,8 @@ public nomask mapping getRecurringDispatchEncounterForDueWork(
     mapping ret = ([
         "roll": dangerRoll,
         "event data": dangerRoll < route["danger"] ?
-            dispatchEventData(vehicle, route, destination, eventType) : ([])
+            dispatchEventData(0, vehicle, route, destination, eventType,
+                cooldowns) : ([])
     ]);
 
     dispatchEncounterRollForTesting = -1;
@@ -1263,12 +1267,16 @@ public nomask mapping startHoldingFleetDispatch(object user,
             mapping company = dispatchCompany(user);
             mapping nextRecords = pruneDispatchRecords(records);
             mapping route = routeResult["route"];
+            mapping previousCooldowns =
+                function_exists("getTravelEncounterCooldowns", user) ?
+                user->getTravelEncounterCooldowns() : ([]);
             int dangerRoll = dispatchEncounterRollForTesting >= 0 ?
                 dispatchEncounterRollForTesting : random(100);
             string eventType = dispatchEncounterTypeForTesting;
             int encounterTriggered = dangerRoll < route["danger"];
             mapping eventData = encounterTriggered ?
-                dispatchEventData(vehicle, route, destination, eventType) :
+                dispatchEventData(user, vehicle, route, destination,
+                    eventType, 0) :
                 ([]);
             dispatchEncounterRollForTesting = -1;
             dispatchEncounterTypeForTesting = "";
@@ -1305,7 +1313,13 @@ public nomask mapping startHoldingFleetDispatch(object user,
             }
             nextRecords[requestId] = record;
             company["holding fleet dispatches"] = nextRecords;
-            if (persistDispatchOwner(user))
+            mapping nextCooldowns = getService("travel")->
+                updatedTravelEncounterCooldowns(previousCooldowns,
+                    eventData, departureMinute);
+            int cooldownSaved =
+                !function_exists("setTravelEncounterCooldowns", user) ||
+                user->setTravelEncounterCooldowns(nextCooldowns);
+            if (cooldownSaved && persistDispatchOwner(user))
             {
                 ret = ([
                     "success": 1,
@@ -1317,6 +1331,10 @@ public nomask mapping startHoldingFleetDispatch(object user,
             {
                 company["holding fleet dispatches"] = previousRecords;
                 vehicle->set("home location", home);
+                if (function_exists("setTravelEncounterCooldowns", user))
+                {
+                    user->setTravelEncounterCooldowns(previousCooldowns);
+                }
                 ret["reason"] = "The dispatch could not be saved.";
             }
         }
@@ -1507,7 +1525,8 @@ public nomask mapping resolveHoldingFleetDispatchEvent(object user,
             validChoice = 1;
         }
         else if (choice == "continue" &&
-            member(({ "storm", "merchant", "flotsam" }), eventType) >= 0)
+            member(({ "storm", "merchant", "flotsam", "none" }),
+                eventType) >= 0)
         {
             validChoice = 1;
         }
@@ -1940,7 +1959,8 @@ private nomask int vehicleMatchesDispatchId(object *vehicles,
 private nomask int validDispatchEventData(mapping eventData)
 {
     return mappingp(eventData) &&
-        member(({ "pirates", "bandits", "storm", "merchant", "flotsam" }),
+        member(({ "pirates", "bandits", "storm", "merchant", "flotsam",
+            "none" }),
             eventData["type"]) >= 0 &&
         intp(eventData["damage"]) && eventData["damage"] >= 0 &&
         intp(eventData["loot"]) && eventData["loot"] >= 0 &&
@@ -1978,7 +1998,9 @@ private nomask int validDispatchEncounter(mapping dispatch)
     if (dispatch["status"] == "encounter" ||
         member(dispatch, "event data"))
     {
-        ret = validDispatchEventData(dispatch["event data"]);
+        ret = validDispatchEventData(dispatch["event data"]) &&
+            getService("travel")->validTravelEventForRoute(
+                dispatch["route"], dispatch["event data"]);
     }
     if (ret && dispatch["status"] == "encounter" &&
         member(({ "pirates", "bandits" }),

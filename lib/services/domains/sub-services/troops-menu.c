@@ -18,12 +18,30 @@ private nomask int addDomainCampaignOrderOption(mapping ret,
             "Commit withdrawal order",
         "type": "campaign-domain-order",
         "campaign": domainCampaign["id"],
+        "round id": domainCampaign["round id"],
         "order": order,
         "description": order == "assault" ?
             "Commit to assault the mapped defense edge. This order cannot "
                 "be changed after it is saved.\n" :
             "Commit to withdraw before the assault. This ends the campaign "
                 "without casualties or map changes.\n",
+        "canShow": 1
+    ]), counter);
+    return counter;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int addDomainCampaignDefenseOrderOption(mapping ret,
+    mapping domainCampaign, int counter)
+{
+    counter = appendMenuEntry(ret, ([
+        "name": "Commit defensive hold order",
+        "type": "campaign-domain-defense-order",
+        "campaign": domainCampaign["id"],
+        "round id": domainCampaign["round id"],
+        "order": "hold",
+        "description": "Hold the mapped defense edge. This readies the "
+            "defenders for the committed assault and cannot be changed.\n",
         "canShow": 1
     ]), counter);
     return counter;
@@ -49,25 +67,45 @@ private nomask int addDomainCampaignMenu(mapping ret, mapping domainCampaign,
     {
         if (campaignActive && !stringp(domainCampaign["order"]))
         {
+            string description = sprintf("Attacker: %s; defender: %s.\n"
+                "Round %d. Target %s: %s %s to %s.\n"
+                "Commit an assault or withdraw before resolution.\n",
+                domainCampaign["attacker holding"],
+                domainCampaign["defender holding"],
+                to_int(domainCampaign["round"]),
+                targetType,
+                domainCampaign["target edge"]["segment"],
+                domainCampaign["target edge"]["direction"],
+                domainCampaign["target edge"]["destination"]);
+            if (mappingp(domainCampaign["last round result"]))
+            {
+                description += sprintf("Previous round: %s\n",
+                    domainCampaign["last round result"]["objective"]);
+            }
             counter = appendMenuEntry(ret, ([
                 "name": "Choose campaign order",
                 "type": "campaign",
                 "campaign": domainCampaign["id"],
-                "description": sprintf("Attacker: %s; defender: %s.\n"
-                    "Target %s: %s %s to %s.\n"
-                    "Commit an assault or withdraw before resolution.\n",
-                    domainCampaign["attacker holding"],
-                    domainCampaign["defender holding"],
-                    targetType,
-                    domainCampaign["target edge"]["segment"],
-                    domainCampaign["target edge"]["direction"],
-                    domainCampaign["target edge"]["destination"]),
+                "description": description,
                 "canShow": 1
             ]), counter);
             counter = addDomainCampaignOrderOption(ret, domainCampaign,
                 "assault", counter);
             counter = addDomainCampaignOrderOption(ret, domainCampaign,
                 "withdraw", counter);
+        }
+        else if (campaignActive &&
+            domainCampaign["order"] == "assault" &&
+            !stringp(domainCampaign["defender order"]))
+        {
+            counter = appendMenuEntry(ret, ([
+                "name": "Awaiting defender readiness",
+                "type": "campaign",
+                "campaign": domainCampaign["id"],
+                "description": "The defender must commit a hold order "
+                    "before the assault can resolve.\n",
+                "canShow": 1
+            ]), counter);
         }
         else
         {
@@ -76,6 +114,7 @@ private nomask int addDomainCampaignMenu(mapping ret, mapping domainCampaign,
                     "Retry campaign outcome recovery",
                 "type": "campaign-domain-resolve",
                 "campaign": domainCampaign["id"],
+                "round id": domainCampaign["round id"],
                 "description": sprintf("Attacker: %s; defender: %s.\n"
                     "Target %s: %s %s to %s.\nOrder: %s.\n",
                     domainCampaign["attacker holding"],
@@ -92,15 +131,34 @@ private nomask int addDomainCampaignMenu(mapping ret, mapping domainCampaign,
     }
     else if (domainCampaignDefending)
     {
-        counter = appendMenuEntry(ret, ([
-            "name": "Inspect incoming same-player campaign",
-            "type": "campaign",
-            "campaign": domainCampaign["id"],
-            "description": sprintf("This holding is defending against "
-                "%s. Resolve the campaign from the attacker holding.\n",
-                domainCampaign["attacker holding"]),
-            "canShow": 1
-        ]), counter);
+        if (campaignActive &&
+            domainCampaign["order"] == "assault" &&
+            !stringp(domainCampaign["defender order"]))
+        {
+            counter = appendMenuEntry(ret, ([
+                "name": "Prepare the defense",
+                "type": "campaign",
+                "campaign": domainCampaign["id"],
+                "description": sprintf("This holding is defending against "
+                    "%s. Commit a hold order to ready the defenders.\n",
+                    domainCampaign["attacker holding"]),
+                "canShow": 1
+            ]), counter);
+            counter = addDomainCampaignDefenseOrderOption(ret,
+                domainCampaign, counter);
+        }
+        else
+        {
+            counter = appendMenuEntry(ret, ([
+                "name": "Inspect incoming same-player campaign",
+                "type": "campaign",
+                "campaign": domainCampaign["id"],
+                "description": sprintf("This holding is defending against "
+                    "%s. Resolve the campaign from the attacker holding.\n",
+                    domainCampaign["attacker holding"]),
+                "canShow": 1
+            ]), counter);
+        }
     }
     return counter;
 }

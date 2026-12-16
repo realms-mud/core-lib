@@ -5,6 +5,8 @@ virtual inherit
     "/lib/services/travel-sub-services/validation.c";
 virtual inherit
     "/lib/services/travel-sub-services/encounter-resolution.c";
+virtual inherit
+    "/lib/services/travel-sub-services/encounter-catalog.c";
 
 /////////////////////////////////////////////////////////////////////////////
 private nomask mapping journeyForOwner(object user)
@@ -99,7 +101,7 @@ private nomask int journeyCanBegin(object user, string requestId,
         intp(routeInfo["danger"]) && routeInfo["danger"] >= 0 &&
         routeInfo["danger"] <= 100 && intp(travelCost) &&
         travelCost >= 0 && mappingp(eventData) &&
-        (!hasEvent || validTravelEventData(eventData)) &&
+        (!hasEvent || validTravelEventForUser(user, routeInfo, eventData)) &&
         !activeJourney(currentJourney) &&
         objectp(user) && user->getCurrentLocation() == origin &&
         departureMinute >= 0 && cash >= travelCost && vehicleIndex >= 0 &&
@@ -134,18 +136,37 @@ private nomask mapping newJourneyState(string requestId, string origin,
 
 /////////////////////////////////////////////////////////////////////////////
 private nomask int saveNewJourney(object user, mapping journey,
-    mapping previousJourney, int cash, int travelCost)
+    mapping previousJourney, mapping previousCooldowns, int cash,
+    int travelCost, int departureMinute)
 {
     int ret = 0;
+    mapping nextCooldowns = mappingp(previousCooldowns) ?
+        copyTravelValue(previousCooldowns) : ([]);
+    mapping eventData = mappingp(journey["event data"]) ?
+        journey["event data"] : ([]);
 
-    setJourneyForOwner(user, journey);
-    user->setTravelJourneyCash(cash - travelCost);
-    ret = 1;
-    if (!persistJourneyOwner(user))
+    if (function_exists("setTravelEncounterCooldowns", user))
+    {
+        nextCooldowns = updatedTravelEncounterCooldowns(previousCooldowns,
+            eventData, departureMinute);
+    }
+
+    ret = setJourneyForOwner(user, journey) &&
+        user->setTravelJourneyCash(cash - travelCost) &&
+        (!function_exists("setTravelEncounterCooldowns", user) ||
+            user->setTravelEncounterCooldowns(nextCooldowns));
+    if (ret)
+    {
+        ret = persistJourneyOwner(user);
+    }
+    if (!ret)
     {
         user->setTravelJourneyCash(cash);
         setJourneyForOwner(user, previousJourney);
-        ret = 0;
+        if (function_exists("setTravelEncounterCooldowns", user))
+        {
+            user->setTravelEncounterCooldowns(previousCooldowns);
+        }
     }
     return ret;
 }
@@ -158,6 +179,9 @@ private nomask int beginJourneyWithOrder(object user, string requestId,
 {
     int ret = 0;
     mapping previousJourney = journeyForOwner(user);
+    mapping previousCooldowns = objectp(user) &&
+        function_exists("getTravelEncounterCooldowns", user) ?
+        user->getTravelEncounterCooldowns() : ([]);
     object *fleet = objectp(user) &&
         function_exists("getVehicles", user) ? user->getVehicles() : ({});
     int vehicleIndex = member(fleet, vehicle);
@@ -177,8 +201,8 @@ private nomask int beginJourneyWithOrder(object user, string requestId,
         mapping journey = newJourneyState(requestId, origin, destination,
             routeInfo, travelCost, vehicleIndex, departureMinute, eventData,
             hasEvent, haulingOrder);
-        ret = saveNewJourney(user, journey, previousJourney, cash,
-            travelCost);
+        ret = saveNewJourney(user, journey, previousJourney,
+            previousCooldowns, cash, travelCost, departureMinute);
     }
     return ret;
 }
@@ -319,12 +343,56 @@ private nomask int validEncounterCommit(mapping journey, string requestId,
         member(({ "pirates", "bandits" }), eventType) >= 0 &&
         mappingp(journey["event data"]) &&
         journey["event data"]["type"] == eventType &&
-        member(({ "engage", "guard", "retreat" }), order) >= 0 &&
+        member(({ "engage", "guard", "retreat", "surrender" }), order) >= 0 &&
         validTravelEncounterResult(result) &&
         result["order"] == order &&
         (!member(result, "round") || result["round"] == round) &&
         (!member(result, "enemy strength before") ||
             result["enemy strength before"] == enemyStrength);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int validEncounterCargoResult(object user, object vehicle,
+    string requestId, string order, mapping result)
+{
+    int ret = 1;
+    string item = result["cargo item"];
+    int lost = result["cargo lost"];
+
+    if (sizeof(item))
+    {
+        int current = objectp(vehicle) ?
+            vehicle->getCargoQuantity(item) : 0;
+        int loss = current - result["cargo after"];
+        mapping permitted =
+            getPermittedTravelEncounterCargo(user, vehicle, requestId);
+        ret = mappingp(permitted) && member(permitted, item) &&
+            loss > 0 && loss <= permitted[item] &&
+            (!member(result, "cargo lost") ||
+                (intp(lost) && lost == loss));
+
+        if (ret && order == "surrender")
+        {
+            mapping offer = getTravelEncounterSurrenderCargo(user,
+                vehicle, requestId);
+            ret = mappingp(offer) && sizeof(offer) &&
+                item == offer["item"] && loss == 1 && intp(lost) &&
+                lost == 1 && result["damage"] == 0 &&
+                result["structure after"] ==
+                    vehicle->getCurrentStructure() &&
+                result["continues"] == 1 &&
+                result["outcome"] == "surrendered";
+        }
+    }
+    else
+    {
+        ret = !intp(lost) || lost == 0;
+        if (ret && order == "surrender")
+        {
+            ret = 0;
+        }
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -364,9 +432,11 @@ public nomask int commitJourneyEncounterResult(object user,
     mapping previousJourney = copyTravelValue(journey);
     int round = journeyEncounterRound(journey);
     int enemyStrength = journeyEnemyStrength(journey);
+    object vehicle = getJourneyVehicle(user, requestId);
 
     if (validEncounterCommit(journey, requestId, eventType, order, result,
-        round, enemyStrength))
+        round, enemyStrength) &&
+        validEncounterCargoResult(user, vehicle, requestId, order, result))
     {
         mapping committedResult =
             committedEncounterResult(result, round, enemyStrength);

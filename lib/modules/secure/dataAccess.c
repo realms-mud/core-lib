@@ -663,6 +663,55 @@ public nomask mapping completeSharedCampaignAndSaveRuntimeDomainSnapshot(
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask mapping advanceSharedCampaignAndSaveRuntimeDomainSnapshot(
+    string player, mapping playerData, string campaignId,
+    int expectedCampaignRevision, mapping payload)
+{
+    mapping ret = 0;
+    int authorized = canAccessDatabase(previous_object());
+
+    if (!authorized)
+    {
+        raise_error("Unauthorized shared campaign advancement request.\n");
+    }
+    else if (!stringp(player) || !sizeof(player) || sizeof(player) > 40 ||
+        !mappingp(playerData) || !mappingp(playerData["holdings"]) ||
+        !mappingp(playerData["henchmen"]) ||
+        !intp(playerData["runtime domain revision"]) ||
+        playerData["runtime domain revision"] < 0 ||
+        !mappingp(payload) || payload["phase"] != "orders")
+    {
+        raise_error("Invalid shared campaign advancement request.\n");
+    }
+    else
+    {
+        if (!mappingp(playerData["trader"]))
+        {
+            playerData["trader"] = ([]);
+        }
+        string snapshot = serializeRuntimeDomainSnapshot(playerData);
+        if (!stringp(snapshot) || !sizeof(snapshot))
+        {
+            raise_error("Runtime domain snapshot is not serializable.\n");
+        }
+        else
+        {
+            ret = advanceSharedCampaignWithRuntimeDomainSnapshot(
+                campaignId, expectedCampaignRevision, player,
+                playerData["runtime domain revision"], snapshot, payload);
+            if (mappingp(ret))
+            {
+                playerData["runtime domain revision"]++;
+                ret["runtime domain revision"] =
+                    playerData["runtime domain revision"];
+            }
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask mapping queryLocalMarketSettlement(string playerName,
     string quoteId)
 {

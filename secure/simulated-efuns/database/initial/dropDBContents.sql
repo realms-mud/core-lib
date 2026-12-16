@@ -188,6 +188,8 @@ drop procedure if exists claimRuntimeResourceSite;
 ##
 drop procedure if exists completeSharedCampaignWithRuntimeDomainSnapshot;
 ##
+drop procedure if exists advanceSharedCampaignWithRuntimeDomainSnapshot;
+##
 drop procedure if exists createSharedCampaign;
 ##
 drop procedure if exists loadSharedCampaign;

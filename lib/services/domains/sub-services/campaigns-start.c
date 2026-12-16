@@ -83,12 +83,18 @@ private nomask int savePlayerCampaignStart(object player, mapping holdings,
     int ret = 0;
     mapping payload = ([
         "phase": "orders",
+        "round": 1,
+        "round id": campaignId + ":round:1",
         "attacker holding": attackerLocation,
         "defender holding": defenderLocation,
         "attacker unit": attacker + ([]),
         "attacker unit id": attackerUnitId,
         "defender unit": defender + ([]),
         "defender unit id": defender["unit id"],
+        "attacker attack bonus": to_int(
+            service->getOwnerCombatBonus(player, "attack") * 100.0),
+        "defender defense bonus": to_int(
+            service->getOwnerCombatBonus(player, "defense") * 100.0),
         "target edge": targetEdge + ([])
     ]);
     mapping created = 0;

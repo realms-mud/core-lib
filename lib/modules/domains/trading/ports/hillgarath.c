@@ -29,11 +29,11 @@ public void Setup()
     addImportNeed("spices", 1.25);         // 25% markup - luxury demand
 
     // Trade routes
-    addTradeRoute("overland", "Ethyl-Tirath", 16);
-    addTradeRoute("overland", "Eledhel", 18);
-    addTradeRoute("river", "Tiraeth", 12);
-    addTradeRoute("river", "Serach", 22);
-    addTradeRoute("maritime", "Orothysse", 24);
+    addTradeRoute("overland", "Ethyl-Tirath", 16, ({ "bandits" }));
+    addTradeRoute("overland", "Eledhel", 18, ({ "bandits" }));
+    addTradeRoute("river", "Tiraeth", 12, ({ "bandits" }));
+    addTradeRoute("river", "Serach", 22, ({ "bandits" }));
+    addTradeRoute("maritime", "Orothysse", 24, ({ "pirates" }));
 
     ::Setup();
 }

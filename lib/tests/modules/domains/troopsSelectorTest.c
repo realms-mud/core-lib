@@ -11,6 +11,7 @@ object Restored;
 object Retry;
 object Unauthorized;
 object InventoryUnit;
+object *BonusCampaignOwners;
 
 /////////////////////////////////////////////////////////////////////////////
 private mapping playerHoldingsForCampaign(object player)
@@ -119,6 +120,16 @@ private int commitPlayerDomainCampaignOrder(object player,
 
 /////////////////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////////
+private int commitPlayerDomainCampaignDefenseOrder(object player,
+    string defenderLocation, string campaignId, string order)
+{
+    int ret = getService("domain")->
+        commitPlayerDomainCampaignDefenseOrder(player,
+            playerHoldingsForCampaign(player), defenderLocation, campaignId,
+            order);
+    return ret;
+}
+
 private mapping playerDomainCampaign(object player, string location)
 {
     mapping ret = getService("domain")->getPlayerDomainCampaign(player,
@@ -132,6 +143,77 @@ private mapping resolvePlayerDomainCampaign(object player, string location,
 {
     mapping ret = getService("domain")->resolvePlayerDomainCampaign(player,
         playerHoldingsForCampaign(player), location, campaignId);
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private mapping resolveOwnerBonusCampaign(object owner, string trait)
+{
+    mapping ret = ([]);
+    mapping attackerProvider = ([
+        "type": "domain section",
+        "holding": "argalach castle",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    mapping defenderProvider = ([
+        "type": "domain section",
+        "holding": "argalen keep",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    string attackerId = "owner-bonus-attacker";
+    string defenderId = "owner-bonus-defender";
+    string campaignId = sprintf("owner-bonus:%s", owner->RealName());
+
+    if (stringp(trait))
+    {
+        owner->addTrait(trait);
+    }
+    owner->addPlayerHolding("argalach castle");
+    owner->addPlayerHolding("argalen keep");
+    owner->seedDomainCampaignProviderForTest("argalach castle", "keep",
+        "Tall Square Stone Keep");
+    owner->seedDomainCampaignProviderForTest("argalen keep", "keep",
+        "Tall Square Stone Keep");
+    owner->seedDomainUnitForTest("argalach castle", attackerId, "knight",
+        attackerProvider, 3);
+    owner->seedDomainUnitForTest("argalen keep", defenderId, "knight",
+        defenderProvider, 5);
+
+    mapping targets = playerDomainCampaignTargets(owner, "argalach castle",
+        attackerId);
+    mapping target = mappingp(targets["argalen keep"]) ?
+        targets["argalen keep"] : 0;
+
+    if (mappingp(target) &&
+        startPlayerDomainCampaign(owner, "argalach castle",
+            "argalen keep", attackerId, campaignId,
+            target["target edge"]) &&
+        commitPlayerDomainCampaignOrder(owner, "argalach castle",
+            campaignId, "assault") &&
+        commitPlayerDomainCampaignDefenseOrder(owner, "argalen keep",
+            campaignId, "hold"))
+    {
+        if (stringp(trait))
+        {
+            owner->removeTrait(trait);
+        }
+        mapping result = resolvePlayerDomainCampaign(owner,
+            "argalach castle", campaignId);
+        if (mappingp(result))
+        {
+            mapping replay = getService("domain")->
+                resolvePlayerDomainCampaign(owner,
+                    playerHoldingsForCampaign(owner), "argalach castle",
+                    campaignId, result["round id"]);
+            ret = ([
+                "result": result,
+                "replay": replay,
+                "campaign": playerDomainCampaign(owner, "argalach castle")
+            ]);
+        }
+    }
     return ret;
 }
 
@@ -164,14 +246,16 @@ void Init()
         "resolveNpcEnclaveCampaign",
         "startNpcEnclaveCampaign", "commitNpcEnclaveCampaignOrder",
         "startPlayerDomainCampaign", "commitPlayerDomainCampaignOrder",
+        "commitPlayerDomainCampaignDefenseOrder",
         "playerDomainCampaign",
-        "resolvePlayerDomainCampaign" });
+        "resolvePlayerDomainCampaign", "resolveOwnerBonusCampaign" });
 }
 
 /////////////////////////////////////////////////////////////////////////////
 void Setup()
 {
     InventoryUnit = 0;
+    BonusCampaignOwners = ({});
     setRestoreCaller(this_object());
     Database =
         clone_object("/lib/tests/modules/secure/fakeDatabase.c");
@@ -215,6 +299,13 @@ void CleanUp()
     if (objectp(InventoryUnit))
     {
         destruct(InventoryUnit);
+    }
+    foreach (object owner in BonusCampaignOwners)
+    {
+        if (objectp(owner))
+        {
+            destruct(owner);
+        }
     }
     if (objectp(Player))
     {
@@ -669,6 +760,14 @@ void CrossHoldingCampaignReplaysAfterOutcomeSnapshotInterruption()
         campaignId, "assault"));
     ExpectFalse(commitPlayerDomainCampaignOrder(Player, "argalach castle",
         campaignId, "withdraw"), "the committed order cannot be replaced");
+    ExpectFalse(mappingp(resolvePlayerDomainCampaign(Player,
+        "argalach castle", campaignId)),
+        "an assault waits for defender readiness");
+    ExpectTrue(commitPlayerDomainCampaignDefenseOrder(Player,
+        "argalen keep", campaignId, "hold"));
+    ExpectFalse(commitPlayerDomainCampaignDefenseOrder(Player,
+        "argalen keep", campaignId, "hold"),
+        "defender readiness cannot be recommitted");
     beforeResolution = Player->snapshotDomainsForTest();
     Player->restoreDomainsForTest(beforeResolution);
     ExpectTrue(mappingp(resolvePlayerDomainCampaign(Player, "argalach castle",
@@ -696,6 +795,166 @@ void CrossHoldingCampaignReplaysAfterOutcomeSnapshotInterruption()
     ExpectEq(4, Restored->getDomainUnitRoster("argalach castle")
         [attackerId]["strength"]);
     ExpectEq(4, Restored->getDomainUnitRoster("argalen keep")
+        [defenderId]["strength"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FailedPlayerCampaignPersistsNextRoundAndReplaysRoundResults()
+{
+    mapping attackerProvider = ([
+        "type": "domain section",
+        "holding": "argalen keep",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    mapping defenderProvider = ([
+        "type": "domain section",
+        "holding": "argalach castle",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    string attackerId = "argalen:keep:knight:rounds";
+    string defenderId = "argalach:keep:knight:rounds";
+    string campaignId = sprintf("rounds:%d", time());
+
+    Player->addPlayerHolding("argalen keep");
+    Player->seedDomainCampaignProviderForTest("argalen keep", "keep",
+        "Tall Square Stone Keep");
+    Player->seedDomainCampaignProviderForTest("argalach castle", "keep",
+        "Tall Square Stone Keep");
+    Player->seedDomainUnitForTest("argalen keep", attackerId, "knight",
+        attackerProvider, 3);
+    Player->seedDomainUnitForTest("argalach castle", defenderId, "knight",
+        defenderProvider, 5);
+
+    mapping targets = playerDomainCampaignTargets(Player,
+        "argalen keep", attackerId);
+    mapping target = mappingp(targets["argalach castle"]) ?
+        targets["argalach castle"] : 0;
+    if (!mappingp(target))
+    {
+        raise_error("Expected a campaign target at Argalach Castle.\n");
+    }
+    mapping edge = 0;
+    foreach (mapping candidate in target["target edges"])
+    {
+        if (candidate["edge action"] == "breach")
+        {
+            edge = candidate;
+        }
+    }
+    ExpectTrue(mappingp(edge));
+    ExpectTrue(startPlayerDomainCampaign(Player, "argalen keep",
+        "argalach castle", attackerId, campaignId, edge));
+    string firstRoundId = campaignId + ":round:1";
+    int topologyRevision =
+        Player->getDomainTopologyRevision("argalach castle");
+    ExpectTrue(commitPlayerDomainCampaignOrder(Player, "argalen keep",
+        campaignId, "assault"));
+    ExpectTrue(commitPlayerDomainCampaignDefenseOrder(Player,
+        "argalach castle", campaignId, "hold"));
+
+    sqlRows("create trigger sharedCampaignSnapshotFailure before update "
+        "on npcs for each row signal sqlstate '45000' set message_text="
+        "'Injected campaign snapshot failure';");
+    ExpectFalse(mappingp(resolvePlayerDomainCampaign(Player,
+        "argalen keep", campaignId)),
+        "failed round snapshot leaves the first round retryable");
+    ExpectEq(3, Player->getDomainUnitRoster("argalen keep")
+        [attackerId]["strength"]);
+    ExpectEq(5, Player->getDomainUnitRoster("argalach castle")
+        [defenderId]["strength"]);
+    mapping failedCampaign = playerDomainCampaign(Player, "argalen keep");
+    ExpectEq("active", failedCampaign["status"]);
+    ExpectEq(1, failedCampaign["round"]);
+    sqlRows("drop trigger sharedCampaignSnapshotFailure;");
+
+    mapping firstResult = resolvePlayerDomainCampaign(Player,
+        "argalen keep", campaignId);
+    ExpectTrue(mappingp(firstResult));
+    ExpectFalse(firstResult["breach"]);
+    ExpectFalse(firstResult["campaign complete"]);
+    ExpectEq(firstRoundId, firstResult["round id"]);
+    ExpectEq(1, Player->getDomainUnitRoster("argalen keep")
+        [attackerId]["strength"]);
+    ExpectEq(4, Player->getDomainUnitRoster("argalach castle")
+        [defenderId]["strength"]);
+    ExpectEq(topologyRevision,
+        Player->getDomainTopologyRevision("argalach castle"));
+    ExpectFalse(member(Player->getDomainCampaignDamagedEdges(
+        "argalach castle"), edge["segment"] + ":" + edge["direction"]));
+
+    Restored = clone_object("/lib/realizations/player.c");
+    Restored->restore("testtroops");
+    mapping campaign = playerDomainCampaign(Restored, "argalen keep");
+    string secondRoundId = campaignId + ":round:2";
+    ExpectEq("active", campaign["status"]);
+    ExpectEq(2, campaign["round"]);
+    ExpectEq(secondRoundId, campaign["round id"]);
+    ExpectEq(1, campaign["attacker unit"]["strength"]);
+    ExpectEq(4, campaign["defender unit"]["strength"]);
+    ExpectEq(firstRoundId,
+        campaign["round results"][firstRoundId]["round id"]);
+    ExpectFalse(member(campaign, "order"));
+    ExpectFalse(member(campaign, "defender order"));
+
+    mapping repeated = getService("domain")->resolvePlayerDomainCampaign(
+        Restored, Restored->getDomainHoldingsForService(),
+        "argalen keep", campaignId, firstRoundId);
+    ExpectEq(firstResult["objective"], repeated["objective"]);
+    ExpectEq(1, Restored->getDomainUnitRoster("argalen keep")
+        [attackerId]["strength"]);
+    ExpectEq(4, Restored->getDomainUnitRoster("argalach castle")
+        [defenderId]["strength"]);
+    ExpectEq(topologyRevision,
+        Restored->getDomainTopologyRevision("argalach castle"));
+
+    ExpectTrue(getService("domain")->commitPlayerDomainCampaignOrder(
+        Restored, Restored->getDomainHoldingsForService(),
+        "argalen keep", campaignId, "assault", secondRoundId));
+    ExpectFalse(mappingp(getService("domain")->
+        resolvePlayerDomainCampaign(Restored,
+            Restored->getDomainHoldingsForService(), "argalen keep",
+            campaignId, secondRoundId)),
+        "each assault round waits for a new defender hold");
+    mapping defenseMenu = getService("domain")->getTroopsMenu(Restored,
+        "argalach castle");
+    string defenseSelection = 0;
+    foreach (string option in m_indices(defenseMenu))
+    {
+        if (defenseMenu[option]["type"] ==
+            "campaign-domain-defense-order")
+        {
+            defenseSelection = option;
+        }
+    }
+    ExpectTrue(stringp(defenseSelection));
+    ExpectEq(secondRoundId, defenseMenu[defenseSelection]["round id"]);
+    ExpectTrue(getService("domain")->commitPlayerDomainCampaignDefenseOrder(
+        Restored, Restored->getDomainHoldingsForService(), "argalach castle",
+        campaignId, "hold", secondRoundId));
+    mapping finalResult = getService("domain")->resolvePlayerDomainCampaign(
+        Restored, Restored->getDomainHoldingsForService(),
+        "argalen keep", campaignId, secondRoundId);
+    ExpectTrue(mappingp(finalResult));
+    ExpectTrue(finalResult["campaign complete"]);
+    ExpectEq("completed",
+        playerDomainCampaign(Restored, "argalen keep")["status"]);
+    ExpectEq("destroyed", Restored->getDomainUnitRoster("argalen keep")
+        [attackerId]["status"]);
+
+    mapping repeatedFinal = getService("domain")->
+        resolvePlayerDomainCampaign(Restored,
+            Restored->getDomainHoldingsForService(), "argalen keep",
+            campaignId, secondRoundId);
+    ExpectEq(finalResult["objective"], repeatedFinal["objective"]);
+    repeated = getService("domain")->resolvePlayerDomainCampaign(Restored,
+        Restored->getDomainHoldingsForService(), "argalen keep",
+        campaignId, firstRoundId);
+    ExpectEq(firstResult["objective"], repeated["objective"]);
+    ExpectEq(0, Restored->getDomainUnitRoster("argalen keep")
+        [attackerId]["strength"]);
+    ExpectEq(3, Restored->getDomainUnitRoster("argalach castle")
         [defenderId]["strength"]);
 }
 
@@ -744,6 +1003,9 @@ void PlayerDomainCampaignCanWithdrawWithoutCasualtiesOrMapChanges()
     ExpectFalse(result["breach"]);
     ExpectEq(0, result["attacker casualties"][attackerId]);
     ExpectEq(0, result["defender casualties"][defenderId]);
+    ExpectTrue(result["campaign complete"]);
+    ExpectEq("completed",
+        playerDomainCampaign(Player, "argalach castle")["status"]);
     ExpectEq(5, Player->getDomainUnitRoster("argalach castle")
         [attackerId]["strength"]);
     ExpectEq("stationed",
@@ -983,6 +1245,8 @@ void CampaignBreachOpensOnlyTheAuthoredGateAndSurvivesRestore()
         "argalach castle", attackerId, campaignId, gate));
     ExpectTrue(commitPlayerDomainCampaignOrder(Player, "argalen keep",
         campaignId, "assault"));
+    ExpectTrue(commitPlayerDomainCampaignDefenseOrder(Player,
+        "argalach castle", campaignId, "hold"));
     sqlRows("create trigger sharedCampaignSnapshotFailure before update "
         "on npcs for each row signal sqlstate '45000' set message_text="
         "'Injected campaign snapshot failure';");
@@ -1003,7 +1267,11 @@ void CampaignBreachOpensOnlyTheAuthoredGateAndSurvivesRestore()
         campaignId);
     ExpectTrue(mappingp(result));
     ExpectTrue(result["breach"]);
+    ExpectTrue(result["campaign complete"]);
+    ExpectEq(campaignId + ":round:1", result["round id"]);
     ExpectEq("breach", result["edge action"]);
+    ExpectEq("completed",
+        playerDomainCampaign(Player, "argalen keep")["status"]);
     region = Player->getDomainRegion("argalach castle");
     gateRoom = region->getEnvironment("2x0");
     unrelatedRoom = region->getEnvironment("1x0");
@@ -1156,6 +1424,8 @@ void PlayerCampaignAgainstArgalachAddsAnchoredDefenseOnce()
 
     ExpectTrue(commitPlayerDomainCampaignOrder(Player, "argalen keep",
         campaign["id"], "assault"));
+    ExpectTrue(commitPlayerDomainCampaignDefenseOrder(Player,
+        "argalach castle", campaign["id"], "hold"));
     mapping result = resolvePlayerDomainCampaign(Player, "argalen keep",
         campaign["id"]);
     mapping defenderBlueprint = service->getTroopBlueprint("knight");
@@ -1230,6 +1500,50 @@ void SamePlayerCampaignChangesBothRostersAndMappedDefenseOnce()
     command(assaultSelection, Player);
     campaign = playerDomainCampaign(Player, "argalach castle");
     ExpectEq("assault", campaign["order"]);
+    ExpectFalse(mappingp(resolvePlayerDomainCampaign(Player,
+        "argalach castle", campaign["id"])),
+        "an assault waits for defender readiness");
+    mapping attackingMenu = getService("domain")->getTroopsMenu(Player,
+        "argalach castle");
+    mapping defenseMenu = getService("domain")->getTroopsMenu(Player,
+        "argalen keep");
+    string defenseSelection = 0;
+    int resolveOptionVisible = 0;
+    int readinessNoticeVisible = 0;
+    foreach (string option in m_indices(attackingMenu))
+    {
+        if (attackingMenu[option]["type"] == "campaign-domain-resolve")
+        {
+            resolveOptionVisible = 1;
+        }
+        else if (attackingMenu[option]["name"] ==
+            "Awaiting defender readiness")
+        {
+            readinessNoticeVisible = 1;
+        }
+    }
+    ExpectFalse(resolveOptionVisible,
+        "attacker menu hides resolution before defender readiness");
+    ExpectTrue(readinessNoticeVisible,
+        "attacker menu explains the readiness requirement");
+    foreach (string option in m_indices(defenseMenu))
+    {
+        if (defenseMenu[option]["type"] ==
+            "campaign-domain-defense-order")
+        {
+            defenseSelection = option;
+        }
+    }
+    ExpectTrue(stringp(defenseSelection),
+        "the defender holding exposes its readiness order");
+    Selector->setLocation("argalen keep");
+    Selector->initiateSelector(Player);
+    command(defenseSelection, Player);
+    campaign = playerDomainCampaign(Player, "argalen keep");
+    ExpectEq("hold", campaign["defender order"]);
+    ExpectFalse(commitPlayerDomainCampaignDefenseOrder(Player,
+        "argalen keep", campaign["id"], "withdraw"),
+        "the defensive order cannot be replaced");
     ExpectEq("mustered",
         Player->getDomainUnitRoster("argalach castle")[attackerId]["status"]);
     ExpectEq("stationed",
@@ -1245,6 +1559,9 @@ void SamePlayerCampaignChangesBothRostersAndMappedDefenseOnce()
     Unauthorized->restoreDomainsForTest(Player->snapshotDomainsForTest());
     ExpectFalse(playerDomainCampaign(Unauthorized, "argalach castle"),
         "campaign is private to its owner");
+    ExpectFalse(commitPlayerDomainCampaignDefenseOrder(Unauthorized,
+        "argalen keep", campaign["id"], "hold"),
+        "another player cannot commit the defender order");
     ExpectFalse(mappingp(resolvePlayerDomainCampaign(Unauthorized,
         "argalach castle",
         campaign["id"])), "unauthorized player cannot resolve campaign");
@@ -1256,6 +1573,8 @@ void SamePlayerCampaignChangesBothRostersAndMappedDefenseOnce()
     Restored->restore("testtroops");
     campaign = playerDomainCampaign(Restored, "argalach castle");
     ExpectEq("active", campaign["status"]);
+    ExpectEq("hold", campaign["defender order"],
+        "defender readiness persists across restore");
 
     sqlRows("create trigger sharedCampaignSnapshotFailure before update "
         "on npcs for each row signal sqlstate '45000' set message_text="
@@ -1379,6 +1698,73 @@ void SamePlayerCampaignChangesBothRostersAndMappedDefenseOnce()
     ExpectFalse(member(reloadedRegion->getEnvironment(edge["segment"])
         ->getExitDirections()["default"], edge["direction"]),
         "breached edge stays closed after restore");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void OwnerCombatBonusesAffectCampaignRoundAndReplaySnapshots()
+{
+    object baselineOwner =
+        clone_object("/lib/tests/support/services/mockPlayer.c");
+    object bonusOwner =
+        clone_object("/lib/tests/support/services/mockPlayer.c");
+    object unrelatedOwner =
+        clone_object("/lib/tests/support/services/mockPlayer.c");
+    string tactician =
+        "/lib/instances/traits/educational/tactician.c";
+    string unrelatedTrait =
+        "/lib/instances/traits/educational/educated.c";
+
+    BonusCampaignOwners += ({ baselineOwner, bonusOwner, unrelatedOwner });
+    baselineOwner->Name(sprintf("obbase%d", random(1000000000)));
+    bonusOwner->Name(sprintf("obbonus%d", random(1000000000)));
+    unrelatedOwner->Name(sprintf("obunrelated%d", random(1000000000)));
+    baselineOwner->Race("human");
+    bonusOwner->Race("human");
+    unrelatedOwner->Race("human");
+
+    mapping baseline = resolveOwnerBonusCampaign(baselineOwner, 0);
+    mapping withBonus = resolveOwnerBonusCampaign(bonusOwner, tactician);
+    mapping withUnrelatedBonus = resolveOwnerBonusCampaign(unrelatedOwner,
+        unrelatedTrait);
+    mapping baseResult = baseline["result"];
+    mapping bonusResult = withBonus["result"];
+    mapping unrelatedResult = withUnrelatedBonus["result"];
+    mapping bonusCampaign = withBonus["campaign"];
+
+    ExpectTrue(mappingp(baseResult));
+    ExpectTrue(mappingp(bonusResult));
+    ExpectTrue(mappingp(unrelatedResult));
+    ExpectTrue(mappingp(withBonus["replay"]));
+    ExpectTrue(mappingp(bonusCampaign));
+    if (mappingp(baseResult) && mappingp(bonusResult) &&
+        mappingp(unrelatedResult) && mappingp(withBonus["replay"]) &&
+        mappingp(bonusCampaign))
+    {
+        ExpectEq(baseResult["attack power"],
+            unrelatedResult["attack power"]);
+        ExpectEq(baseResult["defense power"],
+            unrelatedResult["defense power"]);
+        ExpectEq(baseResult["attacker attack bonus"],
+            unrelatedResult["attacker attack bonus"]);
+        ExpectEq(baseResult["defender defense bonus"],
+            unrelatedResult["defender defense bonus"]);
+
+        ExpectEq(baseResult["attacker attack bonus"] + 4,
+            bonusResult["attacker attack bonus"]);
+        ExpectEq(baseResult["defender defense bonus"] + 4,
+            bonusResult["defender defense bonus"]);
+        ExpectTrue(bonusResult["attack power"] >
+            baseResult["attack power"]);
+        ExpectTrue(bonusResult["defense power"] >
+            baseResult["defense power"]);
+        ExpectEq(bonusResult["attack power"],
+            withBonus["replay"]["attack power"]);
+        ExpectEq(bonusResult["defense power"],
+            withBonus["replay"]["defense power"]);
+        ExpectEq(2, bonusCampaign["round"]);
+        ExpectEq(0, bonusCampaign["attacker attack bonus"]);
+        ExpectEq(0, bonusCampaign["defender defense bonus"]);
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////

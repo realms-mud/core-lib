@@ -60,6 +60,13 @@ private nomask float getLivingBonus(object living, string type)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask float getOwnerCombatBonus(object owner, string type)
+{
+    float ret = getLivingBonus(owner, type);
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask float getCommanderBonus(object unit, string type)
 {
     float ret = 0.0;

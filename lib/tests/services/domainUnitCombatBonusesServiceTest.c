@@ -13,24 +13,29 @@ object DefendingUnit;
 /////////////////////////////////////////////////////////////////////////////
 void Setup()
 {
+    string attackerName = sprintf("combat%d%d", time(),
+        random(1000000000));
+    string defenderName = sprintf("combat%d%d", time(),
+        random(1000000000));
+
     DomainService = getService("domain");
     Room = clone_object("/lib/environment/environment.c");
 
     AttackingOwner = clone_object(
         "/lib/tests/support/services/mockPlayer.c");
-    AttackingOwner.Name("fred");
+    AttackingOwner.Name(attackerName);
     AttackingOwner.Gender("male");
     AttackingUnit = clone_object(
         "/lib/tests/support/tactical-combat/testKnight.c");
-    AttackingUnit.set("unit leader", "fred");
+    AttackingUnit.set("unit leader", attackerName);
 
     DefendingOwner = clone_object(
         "/lib/tests/support/services/mockPlayer.c");
-    DefendingOwner.Name("henrietta");
+    DefendingOwner.Name(defenderName);
     DefendingOwner.Gender("female");
     DefendingUnit = clone_object(
         "/lib/tests/support/tactical-combat/testArcher.c");
-    DefendingUnit.set("unit leader", "henrietta");
+    DefendingUnit.set("unit leader", defenderName);
 
     move_object(AttackingOwner, Room);
     move_object(AttackingUnit, Room);

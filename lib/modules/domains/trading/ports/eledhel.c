@@ -81,12 +81,13 @@ public void Setup()
     }
     
     // Trade routes
-    addTradeRoute("maritime", "Ethyl-Tirath", 6);
-    addTradeRoute("maritime", "Minlach", 3);
-    addTradeRoute("maritime", "argalach castle", 1);
+    addTradeRoute("maritime", "Ethyl-Tirath", 6, ({ "pirates" }),
+        "/lib/modules/factions/portAuthorities.c");
+    addTradeRoute("maritime", "Minlach", 3, ({ "pirates" }));
+    addTradeRoute("maritime", "argalach castle", 1, ({ "pirates" }));
     addTradeRoute("maritime", "Orothysse", 3);
-    addTradeRoute("overland", "Hillgarath", 5);
-    addTradeRoute("overland", "Naecis", 7);
+    addTradeRoute("overland", "Hillgarath", 5, ({ "bandits" }));
+    addTradeRoute("overland", "Naecis", 7, ({ "bandits" }));
     
     // Items - these will be in the room for players to interact with
     addObject("/lib/modules/domains/trading/priceBoard.c");

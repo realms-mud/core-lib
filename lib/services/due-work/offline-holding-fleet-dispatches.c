@@ -381,7 +381,8 @@ private nomask mapping startOfflineRecurringDispatch(mapping trader,
     {
         mapping encounter = getService("holdingFleetDispatch")->
             getRecurringDispatchEncounterForDueWork(vehicle, route,
-                order["destination"]);
+                order["destination"],
+                company["travel encounter cooldowns"]);
         int encounterTriggered = encounter["roll"] < route["danger"];
         mapping record = ([
             "version": 1,
@@ -400,6 +401,10 @@ private nomask mapping startOfflineRecurringDispatch(mapping trader,
         if (encounterTriggered)
         {
             record["event data"] = encounter["event data"];
+            company["travel encounter cooldowns"] =
+                getService("travel")->updatedTravelEncounterCooldowns(
+                    company["travel encounter cooldowns"],
+                    encounter["event data"], worldMinute);
             if (member(({ "pirates", "bandits" }),
                 encounter["event data"]["type"]) >= 0)
             {

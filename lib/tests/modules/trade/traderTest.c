@@ -91,6 +91,38 @@ void RecurringMarketOrdersHaveBackwardCompatibleDefaultsAndValidation()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void TravelEncounterCooldownsRoundTripAndRejectInvalidSnapshots()
+{
+    object persistence = clone_object("/lib/realizations/player.c");
+    object traderPersistence = getService("traderPersistence");
+    object trader = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    trader->Name(sprintf("travel-cooldown%d%d", time(),
+        random(1000000000)));
+    trader->initializeTrader();
+    trader->addVehicle("wagon", "Eledhel");
+    string cooldownKey = "travel-event:storm";
+    trader->setTravelEncounterCooldowns(([ cooldownKey: 123456 ]));
+
+    mapping saved = traderPersistence->serializeTrader(trader);
+    trader->setTravelEncounterCooldowns(([]));
+    traderPersistence->loadTrader(trader, saved, persistence);
+    ExpectEq(123456, trader->getTravelEncounterCooldowns()[cooldownKey],
+        "Encounter cooldowns survive trader persistence restore");
+
+    saved = traderPersistence->serializeTrader(trader);
+    saved["trader"]["company"]["travel encounter cooldowns"] = ([
+        cooldownKey: "invalid expiry"
+    ]);
+    string failure = catch(traderPersistence->loadTrader(trader, saved,
+        persistence); nolog);
+    ExpectTrue(stringp(failure) && sizeof(failure),
+        "Invalid cooldown expiry values are rejected");
+    destruct(persistence);
+    destruct(trader);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void TradingBusinessOperationsLiveInService()
 {
     object service = getService("trading");

@@ -813,6 +813,39 @@ public nomask mapping persistDomainCampaignCompletion(string campaignId,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask mapping persistDomainCampaignRoundProgression(
+    string campaignId, int expectedCampaignRevision, mapping payload)
+{
+    mapping ret = 0;
+
+    if (uncertainPlayerSaveOutcome)
+    {
+        requireCertainPlayerSaveState();
+    }
+    else if (stringp(campaignId) && sizeof(campaignId) &&
+        expectedCampaignRevision >= 0 && mappingp(payload) &&
+        payload["phase"] == "orders")
+    {
+        mapping playerData = getPlayerInfo();
+        ret = DataAccess()->
+            advanceSharedCampaignAndSaveRuntimeDomainSnapshot(
+                this_object()->RealName(), playerData, campaignId,
+                expectedCampaignRevision, payload);
+        if (mappingp(ret) && member(ret, "runtime domain revision"))
+        {
+            runtimeDomainRevision =
+                to_int(ret["runtime domain revision"]);
+        }
+        else
+        {
+            ret = 0;
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 protected int commitPlayerResourceSiteClaim(string player,
     string siteIdentity, string resourceId, string holding, mapping snapshot)
 {

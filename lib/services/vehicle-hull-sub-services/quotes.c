@@ -99,7 +99,11 @@ private nomask string *hullBlueprintBlockers(object user,
     else if (!member(blueprint, "hull construction") ||
         !mappingp(blueprint["hull construction"]))
     {
-        ret += ({ "hull blueprint is not enabled for fabrication" });
+        string reason = stringp(
+            blueprint["hull construction unavailable reason"]) ?
+            blueprint["hull construction unavailable reason"] :
+            "Hull blueprint is not enabled for fabrication";
+        ret += ({ reason });
     }
     else
     {

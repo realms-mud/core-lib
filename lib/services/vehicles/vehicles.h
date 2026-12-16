@@ -550,6 +550,8 @@ protected mapping Vehicles = ([
     // SEA VESSELS
     //=======================================================================
     "balinger": ([
+        "hull construction unavailable reason":
+            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Balinger",
         "route type": "maritime",
@@ -592,6 +594,8 @@ protected mapping Vehicles = ([
     ]),
 
     "birlinn": ([
+        "hull construction unavailable reason":
+            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Birlinn",
         "route type": "maritime",
@@ -628,6 +632,8 @@ protected mapping Vehicles = ([
     ]),
 
     "caravel": ([
+        "hull construction unavailable reason":
+            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Caravel",
         "route type": "maritime",
@@ -676,6 +682,8 @@ protected mapping Vehicles = ([
     ]),
 
     "carrack": ([
+        "hull construction unavailable reason":
+            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Carrack",
         "route type": "maritime",
@@ -731,6 +739,8 @@ protected mapping Vehicles = ([
     ]),
 
     "catamaran": ([
+        "hull construction unavailable reason":
+            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Sea Catamaran",
         "route type": "maritime",
@@ -770,6 +780,8 @@ protected mapping Vehicles = ([
     ]),
 
     "cog": ([
+        "hull construction unavailable reason":
+            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Cog",
         "route type": "maritime",
@@ -810,6 +822,8 @@ protected mapping Vehicles = ([
     ]),
 
     "crayer": ([
+        "hull construction unavailable reason":
+            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Crayer",
         "route type": "maritime",
@@ -844,6 +858,8 @@ protected mapping Vehicles = ([
     ]),
 
     "dreadnought": ([
+        "hull construction unavailable reason":
+            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Dreadnought",
         "route type": "maritime",
@@ -944,6 +960,8 @@ protected mapping Vehicles = ([
     ]),
 
     "galley": ([
+        "hull construction unavailable reason":
+            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Galley",
         "route type": "maritime",
@@ -997,6 +1015,8 @@ protected mapping Vehicles = ([
     ]),
 
     "galleon": ([
+        "hull construction unavailable reason":
+            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Galleon",
         "route type": "maritime",
@@ -1056,6 +1076,8 @@ protected mapping Vehicles = ([
     ]),
 
     "hoy": ([
+        "hull construction unavailable reason":
+            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Hoy",
         "route type": "maritime",
@@ -1089,6 +1111,8 @@ protected mapping Vehicles = ([
     ]),
 
     "hulk": ([
+        "hull construction unavailable reason":
+            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Hulk",
         "route type": "maritime",
@@ -1133,6 +1157,8 @@ protected mapping Vehicles = ([
     ]),
 
     "knarr": ([
+        "hull construction unavailable reason":
+            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Knarr",
         "route type": "maritime",
@@ -1168,6 +1194,8 @@ protected mapping Vehicles = ([
     ]),
 
     "large frigate": ([
+        "hull construction unavailable reason":
+            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Large Frigate",
         "route type": "maritime",
@@ -1282,6 +1310,8 @@ protected mapping Vehicles = ([
     ]),
 
     "man-of-war": ([
+        "hull construction unavailable reason":
+            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Man-of-War",
         "route type": "maritime",
@@ -1361,6 +1391,8 @@ protected mapping Vehicles = ([
     ]),
 
     "picard": ([
+        "hull construction unavailable reason":
+            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Picard",
         "route type": "maritime",
@@ -1394,6 +1426,8 @@ protected mapping Vehicles = ([
     ]),
 
     "small frigate": ([
+        "hull construction unavailable reason":
+            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Small Frigate",
         "route type": "maritime",
@@ -1441,6 +1475,8 @@ protected mapping Vehicles = ([
     ]),
 
     "trireme": ([
+        "hull construction unavailable reason":
+            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Trireme",
         "route type": "maritime",
@@ -1492,6 +1528,8 @@ protected mapping Vehicles = ([
     // FANTASY VEHICLES
     //=======================================================================
     "arcane skiff": ([
+        "hull construction unavailable reason":
+            "Hull recipe, yard, and worker requirements are not authored",
         "type": "boat",
         "display name": "Arcane Skiff",
         "route type": "maritime",
@@ -1529,6 +1567,8 @@ protected mapping Vehicles = ([
     ]),
 
     "flying barge": ([
+        "hull construction unavailable reason":
+            "Hull recipe, yard, and worker requirements are not authored",
         "type": "barge",
         "display name": "Flying Barge",
         "route type": "river",
@@ -1572,6 +1612,8 @@ protected mapping Vehicles = ([
     ]),
 
     "arcane dreadnought": ([
+        "hull construction unavailable reason":
+            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Arcane Dreadnought",
         "route type": "maritime",
@@ -1668,6 +1710,8 @@ protected mapping Vehicles = ([
     ]),
 
     "crystal skimmer": ([
+        "hull construction unavailable reason":
+            "Hull recipe, yard, and worker requirements are not authored",
         "type": "boat",
         "display name": "Crystal Skimmer",
         "route type": "maritime",
@@ -1705,6 +1749,8 @@ protected mapping Vehicles = ([
     ]),
 
     "mystical man-of-war": ([
+        "hull construction unavailable reason":
+            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Mystical Man-of-War",
         "route type": "maritime",
@@ -1785,6 +1831,8 @@ protected mapping Vehicles = ([
     ]),
 
     "arcane glider": ([
+        "hull construction unavailable reason":
+            "Hull recipe, yard, and worker requirements are not authored",
         "type": "boat",
         "display name": "Arcane Glider",
         "route type": "maritime",

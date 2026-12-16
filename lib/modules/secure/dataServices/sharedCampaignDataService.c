@@ -441,3 +441,40 @@ public nomask mapping completeSharedCampaignWithRuntimeDomainSnapshot(
 
     return ret;
 }
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping advanceSharedCampaignWithRuntimeDomainSnapshot(
+    string campaignId, int expectedCampaignRevision, string playerName,
+    int expectedDomainRevision, string snapshot, mapping payload)
+{
+    mapping ret = 0;
+
+    if (!stringp(campaignId) || !sizeof(campaignId) ||
+        sizeof(campaignId) > 160 || expectedCampaignRevision < 0 ||
+        !stringp(playerName) || !sizeof(playerName) ||
+        sizeof(playerName) > 40 || expectedDomainRevision < 0 ||
+        !stringp(snapshot) || !sizeof(snapshot) || !mappingp(payload))
+    {
+        raise_error("Invalid atomic campaign round advancement request.\n");
+    }
+    else
+    {
+        string serialized = serializeCampaignPayload(payload);
+        if (serialized == "")
+        {
+            raise_error("Shared campaign payload is not serializable.\n");
+        }
+        else
+        {
+            string query = sprintf("call "
+                "advanceSharedCampaignWithRuntimeDomainSnapshot('%s',"
+                "%d,'%s','@runtime-domain-state@','%s',%d,'%s');",
+                sanitizeString(campaignId), expectedCampaignRevision,
+                sanitizeString(playerName), sanitizeString(snapshot),
+                expectedDomainRevision, sanitizeString(serialized));
+            ret = executeCampaignProcedure(query, campaignId, 1);
+        }
+    }
+
+    return ret;
+}

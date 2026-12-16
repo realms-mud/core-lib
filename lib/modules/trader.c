@@ -50,6 +50,7 @@ private mapping defaultTradingCompany()
         "active contracts": ([]),
         "hull projects": ([]),
         "journey": ([]),
+        "travel encounter cooldowns": ([]),
         "holding fleet dispatches": ([]),
         "recurring local market orders": ([]),
         "personal warehouse transfer receipts": ([]),
@@ -1177,6 +1178,39 @@ public nomask int setTravelJourneyState(mapping journey)
     {
         tradingCompany["journey"] = copyTraderValue(journey);
         ret = 1;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getTravelEncounterCooldowns()
+{
+    return mappingp(tradingCompany["travel encounter cooldowns"]) ?
+        copyTraderValue(tradingCompany["travel encounter cooldowns"]) :
+        ([]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int setTravelEncounterCooldowns(mapping cooldowns)
+{
+    int ret = mappingp(cooldowns) && sizeof(cooldowns) <= 32;
+
+    if (ret)
+    {
+        foreach (mixed key, mixed expiry in cooldowns)
+        {
+            ret = stringp(key) && sizeof(key) > 0 && sizeof(key) <= 192 &&
+                intp(expiry) && expiry >= 0;
+            if (!ret)
+            {
+                break;
+            }
+        }
+    }
+    if (ret)
+    {
+        tradingCompany["travel encounter cooldowns"] =
+            copyTraderValue(cooldowns);
     }
     return ret;
 }

@@ -477,8 +477,7 @@ void RecurringShipmentWaitsForClaimAndStopsAfterItsPreloadedQueue()
     mapping routeResult = Service->resolveHoldingFleetDispatchRoute(Player,
         Player->getTraderVehicleId(first), "Eledhel");
     ExpectTrue(routeResult["success"]);
-    ExpectTrue(Service->setEncounterForTesting(
-        routeResult["route"]["danger"], "", ([])));
+    ExpectTrue(Service->setEncounterForTesting(99, "", ([])));
     mapping started = getService("dueWork")->
         processDueWorkSnapshotForTesting(dispatchSnapshot(), firstDue);
     mapping startedOrder = started["data"]["trader"]["company"]

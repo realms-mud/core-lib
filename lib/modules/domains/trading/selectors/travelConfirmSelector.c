@@ -633,12 +633,14 @@ private nomask int executeTravel()
     object eventSelector = 0;
     mapping eventData = ([]);
     JourneyId = sprintf("journey-%d-%d", time(), random(1000000000));
+    User->initializeTrader();
 
     if (hasEncounter)
     {
         eventSelector = clone_object(
             "/lib/modules/domains/trading/selectors/travelEventSelector.c");
         eventSelector->setVehicle(SelectedVehicle);
+        eventSelector->setEncounterUser(User);
         eventSelector->setRouteInfo(RouteInfo);
         eventSelector->setDestination(Destination);
         if (stringp(eventForTesting))
@@ -650,7 +652,6 @@ private nomask int executeTravel()
         eventData = eventSelector->getJourneyEventData();
     }
 
-    User->initializeTrader();
     if (sizeof(HaulingPolicy) &&
         HaulingPolicy["source"] == "warehouse")
     {

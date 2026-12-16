@@ -57,7 +57,8 @@ private void setupPlayerForTravel()
 void Setup()
 {
     Player = clone_object("/lib/tests/support/services/mockPlayer.c");
-    Player->Name("traveltest");
+    Player->Name(sprintf("traveltest%d%d", time(),
+        random(1000000000)));
     Player->addCommands();
     Player->colorConfiguration("none");
     Player->charsetConfiguration("ascii");

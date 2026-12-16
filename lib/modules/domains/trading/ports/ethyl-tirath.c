@@ -65,10 +65,11 @@ public void Setup()
     }
 
     // Trade routes
-    addTradeRoute("maritime", "Eledhel", 6);
+    addTradeRoute("maritime", "Eledhel", 6, ({ "pirates" }),
+        "/lib/modules/factions/portAuthorities.c");
     addTradeRoute("maritime", "Adurin", 2);
-    addTradeRoute("maritime", "Minlach", 3);
-    addTradeRoute("maritime", "argalach castle", 6);
+    addTradeRoute("maritime", "Minlach", 3, ({ "pirates" }));
+    addTradeRoute("maritime", "argalach castle", 6, ({ "pirates" }));
 
     addObject("/lib/modules/domains/trading/priceBoard.c");
     addExit("west", "/areas/ethyl-tirath/city/port-office/0x1.c");

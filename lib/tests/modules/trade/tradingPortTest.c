@@ -523,6 +523,10 @@ void TradeRoutesOnlyExposeRegisteredDestinations()
     ExpectFalse(member(eledhelRoutes, "Hillgarath"));
     ExpectTrue(member(eledhelRoutes, "Ethyl-Tirath"));
     ExpectTrue(member(ethylTirathRoutes, "Eledhel"));
+    ExpectEq(1, eledhelRoutes["Ethyl-Tirath"]["pirates present"]);
+    ExpectEq(0, eledhelRoutes["Ethyl-Tirath"]["bandits present"]);
+    ExpectEq("/lib/modules/factions/portAuthorities.c",
+        eledhelRoutes["Ethyl-Tirath"]["faction patrol"]);
     ExpectFalse(member(eledhelRoutes, "Orothysse"));
     ExpectFalse(member(eledhelRoutes, "Naecis"));
     ExpectEq(0, sizeof(hillgarath->getTradeRoutes()),
