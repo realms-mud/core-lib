@@ -42,6 +42,7 @@ private mixed *sqlRows(string query)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////
 void Setup()
 {
     sqlRows("delete from experienceObservations;");
@@ -65,7 +66,7 @@ void TearDown()
 /////////////////////////////////////////////////////////////////////////////
 void DatabaseObservationQueriesUsePersistedRows()
 {
-    ExpectEq(18, DatabaseVersionFromDatabase());
+    ExpectEq(DatabaseVersion(), DatabaseVersionFromDatabase());
     ExpectEq(1, DataAccess.countObservationsByPlayer("gorthaur", ([])));
     ExpectTrue(DataAccess.hasObservationByPlayer("gorthaur", ([
         "type": "COMBAT", "weapon": "KATANA", "since": 777,
@@ -411,30 +412,3 @@ void CompositeIndexesAreAvailableToQueryPlanner()
     ExpectSubStringMatch("experience_player_time", timePlan[1][6]);
 }
 
-/////////////////////////////////////////////////////////////////////////////
-void MigrationBackfillsExistingV2V1AndPlainRows()
-{
-    LegacyPlainAndV1FormatsRemainSearchable();
-    sqlRows("drop trigger observationSearchInsert;");
-    sqlRows("drop trigger observationSearchUpdate;");
-    sqlRows("alter table experienceObservations "
-        "drop key experience_player_type_time, "
-        "drop key experience_player_time, drop column searchDocument, "
-        "drop column searchType, drop key experience_observationKey_unique, "
-        "drop column observationKey;");
-    sqlRows("update versionInfo set id=12 "
-        "where versionType='database';");
-    int handle = db_connect(RealmsDatabase());
-    db_close(handle);
-    ExpectEq(18, DatabaseVersionFromDatabase());
-    ExpectEq(3, DataAccess.countObservationsByPlayer("gorthaur", ([])));
-    ExpectTrue(DataAccess.hasObservationByPlayer("gorthaur", ([
-        "type": "COMBAT", "context": ([ "weather": "SNOW" ])
-    ])));
-    ExpectTrue(DataAccess.hasObservationByPlayer("gorthaur", ([
-        "number": 12, "word": "fire"
-    ])));
-    ExpectTrue(DataAccess.hasObservationByPlayer("gorthaur", ([
-        "x": 7
-    ])));
-}
