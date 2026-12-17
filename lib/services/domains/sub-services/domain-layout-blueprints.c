@@ -24,6 +24,30 @@ private nomask void transformLayout(mapping building)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask mixed copyLayoutValue(mixed value)
+{
+    mixed ret = value;
+
+    if (mappingp(value))
+    {
+        ret = ([]);
+        foreach (mixed key in m_indices(value))
+        {
+            ret[key] = copyLayoutValue(value[key]);
+        }
+    }
+    else if (pointerp(value))
+    {
+        ret = ({});
+        foreach (mixed entry in value)
+        {
+            ret += ({ copyLayoutValue(entry) });
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask string applyIsBuildingBackground(string message,
     string colorConfiguration)
 {
@@ -121,7 +145,7 @@ private nomask mapping getUnbuiltDomain(string type,
 
     if (stringp(type) && member(CastleBlueprints, type))
     {
-        ret = CastleBlueprints[type] + ([]);
+        ret = copyLayoutValue(CastleBlueprints[type]);
 
         string *components = getIndices(ret["components"]);
         foreach(string component in components)

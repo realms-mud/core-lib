@@ -61,6 +61,7 @@ private object WarehouseTransferSelector;
 private object FacilityStockSelector;
 private object VehicleCrewSelector;
 private object ContractsSelector;
+private object VehicleManagementSelector;
 private object TravelEventSelector;
 private object TravelConfirmSelector;
 private object *DraftWorkers = ({});
@@ -158,6 +159,10 @@ void CleanUp()
     if (objectp(ContractsSelector))
     {
         destruct(ContractsSelector);
+    }
+    if (objectp(VehicleManagementSelector))
+    {
+        destruct(VehicleManagementSelector);
     }
     if (objectp(BankTransactionSelector))
     {
@@ -289,6 +294,7 @@ private int beginTutorial()
             Lord, "beginKeepTutorial", Player);
 }
 
+/////////////////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////////
 private string findOptionByText(string searchText)
 {
@@ -1240,12 +1246,48 @@ void RealActionsProgressAndResumeTheKeepTutorial()
         ExpectTrue(encounterRounds > 1,
             "The player must defeat the bandits over several rounds");
         ExpectEq(encounterRounds, sizeof(journey["encounter rounds"]));
+        ExpectTrue(vehicle->getCurrentStructure() <
+            vehicle->getMaxStructure(),
+            "The encounter leaves repairable hull damage");
+        ExpectEq("vehicle repair", Player->questState(QuestPath),
+            "A damaging encounter opens the ordinary repair lesson");
+
+        object calendar = getService("environment");
+        mapping journeyState = Player->getTravelJourneyState();
+        journeyState["arrival minute"] = calendar->worldMinute();
+        ExpectTrue(Player->setTravelJourneyState(journeyState),
+            "The test makes the persisted arrival due");
+        Player->setCurrentLocation("Argalen Keep");
+        vehicle->setLocation("Argalen Keep");
+        ExpectTrue(getService("travel")->completeJourney(Player, journeyId,
+            1), "The player completes the real journey after the encounter");
+
+        int repairCost = (vehicle->getMaxStructure() -
+            vehicle->getCurrentStructure()) * 5;
+        int cashBeforeRepair = Player->getCash();
+        VehicleManagementSelector = clone_object(
+            "/lib/modules/domains/trading/selectors/vehicleSelector.c");
+        VehicleManagementSelector->setLocation("Argalen Keep");
+        move_object(VehicleManagementSelector, Player);
+        Player->resetCatchList();
+        VehicleManagementSelector->initiateSelector(Player);
+        string repairOption = findOptionByText("Repair Picard");
+        ExpectTrue(repairOption != "0",
+            "The normal vehicle menu offers its paid repair option");
+        if (repairOption != "0")
+        {
+            command(repairOption, Player);
+        }
+        ExpectEq(vehicle->getMaxStructure(),
+            vehicle->getCurrentStructure(),
+            "The ordinary repair option restores the vessel");
+        ExpectEq(cashBeforeRepair - repairCost, Player->getCash(),
+            "The ordinary repair option charges its real gold cost");
         ExpectEq("completed", Player->questState(QuestPath),
-            "Resolving the encounter completes the tutorial");
+            "Only the successful ordinary repair completes the lesson");
     }
 }
 
-/////////////////////////////////////////////////////////////////////////////
 void KeepTutorialDescribesItsRealWarfareLessons()
 {
     object quest = load_object(QuestPath);
@@ -1262,4 +1304,8 @@ void KeepTutorialDescribesItsRealWarfareLessons()
         quest->getStateDescription("campaign"));
     ExpectSubStringMatch("pirate or bandit encounter",
         quest->getStateDescription("vehicle combat"));
+    ExpectSubStringMatch("normal vehicle-management Repair option",
+        quest->getStateDescription("vehicle repair"));
+    ExpectSubStringMatch("5 gold per missing structure point",
+        quest->getStateDescription("vehicle repair"));
 }

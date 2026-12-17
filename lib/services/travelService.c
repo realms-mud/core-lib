@@ -282,23 +282,121 @@ public nomask int beginHaulingJourney(object user, string requestId,
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public nomask int recordJourneyEventResult(object user, string requestId,
-    int continues)
+private nomask int validJourneyEventEffects(mapping eventData,
+    int continues, int cashDelta, int vehicleDamage)
+{
+    int ret = 0;
+
+    if (mappingp(eventData) && intp(continues) &&
+        (continues == 0 || continues == 1) && intp(cashDelta) &&
+        intp(vehicleDamage) && vehicleDamage >= 0)
+    {
+        if (member(({ "pirates", "bandits" }), eventData["type"]) >= 0)
+        {
+            ret = cashDelta < 0 && cashDelta > -2147483647 &&
+                -cashDelta == eventData["bribe cost"] &&
+                eventData["bribe cost"] > 0 && vehicleDamage == 0 &&
+                continues == 1 &&
+                pointerp(eventData["peaceful options"]) &&
+                member(eventData["peaceful options"], "bribe") >= 0;
+        }
+        else if (eventData["type"] == "flotsam")
+        {
+            ret = intp(eventData["loot"]) && eventData["loot"] > 0 &&
+                cashDelta == eventData["loot"] && vehicleDamage == 0 &&
+                continues == 1;
+        }
+        else if (eventData["type"] == "storm")
+        {
+            ret = cashDelta == 0 && intp(eventData["damage"]) &&
+                eventData["damage"] > 0 &&
+                vehicleDamage == eventData["damage"];
+        }
+        else if (member(({ "merchant", "none" }), eventData["type"]) >= 0)
+        {
+            ret = cashDelta == 0 && vehicleDamage == 0 && continues == 1;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask varargs int recordJourneyEventResult(object user,
+    string requestId, int continues, int cashDelta, int vehicleDamage)
 {
     int ret = 0;
     mapping journey = journeyForOwner(user);
+    mapping previousJourney = copyTravelValue(journey);
+    mapping eventData = mappingp(journey["event data"]) ?
+        journey["event data"] : ([]);
+    int currentCash = objectp(user) &&
+        function_exists("getTravelJourneyCash", user) ?
+        user->getTravelJourneyCash() : -1;
+    int currentStructure = -1;
+    object vehicle = getJourneyVehicle(user, requestId);
+    int validEffects = validJourneyEventEffects(eventData, continues,
+        cashDelta, vehicleDamage);
+
+    if (validEffects && cashDelta != 0)
+    {
+        validEffects = currentCash >= 0 &&
+            (cashDelta < 0 ? currentCash >= -cashDelta :
+                currentCash + cashDelta >= currentCash);
+    }
+    if (validEffects && vehicleDamage > 0)
+    {
+        validEffects = objectp(vehicle) &&
+            function_exists("getCurrentStructure", vehicle) &&
+            function_exists("takeDamage", vehicle) &&
+            function_exists("set", vehicle);
+        if (validEffects)
+        {
+            currentStructure = vehicle->getCurrentStructure();
+            int expectedContinues = currentStructure > vehicleDamage;
+            validEffects = continues == expectedContinues;
+        }
+    }
 
     if (stringp(requestId) && journey["request id"] == requestId &&
         journey["status"] == "encounter" &&
-        intp(continues) && (continues == 0 || continues == 1))
+        intp(continues) && (continues == 0 || continues == 1) &&
+        intp(cashDelta) && intp(vehicleDamage) && vehicleDamage >= 0 &&
+        validEffects)
     {
         journey["status"] = "event resolved";
         journey["continues"] = continues;
-        setJourneyForOwner(user, journey);
-        ret = 1;
-        if (!persistJourneyOwner(user))
+        int saved = 1;
+        if (cashDelta != 0)
         {
-            ret = -1;
+            saved = objectp(user) &&
+                function_exists("setTravelJourneyCash", user) &&
+                user->setTravelJourneyCash(currentCash + cashDelta);
+        }
+        if (saved && vehicleDamage > 0)
+        {
+            saved = vehicle->takeDamage(vehicleDamage) > 0;
+        }
+        if (saved)
+        {
+            saved = setJourneyForOwner(user, journey);
+        }
+        if (saved)
+        {
+            ret = persistJourneyOwner(user) ? 1 : -1;
+        }
+        if (ret != 1)
+        {
+            setJourneyForOwner(user, previousJourney);
+            if (cashDelta != 0 && currentCash >= 0 &&
+                function_exists("setTravelJourneyCash", user))
+            {
+                user->setTravelJourneyCash(currentCash);
+            }
+            if (vehicleDamage > 0 && objectp(vehicle) &&
+                currentStructure >= 0)
+            {
+                vehicle->set("current structure", currentStructure);
+            }
         }
     }
     return ret;
@@ -343,6 +441,8 @@ private nomask int validEncounterCommit(mapping journey, string requestId,
         member(({ "pirates", "bandits" }), eventType) >= 0 &&
         mappingp(journey["event data"]) &&
         journey["event data"]["type"] == eventType &&
+        validTravelEventForRoute(journey["route info"],
+            journey["event data"]) &&
         member(({ "engage", "guard", "retreat", "surrender" }), order) >= 0 &&
         validTravelEncounterResult(result) &&
         result["order"] == order &&
@@ -411,14 +511,59 @@ private nomask mapping committedEncounterResult(mapping result, int round,
 
 /////////////////////////////////////////////////////////////////////////////
 private nomask int saveEncounterCommit(object user, mapping journey,
-    mapping previousJourney)
+    mapping previousJourney, string factionPath, int reputationDelta)
 {
-    int ret = 1;
-    setJourneyForOwner(user, journey);
-    if (!persistJourneyOwner(user))
+    int ret = 0;
+    object factionModule = 0;
+    mapping previousFactionState = ([]);
+    int factionUpdated = 0;
+
+    if (objectp(user) &&
+        function_exists("snapshotFactionStateForTravel", user) &&
+        function_exists("restoreFactionStateForTravel", user) &&
+        function_exists("updateFactionDisposition", user))
     {
-        setJourneyForOwner(user, previousJourney);
-        ret = -1;
+        factionModule = user;
+    }
+    else if (objectp(user) && function_exists("getModule", user))
+    {
+        factionModule = user->getModule("factions");
+    }
+    if (reputationDelta == 0)
+    {
+        ret = 1;
+    }
+    else if (objectp(factionModule) &&
+        function_exists("snapshotFactionStateForTravel", factionModule) &&
+        function_exists("restoreFactionStateForTravel", factionModule) &&
+        function_exists("updateFactionDisposition", factionModule))
+    {
+        previousFactionState =
+            factionModule->snapshotFactionStateForTravel(factionPath);
+        if (mappingp(previousFactionState) &&
+            sizeof(previousFactionState))
+        {
+            factionModule->updateFactionDisposition(factionPath,
+                reputationDelta);
+            factionUpdated = 1;
+            ret = 1;
+        }
+    }
+
+    if (ret)
+    {
+        ret = setJourneyForOwner(user, journey) &&
+            function_exists("persistTravelEncounterState", user) ?
+            user->persistTravelEncounterState() : 0;
+        if (ret != 1)
+        {
+            setJourneyForOwner(user, previousJourney);
+            if (factionUpdated)
+            {
+                factionModule->restoreFactionStateForTravel(factionPath,
+                    previousFactionState);
+            }
+        }
     }
     return ret;
 }
@@ -433,6 +578,10 @@ public nomask int commitJourneyEncounterResult(object user,
     int round = journeyEncounterRound(journey);
     int enemyStrength = journeyEnemyStrength(journey);
     object vehicle = getJourneyVehicle(user, requestId);
+    mapping eventData = mappingp(journey["event data"]) ?
+        journey["event data"] : ([]);
+    int reputationDelta = 0;
+    string factionPath = "";
 
     if (validEncounterCommit(journey, requestId, eventType, order, result,
         round, enemyStrength) &&
@@ -440,13 +589,28 @@ public nomask int commitJourneyEncounterResult(object user,
     {
         mapping committedResult =
             committedEncounterResult(result, round, enemyStrength);
+        string reputationOutcome =
+            factionPatrolReputationOutcome(result);
+        if (eventData["provider"] == "faction patrol" &&
+            sizeof(reputationOutcome))
+        {
+            reputationDelta = factionPatrolReputationDelta(eventData,
+                reputationOutcome);
+        }
+        if (reputationDelta != 0)
+        {
+            factionPath = eventData["faction path"];
+            committedResult["faction reputation delta"] =
+                reputationDelta;
+        }
         journey["encounter round"] = round;
         journey["enemy strength"] = enemyStrength;
         journey["status"] = "event resolved";
         journey["continues"] = committedResult["continues"];
         journey["encounter order"] = order;
         journey["encounter result"] = committedResult;
-        ret = saveEncounterCommit(user, journey, previousJourney);
+        ret = saveEncounterCommit(user, journey, previousJourney,
+            factionPath, reputationDelta);
     }
     return ret;
 }

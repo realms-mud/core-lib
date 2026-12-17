@@ -295,6 +295,34 @@ protected nomask int processSelection(string selection)
             }
             ret = -1;
         }
+        else if (type == "assign-unit-commander")
+        {
+            if (service->assignDomainUnitCommanderForPlayer(User, Location,
+                unitId, Data[selection]["roster id"]))
+            {
+                tell_object(User, "Commander assigned to the unit.\n");
+            }
+            else
+            {
+                tell_object(User, "That commander is no longer available "
+                    "for this unit.\n");
+            }
+            ret = -1;
+        }
+        else if (type == "release-unit-commander")
+        {
+            if (service->assignDomainUnitCommanderForPlayer(User, Location,
+                unitId, 0))
+            {
+                tell_object(User, "The unit's commander was released.\n");
+            }
+            else
+            {
+                tell_object(User, "The unit's commander could not be "
+                    "released.\n");
+            }
+            ret = -1;
+        }
         else if (type == "recall")
         {
             if (User->recallDomainUnit(Location, unitId,

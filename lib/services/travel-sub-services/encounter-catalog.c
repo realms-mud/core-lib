@@ -82,8 +82,15 @@ private nomask mapping encounterDefinitions()
         "faction patrol": ([
             "provider": "faction patrol",
             "cooldown minutes": 1440,
-            "objective": "resolve the patrol encounter and continue the route",
+            "objective": "resolve the patrol encounter and continue "
+                "the route",
             "outcome policy": "vehicle combat",
+            "reputation outcomes": ([
+                "victory": 5,
+                "defeat": -5,
+                "retreat": -1,
+                "surrender": -1
+            ]),
             "peaceful options": ({ "bribe", "retreat" })
         ]),
         "storm": ([
@@ -409,11 +416,98 @@ public nomask mapping selectJourneyEventData(object user,
             ret["faction path"] = candidate["faction path"];
             ret["opponent provider"] = candidate["faction path"];
             ret["faction disposition"] = candidate["faction disposition"];
+            ret["reputation outcomes"] =
+                definition["reputation outcomes"] + ([]);
         }
         else if (eventType == "pirates" || eventType == "bandits")
         {
             ret["opponent provider"] = definition["opponent provider"];
         }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask string factionPatrolReputationOutcome(mapping result)
+{
+    string ret = "";
+
+    if (mappingp(result))
+    {
+        switch (result["outcome"])
+        {
+            case "victory":
+            {
+                if (member(({ "engage", "guard" }), result["order"]) >= 0 &&
+                    intp(result["continues"]) &&
+                    result["continues"] == 1 &&
+                    intp(result["enemy strength after"]) &&
+                    result["enemy strength after"] == 0)
+                {
+                    ret = "victory";
+                }
+                break;
+            }
+            case "destroyed":
+            case "retreat failed":
+            {
+                if (intp(result["continues"]) &&
+                    result["continues"] == 0 &&
+                    (result["outcome"] == "destroyed" ||
+                        result["order"] == "retreat"))
+                {
+                    ret = "defeat";
+                }
+                break;
+            }
+            case "escaped":
+            {
+                if (result["order"] == "retreat" &&
+                    intp(result["continues"]) &&
+                    result["continues"] == 1)
+                {
+                    ret = "retreat";
+                }
+                break;
+            }
+            case "surrendered":
+            {
+                if (result["order"] == "surrender" &&
+                    intp(result["continues"]) &&
+                    result["continues"] == 1)
+                {
+                    ret = "surrender";
+                }
+                break;
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int factionPatrolReputationDelta(mapping eventData,
+    string outcome)
+{
+    int ret = 0;
+    mapping definitions = encounterDefinitions();
+    mapping definition = definitions["faction patrol"];
+    mapping configuredOutcomes = mappingp(definition) ?
+        definition["reputation outcomes"] : 0;
+    mapping eventOutcomes = mappingp(eventData) ?
+        eventData["reputation outcomes"] : 0;
+
+    if (mappingp(eventData) &&
+        eventData["provider"] == "faction patrol" &&
+        stringp(eventData["faction path"]) &&
+        sizeof(eventData["faction path"]) &&
+        stringp(outcome) && mappingp(configuredOutcomes) &&
+        mappingp(eventOutcomes) &&
+        intp(configuredOutcomes[outcome]) &&
+        intp(eventOutcomes[outcome]) &&
+        configuredOutcomes[outcome] == eventOutcomes[outcome])
+    {
+        ret = configuredOutcomes[outcome];
     }
     return ret;
 }

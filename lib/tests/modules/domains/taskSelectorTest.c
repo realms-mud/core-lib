@@ -74,8 +74,51 @@ private void seedFixedEmplacementProvider(string location)
     project["name"] = "trebuchet northwest castle tower";
     project["construction completion"] = time();
     project["selected sections"] = ([
-        "trebuchet platform": ([ "selection": "Trebuchet Platform" ])
+        "trebuchet platform": ([
+            "selection": "Trebuchet Platform",
+            "materials": ([
+                "stone": "granite",
+                "wood": "pine",
+                "metal": "iron",
+                "textile": "silk"
+            ])
+        ])
     ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void addFixedEmplacementRepairMaterials()
+{
+    string *paths = ({
+        "/lib/instances/items/materials/stone/granite.c",
+        "/lib/instances/items/materials/wood/pine.c",
+        "/lib/instances/items/materials/metal/iron.c",
+        "/lib/instances/items/materials/textile/silk.c"
+    });
+    int *quantities = ({ 200, 80, 30, 3 });
+
+    for (int index = 0; index < sizeof(paths); index++)
+    {
+        object material = clone_object(paths[index]);
+        material->set("quantity", quantities[index]);
+        move_object(material, Player);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private int fixedEmplacementRepairMaterialQuantity(string materialName)
+{
+    int ret = 0;
+    foreach (object item in deep_inventory(Player))
+    {
+        if (objectp(item) &&
+            member(inherit_list(item), "/lib/items/material.c") > -1 &&
+            item->query("blueprint") == materialName)
+        {
+            ret += item->query("quantity");
+        }
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -357,6 +400,75 @@ void FixedEmplacementCrewIsLocallyAssignedPersistedAndReleased()
         sizeof(providers[providerKey]["assigned workers"]["engineer"]));
     ExpectEq(0, service->getFixedEmplacementDefenseForPlayer(Player,
         "argalach castle", "0x2"));
+    destruct(restored);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FixedEmplacementRepairUsesMaterialsAndRollsBackOnSaveFailure()
+{
+    seedFixedEmplacementProvider("argalach castle");
+    mapping selected = Player->getDomainHoldingsForService()
+        ["argalach castle"]["upgrades"]["northwest castle tower"]
+        ["selected sections"]["trebuchet platform"];
+    selected["condition"] = 50;
+
+    object service = getService("domain");
+    mapping providers = service->getCommittedFixedEmplacementProvidersForPlayer(
+        Player, "argalach castle");
+    string providerKey = m_indices(providers)[0];
+    mapping required = service->getFixedEmplacementRepairMaterialsForPlayer(
+        Player, "argalach castle", providerKey);
+    ExpectEq(185, required["granite"]);
+    ExpectEq(75, required["pine"]);
+    ExpectEq(25, required["iron"]);
+    ExpectEq(3, required["silk"]);
+
+    mapping menu = service->getTaskMenu(Player, "argalach castle");
+    string repair = findTaskOption(menu, "repair fixed emplacement", 0);
+    ExpectTrue(stringp(repair),
+        "Damaged anchored emplacements expose a repair action");
+    ExpectSubStringMatch("185 granite, 25 iron, 75 pine, 3 silk",
+        menu[repair]["description"]);
+
+    Selector->initiateSelector(Player);
+    command(repair, Player);
+    ExpectEq(50, selected["condition"],
+        "Insufficient materials leave condition unchanged");
+
+    addFixedEmplacementRepairMaterials();
+    Player->failDomainProjectPersistenceForTest(1);
+    menu = service->getTaskMenu(Player, "argalach castle");
+    repair = findTaskOption(menu, "repair fixed emplacement", 0);
+    command(repair, Player);
+    ExpectEq(50, selected["condition"],
+        "A failed save rolls back the condition change");
+    ExpectEq(200, fixedEmplacementRepairMaterialQuantity("granite"));
+    ExpectEq(80, fixedEmplacementRepairMaterialQuantity("pine"));
+    ExpectEq(30, fixedEmplacementRepairMaterialQuantity("iron"));
+    ExpectEq(3, fixedEmplacementRepairMaterialQuantity("silk"));
+    ExpectSubStringMatch("save outcome is uncertain",
+        implode(Player.caughtMessages(), "\n"));
+
+    Player->resetPlayerSaveOutcomeForTest();
+    menu = service->getTaskMenu(Player, "argalach castle");
+    repair = findTaskOption(menu, "repair fixed emplacement", 0);
+    command(repair, Player);
+    ExpectEq(100, selected["condition"]);
+    ExpectEq(15, fixedEmplacementRepairMaterialQuantity("granite"));
+    ExpectEq(5, fixedEmplacementRepairMaterialQuantity("pine"));
+    ExpectEq(5, fixedEmplacementRepairMaterialQuantity("iron"));
+    ExpectEq(0, fixedEmplacementRepairMaterialQuantity("silk"));
+
+    mapping snapshot = Player->snapshotDomainsForTest();
+    object restored = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    restored->restoreDomainsForTest(snapshot);
+    mapping restoredProviders =
+        service->getCommittedFixedEmplacementProvidersForPlayer(restored,
+            "argalach castle");
+    string restoredKey = m_indices(restoredProviders)[0];
+    ExpectEq(100, restoredProviders[restoredKey]["condition"],
+        "Restored holdings retain the repaired condition");
     destruct(restored);
 }
 

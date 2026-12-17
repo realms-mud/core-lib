@@ -94,6 +94,23 @@ void QuestIsActiveReturnsTrueWhenQuestHasBeenReactivated()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void ActiveQuestEventsCanBeRestoredAfterUnregistration()
+{
+    string questPath = "/lib/tests/support/quests/fakeQuestItem.c";
+    object quest = getService("quests")->questObject(questPath);
+    ExpectTrue(Quests.beginQuest(questPath));
+    ExpectTrue(Quests.unregisterEvent(quest),
+        "The test removes the quest event subscription");
+
+    Quests.restoreActiveQuestEvents();
+
+    ExpectTrue(Quests.notifyCustomEvent("meetTheKing"),
+        "The player publishes the quest event");
+    ExpectEq("met the king", Quests.questState(questPath),
+        "An active quest receives events after subscription restoration");
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void QuestIsActiveReturnsFalseWhenQuestHasBeenCompleted()
 {
     ExpectTrue(Quests.beginQuest("/lib/tests/support/quests/fakeQuestItem.c"));

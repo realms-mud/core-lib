@@ -282,6 +282,37 @@ void PlayerMaterialAttributesRestored()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void ActiveQuestEventsAreRestoredWithPlayerState()
+{
+    string questPath = "/lib/tests/support/quests/fakeQuestItem.c";
+    object dataAccess =
+        clone_object("/lib/modules/secure/dataAccess.c");
+    mapping playerData = ([]);
+
+    OriginalGorthaurData = dataAccess->getPlayerData("gorthaur");
+    playerData = dataAccess->getPlayerData("gorthaur");
+    playerData["quests"] = ([
+        questPath: ([
+            "name": "Hail to the king, baby!",
+            "state": "meet the king",
+            "states completed": "",
+            "is active": 1,
+            "is completed": 0
+        ])
+    ]);
+    dataAccess->savePlayerData(playerData);
+    destruct(dataAccess);
+
+    move_object(Player, "/lib/tests/support/environment/fakeEnvironment.c");
+    Player.restore("gorthaur");
+
+    ExpectTrue(Player.notifyCustomEvent("meetTheKing"),
+        "The restored player publishes the quest event");
+    ExpectEq("met the king", Player.questState(questPath),
+        "An active quest receives events after player restore");
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void NormalSaveAndRestoreDoNotMisrouteRuntimeDomainSnapshot()
 {
     Player.restore("gorthaur");

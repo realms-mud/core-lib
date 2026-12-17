@@ -90,6 +90,28 @@ private nomask int isTaskActionAvailable(string type)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int isFixedEmplacementRepairAvailable(string providerKey)
+{
+    int ret = 0;
+    object Service = getService("domain");
+
+    if (Service)
+    {
+        mapping currentMenu = Service->getTaskMenu(User, Location);
+        foreach (string key, mapping option in currentMenu)
+        {
+            if (option["type"] == "repair fixed emplacement" &&
+                option["provider key"] == providerKey)
+            {
+                ret = 1;
+            }
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 protected nomask int processSelection(string selection)
 {
     int ret = -1;
@@ -339,6 +361,30 @@ protected nomask int processSelection(string selection)
             {
                 tell_object(User,
                     "Could not release that fixed emplacement duty.\n");
+            }
+            setUpUserForSelection();
+            ret = 0;
+        }
+        else if (Data[selection]["type"] == "repair fixed emplacement")
+        {
+            int repaired = isFixedEmplacementRepairAvailable(
+                Data[selection]["provider key"]) ?
+                domainService->repairFixedEmplacementForPlayer(User, Location,
+                    Data[selection]["provider key"]) : 0;
+            if (repaired == 1)
+            {
+                tell_object(User,
+                    "The fixed emplacement has been repaired.\n");
+            }
+            else if (repaired == 2)
+            {
+                tell_object(User, "The repair save outcome is uncertain. "
+                    "Reconnect before attempting the repair again.\n");
+            }
+            else
+            {
+                tell_object(User, "Could not repair that fixed emplacement. "
+                    "Check that the required materials are available.\n");
             }
             setUpUserForSelection();
             ret = 0;

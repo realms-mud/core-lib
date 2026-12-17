@@ -72,9 +72,11 @@ private nomask mapping fixedEmplacementAssignments(mapping holding,
 
 /////////////////////////////////////////////////////////////////////////////
 private nomask mapping fixedEmplacementProvider(mapping holdings,
-    string location, string section, string blueprint)
+    string location, string section, string selectedSection,
+    mapping selection)
 {
     mapping ret = 0;
+    string blueprint = mappingp(selection) ? selection["selection"] : 0;
     mapping provider = ([
         "type": "domain section",
         "holding": location,
@@ -89,6 +91,14 @@ private nomask mapping fixedEmplacementProvider(mapping holdings,
         isCommittedDomainUnitProvider(holdings, location, provider))
     {
         mapping project = holdings[location]["upgrades"][section];
+        int condition = mappingp(selection) &&
+            member(selection, "condition") &&
+            intp(selection["condition"]) ? selection["condition"] : 100;
+
+        if (condition < 0 || condition > 100)
+        {
+            condition = 0;
+        }
         if ((!member(project, "disabled") || !project["disabled"]) &&
             (!member(project, "active") || project["active"]))
         {
@@ -97,6 +107,8 @@ private nomask mapping fixedEmplacementProvider(mapping holdings,
                 "provider": provider,
                 "blueprint": typedBlueprint,
                 "segment": segment,
+                "selected section": selectedSection,
+                "condition": condition,
                 "provider key": key,
                 "duty reference": fixedEmplacementDutyReference(key),
                 "assigned workers": fixedEmplacementAssignments(
@@ -130,7 +142,7 @@ public nomask mapping getCommittedFixedEmplacementProvidersForPlayer(
                     selection["selection"] : 0;
                 mapping provider = stringp(blueprint) ?
                     fixedEmplacementProvider(holdings, location, section,
-                        blueprint) : 0;
+                        selectedSection, selection) : 0;
                 if (mappingp(provider))
                 {
                     ret[provider["provider key"]] = provider;
@@ -138,6 +150,131 @@ public nomask mapping getCommittedFixedEmplacementProvidersForPlayer(
             }
         }
     }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getFixedEmplacementRepairMaterialsForPlayer(
+    object player, string location, string providerKey)
+{
+    mapping ret = 0;
+    mapping holdings = objectp(player) ?
+        player->getDomainHoldingsForService() : 0;
+    mapping providers = getCommittedFixedEmplacementProvidersForPlayer(
+        player, location);
+
+    if (objectp(player) && mappingp(holdings) && member(holdings, location) &&
+        member(player->getPlayerHoldingLocations(), location) > -1 &&
+        mappingp(providers) && member(providers, providerKey))
+    {
+        mapping provider = providers[providerKey];
+        if (provider["condition"] < 100)
+        {
+            string section = provider["provider"]["section"];
+            string selectedSection = provider["selected section"];
+            mapping project = holdings[location]["upgrades"][section];
+            mapping selectedSections = mappingp(project) &&
+                mappingp(project["selected sections"]) ?
+                project["selected sections"] : 0;
+            mapping selection = mappingp(selectedSections) &&
+                member(selectedSections, selectedSection) ?
+                selectedSections[selectedSection] : 0;
+            object service = getService("domain");
+
+            if (objectp(service) && mappingp(project) &&
+                mappingp(selection))
+            {
+                ret = service->getSectionRepairMaterialRequirements(player,
+                    project["name"], selectedSection, selection,
+                    100 - provider["condition"]);
+            }
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int repairFixedEmplacementForPlayer(object player,
+    string location, string providerKey)
+{
+    int ret = 0;
+    mapping holdings = objectp(player) ?
+        player->getDomainHoldingsForService() : 0;
+    mapping providers = getCommittedFixedEmplacementProvidersForPlayer(
+        player, location);
+    object service = getService("domain");
+
+    if (objectp(player) && mappingp(holdings) && member(holdings, location) &&
+        member(player->getPlayerHoldingLocations(), location) > -1 &&
+        objectp(service) && mappingp(providers) &&
+        member(providers, providerKey))
+    {
+        mapping provider = providers[providerKey];
+        mapping requiredMaterials =
+            getFixedEmplacementRepairMaterialsForPlayer(player, location,
+                providerKey);
+
+        if (provider["condition"] < 100 &&
+            mappingp(requiredMaterials) && sizeof(requiredMaterials))
+        {
+            mapping consumption = service->consumeConstructionMaterials(
+                player, location, requiredMaterials);
+
+            if (mappingp(consumption))
+            {
+                string section = provider["provider"]["section"];
+                string selectedSection = provider["selected section"];
+                mapping project = holdings[location]["upgrades"][section];
+                mapping selection =
+                    project["selected sections"][selectedSection];
+                int hadCondition = member(selection, "condition");
+                int oldCondition = provider["condition"];
+                selection["condition"] = 100;
+
+                mixed saveFailure = catch(ret = player->persistPlayerState(
+                    consumption["removed items"]); nolog);
+                if (ret)
+                {
+                    service->destroyConsumedConstructionMaterials(
+                        consumption);
+                }
+                else
+                {
+                    if (hadCondition)
+                    {
+                        selection["condition"] = oldCondition;
+                    }
+                    else
+                    {
+                        m_delete(selection, "condition");
+                    }
+
+                    if (!service->restoreConstructionMaterials(player,
+                        consumption))
+                    {
+                        raise_error("Could not restore materials after a "
+                            "failed fixed emplacement repair.\n");
+                    }
+
+                    int uncertainSave =
+                        function_exists("domainProjectStartNeedsReconnect",
+                            player) &&
+                        player->domainProjectStartNeedsReconnect();
+                    if (saveFailure && !uncertainSave)
+                    {
+                        raise_error(sprintf("Could not persist fixed "
+                            "emplacement repair: %O\n", saveFailure));
+                    }
+                    if (uncertainSave)
+                    {
+                        ret = 2;
+                    }
+                }
+            }
+        }
+    }
+
     return ret;
 }
 
@@ -196,7 +333,7 @@ private nomask int fixedEmplacementCrewCanAcceptWorker(
     if (ret)
     {
         object domain = getService("domain");
-        ret = objectp(domain) &&
+        ret = provider["condition"] > 0 && objectp(domain) &&
             !domain->domainPendingProjectReferencesWorker(holdings,
                 rosterId);
         mapping assignments = provider["assigned workers"];
@@ -220,8 +357,18 @@ public nomask int assignHenchmanToFixedEmplacementForPlayer(
         player->getHenchmanById(rosterId) : 0;
     mapping providers = getCommittedFixedEmplacementProvidersForPlayer(
         player, location);
-    mapping provider = mappingp(providers) ?
-        fixedEmplacementProvider(holdings, location, section, blueprint) : 0;
+    mapping provider = 0;
+    if (mappingp(providers))
+    {
+        foreach (string providerKey, mapping candidate in providers)
+        {
+            if (candidate["provider"]["section"] == section &&
+                candidate["provider"]["blueprint"] == blueprint)
+            {
+                provider = candidate;
+            }
+        }
+    }
     string key = mappingp(provider) ? provider["provider key"] : 0;
     mapping assignments = mappingp(provider) ?
         provider["assigned workers"] : ([]);
@@ -231,6 +378,7 @@ public nomask int assignHenchmanToFixedEmplacementForPlayer(
     if (objectp(player) && mappingp(holdings) && member(holdings, location) &&
         member(player->getPlayerHoldingLocations(), location) > -1 &&
         mappingp(provider) && member(providers, key) &&
+        provider["condition"] > 0 &&
         mappingp(provider["blueprint"]["crew"]) &&
         member(provider["blueprint"]["crew"], role))
     {
@@ -408,9 +556,43 @@ public nomask int getFixedEmplacementDefenseForPlayer(object player,
                 fixedEmplacementIsStaffed(player, location, provider) &&
                 intp(provider["blueprint"]["defend ground attack"]))
             {
-                ret += provider["blueprint"]["defend ground attack"];
+                ret += to_int(provider["blueprint"]
+                    ["defend ground attack"] * provider["condition"] /
+                    100.0);
             }
         }
     }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int damageFixedEmplacementsAtSegment(object player,
+    mapping holdings, string location, string segment, int damage)
+{
+    int ret = 0;
+    mapping providers = getCommittedFixedEmplacementProvidersForPlayer(
+        player, location);
+
+    if (objectp(player) && mappingp(holdings) && member(holdings, location) &&
+        stringp(segment) && intp(damage) && damage > 0 &&
+        member(player->getPlayerHoldingLocations(), location) > -1)
+    {
+        foreach (string providerKey, mapping provider in providers)
+        {
+            if (provider["segment"] == segment &&
+                provider["condition"] > 0)
+            {
+                string section = provider["provider"]["section"];
+                string selectedSection = provider["selected section"];
+                mapping project = holdings[location]["upgrades"][section];
+                mapping selection =
+                    project["selected sections"][selectedSection];
+                selection["condition"] =
+                    max(({ 0, provider["condition"] - damage }));
+                ret++;
+            }
+        }
+    }
+
     return ret;
 }

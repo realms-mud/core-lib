@@ -67,6 +67,15 @@ public nomask float getOwnerCombatBonus(object owner, string type)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask float getDomainUnitCommanderBonusForPlayer(object player,
+    string location, mapping unit, string type)
+{
+    object commander = call_other(this_object(),
+        "getAssignedDomainUnitCommanderForPlayer", player, location, unit);
+    return getLivingBonus(commander, type);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask float getCommanderBonus(object unit, string type)
 {
     float ret = 0.0;

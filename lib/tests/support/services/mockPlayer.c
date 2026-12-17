@@ -25,6 +25,9 @@ private int failPersonalWarehouseTransferPersistenceOnCall = 0;
 private int playerStatePersistenceCall = 0;
 private int failDomainProjectPersistence = 0;
 private int uncertainPlayerSaveOutcome = 0;
+private int uncertainTravelEncounterPersistence = 0;
+private int loseTravelEncounterSaveResponse = 0;
+private mapping travelEncounterSnapshot = ([]);
 private int skipDomainSnapshotSave = 0;
 private string domainSnapshotSaveFailure = "";
 
@@ -197,6 +200,47 @@ public int persistPlayerState(object *removedItems)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public int persistTravelEncounterState()
+{
+    int ret = 1;
+
+    if (uncertainTravelEncounterPersistence)
+    {
+        ret = -1;
+    }
+    else if (failTradingStatePersistence)
+    {
+        ret = 0;
+    }
+    else
+    {
+        travelEncounterSnapshot = ([
+            "trader": sendTrader(),
+            "factions": sendFactions()
+        ]);
+        if (loseTravelEncounterSaveResponse)
+        {
+            uncertainTravelEncounterPersistence = 1;
+            loseTravelEncounterSaveResponse = 0;
+            ret = -1;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public void loseTravelEncounterSaveResponseForTest(int value)
+{
+    loseTravelEncounterSaveResponse = value;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public mapping travelEncounterSnapshotForTest()
+{
+    return travelEncounterSnapshot + ([]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public int personalWarehouseTransferNeedsReconnect()
 {
     return uncertainPlayerSaveOutcome;
@@ -232,6 +276,9 @@ public void resetPlayerSaveOutcomeForTest()
     playerStatePersistenceCall = 0;
     forceTradingStatePersistenceSuccess = 0;
     uncertainPlayerSaveOutcome = 0;
+    uncertainTravelEncounterPersistence = 0;
+    loseTravelEncounterSaveResponse = 0;
+    travelEncounterSnapshot = ([]);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -346,11 +393,27 @@ public mapping snapshotTraderForTest()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////
 public void restoreTraderForTest(mapping data)
 {
     object persistence = clone_object("/lib/realizations/player.c");
     loadTrader(data, persistence);
     destruct(persistence);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public void restoreFactionsForTest(mapping data)
+{
+    if (mappingp(data) && mappingp(data["factions"]))
+    {
+        foreach (string faction, mapping state in data["factions"])
+        {
+            if (mappingp(state) && intp(state["reputation"]))
+            {
+                updateFactionDisposition(faction, state["reputation"], 1);
+            }
+        }
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////

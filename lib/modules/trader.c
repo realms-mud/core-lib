@@ -4,6 +4,8 @@
 //*****************************************************************************
 virtual inherit "/lib/core/thing.c";
 
+public nomask int persistTravelEncounterSnapshot();
+
 private mapping tradingCompany = ([]);
 private string currentLocation = "";
 private int tradingExperience = 0;
@@ -1333,4 +1335,17 @@ public nomask int persistTradingState()
 public nomask int persistTraderStateForService()
 {
     return saveTraderStateForPersistence();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public int persistTravelEncounterState()
+{
+    int ret = 0;
+
+    if (program_name(previous_object()) ==
+        "/lib/services/travelService.c")
+    {
+        ret = persistTravelEncounterSnapshot();
+    }
+    return ret;
 }

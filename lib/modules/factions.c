@@ -102,6 +102,47 @@ public nomask int factionReputationToward(string faction)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask mapping snapshotFactionStateForTravel(string faction)
+{
+    mapping ret = ([]);
+
+    if (program_name(previous_object()) ==
+        "/lib/services/travelService.c" && isValidFaction(faction))
+    {
+        ret = ([ "exists": member(factions, faction) ]);
+        if (member(factions, faction))
+        {
+            ret["state"] = factions[faction] + ([]);
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int restoreFactionStateForTravel(string faction,
+    mapping snapshot)
+{
+    int ret = 0;
+
+    if (program_name(previous_object()) ==
+        "/lib/services/travelService.c" && isValidFaction(faction) &&
+        mappingp(snapshot) && intp(snapshot["exists"]))
+    {
+        if (snapshot["exists"] && mappingp(snapshot["state"]))
+        {
+            factions[faction] = snapshot["state"] + ([]);
+            ret = 1;
+        }
+        else if (!snapshot["exists"])
+        {
+            m_delete(factions, faction);
+            ret = 1;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask int joinFaction(string faction)
 {
     int ret = 0;

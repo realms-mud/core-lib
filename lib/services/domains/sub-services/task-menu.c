@@ -434,7 +434,7 @@ private void addFixedEmplacementCrewOptions(mapping workers,
             mixed assignedIds = assignments[role];
             int assignedCount = pointerp(assignedIds) ?
                 sizeof(assignedIds) : 0;
-            if (assignedCount < required)
+            if (assignedCount < required && provider["condition"] > 0)
             {
                 foreach (string rosterId, object worker in workers)
                 {
@@ -468,6 +468,58 @@ private void addFixedEmplacementCrewOptions(mapping workers,
                         ]);
                         state["next choice"] = state["next choice"] + 1;
                     }
+                }
+            }
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private string fixedEmplacementRepairMaterialList(mapping materials)
+{
+    string *parts = ({});
+    if (mappingp(materials))
+    {
+        foreach (string materialName in
+            sort_array(m_indices(materials), (: $1 > $2 :)))
+        {
+            parts += ({ sprintf("%d %s", materials[materialName],
+                materialName) });
+        }
+    }
+    return implode(parts, ", ");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void addFixedEmplacementRepairOptions(object user, string location,
+    mapping providers, mapping state)
+{
+    object domainService = getService("domain");
+    if (objectp(domainService) && mappingp(providers))
+    {
+        foreach (string providerKey, mapping provider in providers)
+        {
+            if (provider["condition"] < 100)
+            {
+                mapping materials =
+                    domainService->getFixedEmplacementRepairMaterialsForPlayer(
+                        user, location, providerKey);
+                if (mappingp(materials) && sizeof(materials))
+                {
+                    string emplacement = provider["blueprint"]["name"];
+                    state["menu"][to_string(state["next choice"])] = ([
+                        "name": sprintf("Repair %s (%d%% condition)",
+                            emplacement, provider["condition"]),
+                        "type": "repair fixed emplacement",
+                        "provider key": providerKey,
+                        "description": sprintf("Repair the %s at %s from "
+                            "%d%% to full condition. Materials required: "
+                            "%s.\n", emplacement, provider["segment"],
+                            provider["condition"],
+                            fixedEmplacementRepairMaterialList(materials)),
+                        "canShow": 1
+                    ]);
+                    state["next choice"] = state["next choice"] + 1;
                 }
             }
         }
@@ -577,6 +629,8 @@ public nomask mapping getTaskMenu(object user, string location)
         addStaffRosterOptions(location, workers, projects, workOrder,
             resourceOrders, state);
         addFixedEmplacementCrewOptions(workers, projects, fixedEmplacements,
+            state);
+        addFixedEmplacementRepairOptions(user, location, fixedEmplacements,
             state);
         state["menu"]["1"] = ([
             "name": "Review Staff Duties",

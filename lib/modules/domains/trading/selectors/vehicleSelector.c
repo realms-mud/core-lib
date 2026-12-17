@@ -500,6 +500,8 @@ protected nomask int processSelection(string selection)
                                 "%d gold.", vehicleName, cost),
                             "success", "quests",
                             colorConfiguration) + "\n");
+                        catch(User->notifyCustomEvent("onVehicleRepaired");
+                            nolog);
                     }
                     else
                     {

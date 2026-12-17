@@ -116,6 +116,22 @@ protected nomask int validTravelEventData(mapping eventData)
     {
         ret = 0;
     }
+    if (ret && member(eventData, "reputation outcomes"))
+    {
+        ret = eventData["provider"] == "faction patrol" &&
+            mappingp(eventData["reputation outcomes"]) &&
+            sizeof(eventData["reputation outcomes"]) <= 4;
+        if (ret)
+        {
+            foreach (mixed outcome, mixed delta in
+                eventData["reputation outcomes"])
+            {
+                ret &&= member(({ "victory", "defeat", "retreat",
+                    "surrender" }), outcome) >= 0 &&
+                    intp(delta) && delta >= -100 && delta <= 100;
+            }
+        }
+    }
     if (ret && member(eventData, "faction path"))
     {
         object factionService = getService("factions");
@@ -337,6 +353,29 @@ private nomask int validResolvedJourney(mapping journey)
             journey["continues"] ==
                 journey["encounter result"]["continues"];
     }
+    if (ret && member(journey, "encounter result"))
+    {
+        mapping result = journey["encounter result"];
+        object travelService = getService("travel");
+        string reputationOutcome = travelService->
+            factionPatrolReputationOutcome(result);
+        int expectedDelta = sizeof(reputationOutcome) ?
+            travelService->factionPatrolReputationDelta(
+                journey["event data"], reputationOutcome) : 0;
+        int hasReputationDelta = member(m_indices(result),
+            "faction reputation delta") >= 0;
+
+        if (expectedDelta)
+        {
+            ret = hasReputationDelta &&
+                intp(result["faction reputation delta"]) &&
+                result["faction reputation delta"] == expectedDelta;
+        }
+        else
+        {
+            ret = !hasReputationDelta;
+        }
+    }
     return ret;
 }
 
@@ -436,3 +475,4 @@ public nomask int validJourney(mapping journey, mapping vehicleIds)
     }
     return ret;
 }
+

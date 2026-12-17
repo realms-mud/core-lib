@@ -350,6 +350,8 @@ public nomask int removeHenchmanForPlayer(object player, string location,
 
     if (objectp(worker))
     {
+        getService("domain")->removeHenchmanCommanderAssignmentsForPlayer(
+            player, rosterId, worker);
         worker->detachFromLeader();
         m_delete(henchmen[location], rosterId);
         removeWorkerFromFacilityWorkOrders(holdings, rosterId);

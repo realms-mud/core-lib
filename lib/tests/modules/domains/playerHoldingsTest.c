@@ -97,6 +97,29 @@ void CleanUp()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void PlayerDomainViewsDoNotLeakUpgradesAcrossOwners()
+{
+    mapping ownerView = ([]);
+    mapping otherView = ([]);
+
+    Player.addPlayerHolding("argalach castle");
+    Player.seedDomainUpgradeForTest("argalach castle", "keep",
+        "stone keep");
+    ownerView = getService("domain")->getPlayerDomain(
+        Player, "argalach castle", "keep");
+    ExpectTrue(member(ownerView["components"]["keep"], "constructed"));
+
+    SecondPlayer = clone_object("/lib/tests/support/services/mockPlayer.c");
+    SecondPlayer->Name("alice");
+    SecondPlayer->colorConfiguration("none");
+    SecondPlayer->charsetConfiguration("ascii");
+    otherView = getService("domain")->getPlayerDomain(
+        SecondPlayer, "argalach castle", "keep");
+    ExpectFalse(member(otherView["components"]["keep"], "constructed"),
+        "Another owner's view must not inherit a prior upgrade");
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void DisplaysPlayerHoldingInRegionMap()
 {
     getService("environment");

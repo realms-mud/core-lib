@@ -230,7 +230,8 @@ private nomask string getTroopName(mapping unit)
 }
 
 private nomask int addUnitSummary(mapping ret, mapping unit, string unitId,
-    string troopName, string providerName, string stationName, int counter)
+    string troopName, string providerName, string stationName,
+    string commanderName, int counter)
 {
     counter = appendMenuEntry(ret, ([
         "name": sprintf("%s (%d) - %s", troopName,
@@ -240,11 +241,64 @@ private nomask int addUnitSummary(mapping ret, mapping unit, string unitId,
         "description": sprintf(
             "%s has strength %d and status %s.\n"
             "Home provider: %s.\n"
-            "Current station: %s.\n",
+            "Current station: %s.\n"
+            "Commander: %s.\n",
             troopName, to_int(unit["strength"]), unit["status"],
-            providerName, stationName),
+            providerName, stationName, commanderName),
         "canShow": 1
     ]), counter);
+    return counter;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int addUnitCommanderOptions(mapping ret, object user,
+    string location, mapping unit, string unitId, string troopName,
+    int counter)
+{
+    string commanderId = unit["commander id"];
+    object commander = stringp(commanderId) ?
+        user->getHenchmanById(commanderId) : 0;
+    object domain = getService("domain");
+
+    if (stringp(commanderId))
+    {
+        string commanderName = objectp(commander) ?
+            domain->getHenchmanDisplayName(commander) : "unavailable";
+        counter = appendMenuEntry(ret, ([
+            "name": sprintf("Release commander from %s", troopName),
+            "type": "release-unit-commander",
+            "unit id": unitId,
+            "description": sprintf("Remove %s as commander of %s.\n",
+                commanderName, troopName),
+            "canShow": 1
+        ]), counter);
+    }
+
+    mapping henchmen = user->getDomainHenchmenForService();
+    mapping localHenchmen = mappingp(henchmen) &&
+        mappingp(henchmen[location]) ? henchmen[location] : ([]);
+    string *rosterIds = sort_array(m_indices(localHenchmen),
+        (: $1 < $2 :));
+    foreach (string rosterId in rosterIds)
+    {
+        if (domain->canAssignDomainUnitCommanderForPlayer(user, location,
+            unitId, rosterId))
+        {
+            object worker = localHenchmen[rosterId];
+            string name = domain->getHenchmanDisplayName(worker);
+            counter = appendMenuEntry(ret, ([
+                "name": sprintf("Assign %s as commander of %s", name,
+                    troopName),
+                "type": "assign-unit-commander",
+                "unit id": unitId,
+                "roster id": rosterId,
+                "description": sprintf(
+                    "%s will command %s from this holding.\n",
+                    name, troopName),
+                "canShow": 1
+            ]), counter);
+        }
+    }
     return counter;
 }
 
@@ -432,12 +486,20 @@ private nomask int addUnitMenuEntry(mapping ret, object user,
             "unknown";
         string stationName = mappingp(station) ?
             station["section"] : "unassigned";
+        object commander = stringp(unit["commander id"]) ?
+            user->getHenchmanById(unit["commander id"]) : 0;
+        string commanderName = stringp(unit["commander id"]) ?
+            (objectp(commander) ?
+                campaignService->getHenchmanDisplayName(commander) :
+                "unavailable") : "none";
 
         counter = addUnitSummary(ret, unit, unitId, troopName, providerName,
-            stationName, counter);
+            stationName, commanderName, counter);
         counter = addUnitStateOptions(ret, user, campaignService, location,
             campaign, campaignId, campaignActive, domainCampaignActive, unit,
             unitId, troopName, stationName, counter);
+        counter = addUnitCommanderOptions(ret, user, location, unit, unitId,
+            troopName, counter);
     }
     return counter;
 }

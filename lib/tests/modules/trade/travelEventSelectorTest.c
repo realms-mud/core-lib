@@ -8,6 +8,7 @@ object Player;
 object ControlPlayer;
 object Selector;
 object Wagon;
+object RestoredPlayer;
 string JourneyId;
 
 /////////////////////////////////////////////////////////////////////////////
@@ -532,6 +533,349 @@ void EncounterCatalogSelectsOnlyHostileConfiguredFactionPatrols()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private mapping factionPatrolRoute(string factionPath, int danger)
+{
+    return ([
+        "type": "maritime",
+        "days": 1,
+        "danger": danger,
+        "combat events configured": 1,
+        "pirates present": 1,
+        "bandits present": 0,
+        "faction patrol": factionPath
+    ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private mapping factionPatrolVictoryResult(object vehicle,
+    int enemyStrength)
+{
+    int structure = vehicle->getCurrentStructure();
+
+    return ([
+        "order": "engage",
+        "round": 1,
+        "rolls": ([ "enemy power": 0, "attack": 4,
+            "enemy defense": 0 ]),
+        "damage": 1,
+        "structure after": structure - 1,
+        "cargo item": "",
+        "cargo after": 0,
+        "cargo lost": 0,
+        "continues": 1,
+        "outcome": "victory",
+        "enemy strength before": enemyStrength,
+        "enemy strength after": 0,
+        "loot": 0
+    ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FactionPatrolVictoryUsesItsConfiguredReputationDelta()
+{
+    string factionPath = "/lib/modules/factions/portAuthorities.c";
+    string otherFaction = "/lib/modules/factions/localNobility.c";
+    Player->updateFactionDisposition(factionPath, 5, 1);
+    Player->updateFactionDisposition(otherFaction, 5, 1);
+    int reputationBefore = Player->factionReputationToward(factionPath);
+    int otherReputation = Player->factionReputationToward(otherFaction);
+    mapping routeInfo = factionPatrolRoute(factionPath, 0);
+
+    createEventSelector(routeInfo, "faction patrol");
+    mapping eventData = getService("travel")->getPendingJourney(Player)
+        ["event data"];
+    mapping result = factionPatrolVictoryResult(Wagon, 3);
+
+    ExpectEq("faction patrol", eventData["provider"]);
+    ExpectEq("victory",
+        getService("travel")->factionPatrolReputationOutcome(result));
+    ExpectEq(5, getService("travel")->factionPatrolReputationDelta(
+        eventData, "victory"));
+    ExpectEq(5, eventData["reputation outcomes"]["victory"]);
+    ExpectEq(-5, eventData["reputation outcomes"]["defeat"]);
+    ExpectEq(-1, eventData["reputation outcomes"]["retreat"]);
+    ExpectEq(-1, eventData["reputation outcomes"]["surrender"]);
+    ExpectEq(1, getService("travel")->commitJourneyEncounterResult(Player,
+        JourneyId, "pirates", "engage", result));
+    mapping journey = getService("travel")->getPendingJourney(Player);
+    ExpectEq(5, journey["encounter result"]["faction reputation delta"]);
+    ExpectEq(reputationBefore + 5,
+        Player->factionReputationToward(factionPath));
+    ExpectEq(otherReputation,
+        Player->factionReputationToward(otherFaction),
+        "A patrol outcome changes only the faction named by its event");
+    ExpectEq(0, getService("travel")->commitJourneyEncounterResult(Player,
+        JourneyId, "pirates", "engage", result),
+        "A committed victory cannot award reputation a second time");
+    ExpectEq(reputationBefore + 5,
+        Player->factionReputationToward(factionPath));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FactionPatrolDefeatReducesReputationExactlyOnce()
+{
+    string factionPath = "/lib/modules/factions/portAuthorities.c";
+    Player->updateFactionDisposition(factionPath, 5, 1);
+    int reputationBefore = Player->factionReputationToward(factionPath);
+    createEventSelector(factionPatrolRoute(factionPath, 0),
+        "faction patrol");
+    int structure = Wagon->getCurrentStructure();
+    mapping result = ([
+        "order": "retreat",
+        "round": 1,
+        "rolls": ([ "retreat": 100 ]),
+        "damage": 1,
+        "structure after": structure - 1,
+        "cargo item": "",
+        "cargo after": 0,
+        "cargo lost": 0,
+        "continues": 0,
+        "outcome": "retreat failed",
+        "enemy strength before": 3,
+        "enemy strength after": 3,
+        "loot": 0
+    ]);
+
+    Player->failTradingStatePersistenceForTest(1);
+    ExpectEq(0, getService("travel")->commitJourneyEncounterResult(Player,
+        JourneyId, "pirates", "retreat", result));
+    ExpectEq(reputationBefore,
+        Player->factionReputationToward(factionPath));
+    ExpectEq("encounter",
+        getService("travel")->getPendingJourney(Player)["status"]);
+
+    Player->failTradingStatePersistenceForTest(0);
+    ExpectEq(1, getService("travel")->commitJourneyEncounterResult(Player,
+        JourneyId, "pirates", "retreat", result));
+    mapping journey = getService("travel")->getPendingJourney(Player);
+    ExpectEq(-5, journey["encounter result"]["faction reputation delta"]);
+    ExpectEq(reputationBefore - 5,
+        Player->factionReputationToward(factionPath));
+    ExpectTrue(getService("travel")->validJourney(journey,
+        ([ journey["vehicle id"]: Wagon ])),
+        "A committed defeat result remains valid in the active journey");
+    ExpectEq(0, getService("travel")->commitJourneyEncounterResult(Player,
+        JourneyId, "pirates", "retreat", result));
+    ExpectEq(reputationBefore - 5,
+        Player->factionReputationToward(factionPath));
+    mapping savedSnapshot = Player->travelEncounterSnapshotForTest();
+    RestoredPlayer =
+        clone_object("/lib/tests/support/services/mockPlayer.c");
+    RestoredPlayer->Name(sprintf("restoreddefeat%d%d", time(),
+        random(1000000000)));
+    RestoredPlayer->restoreTraderForTest(savedSnapshot["trader"]);
+    RestoredPlayer->restoreFactionsForTest(savedSnapshot["factions"]);
+    ExpectEq(reputationBefore - 5,
+        RestoredPlayer->factionReputationToward(factionPath));
+    ExpectEq(0, getService("travel")->commitJourneyEncounterResult(
+        RestoredPlayer, JourneyId, "pirates", "retreat", result));
+    ExpectEq(reputationBefore - 5,
+        RestoredPlayer->factionReputationToward(factionPath));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FactionPatrolEscapeReducesReputation()
+{
+    string factionPath = "/lib/modules/factions/portAuthorities.c";
+    Player->updateFactionDisposition(factionPath, 5, 1);
+    int reputationBefore = Player->factionReputationToward(factionPath);
+    createEventSelector(factionPatrolRoute(factionPath, 0),
+        "faction patrol");
+    int structure = Wagon->getCurrentStructure();
+    mapping result = ([
+        "order": "retreat",
+        "round": 1,
+        "rolls": ([ "retreat": 0 ]),
+        "damage": 0,
+        "structure after": structure,
+        "cargo item": "",
+        "cargo after": 0,
+        "cargo lost": 0,
+        "continues": 1,
+        "outcome": "escaped",
+        "enemy strength before": 3,
+        "enemy strength after": 3,
+        "loot": 0
+    ]);
+
+    ExpectEq(1, getService("travel")->commitJourneyEncounterResult(Player,
+        JourneyId, "pirates", "retreat", result));
+    mapping journey = getService("travel")->getPendingJourney(Player);
+    ExpectEq(-1, journey["encounter result"]["faction reputation delta"]);
+    ExpectEq(reputationBefore - 1,
+        Player->factionReputationToward(factionPath));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FactionPatrolSurrenderReducesReputation()
+{
+    string factionPath = "/lib/modules/factions/portAuthorities.c";
+    Player->updateFactionDisposition(factionPath, 5, 1);
+    int reputationBefore = Player->factionReputationToward(factionPath);
+    createEventSelector(factionPatrolRoute(factionPath, 0),
+        "faction patrol");
+    mapping result = ([
+        "order": "surrender",
+        "round": 1,
+        "rolls": ([ "cargo lost": 1 ]),
+        "damage": 0,
+        "structure after": Wagon->getCurrentStructure(),
+        "cargo item": "grain",
+        "cargo after": 2,
+        "cargo lost": 1,
+        "continues": 1,
+        "outcome": "surrendered",
+        "enemy strength before": 3,
+        "enemy strength after": 3,
+        "loot": 0
+    ]);
+
+    ExpectEq(1, getService("travel")->commitJourneyEncounterResult(Player,
+        JourneyId, "pirates", "surrender", result));
+    mapping journey = getService("travel")->getPendingJourney(Player);
+    ExpectEq(-1, journey["encounter result"]["faction reputation delta"]);
+    ExpectEq(reputationBefore - 1,
+        Player->factionReputationToward(factionPath));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FactionPatrolIntermediateRoundDoesNotChangeReputation()
+{
+    string factionPath = "/lib/modules/factions/portAuthorities.c";
+    Player->updateFactionDisposition(factionPath, 5, 1);
+    int reputationBefore = Player->factionReputationToward(factionPath);
+    mapping routeInfo = factionPatrolRoute(factionPath, 100);
+
+    createEventSelector(routeInfo, "faction patrol");
+    mapping result = ([
+        "order": "engage",
+        "round": 1,
+        "rolls": ([ "enemy power": 0, "attack": 0,
+            "enemy defense": 0 ]),
+        "damage": 1,
+        "structure after": Wagon->getCurrentStructure() - 1,
+        "cargo item": "",
+        "cargo after": 0,
+        "cargo lost": 0,
+        "continues": 1,
+        "outcome": "engaged",
+        "enemy strength before": 5,
+        "enemy strength after": 4,
+        "loot": 0
+    ]);
+    mapping journey = ([]);
+
+    ExpectEq(1, getService("travel")->commitJourneyEncounterResult(Player,
+        JourneyId, "pirates", "engage", result));
+    journey = getService("travel")->getPendingJourney(Player);
+    ExpectFalse(member(journey["encounter result"],
+        "faction reputation delta"));
+    ExpectEq(reputationBefore, Player->factionReputationToward(factionPath));
+    ExpectEq(2, getService("travel")->applyJourneyEncounterResult(Player,
+        JourneyId));
+    ExpectEq("encounter",
+        getService("travel")->getPendingJourney(Player)["status"]);
+    ExpectEq(reputationBefore, Player->factionReputationToward(factionPath));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FactionPatrolVictoryRestoresAndCannotRepeat()
+{
+    string factionPath = "/lib/modules/factions/portAuthorities.c";
+    Player->updateFactionDisposition(factionPath, 5, 1);
+    int reputationBefore = Player->factionReputationToward(factionPath);
+    createEventSelector(factionPatrolRoute(factionPath, 0),
+        "faction patrol");
+    mapping result = factionPatrolVictoryResult(Wagon, 3);
+
+    Player->loseTravelEncounterSaveResponseForTest(1);
+    ExpectEq(-1, getService("travel")->commitJourneyEncounterResult(Player,
+        JourneyId, "pirates", "engage", result));
+    ExpectEq(reputationBefore, Player->factionReputationToward(factionPath));
+    ExpectEq("encounter",
+        getService("travel")->getPendingJourney(Player)["status"]);
+    ExpectEq(-1, getService("travel")->commitJourneyEncounterResult(Player,
+        JourneyId, "pirates", "engage", result),
+        "An uncertain result blocks further retry before reconnect");
+
+    mapping savedSnapshot = Player->travelEncounterSnapshotForTest();
+
+    RestoredPlayer =
+        clone_object("/lib/tests/support/services/mockPlayer.c");
+    RestoredPlayer->Name(sprintf("restoredpatrol%d%d", time(),
+        random(1000000000)));
+    RestoredPlayer->restoreTraderForTest(savedSnapshot["trader"]);
+    RestoredPlayer->restoreFactionsForTest(savedSnapshot["factions"]);
+    int committedReputation =
+        RestoredPlayer->factionReputationToward(factionPath);
+    ExpectEq(reputationBefore + 5, committedReputation);
+    ExpectEq(1, getService("travel")->applyJourneyEncounterResult(
+        RestoredPlayer, JourneyId));
+    ExpectEq(1, getService("travel")->applyJourneyEncounterResult(
+        RestoredPlayer, JourneyId));
+    ExpectEq(0, getService("travel")->commitJourneyEncounterResult(
+        RestoredPlayer, JourneyId, "pirates", "engage", result));
+    ExpectEq(committedReputation,
+        RestoredPlayer->factionReputationToward(factionPath),
+        "Restoring and replaying the committed result cannot award twice");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void GenericPirateVictoryDoesNotChangeFactionReputation()
+{
+    string factionPath = "/lib/modules/factions/portAuthorities.c";
+    Player->updateFactionDisposition(factionPath, 5, 1);
+    int reputationBefore = Player->factionReputationToward(factionPath);
+    mapping routeInfo = ([
+        "type": "maritime",
+        "days": 1,
+        "danger": 0,
+        "combat events configured": 1,
+        "pirates present": 1,
+        "bandits present": 0
+    ]);
+
+    createEventSelector(routeInfo, "pirates");
+    mapping eventData = getService("travel")->getPendingJourney(Player)
+        ["event data"];
+    mapping result = factionPatrolVictoryResult(Wagon, 3);
+
+    ExpectEq("pirate crew", eventData["provider"]);
+    ExpectEq(1, getService("travel")->commitJourneyEncounterResult(Player,
+        JourneyId, "pirates", "engage", result));
+    ExpectFalse(member(
+        getService("travel")->getPendingJourney(Player)["encounter result"],
+        "faction reputation delta"));
+    ExpectEq(reputationBefore, Player->factionReputationToward(factionPath));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FailedFactionPatrolSaveRollsBackAndAllowsSafeRetry()
+{
+    string factionPath = "/lib/modules/factions/portAuthorities.c";
+    Player->updateFactionDisposition(factionPath, 5, 1);
+    int reputationBefore = Player->factionReputationToward(factionPath);
+    mapping routeInfo = factionPatrolRoute(factionPath, 0);
+    createEventSelector(routeInfo, "faction patrol");
+    mapping result = factionPatrolVictoryResult(Wagon, 3);
+    int structureBefore = Wagon->getCurrentStructure();
+
+    Player->failTradingStatePersistenceForTest(1);
+    ExpectEq(0, getService("travel")->commitJourneyEncounterResult(Player,
+        JourneyId, "pirates", "engage", result));
+    ExpectEq(reputationBefore, Player->factionReputationToward(factionPath));
+    ExpectEq("encounter",
+        getService("travel")->getPendingJourney(Player)["status"]);
+    ExpectEq(structureBefore, Wagon->getCurrentStructure());
+
+    Player->failTradingStatePersistenceForTest(0);
+    ExpectEq(1, getService("travel")->commitJourneyEncounterResult(Player,
+        JourneyId, "pirates", "engage", result));
+    ExpectEq(reputationBefore + 5,
+        Player->factionReputationToward(factionPath));
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void EncounterCatalogPreservesConfiguredWeightsWithoutCombatPresence()
 {
     Player->setTravelEncounterCooldowns(([]));
@@ -588,6 +932,10 @@ void CleanUp()
     if (objectp(ControlPlayer))
     {
         destruct(ControlPlayer);
+    }
+    if (objectp(RestoredPlayer))
+    {
+        destruct(RestoredPlayer);
     }
 }
 
@@ -657,6 +1005,54 @@ void EventSelectorPresentsTacticalOrders()
     int hasBribe = sizeof(regexp(({ message }), "Bribe"));
     ExpectTrue(hasEngage && hasGuard && hasRetreat && hasBribe,
         "NPC encounters should show all legal tactical orders");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FactionPatrolReputationOutcomeIsDisclosed()
+{
+    string factionPath = "/lib/modules/factions/portAuthorities.c";
+    Player->updateFactionDisposition(factionPath, 5, 1);
+    createEventSelector(factionPatrolRoute(factionPath, 0),
+        "faction patrol");
+    Selector->setEncounterRollsForTesting(([
+        "enemy power": 0,
+        "attack": 100,
+        "enemy defense": 0
+    ]));
+    resetPlayerMessages();
+    Selector->initiateSelector(Player);
+
+    string message = Player->caughtMessage();
+    ExpectSubStringMatch("Reputation with .*: victory \\+5; defeat -5; "
+        "escape -1; surrender -1", message);
+    mapping journey = getService("travel")->getPendingJourney(Player);
+    for (int round = 0; round < 4 &&
+        journey["status"] == "encounter"; round++)
+    {
+        command(findOptionByText("Engage"), Player);
+        journey = getService("travel")->getPendingJourney(Player);
+    }
+    ExpectEq("victory", journey["encounter result"]["outcome"]);
+    ExpectSubStringMatch("Your victory improves your standing with .* by 5 "
+        "reputation", Player->caughtMessage());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FactionPatrolEscapeReputationIsDisclosed()
+{
+    string factionPath = "/lib/modules/factions/portAuthorities.c";
+    Player->updateFactionDisposition(factionPath, 5, 1);
+    createEventSelector(factionPatrolRoute(factionPath, 0),
+        "faction patrol");
+    Selector->setEncounterRollsForTesting(([ "retreat": 0 ]));
+    resetPlayerMessages();
+    Selector->initiateSelector(Player);
+
+    string message = Player->caughtMessage();
+    ExpectSubStringMatch("escape -1", message);
+    command(findOptionByText("Retreat"), Player);
+    ExpectSubStringMatch("Your escape reduces your standing with .* by 1 "
+        "reputation", Player->caughtMessage());
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -867,6 +1263,32 @@ void SuccessfulRetreatEscapesWithoutDamageOrCargoLoss()
     ExpectEq(1, result["continues"]);
     ExpectEq(structureBefore, Wagon->getCurrentStructure());
     ExpectEq(3, Wagon->getCargoQuantity("grain"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void TutorialCompletesAfterAnEncounterWithoutHullDamage()
+{
+    string questPath =
+        "/areas/argalen-keep/quests/keep-domain-tutorial.c";
+    Player->addPlayerHolding("argalen keep");
+    ExpectTrue(Player->beginQuest(questPath));
+    ExpectTrue(Player->advanceQuestState(questPath, "vehicle combat"));
+    createEventSelector(([
+        "type": "overland",
+        "days": 3,
+        "danger": 80
+    ]), "bandits");
+    Selector->setEncounterRollsForTesting(([ "retreat": 0 ]));
+    int structureBefore = Wagon->getCurrentStructure();
+    resetPlayerMessages();
+    Selector->initiateSelector(Player);
+
+    command(findOptionByText("Retreat"), Player);
+    mapping journey = getService("travel")->getPendingJourney(Player);
+    ExpectEq("escaped", journey["encounter result"]["outcome"]);
+    ExpectEq(structureBefore, Wagon->getCurrentStructure());
+    ExpectEq("completed", Player->questState(questPath),
+        "An encounter without repairable hull damage completes the lesson");
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -1130,6 +1552,53 @@ void BribeOptionDeductsCash()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void FailedBribeSaveRestoresCashAndEncounter()
+{
+    createEventSelector(([
+        "type": "overland",
+        "days": 3,
+        "danger": 80
+    ]), "bandits");
+    Selector->initiateSelector(Player);
+
+    mapping journey = getService("travel")->getPendingJourney(Player);
+    int cost = journey["event data"]["bribe cost"];
+    int cashBefore = Player->getCash();
+    string bribeOption = findOptionByText("Bribe");
+
+    ExpectTrue(to_int(bribeOption) > 0);
+    Player->failTradingStatePersistenceForTest(1);
+    command(bribeOption, Player);
+
+    ExpectEq(cashBefore, Player->getCash(),
+        "A failed bribe save must not charge the player");
+    ExpectEq("encounter",
+        getService("travel")->getPendingJourney(Player)["status"],
+        "A failed bribe save must leave the encounter unresolved");
+
+    Player->failTradingStatePersistenceForTest(0);
+    command(findOptionByText("Bribe"), Player);
+
+    ExpectEq(cashBefore - cost, Player->getCash(),
+        "A successful retry charges the quoted bribe exactly once");
+    ExpectEq("event resolved",
+        getService("travel")->getPendingJourney(Player)["status"]);
+
+    object restoredPlayer =
+        clone_object("/lib/tests/support/services/mockPlayer.c");
+    restoredPlayer->Name(sprintf("restoredbribe%d%d", time(),
+        random(1000000000)));
+    restoredPlayer->restoreTraderForTest(Player->snapshotTraderForTest());
+
+    ExpectEq(cashBefore - cost, restoredPlayer->getCash(),
+        "The saved trader snapshot retains the bribe payment");
+    ExpectEq("event resolved",
+        getService("travel")->getPendingJourney(restoredPlayer)["status"],
+        "The saved trader snapshot retains the resolved event");
+    destruct(restoredPlayer);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void BribeRevalidatesCashAtSelectionTime()
 {
     createEventSelector(([
@@ -1190,11 +1659,38 @@ void StormDamageIsAppliedOnlyWhenTheEventIsResolved()
         "Displaying a storm must not damage the vehicle");
 
     string continueOption = findOptionByText("Continue Journey");
+    Player->failTradingStatePersistenceForTest(1);
     command(continueOption, Player);
+    ExpectEq(initialStructure, Wagon->getCurrentStructure(),
+        "A failed save must not apply storm damage");
+    ExpectEq("encounter",
+        getService("travel")->getPendingJourney(Player)["status"],
+        "A failed save must leave the storm unresolved");
+
+    Player->failTradingStatePersistenceForTest(0);
+    command(findOptionByText("Continue Journey"), Player);
     ExpectSubStringMatch("press onward",
         implode(Player->caughtMessages(), "\n"));
     ExpectTrue(Wagon->getCurrentStructure() < initialStructure,
         "Continuing through a storm should apply its damage");
+
+    object restoredPlayer =
+        clone_object("/lib/tests/support/services/mockPlayer.c");
+    restoredPlayer->Name(sprintf("restoredstorm%d%d", time(),
+        random(1000000000)));
+    restoredPlayer->restoreTraderForTest(Player->snapshotTraderForTest());
+    object restoredVehicle = getService("travel")->getJourneyVehicle(
+        restoredPlayer,
+        getService("travel")->getPendingJourney(Player)["request id"]);
+
+    ExpectTrue(objectp(restoredVehicle));
+    ExpectEq(Wagon->getCurrentStructure(),
+        restoredVehicle->getCurrentStructure(),
+        "The saved trader snapshot retains storm damage");
+    ExpectEq("event resolved",
+        getService("travel")->getPendingJourney(restoredPlayer)["status"],
+        "The saved trader snapshot retains the resolved storm");
+    destruct(restoredPlayer);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -1213,7 +1709,16 @@ void FlotsamRewardIsAppliedOnlyWhenTheEventIsResolved()
         "Displaying flotsam must not grant its reward");
 
     string continueOption = findOptionByText("Continue Journey");
+    Player->failTradingStatePersistenceForTest(1);
     command(continueOption, Player);
+    ExpectEq(initialCash, Player->getCash(),
+        "A failed save must not grant the flotsam reward");
+    ExpectEq("encounter",
+        getService("travel")->getPendingJourney(Player)["status"],
+        "A failed save must leave the flotsam event unresolved");
+
+    Player->failTradingStatePersistenceForTest(0);
+    command(findOptionByText("Continue Journey"), Player);
     ExpectSubStringMatch("recover goods",
         implode(Player->caughtMessages(), "\n"));
     ExpectTrue(Player->getCash() > initialCash,

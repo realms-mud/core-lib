@@ -80,6 +80,16 @@ private nomask mapping playerCampaignCombatContext(object player,
         (objectp(service) ?
             to_int(service->getOwnerCombatBonus(player, "defense") *
                 100.0) : 0);
+    int attackerCommanderBonus = objectp(service) &&
+        mappingp(attacker) && mappingp(attackerRecord) &&
+        attacker["commander id"] == attackerRecord["commander id"] ?
+        to_int(service->getDomainUnitCommanderBonusForPlayer(player,
+            attackerLocation, attacker, "attack") * 100.0) : 0;
+    int defenderCommanderBonus = objectp(service) &&
+        mappingp(defender) && mappingp(defenderRecord) &&
+        defender["commander id"] == defenderRecord["commander id"] ?
+        to_int(service->getDomainUnitCommanderBonusForPlayer(player,
+            defenderLocation, defender, "defense") * 100.0) : 0;
 
     return ([
         "attacker location": attackerLocation,
@@ -92,8 +102,12 @@ private nomask mapping playerCampaignCombatContext(object player,
         "defender": defender,
         "attacker record": attackerRecord,
         "defender record": defenderRecord,
-        "attacker attack bonus": attackerAttackBonus,
-        "defender defense bonus": defenderDefenseBonus,
+        "attacker attack bonus": attackerAttackBonus +
+            attackerCommanderBonus,
+        "defender defense bonus": defenderDefenseBonus +
+            defenderCommanderBonus,
+        "attacker commander bonus": attackerCommanderBonus,
+        "defender commander bonus": defenderCommanderBonus,
         "attacker blueprint": mappingp(attackerRecord) &&
             objectp(service) ?
             service->getTroopBlueprint(attackerRecord["troop type"]) : 0,
@@ -135,12 +149,14 @@ private nomask int playerCampaignCombatContextIsValid(mapping holdings,
             attackerRecord["home provider"]) &&
         sameCampaignProvider(attacker["return station"],
             attackerRecord["return station"]) &&
+        attacker["commander id"] == attackerRecord["commander id"] &&
         defender["strength"] == defenderRecord["strength"] &&
         defender["troop type"] == defenderRecord["troop type"] &&
         sameCampaignProvider(defender["home provider"],
             defenderRecord["home provider"]) &&
         sameCampaignProvider(defender["station"],
             defenderRecord["station"]) &&
+        defender["commander id"] == defenderRecord["commander id"] &&
         campaignEdgeIsTargetable(context["defender region"], edge);
 }
 
@@ -221,6 +237,12 @@ private nomask mapping calculatePlayerCampaignResult(string campaignId,
             "defense power": defensePower,
             "attacker attack bonus": attackerAttackBonus,
             "defender defense bonus": defenderDefenseBonus,
+            "attacker commander bonus":
+                intp(context["attacker commander bonus"]) ?
+                    context["attacker commander bonus"] : 0,
+            "defender commander bonus":
+                intp(context["defender commander bonus"]) ?
+                    context["defender commander bonus"] : 0,
             "fixed emplacement defense": fixedEmplacementDefense,
             "target edge": payload["target edge"],
             "attacker holding": context["attacker location"],

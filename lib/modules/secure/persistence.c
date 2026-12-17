@@ -130,6 +130,53 @@ public int persistPlayerState(object *removedItems)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+protected nomask int persistTravelEncounterSnapshot()
+{
+    int ret = 0;
+
+    if (uncertainPlayerSaveOutcome)
+    {
+        ret = -1;
+    }
+    else
+    {
+        mapping playerData = ([]);
+        mixed snapshotFailure =
+            catch(playerData = getPlayerInfo(); nolog);
+        if (!snapshotFailure && sizeof(playerData))
+        {
+            mixed saveFailure = catch(ret =
+                DataAccess()->savePlayerDataWithOutcome(playerData);
+                nolog);
+            if (saveFailure)
+            {
+                ret = -1;
+            }
+            if (ret == 1)
+            {
+                runtimeDomainRevision =
+                    to_int(playerData["runtime domain revision"]);
+                this_object()->notify("onSaveSucceeded");
+                if (lostPlayerSaveResponseForTesting > 0)
+                {
+                    playerSaveCallForTesting++;
+                    if (playerSaveCallForTesting ==
+                        lostPlayerSaveResponseForTesting)
+                    {
+                        ret = -1;
+                    }
+                }
+            }
+            if (ret == -1)
+            {
+                uncertainPlayerSaveOutcome = 1;
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask int persistTraderBankSnapshot()
 {
     int ret = 0;
@@ -600,6 +647,12 @@ private nomask void setPlayerInfo(mapping playerData)
                 playerData, 
                 this_object());
         }
+    }
+
+    object questModule = getModule("quests");
+    if (objectp(questModule))
+    {
+        questModule->restoreActiveQuestEvents();
     }
 }
 

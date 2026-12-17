@@ -983,9 +983,8 @@ void ResolvedEncounterResumesArrivalWithoutRepeatingItsReward()
 
     mapping journey = getService("travel")->getPendingJourney(Player);
     int loot = journey["event data"]["loot"];
-    Player->addCash(loot);
     ExpectEq(1, getService("travel")->recordJourneyEventResult(Player,
-        journey["request id"], 1));
+        journey["request id"], 1, loot, 0));
 
     RestoredPlayer =
         clone_object("/lib/tests/support/services/mockPlayer.c");

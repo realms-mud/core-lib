@@ -550,14 +550,17 @@ protected mapping Vehicles = ([
     // SEA VESSELS
     //=======================================================================
     "balinger": ([
-        "hull construction unavailable reason":
-            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Balinger",
         "route type": "maritime",
         "default description": "A small, sturdy, single-masted coastal ship.",
         "cost": 900,
         "crafting materials": ([ "wood": 40, "metal": 6, "textile": 8 ]),
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 3600,
+            "workers": ([ "carpenter": 1 ])
+        ]),
         "capacity": 20,
         "crew required": 8,
         "base speed": 7,
@@ -594,14 +597,17 @@ protected mapping Vehicles = ([
     ]),
 
     "birlinn": ([
-        "hull construction unavailable reason":
-            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Birlinn",
         "route type": "maritime",
         "default description": "A clinker-built, oared vessel used in the Hebrides and western Scotland.",
         "cost": 950,
         "crafting materials": ([ "wood": 42, "metal": 6, "textile": 8 ]),
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 3600,
+            "workers": ([ "carpenter": 1 ])
+        ]),
         "capacity": 18,
         "crew required": 8,
         "base speed": 7,
@@ -632,14 +638,17 @@ protected mapping Vehicles = ([
     ]),
 
     "caravel": ([
-        "hull construction unavailable reason":
-            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Caravel",
         "route type": "maritime",
         "default description": "A fast, maneuverable ship with two or more masts.",
         "cost": 1800,
         "crafting materials": ([ "wood": 60, "metal": 10, "textile": 16 ]),
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 6000,
+            "workers": ([ "carpenter": 1 ])
+        ]),
         "capacity": 30,
         "crew required": 12,
         "base speed": 8,
@@ -682,8 +691,11 @@ protected mapping Vehicles = ([
     ]),
 
     "carrack": ([
-        "hull construction unavailable reason":
-            "Hull recipe, yard, and worker requirements are not authored",
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 12000,
+            "workers": ([ "carpenter": 3 ])
+        ]),
         "type": "ship",
         "display name": "Carrack",
         "route type": "maritime",
@@ -739,8 +751,11 @@ protected mapping Vehicles = ([
     ]),
 
     "catamaran": ([
-        "hull construction unavailable reason":
-            "Hull recipe, yard, and worker requirements are not authored",
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 4800,
+            "workers": ([ "carpenter": 2 ])
+        ]),
         "type": "ship",
         "display name": "Sea Catamaran",
         "route type": "maritime",
@@ -780,14 +795,17 @@ protected mapping Vehicles = ([
     ]),
 
     "cog": ([
-        "hull construction unavailable reason":
-            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Cog",
         "route type": "maritime",
         "default description": "A broad, single-masted ship used for trade and transport.",
         "cost": 1400,
         "crafting materials": ([ "wood": 50, "metal": 8, "textile": 10 ]),
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 4200,
+            "workers": ([ "carpenter": 1 ])
+        ]),
         "capacity": 25,
         "crew required": 10,
         "base speed": 6,
@@ -822,14 +840,17 @@ protected mapping Vehicles = ([
     ]),
 
     "crayer": ([
-        "hull construction unavailable reason":
-            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Crayer",
         "route type": "maritime",
         "default description": "A small, swift coastal trading vessel.",
         "cost": 800,
         "crafting materials": ([ "wood": 30, "metal": 4, "textile": 6 ]),
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 2700,
+            "workers": ([ "carpenter": 1 ])
+        ]),
         "capacity": 10,
         "crew required": 6,
         "base speed": 7,
@@ -858,8 +879,11 @@ protected mapping Vehicles = ([
     ]),
 
     "dreadnought": ([
-        "hull construction unavailable reason":
-            "Hull recipe, yard, and worker requirements are not authored",
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 36000,
+            "workers": ([ "carpenter": 6 ])
+        ]),
         "type": "ship",
         "display name": "Dreadnought",
         "route type": "maritime",
@@ -960,8 +984,11 @@ protected mapping Vehicles = ([
     ]),
 
     "galley": ([
-        "hull construction unavailable reason":
-            "Hull recipe, yard, and worker requirements are not authored",
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 10800,
+            "workers": ([ "carpenter": 3 ])
+        ]),
         "type": "ship",
         "display name": "Galley",
         "route type": "maritime",
@@ -1015,8 +1042,11 @@ protected mapping Vehicles = ([
     ]),
 
     "galleon": ([
-        "hull construction unavailable reason":
-            "Hull recipe, yard, and worker requirements are not authored",
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 14400,
+            "workers": ([ "carpenter": 4 ])
+        ]),
         "type": "ship",
         "display name": "Galleon",
         "route type": "maritime",
@@ -1076,14 +1106,17 @@ protected mapping Vehicles = ([
     ]),
 
     "hoy": ([
-        "hull construction unavailable reason":
-            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Hoy",
         "route type": "maritime",
         "default description": "A small sloop-rigged coastal vessel.",
         "cost": 700,
         "crafting materials": ([ "wood": 20, "metal": 3, "textile": 4 ]),
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 1800,
+            "workers": ([ "carpenter": 1 ])
+        ]),
         "capacity": 8,
         "crew required": 4,
         "base speed": 6,
@@ -1111,8 +1144,11 @@ protected mapping Vehicles = ([
     ]),
 
     "hulk": ([
-        "hull construction unavailable reason":
-            "Hull recipe, yard, and worker requirements are not authored",
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 7200,
+            "workers": ([ "carpenter": 2 ])
+        ]),
         "type": "ship",
         "display name": "Hulk",
         "route type": "maritime",
@@ -1157,14 +1193,17 @@ protected mapping Vehicles = ([
     ]),
 
     "knarr": ([
-        "hull construction unavailable reason":
-            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Knarr",
         "route type": "maritime",
         "default description": "A Norse trading ship, broader and deeper than a longship.",
         "cost": 1100,
         "crafting materials": ([ "wood": 40, "metal": 6, "textile": 8 ]),
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 3600,
+            "workers": ([ "carpenter": 1 ])
+        ]),
         "capacity": 12,
         "crew required": 8,
         "base speed": 7,
@@ -1194,8 +1233,11 @@ protected mapping Vehicles = ([
     ]),
 
     "large frigate": ([
-        "hull construction unavailable reason":
-            "Hull recipe, yard, and worker requirements are not authored",
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 16800,
+            "workers": ([ "carpenter": 4 ])
+        ]),
         "type": "ship",
         "display name": "Large Frigate",
         "route type": "maritime",
@@ -1310,8 +1352,11 @@ protected mapping Vehicles = ([
     ]),
 
     "man-of-war": ([
-        "hull construction unavailable reason":
-            "Hull recipe, yard, and worker requirements are not authored",
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 21600,
+            "workers": ([ "carpenter": 5 ])
+        ]),
         "type": "ship",
         "display name": "Man-of-War",
         "route type": "maritime",
@@ -1391,14 +1436,17 @@ protected mapping Vehicles = ([
     ]),
 
     "picard": ([
-        "hull construction unavailable reason":
-            "Hull recipe, yard, and worker requirements are not authored",
         "type": "ship",
         "display name": "Picard",
         "route type": "maritime",
         "default description": "A small, flat-bottomed coastal vessel.",
         "cost": 500,
         "crafting materials": ([ "wood": 15, "metal": 2, "textile": 2 ]),
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 1500,
+            "workers": ([ "carpenter": 1 ])
+        ]),
         "capacity": 6,
         "crew required": 4,
         "base speed": 6,
@@ -1426,8 +1474,11 @@ protected mapping Vehicles = ([
     ]),
 
     "small frigate": ([
-        "hull construction unavailable reason":
-            "Hull recipe, yard, and worker requirements are not authored",
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 7200,
+            "workers": ([ "carpenter": 2 ])
+        ]),
         "type": "ship",
         "display name": "Small Frigate",
         "route type": "maritime",
@@ -1475,8 +1526,11 @@ protected mapping Vehicles = ([
     ]),
 
     "trireme": ([
-        "hull construction unavailable reason":
-            "Hull recipe, yard, and worker requirements are not authored",
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 9600,
+            "workers": ([ "carpenter": 3 ])
+        ]),
         "type": "ship",
         "display name": "Trireme",
         "route type": "maritime",
@@ -1528,8 +1582,11 @@ protected mapping Vehicles = ([
     // FANTASY VEHICLES
     //=======================================================================
     "arcane skiff": ([
-        "hull construction unavailable reason":
-            "Hull recipe, yard, and worker requirements are not authored",
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 2400,
+            "workers": ([ "carpenter": 1, "arcane craftsman": 1 ])
+        ]),
         "type": "boat",
         "display name": "Arcane Skiff",
         "route type": "maritime",
@@ -1567,8 +1624,11 @@ protected mapping Vehicles = ([
     ]),
 
     "flying barge": ([
-        "hull construction unavailable reason":
-            "Hull recipe, yard, and worker requirements are not authored",
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 7200,
+            "workers": ([ "carpenter": 3, "arcane craftsman": 2 ])
+        ]),
         "type": "barge",
         "display name": "Flying Barge",
         "route type": "river",
@@ -1612,8 +1672,11 @@ protected mapping Vehicles = ([
     ]),
 
     "arcane dreadnought": ([
-        "hull construction unavailable reason":
-            "Hull recipe, yard, and worker requirements are not authored",
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 43200,
+            "workers": ([ "carpenter": 12, "arcane craftsman": 8 ])
+        ]),
         "type": "ship",
         "display name": "Arcane Dreadnought",
         "route type": "maritime",
@@ -1710,8 +1773,11 @@ protected mapping Vehicles = ([
     ]),
 
     "crystal skimmer": ([
-        "hull construction unavailable reason":
-            "Hull recipe, yard, and worker requirements are not authored",
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 2400,
+            "workers": ([ "carpenter": 1, "arcane craftsman": 1 ])
+        ]),
         "type": "boat",
         "display name": "Crystal Skimmer",
         "route type": "maritime",
@@ -1749,8 +1815,11 @@ protected mapping Vehicles = ([
     ]),
 
     "mystical man-of-war": ([
-        "hull construction unavailable reason":
-            "Hull recipe, yard, and worker requirements are not authored",
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 28800,
+            "workers": ([ "carpenter": 8, "arcane craftsman": 4 ])
+        ]),
         "type": "ship",
         "display name": "Mystical Man-of-War",
         "route type": "maritime",
@@ -1831,8 +1900,11 @@ protected mapping Vehicles = ([
     ]),
 
     "arcane glider": ([
-        "hull construction unavailable reason":
-            "Hull recipe, yard, and worker requirements are not authored",
+        "hull construction": ([
+            "yard type": "shipyard",
+            "duration": 1800,
+            "workers": ([ "carpenter": 1, "arcane craftsman": 1 ])
+        ]),
         "type": "boat",
         "display name": "Arcane Glider",
         "route type": "maritime",

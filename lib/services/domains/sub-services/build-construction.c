@@ -107,6 +107,42 @@ private nomask int validSections(object player, mapping construction,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask mapping getSectionRepairMaterialRequirements(object player,
+    string upgrade, string section, mapping sectionData, int repairPercent)
+{
+    mapping ret = 0;
+
+    if (objectp(player) && stringp(upgrade) &&
+        member(CastleComponents, upgrade) && stringp(section) &&
+        intp(repairPercent) && repairPercent > 0 && repairPercent <= 100)
+    {
+        mapping construction =
+            CastleComponents[upgrade]["construction"];
+        mapping requiredQuantities = ([]);
+
+        if (mappingp(construction) &&
+            mappingp(construction["materials"]) &&
+            member(construction["materials"], section) &&
+            validSectionMaterial(player, section, sectionData, construction,
+                requiredQuantities))
+        {
+            ret = ([]);
+            foreach (string materialName, int required
+                in requiredQuantities)
+            {
+                if (required > 0)
+                {
+                    ret[materialName] =
+                        (required * repairPercent + 99) / 100;
+                }
+            }
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask mapping constructionStorehouse(object player,
     string location)
 {

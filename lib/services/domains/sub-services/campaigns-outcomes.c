@@ -280,8 +280,8 @@ private nomask void applyAttackerCampaignResult(mapping holdings,
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask void applyDefenderCampaignResult(mapping holdings,
-    string campaignId, mapping payload, mapping context)
+private nomask void applyDefenderCampaignResult(object player,
+    mapping holdings, string campaignId, mapping payload, mapping context)
 {
     string location = context["defender location"];
     string unitId = context["defender id"];
@@ -296,6 +296,15 @@ private nomask void applyDefenderCampaignResult(mapping holdings,
         {
             defender["status"] = "destroyed";
             defender["station"] = 0;
+        }
+        if (payload["result"]["breach"])
+        {
+            object service = getService("domain");
+            if (objectp(service))
+            {
+                service->damageFixedEmplacementsAtSegment(player, holdings,
+                    location, payload["target edge"]["segment"], 25);
+            }
         }
         context["defender roster"]["revision"]++;
         if (!mappingp(holdings[location]["applied campaigns"]))
@@ -375,8 +384,8 @@ protected nomask int applyPlayerCampaignOutcome(object player,
         {
             applyAttackerCampaignResult(holdings, campaignId,
                 payload, context);
-            applyDefenderCampaignResult(holdings, campaignId, payload,
-                context);
+            applyDefenderCampaignResult(player, holdings, campaignId,
+                payload, context);
             if (!member(result, "campaign complete") ||
                 result["campaign complete"])
             {

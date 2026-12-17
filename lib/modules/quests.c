@@ -43,6 +43,26 @@ private nomask void questNotification(string event, string questItem)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask void registerQuestEvents(object questObj)
+{
+    object eventObj = getModule("events");
+    if (objectp(eventObj) && objectp(questObj))
+    {
+        eventObj->registerEvent(questObj);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void unregisterQuestEvents(object questObj)
+{
+    object eventObj = getModule("events");
+    if (objectp(eventObj) && objectp(questObj))
+    {
+        eventObj->unregisterEvent(questObj);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask int isValidQuest(string questItem)
 {
     return (questItem && stringp(questItem) &&
@@ -61,6 +81,30 @@ private nomask int isValidQuest(string questItem)
 private nomask object getQuestObject(string questItem)
 {
     return questsService->questObject(questItem);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void restoreActiveQuestEvents()
+{
+    foreach(string questItem in m_indices(quests))
+    {
+        if (isValidQuest(questItem))
+        {
+            object questObj = getQuestObject(questItem);
+            if (objectp(questObj))
+            {
+                if (quests[questItem]["is active"] &&
+                    !quests[questItem]["is completed"])
+                {
+                    registerQuestEvents(questObj);
+                }
+                else
+                {
+                    unregisterQuestEvents(questObj);
+                }
+            }
+        }
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -137,7 +181,9 @@ public nomask int activateQuest(string questItem)
         !quests[questItem]["is completed"])
     {
         ret = 1;
+        object questObj = getQuestObject(questItem);
         quests[questItem]["is active"] = 1;
+        registerQuestEvents(questObj);
         questNotification("onQuestActivated", questItem);
     }
     return ret;
@@ -152,7 +198,9 @@ public nomask int deactivateQuest(string questItem)
         !quests[questItem]["is completed"])
     {
         ret = 1;
+        object questObj = getQuestObject(questItem);
         quests[questItem]["is active"] = 0;
+        unregisterQuestEvents(questObj);
         questNotification("onQuestDeactivated", questItem);
     }
     return ret;
@@ -163,6 +211,7 @@ private void checkQuestCompletion(string questItem, object questObj)
 {
     if (questObj->questInCompletionState(quests[questItem]["state"]))
     {
+        unregisterQuestEvents(questObj);
         int wasCompleted = quests[questItem]["is completed"];
         quests[questItem]["is active"] = 0;
         quests[questItem]["is completed"] = 1;
@@ -246,9 +295,9 @@ public nomask int beginQuest(string questItem)
         recordQuestObservation("quest.started", questItem, ([]));
         questNotification("onQuestStarted", questItem);
 
-        checkQuestCompletion(questItem, questObj);
-
         questObj->beginQuest(this_object());
+        registerQuestEvents(questObj);
+        checkQuestCompletion(questItem, questObj);
     }
     return ret;
 }

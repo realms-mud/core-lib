@@ -125,6 +125,29 @@ private void stockRowboatMaterials(object user)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private void stockCaravelMaterials(object user)
+{
+    user->initializeTrader();
+    user->setCurrentLocation("eledhel trading post");
+    if (!getService("warehouse")->hasWarehouseAtLocation(user,
+        "eledhel trading post"))
+    {
+        user->addCash(200);
+        getService("warehouse")->leaseWarehouse(user,
+            "eledhel trading post");
+    }
+    getService("warehouse")->storeInWarehouse(user,
+        "/lib/instances/items/materials/wood/oak.c", 60,
+        "eledhel trading post");
+    getService("warehouse")->storeInWarehouse(user,
+        "/lib/instances/items/materials/metal/iron.c", 10,
+        "eledhel trading post");
+    getService("warehouse")->storeInWarehouse(user,
+        "/lib/instances/items/materials/textile/linen.c", 16,
+        "eledhel trading post");
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private string findOptionByText(string searchText)
 {
     string result = "0";
@@ -344,6 +367,210 @@ void LongshipQuoteRequiresReachableCoastalResearch()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void CoastalAndLongshipHullRecipesUseExistingResearch()
+{
+    Player->addSkillPoints(100);
+    Player->advanceSkill("carpentry", 4);
+    Player->advanceSkill("nautical skills", 3);
+    Player->advanceSkill("sewing", 3);
+    Player->advanceSkill("leatherworking", 2);
+    Player->addResearchPoints(10);
+
+    string riverVesselsResearch =
+        "/lib/instances/research/vehicles/boats/river-vessels.c";
+    string coastalSailingResearch =
+        "/lib/instances/research/vehicles/ships/"
+        "coastal-sailing-vessels.c";
+    string longshipsResearch =
+        "/lib/instances/research/vehicles/ships/longships.c";
+
+    ExpectTrue(Player->initiateResearch(riverVesselsResearch));
+
+    mapping lockedBalinger = Service->getHullConstructionQuote(Player,
+        "balinger", Shipyard, "eledhel trading post",
+        ([ "wood": 40, "metal": 6, "textile": 8 ]), AssignedWorkers);
+    ExpectFalse(lockedBalinger["requirements met"]);
+    ExpectTrue(member(lockedBalinger["blockers"],
+        coastalSailingResearch) > -1);
+    ExpectTrue(Player->canResearch(coastalSailingResearch));
+    ExpectTrue(Player->initiateResearch(coastalSailingResearch));
+
+    mapping lockedBirlinn = Service->getHullConstructionQuote(Player,
+        "birlinn", Shipyard, "eledhel trading post",
+        ([ "wood": 42, "metal": 6, "textile": 8 ]), AssignedWorkers);
+    ExpectFalse(lockedBirlinn["requirements met"]);
+    ExpectTrue(member(lockedBirlinn["blockers"], longshipsResearch) > -1);
+    ExpectTrue(Player->canResearch(longshipsResearch));
+    ExpectTrue(Player->initiateResearch(longshipsResearch));
+
+    mapping recipes = ([
+        "balinger": ([ "wood": 40, "metal": 6, "textile": 8 ]),
+        "birlinn": ([ "wood": 42, "metal": 6, "textile": 8 ]),
+        "cog": ([ "wood": 50, "metal": 8, "textile": 10 ]),
+        "crayer": ([ "wood": 30, "metal": 4, "textile": 6 ]),
+        "hoy": ([ "wood": 20, "metal": 3, "textile": 4 ]),
+        "knarr": ([ "wood": 40, "metal": 6, "textile": 8 ]),
+        "picard": ([ "wood": 15, "metal": 2, "textile": 2 ])
+    ]);
+    mapping durations = ([
+        "balinger": 3600,
+        "birlinn": 3600,
+        "cog": 4200,
+        "crayer": 2700,
+        "hoy": 1800,
+        "knarr": 3600,
+        "picard": 1500
+    ]);
+
+    foreach (string vehicleType in m_indices(recipes))
+    {
+        mapping quote = Service->getHullConstructionQuote(Player,
+            vehicleType, Shipyard, "eledhel trading post",
+            recipes[vehicleType], AssignedWorkers);
+        ExpectTrue(quote["requirements met"],
+            sprintf("%s quote blockers: %O", vehicleType,
+                quote["blockers"]));
+        ExpectEq("shipyard", quote["yard type"]);
+        ExpectEq(durations[vehicleType], quote["duration"]);
+        ExpectEq(recipes[vehicleType], quote["materials"]);
+        ExpectEq(([ "carpenter": 1 ]), quote["workers"]);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void LargeMaritimeHullQuotesExposeTheirRecipesAndLabor()
+{
+    mapping expected = ([
+        "carrack": ([ "duration": 12000,
+            "workers": ([ "carpenter": 3 ]) ]),
+        "catamaran": ([ "duration": 4800,
+            "workers": ([ "carpenter": 2 ]) ]),
+        "dreadnought": ([ "duration": 36000,
+            "workers": ([ "carpenter": 6 ]) ]),
+        "galley": ([ "duration": 10800,
+            "workers": ([ "carpenter": 3 ]) ]),
+        "galleon": ([ "duration": 14400,
+            "workers": ([ "carpenter": 4 ]) ]),
+        "hulk": ([ "duration": 7200,
+            "workers": ([ "carpenter": 2 ]) ]),
+        "large frigate": ([ "duration": 16800,
+            "workers": ([ "carpenter": 4 ]) ]),
+        "man-of-war": ([ "duration": 21600,
+            "workers": ([ "carpenter": 5 ]) ]),
+        "small frigate": ([ "duration": 7200,
+            "workers": ([ "carpenter": 2 ]) ]),
+        "trireme": ([ "duration": 9600,
+            "workers": ([ "carpenter": 3 ]) ])
+    ]);
+
+    foreach (string hull in m_indices(expected))
+    {
+        mapping blueprint =
+            getService("vehicle")->queryVehicleBlueprint(hull);
+        mapping quote = Service->getHullConstructionQuote(Player, hull,
+            Shipyard, "eledhel trading post",
+            blueprint["crafting materials"], AssignedWorkers);
+
+        ExpectEq("shipyard", quote["yard type"]);
+        ExpectEq(expected[hull]["duration"], quote["duration"]);
+        ExpectEq(expected[hull]["workers"], quote["workers"]);
+        ExpectEq(blueprint["crafting materials"], quote["materials"]);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void CaravelFabricationUsesReachableResearchAndEnforcesItsRecipe()
+{
+    Player->addSkillPoints(100);
+    Player->advanceSkill("carpentry", 8);
+    Player->advanceSkill("nautical skills", 5);
+    Player->advanceSkill("sewing", 4);
+    Player->addResearchPoints(10);
+
+    string riverVesselsResearch =
+        "/lib/instances/research/vehicles/boats/river-vessels.c";
+    string coastalSailingResearch =
+        "/lib/instances/research/vehicles/ships/"
+            "coastal-sailing-vessels.c";
+    string lateenVesselsResearch =
+        "/lib/instances/research/vehicles/ships/"
+            "lateen-rigged-vessels.c";
+    mapping materials = ([ "wood": 60, "metal": 10, "textile": 16 ]);
+
+    ExpectTrue(Player->initiateResearch(riverVesselsResearch));
+    ExpectTrue(Player->canResearch(coastalSailingResearch));
+    ExpectTrue(Player->initiateResearch(coastalSailingResearch));
+    ExpectTrue(Player->canResearch(lateenVesselsResearch));
+    stockCaravelMaterials(Player);
+    move_object(Shipyard, YardRoom);
+
+    int blockedCommit = Service->beginHullConstructionProject(Player,
+        "hull-caravel-missing-research", "caravel", "shipyard",
+        "eledhel trading post", 6000, materials, AssignedWorkers);
+    ExpectFalse(blockedCommit,
+        "A caravel commit must require its lateen-vessel research");
+    ExpectEq(60, Player->getWarehouse("eledhel trading post")
+        ["inventory"]["/lib/instances/items/materials/wood/oak.c"]);
+    ExpectEq("idle", Carpenter->activity());
+    ExpectEq(0, sizeof(Player->getHullConstructionProjects(
+        "eledhel trading post")));
+
+    ExpectTrue(Player->initiateResearch(lateenVesselsResearch));
+    mapping quote = Service->getHullConstructionQuote(Player, "caravel",
+        Shipyard, "eledhel trading post", materials, AssignedWorkers);
+    ExpectTrue(quote["requirements met"],
+        sprintf("Caravel quote blockers: %O", quote["blockers"]));
+    ExpectEq("shipyard", quote["yard type"]);
+    ExpectEq(6000, quote["duration"]);
+    ExpectEq(materials, quote["materials"]);
+    ExpectEq(([ "carpenter": 1 ]), quote["workers"]);
+
+    int missingMaterialCommit = Service->beginHullConstructionProject(
+        Player, "hull-caravel-missing-material", "caravel", "shipyard",
+        "eledhel trading post", 6000,
+        ([ "wood": 59, "metal": 10, "textile": 16 ]), AssignedWorkers);
+    ExpectFalse(missingMaterialCommit,
+        "A caravel commit must include its complete material profile");
+
+    int missingWorkerCommit = Service->beginHullConstructionProject(Player,
+        "hull-caravel-missing-worker", "caravel", "shipyard",
+        "eledhel trading post", 6000, materials, ([]));
+    ExpectFalse(missingWorkerCommit,
+        "A caravel commit must assign its required carpenter");
+
+    mapping missingMaterials = Service->getHullConstructionQuote(Player,
+        "caravel", Shipyard, "eledhel trading post",
+        ([ "wood": 59, "metal": 10, "textile": 16 ]), AssignedWorkers);
+    ExpectFalse(missingMaterials["requirements met"]);
+    ExpectTrue(member(missingMaterials["blockers"], "wood") > -1);
+
+    mapping missingWorker = Service->getHullConstructionQuote(Player,
+        "caravel", Shipyard, "eledhel trading post", materials, ([]));
+    ExpectFalse(missingWorker["requirements met"]);
+
+    mapping wrongYard = Service->getHullConstructionQuote(Player, "caravel",
+        Wainwright, "eledhel trading post", materials, AssignedWorkers);
+    ExpectFalse(wrongYard["requirements met"]);
+
+    int wrongDuration = Service->beginHullConstructionProject(Player,
+        "hull-caravel-wrong-duration", "caravel", "shipyard",
+        "eledhel trading post", 5999, materials, AssignedWorkers);
+    ExpectFalse(wrongDuration,
+        "A caravel commit must use the recipe's configured duration");
+    ExpectEq(60, Player->getWarehouse("eledhel trading post")
+        ["inventory"]["/lib/instances/items/materials/wood/oak.c"]);
+
+    mapping result = Service->commissionHull(Player, "caravel", Shipyard,
+        "eledhel trading post", "hull-caravel-enabled");
+    ExpectTrue(result["success"],
+        sprintf("Caravel commission failed: %O", result));
+    ExpectEq(6000, result["project"]["duration"]);
+    ExpectEq(0, Player->getWarehouse("eledhel trading post")
+        ["inventory"]["/lib/instances/items/materials/wood/oak.c"]);
+    ExpectEq("hull construction", Carpenter->activity());
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void WaterHullQuoteChecksRecipeMaterialsAndWorker()
 {
     mapping quote = Service->getHullConstructionQuote(Player, "rowboat",
@@ -403,6 +630,13 @@ void HullSelectorListsCatalogBlueprintsWithRecipes()
     ExpectSubStringMatch("Review Ferry Commission", message);
     ExpectSubStringMatch("Review Barge Commission", message);
     ExpectSubStringMatch("Review River Catamaran Commission", message);
+    ExpectSubStringMatch("Review Balinger Commission", message);
+    ExpectSubStringMatch("Review Birlinn Commission", message);
+    ExpectSubStringMatch("Review Cog Commission", message);
+    ExpectSubStringMatch("Review Crayer Commission", message);
+    ExpectSubStringMatch("Review Hoy Commission", message);
+    ExpectSubStringMatch("Review Knarr Commission", message);
+    ExpectSubStringMatch("Review Picard Commission", message);
     ExpectSubStringMatch("Review War Wagon Commission", message);
     ExpectSubStringMatch("Review Siege Wagon Commission", message);
     ExpectSubStringMatch("Review Covered Wagon Commission", message);

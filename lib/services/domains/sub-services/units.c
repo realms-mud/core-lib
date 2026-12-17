@@ -185,6 +185,9 @@ private nomask mapping copyUnitRecord(mapping unit)
 {
     mapping ret = unit + ([]);
 
+    ret["commander id"] = stringp(unit["commander id"]) ?
+        unit["commander id"] : 0;
+    m_delete(ret, "unit commander");
     ret["home provider"] = mappingp(unit["home provider"]) ?
         copySectionReference(unit["home provider"]) : 0;
     ret["station"] = mappingp(unit["station"]) ?

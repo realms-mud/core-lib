@@ -456,7 +456,44 @@ void EveryEnabledHullFabricationRecipeHasRequirements()
         }
     }
 
-    ExpectTrue(recipeCount > 0);
+    ExpectEq(38, recipeCount);
+    string *historicalSeaHulls = ({
+        "balinger", "birlinn", "carrack", "catamaran", "cog",
+        "crayer", "dreadnought", "galley", "galleon", "hoy",
+        "hulk", "knarr", "large frigate", "longship", "man-of-war",
+        "picard", "small frigate", "trireme"
+    });
+    foreach (string vehicleType in historicalSeaHulls)
+    {
+        mapping blueprint =
+            vehicleService->queryVehicleBlueprint(vehicleType);
+        ExpectTrue(mappingp(blueprint["hull construction"]),
+            sprintf("%s should have an authored hull recipe",
+                vehicleType));
+        ExpectFalse(member(blueprint,
+            "hull construction unavailable reason"));
+    }
+
+    string *fantasyHulls = ({
+        "arcane skiff", "arcane glider", "arcane dreadnought",
+        "crystal skimmer", "flying barge", "mystical man-of-war"
+    });
+    ExpectTrue(getService("domain")->getDomainHenchmanHireCost(
+        "arcane craftsman", "apprentice") > 0);
+    ExpectTrue(getService("warehouse")->isRegisteredWarehouseCommodity(
+        Player, "/lib/instances/items/materials/crystal/crystal.c"));
+    foreach (string vehicleType in fantasyHulls)
+    {
+        mapping blueprint =
+            vehicleService->queryVehicleBlueprint(vehicleType);
+        mapping construction = blueprint["hull construction"];
+        ExpectTrue(mappingp(construction));
+        ExpectTrue(member(m_indices(construction["workers"]),
+            "arcane craftsman") >= 0,
+            sprintf("%s should require an arcane craftsman", vehicleType));
+        ExpectFalse(member(blueprint,
+            "hull construction unavailable reason"));
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////

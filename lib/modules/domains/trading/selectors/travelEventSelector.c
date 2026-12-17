@@ -121,6 +121,59 @@ private string encounterLabel()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private string factionPatrolReputationMessage(int resolved, mapping result)
+{
+    string ret = "";
+    mapping outcomes = JourneyEventData["reputation outcomes"];
+
+    if (EventProvider == "faction patrol" && mappingp(outcomes))
+    {
+        if (resolved && mappingp(result))
+        {
+            object travelService = getService("travel");
+            string outcome = travelService->
+                factionPatrolReputationOutcome(result);
+            int delta = intp(outcomes[outcome]) ? outcomes[outcome] : 0;
+
+            if (sizeof(outcome) && delta)
+            {
+                string label = outcome == "retreat" ? "escape" : outcome;
+                string verb = delta > 0 ? "improves" : "reduces";
+                int amount = delta > 0 ? delta : -delta;
+
+                ret = sprintf("Your %s %s your standing with %s by %d "
+                    "reputation.", label, verb, encounterLabel(), amount);
+            }
+        }
+        else
+        {
+            string *entries = ({});
+            string *outcomeNames = ({ "victory", "defeat", "retreat",
+                "surrender" });
+
+            foreach (string outcome in outcomeNames)
+            {
+                if (intp(outcomes[outcome]) && outcomes[outcome] != 0)
+                {
+                    string label = outcome == "retreat" ?
+                        "escape" : outcome;
+                    string sign = outcomes[outcome] > 0 ? "+" : "";
+                    entries += ({ sprintf("%s %s%d", label, sign,
+                        outcomes[outcome]) });
+                }
+            }
+            if (sizeof(entries))
+            {
+                ret = sprintf("Reputation with %s: %s.",
+                    encounterLabel(), implode(entries, "; "));
+            }
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private string getEventDescription()
 {
     string desc = "";
@@ -195,6 +248,12 @@ private string getEventDescription()
                 "description", "quests", colorConfig);
             break;
         }
+    }
+    string reputationMessage = factionPatrolReputationMessage(0, 0);
+    if (sizeof(reputationMessage))
+    {
+        desc += "\n" + configDict->decorate(reputationMessage,
+            "success", "selector", colorConfig);
     }
     return desc;
 }
@@ -377,7 +436,41 @@ private nomask mapping encounterOutcomeMessage(string order, mapping result)
                 sprintf(" and lose %d units of cargo",
                     result["cargo lost"]) : "");
     }
+    string reputationMessage =
+        factionPatrolReputationMessage(1, result);
+    if (sizeof(reputationMessage))
+    {
+        ret["description"] += " " + reputationMessage;
+    }
 
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int encounterCausedHullDamage()
+{
+    int ret = 0;
+    mapping journey = getService("travel")->getPendingJourney(User);
+    mapping *rounds = mappingp(journey) &&
+        pointerp(journey["encounter rounds"]) ?
+        journey["encounter rounds"] : ({});
+
+    if (objectp(Vehicle) && sizeof(rounds))
+    {
+        mapping firstRound = rounds[0];
+        int initialStructure = firstRound["structure after"] +
+            firstRound["damage"];
+        int resultingStructure = initialStructure;
+        foreach (mapping round in rounds)
+        {
+            if (intp(round["damage"]) && round["damage"] > 0)
+            {
+                resultingStructure -= round["damage"];
+            }
+        }
+        ret = resultingStructure > 0 &&
+            resultingStructure < initialStructure;
+    }
     return ret;
 }
 
@@ -411,7 +504,15 @@ private nomask int presentEncounterResult(string order, mapping result,
             tell_object(User, "The encounter result is saved and will be "
                 "reconciled when the journey resumes.\n");
         }
-        catch(User->notifyCustomEvent("onVehicleEncounterResolved"); nolog);
+        if (!sizeof(HoldingFleetDispatchId))
+        {
+            string eventName = "onVehicleEncounterResolvedWithoutRepair";
+            if (encounterCausedHullDamage())
+            {
+                eventName = "onVehicleEncounterNeedsRepair";
+            }
+            catch(User->notifyCustomEvent(eventName); nolog);
+        }
     }
 
     return ret;
@@ -487,13 +588,27 @@ private nomask int resolveBribe(int cost)
     else if (intp(cost) && cost > 0 &&
         getService("trading")->getTradingCash(User) >= cost)
     {
-        User->addCash(-cost);
-        shouldContinueJourney = 1;
-        tell_object(User, configDict->decorate(
-            sprintf("You hand over %d gold. The attackers nod and "
-                "let you pass without further trouble.", cost),
-            "description", "selector", colorConfig) + "\n");
-        ret = 1;
+        int saved = getService("travel")->recordJourneyEventResult(
+            User, JourneyId, 1, 0 - cost, 0);
+        if (saved == 1)
+        {
+            eventResultRecorded = 1;
+            shouldContinueJourney = 1;
+            tell_object(User, configDict->decorate(
+                sprintf("You hand over %d gold. The attackers nod and "
+                    "let you pass without further trouble.", cost),
+                "description", "selector", colorConfig) + "\n");
+            ret = 1;
+        }
+        else
+        {
+            string message = saved == -1 ?
+                "The bribe could not be saved, so no gold was taken. "
+                "Choose an order again." :
+                "This encounter is no longer active. No gold was taken.";
+            tell_object(User, configDict->decorate(message, "failure",
+                "selector", colorConfig) + "\n");
+        }
     }
     else
     {
@@ -550,36 +665,54 @@ private nomask int resolveContinuation()
                 "failure", "selector", colorConfig) + "\n");
         }
     }
-    else if (EventType == "storm")
-    {
-        Vehicle->takeDamage(EventDamage);
-        shouldContinueJourney = !Vehicle->isDestroyed();
-        ret = 1;
-        tell_object(User, configDict->decorate(
-            sprintf("You press onward and suffer %d structural damage%s.",
-                EventDamage,
-                Vehicle->isDestroyed() ?
-                    " - your vehicle is wrecked!" : ""),
-            Vehicle->isDestroyed() ? "failure" : "warning",
-            "selector", colorConfig) + "\n");
-    }
-    else if (EventType == "flotsam")
-    {
-        User->addCash(EventLoot);
-        shouldContinueJourney = 1;
-        ret = 1;
-        tell_object(User, configDict->decorate(
-            sprintf("You recover goods worth %d gold.", EventLoot),
-            "success", "quests", colorConfig) + "\n");
-    }
     else
     {
-        shouldContinueJourney = 1;
-        ret = 1;
-        tell_object(User, configDict->decorate(
-            sprintf("You arrive at %s after %d days of travel.",
-                capitalize(Destination), RouteInfo["days"]),
-            "success", "quests", colorConfig) + "\n");
+        int structureBefore = Vehicle->getCurrentStructure();
+        int cashDelta = EventType == "flotsam" ? EventLoot : 0;
+        int vehicleDamage = EventType == "storm" ? EventDamage : 0;
+        int continues = EventType == "storm" &&
+            structureBefore <= vehicleDamage ? 0 : 1;
+        int saved = getService("travel")->recordJourneyEventResult(User,
+            JourneyId, continues, cashDelta, vehicleDamage);
+
+        if (saved == 1)
+        {
+            eventResultRecorded = 1;
+            shouldContinueJourney = continues;
+            ret = 1;
+            if (EventType == "storm")
+            {
+                int damage = structureBefore -
+                    Vehicle->getCurrentStructure();
+                tell_object(User, configDict->decorate(
+                    sprintf("You press onward and suffer %d structural "
+                        "damage%s.", damage,
+                        Vehicle->isDestroyed() ?
+                            " - your vehicle is wrecked!" : ""),
+                    Vehicle->isDestroyed() ? "failure" : "warning",
+                    "selector", colorConfig) + "\n");
+            }
+            else if (EventType == "flotsam")
+            {
+                tell_object(User, configDict->decorate(
+                    sprintf("You recover goods worth %d gold.", EventLoot),
+                    "success", "quests", colorConfig) + "\n");
+            }
+            else
+            {
+                tell_object(User, configDict->decorate(
+                    sprintf("You arrive at %s after %d days of travel.",
+                        capitalize(Destination), RouteInfo["days"]),
+                    "success", "quests", colorConfig) + "\n");
+            }
+        }
+        else
+        {
+            tell_object(User, configDict->decorate(
+                "The event could not be saved, so no effects were applied. "
+                "Choose again.",
+                "failure", "selector", colorConfig) + "\n");
+        }
     }
     return ret;
 }

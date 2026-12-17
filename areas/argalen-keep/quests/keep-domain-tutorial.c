@@ -101,13 +101,19 @@ protected void Setup()
     addState("vehicle combat", "Resolve a real pirate or bandit encounter "
         "during vehicle travel. Choose a tactical order and accept its "
         "normal vehicle and cargo consequences.");
+    addState("vehicle repair", "After the journey arrives, repair the "
+        "damaged vessel through the normal vehicle-management Repair "
+        "option. The ordinary cost is 5 gold per missing structure point; "
+        "only a successful repair completes this lesson.");
     addState("completed", "You have managed a domain, hired, assigned, "
         "released, and reassigned staff, completed research and trade, "
         "stored, retrieved, and shipped warehouse cargo, produced and hauled "
         "mine stock, captured, staffed, and hauled a finite resource site, "
         "assigned vehicle crew, "
         "mustered troops, won a "
-        "campaign, and resolved a vehicle encounter.", 0, "success");
+        "campaign, and resolved a vehicle encounter, completing any required "
+        "hull repair through the normal vehicle-management menu.", 0,
+        "success");
 
     addTransition("domain management", "staff",
         "onDomainProjectCompleted");
@@ -148,8 +154,11 @@ protected void Setup()
     addTransition("troops", "campaign", "onNpcCampaignStarted");
     addTransition("campaign", "vehicle combat",
         "onNpcCampaignResolved");
+    addTransition("vehicle combat", "vehicle repair",
+        "onVehicleEncounterNeedsRepair");
     addTransition("vehicle combat", "completed",
-        "onVehicleEncounterResolved");
+        "onVehicleEncounterResolvedWithoutRepair");
+    addTransition("vehicle repair", "completed", "onVehicleRepaired");
 
     setInitialState("domain management");
 }
