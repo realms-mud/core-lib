@@ -13,6 +13,11 @@ protected mapping Locations = ([
         "fixed emplacement segment anchors": ([
             "northwest castle tower": "0x2"
         ]),
+        "structural component segment anchors": ([
+            "northwest castle tower": ({ "0x2" }),
+            "wall": ({ "1x2" }),
+            "keep": ({ "2x0" })
+        ]),
         "title": "##Count## of Argalach",
         "type": "castle"
     ]),

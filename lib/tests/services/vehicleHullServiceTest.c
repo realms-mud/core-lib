@@ -42,6 +42,10 @@ void Setup()
         "/lib/instances/research/crafting/materials/craftCommonWood.c"));
     ExpectTrue(Player->addResearchTree(
         "/lib/instances/research/vehicles/vehicleConstruction.c"));
+    ExpectTrue(Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c"));
+    ExpectTrue(Player->initiateResearch(
+        "/lib/instances/research/domains/tasks/basicTasks.c"));
     ExpectTrue(Player->initiateResearch(
         "/lib/instances/research/vehicles/wagons/"
             "basic-wagon-construction.c"));
@@ -789,6 +793,31 @@ void WorkshopSiegeEquipmentModifierProducesAMobileSiegeWagon()
     ExpectEq("complete",
         restored->getHullConstructionProject(requestId)["status"]);
     destruct(restored);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ZeroConditionWorkshopDoesNotProvideActionBonus()
+{
+    Player->addPlayerHolding("argalach castle");
+    mapping holdings = Player->getDomainHoldingsForService();
+    holdings["argalach castle"]["upgrades"]
+        ["workshop northwest castle building"] = ([
+            "construction completion": time() - 1,
+            "condition": 0,
+            "selected sections": ([
+                "workshop floorplan": ([ "selection": "workshop" ])
+            ])
+        ]);
+
+    ExpectEq(0, getService("domain")->
+        getDomainFacilityActionDurationBonusForPlayer(Player,
+            "craft siege equipment"));
+
+    holdings["argalach castle"]["upgrades"]
+        ["workshop northwest castle building"]["condition"] = 100;
+    ExpectEq(10, getService("domain")->
+        getDomainFacilityActionDurationBonusForPlayer(Player,
+            "craft siege equipment"));
 }
 
 /////////////////////////////////////////////////////////////////////////////

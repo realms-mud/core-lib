@@ -26,6 +26,10 @@ void Setup()
     Database->PrepDatabase();
     Player = clone_object("/lib/tests/support/services/mockPlayer.c");
     Player.Name("stock-owner");
+    Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    Player->initiateResearch(
+        "/lib/instances/research/domains/tasks/basicTasks.c");
     Player.addPlayerHolding("argalach castle");
     Player.skipDomainSnapshotSaveForTest(1);
     Player->initializeTrader();

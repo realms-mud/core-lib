@@ -18,6 +18,10 @@ void Setup()
 {
     Player = clone_object("/lib/tests/support/services/mockPlayer.c");
     Player.Name("bob");
+    Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    Player->initiateResearch(
+        "/lib/instances/research/domains/tasks/basicTasks.c");
     Player.addPlayerHolding("argalach castle");
 
     Selector = clone_object("/lib/modules/domains/taskSelector.c");
@@ -122,6 +126,29 @@ private int fixedEmplacementRepairMaterialQuantity(string materialName)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private void seedCampaignEdgeState(string location, string edgeId,
+    string segment, string direction, string destination, string repairType)
+{
+    mapping holdings = Player->getDomainHoldingsForService();
+    mapping edge = ([
+        "segment": segment,
+        "direction": direction,
+        "destination": destination,
+        "edge action": repairType == "breached gate" ? "breach" : "damage"
+    ]);
+    object region = Player->getDomainRegion(location);
+
+    region->setDomainEdge(segment, direction, repairType == "breached gate");
+    string collection = repairType == "breached gate" ?
+        "campaign breached edges" : "campaign damaged edges";
+    if (!mappingp(holdings[location][collection]))
+    {
+        holdings[location][collection] = ([]);
+    }
+    holdings[location][collection][edgeId] = edge;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private string findTaskOption(mapping menu, string type, string rosterId)
 {
     string ret = 0;
@@ -165,6 +192,15 @@ void MiningCompanyWorkOrderRequiresOwnedHoldingAndEligibleStaff()
     object architect = createFacilityWorker("Ari", "architect", "idle");
     object busyMiner = createFacilityWorker("Busy Mira", "miner", "building");
     object service = getService("domain");
+
+    Player->removeResearchBySource("domains");
+    ExpectFalse(service->assignHenchmanToFacilityWorkOrderForPlayer(Player,
+        "argalach castle", miner->rosterId()),
+        "Basic Tasks is checked at the facility assignment boundary");
+    Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    Player->initiateResearch(
+        "/lib/instances/research/domains/tasks/basicTasks.c");
 
     ExpectFalse(service->assignHenchmanToFacilityWorkOrderForPlayer(Player,
         "hillgarath trading post", miner->rosterId()),
@@ -247,6 +283,15 @@ void ResourceSiteDutiesAreRoleCheckedReachableAndReleasable()
     object busyForester =
         createFacilityWorker("Busy Forester", "forester", "building");
     object service = getService("domain");
+
+    Player->removeResearchBySource("domains");
+    ExpectFalse(service->assignHenchmanToResourceSiteForPlayer(Player,
+        "argalach castle", siteIdentity, forester->rosterId()),
+        "Basic Tasks is checked at the resource-site assignment boundary");
+    Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    Player->initiateResearch(
+        "/lib/instances/research/domains/tasks/basicTasks.c");
 
     ExpectFalse(service->assignHenchmanToResourceSiteForPlayer(Player,
         "argalach castle", siteIdentity, miner->rosterId()),
@@ -335,6 +380,16 @@ void FixedEmplacementCrewIsLocallyAssignedPersistedAndReleased()
     ExpectEq(0, service->getFixedEmplacementDefenseForPlayer(Player,
         "argalach castle", "0x2"),
         "An uncrewed fixed emplacement contributes no defense");
+
+    Player->removeResearchBySource("domains");
+    ExpectFalse(service->assignHenchmanToFixedEmplacementForPlayer(Player,
+        "argalach castle", "northwest castle tower", "Trebuchet Platform",
+        engineer->rosterId()),
+        "Basic Tasks is checked at the emplacement assignment boundary");
+    Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    Player->initiateResearch(
+        "/lib/instances/research/domains/tasks/basicTasks.c");
 
     ExpectFalse(service->assignHenchmanToFixedEmplacementForPlayer(Player,
         "argalach castle", "northwest castle tower", "Trebuchet Platform",
@@ -469,6 +524,193 @@ void FixedEmplacementRepairUsesMaterialsAndRollsBackOnSaveFailure()
     string restoredKey = m_indices(restoredProviders)[0];
     ExpectEq(100, restoredProviders[restoredKey]["condition"],
         "Restored holdings retain the repaired condition");
+    destruct(restored);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DomainStructureRepairUsesAuthoredAnchorsAndComponentMaterials()
+{
+    seedFixedEmplacementProvider("argalach castle");
+    mapping holding = Player->getDomainHoldingsForService()
+        ["argalach castle"];
+    mapping project = holding["upgrades"]["northwest castle tower"];
+    project["condition"] = 100;
+
+    object service = getService("domain");
+    ExpectEq(0, service->damageDomainStructuresAtSegment(Player,
+        Player->getDomainHoldingsForService(), "argalach castle", "1x2", 25),
+        "A tower is not damaged at an unrelated wall segment");
+    ExpectEq(1, service->damageDomainStructuresAtSegment(Player,
+        Player->getDomainHoldingsForService(), "argalach castle", "0x2", 25));
+    ExpectEq(75, project["condition"]);
+    ExpectEq(1, service->damageDomainStructuresAtSegment(Player,
+        Player->getDomainHoldingsForService(), "argalach castle", "0x2", 25));
+    ExpectEq(50, project["condition"]);
+
+    mapping structures = service->getCommittedDomainStructuresForPlayer(
+        Player, "argalach castle");
+    ExpectEq(({ "0x2" }), structures["northwest castle tower"]["segments"]);
+    mapping required =
+        service->getDomainStructureRepairMaterialsForPlayer(Player,
+            "argalach castle", "northwest castle tower");
+    ExpectEq(185, required["granite"]);
+    ExpectEq(75, required["pine"]);
+    ExpectEq(25, required["iron"]);
+    ExpectEq(3, required["silk"]);
+
+    mapping menu = service->getTaskMenu(Player, "argalach castle");
+    string repair = findTaskOption(menu, "repair domain structure", 0);
+    ExpectTrue(stringp(repair),
+        "Damaged authored structures expose a repair action");
+    ExpectSubStringMatch("185 granite, 25 iron, 75 pine, 3 silk",
+        menu[repair]["description"]);
+
+    holding["active domain campaign"] = "campaign-underway";
+    ExpectFalse(findTaskOption(service->getTaskMenu(Player,
+        "argalach castle"), "repair domain structure", 0),
+        "Structures cannot be repaired during an active campaign");
+    m_delete(holding, "active domain campaign");
+
+    Selector->initiateSelector(Player);
+    command(repair, Player);
+    ExpectEq(50, project["condition"],
+        "Insufficient materials leave condition unchanged");
+
+    addFixedEmplacementRepairMaterials();
+    Player->failDomainProjectPersistenceForTest(1);
+    menu = service->getTaskMenu(Player, "argalach castle");
+    repair = findTaskOption(menu, "repair domain structure", 0);
+    command(repair, Player);
+    ExpectEq(50, project["condition"],
+        "A failed save rolls back structural condition");
+    ExpectEq(200, fixedEmplacementRepairMaterialQuantity("granite"));
+    ExpectEq(80, fixedEmplacementRepairMaterialQuantity("pine"));
+    ExpectEq(30, fixedEmplacementRepairMaterialQuantity("iron"));
+    ExpectEq(3, fixedEmplacementRepairMaterialQuantity("silk"));
+
+    Player->resetPlayerSaveOutcomeForTest();
+    menu = service->getTaskMenu(Player, "argalach castle");
+    repair = findTaskOption(menu, "repair domain structure", 0);
+    command(repair, Player);
+    ExpectEq(100, project["condition"]);
+    ExpectEq(15, fixedEmplacementRepairMaterialQuantity("granite"));
+    ExpectEq(5, fixedEmplacementRepairMaterialQuantity("pine"));
+    ExpectEq(5, fixedEmplacementRepairMaterialQuantity("iron"));
+    ExpectEq(0, fixedEmplacementRepairMaterialQuantity("silk"));
+
+    mapping snapshot = Player->snapshotDomainsForTest();
+    object restored = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    restored->restoreDomainsForTest(snapshot);
+    mapping restoredStructures =
+        service->getCommittedDomainStructuresForPlayer(restored,
+            "argalach castle");
+    ExpectEq(100, restoredStructures["northwest castle tower"]["condition"],
+        "Restored holdings retain structural condition");
+    destruct(restored);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void StructuralIntegrityFailsClosedWithoutAuthoredComponentAnchors()
+{
+    Player->addPlayerHolding("argalen keep");
+    Player->seedDomainCampaignProviderForTest("argalen keep",
+        "northwest castle tower", "Trebuchet Platform");
+    mapping project = Player->getDomainHoldingsForService()
+        ["argalen keep"]["upgrades"]["northwest castle tower"];
+    project["name"] = "trebuchet northwest castle tower";
+    project["construction completion"] = time();
+    project["selected sections"] = ([
+        "trebuchet platform": ([ "selection": "Trebuchet Platform" ])
+    ]);
+
+    ExpectEq(([]), getService("domain")
+        ->getCommittedDomainStructuresForPlayer(Player, "argalen keep"),
+        "Authored maps require explicit structural component anchors");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DomainPassageRepairRestoresDamageAndClosesBreachedGate()
+{
+    string location = "argalach castle";
+    string damagedId = "0x2:east";
+    string breachedId = "2x0:north";
+    object service = getService("domain");
+    seedCampaignEdgeState(location, damagedId, "0x2", "east", "1x2",
+        "damaged passage");
+
+    mapping holding = Player->getDomainHoldingsForService()[location];
+    holding["active domain campaign"] = "campaign-underway";
+    ExpectFalse(findTaskOption(service->getTaskMenu(Player, location),
+        "repair domain edge", 0),
+        "Passages cannot be repaired during an active campaign");
+    m_delete(holding, "active domain campaign");
+
+    mapping menu = service->getTaskMenu(Player, location);
+    string repair = findTaskOption(menu, "repair domain edge", 0);
+    ExpectTrue(stringp(repair),
+        "Campaign-damaged edges should expose a task-menu repair");
+    ExpectSubStringMatch("0x2 east", menu[repair]["name"]);
+    object region = Player->getDomainRegion(location);
+    mapping originalExits = region->getEnvironment("0x2")
+        ->getExitDirections()["default"] + ([]);
+    int originalRevision = Player->getDomainTopologyRevision(location);
+
+    Player->failDomainProjectPersistenceForTest(1);
+    Selector->initiateSelector(Player);
+    command(repair, Player);
+    ExpectFalse(member(region->getEnvironment("0x2")
+        ->getExitDirections()["default"], "east"),
+        "A failed save rolls the live edge back to its damaged state");
+    ExpectTrue(member(Player->getDomainCampaignDamagedEdges(location),
+        damagedId));
+    ExpectEq(originalRevision, Player->getDomainTopologyRevision(location));
+
+    Player->resetPlayerSaveOutcomeForTest();
+    menu = service->getTaskMenu(Player, location);
+    repair = findTaskOption(menu, "repair domain edge", 0);
+    command(repair, Player);
+    ExpectTrue(member(region->getEnvironment("0x2")
+        ->getExitDirections()["default"], "east"));
+    ExpectFalse(member(Player->getDomainCampaignDamagedEdges(location),
+        damagedId), "A successful passage repair clears its damage record");
+    ExpectEq(originalRevision + 1,
+        Player->getDomainTopologyRevision(location));
+    ExpectEq(originalExits["south"],
+        region->getEnvironment("0x2")
+            ->getExitDirections()["default"]["south"]);
+
+    seedCampaignEdgeState(location, breachedId, "2x0", "north", "2x1",
+        "breached gate");
+    menu = service->getTaskMenu(Player, location);
+    repair = findTaskOption(menu, "repair domain edge", 0);
+    ExpectTrue(stringp(repair));
+    ExpectSubStringMatch("Restore breached gate", menu[repair]["name"]);
+    Selector->initiateSelector(Player);
+    Player->resetCatchList();
+    command(repair, Player);
+    ExpectSubStringMatch("domain passage has been repaired",
+        implode(Player.caughtMessages(), "\n"));
+    ExpectFalse(member(region->getEnvironment("2x0")
+        ->getExitDirections()["default"], "north"),
+        "Repairing a breach closes the authored gate");
+    ExpectFalse(member(Player->getDomainCampaignBreachedEdges(location),
+        breachedId), "Gate repair clears the breach record");
+    ExpectTrue(member(region->getEnvironment("0x2")
+        ->getExitDirections()["default"], "east"),
+        "Repairing a gate does not disturb an unrelated passage");
+
+    mapping snapshot = Player->snapshotDomainsForTest();
+    object restored = clone_object(
+        "/lib/tests/support/services/mockPlayer.c");
+    restored->restoreDomainsForTest(snapshot);
+    object restoredRegion = restored->getDomainRegion(location);
+    ExpectTrue(member(restoredRegion->getEnvironment("0x2")
+        ->getExitDirections()["default"], "east"),
+        "The repaired passage remains open after restore");
+    ExpectFalse(member(restoredRegion->getEnvironment("2x0")
+        ->getExitDirections()["default"], "north"),
+        "The repaired gate remains closed after restore");
     destruct(restored);
 }
 

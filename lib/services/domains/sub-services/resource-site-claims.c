@@ -31,6 +31,16 @@ private nomask mixed copyResourceSiteValue(mixed value)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask int canCaptureResourceSite(object player)
+{
+    string research =
+        "/lib/instances/research/domains/holdings/basicHoldings.c";
+    return objectp(player) &&
+        function_exists("canApplyResearchBonus", player) &&
+        player->canApplyResearchBonus(research);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask int isResourceSiteClaimed(object player, string siteIdentity)
 {
     int ret = 0;
@@ -55,6 +65,7 @@ private nomask int validResourceSiteClaim(mapping holdings, object player,
     return objectp(player) && mappingp(holdings) &&
         member(holdings, location) &&
         member(locations, location) >= 0 && mappingp(site) &&
+        canCaptureResourceSite(player) &&
         stringp(site["site identity"]) &&
         sizeof(site["site identity"]) <= 512 &&
         stringp(site["resource id"]) && sizeof(site["resource id"]) &&
@@ -286,7 +297,11 @@ public nomask int assignHenchmanToResourceSiteForPlayer(object player,
     string location, string siteIdentity, string rosterId)
 {
     int ret = 0;
-    if (playerOwnsResourceSiteHolding(player, location))
+    string requiredResearch =
+        "/lib/instances/research/domains/tasks/basicTasks.c";
+    if (playerOwnsResourceSiteHolding(player, location) &&
+        function_exists("canApplyResearchBonus", player) &&
+        player->canApplyResearchBonus(requiredResearch))
     {
         mapping result = assignResourceSiteWorker(
             player->getDomainHoldingsForService(),

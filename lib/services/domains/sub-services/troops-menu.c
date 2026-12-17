@@ -417,6 +417,39 @@ private nomask int addDomainCampaignOptions(mapping ret, object user,
     return counter;
 }
 
+/////////////////////////////////////////////////////////////////////////////
+private nomask int addConsentingCampaignOptions(mapping ret, object user,
+    object campaignService, string location, string unitId,
+    string troopName, int counter)
+{
+    mapping targets = campaignService->
+        getConsentingDomainCampaignTargets(user, location, unitId);
+
+    foreach (string key in m_indices(targets))
+    {
+        mapping target = targets[key];
+        mapping edge = target["target edge"];
+        counter = appendMenuEntry(ret, ([
+            "name": sprintf("Propose campaign to %s at %s %s",
+                capitalize(target["defender owner"]),
+                edge["segment"], edge["direction"]),
+            "type": "campaign-domain-propose",
+            "unit id": unitId,
+            "defender owner": target["defender owner"],
+            "defender holding": target["defender holding"],
+            "target edge": edge,
+            "description": sprintf(
+                "Propose a campaign with %s against %s, targeting "
+                "the mapped edge at %s %s. The defender must accept "
+                "before either force is committed.\n",
+                troopName, target["defender holding"], edge["segment"],
+                edge["direction"]),
+            "canShow": 1
+        ]), counter);
+    }
+    return counter;
+}
+
 private nomask int addExpeditionOptions(mapping ret, object user,
     object campaignService, string location, string unitId,
     string troopName, string stationName, int counter)
@@ -432,6 +465,8 @@ private nomask int addExpeditionOptions(mapping ret, object user,
         unitId, counter);
     counter = addDomainCampaignOptions(ret, user, campaignService, location,
         unitId, troopName, counter);
+    counter = addConsentingCampaignOptions(ret, user, campaignService,
+        location, unitId, troopName, counter);
     return counter;
 }
 
@@ -538,6 +573,146 @@ private nomask int addCampaignResolveMenu(mapping ret, mapping campaign,
     return counter;
 }
 
+/////////////////////////////////////////////////////////////////////////////
+private nomask int addConsentingCampaignMenu(mapping ret,
+    mapping campaign, int counter)
+{
+    if (campaign["status"] == "active" &&
+        campaign["phase"] == "orders")
+    {
+        if (campaign["campaign role"] == "attacker" &&
+            !member(campaign, "order"))
+        {
+            counter = appendMenuEntry(ret, ([
+                "name": "Commit assault order",
+                "type": "pvp-campaign-order",
+                "campaign": campaign["id"],
+                "round id": campaign["round id"],
+                "role": "attacker",
+                "order": "assault",
+                "description": sprintf("Commit an assault against "
+                    "%s. The order must be committed by %s.\n",
+                    campaign["defender holding"], ctime(campaign["deadline"])),
+                "canShow": 1
+            ]), counter);
+            counter = appendMenuEntry(ret, ([
+                "name": "Withdraw from campaign",
+                "type": "pvp-campaign-order",
+                "campaign": campaign["id"],
+                "round id": campaign["round id"],
+                "role": "attacker",
+                "order": "withdraw",
+                "description": "Withdraw and release both committed "
+                    "forces without changing the map.\n",
+                "canShow": 1
+            ]), counter);
+        }
+        else if (campaign["campaign role"] == "defender" &&
+            !member(campaign, "defender order"))
+        {
+            counter = appendMenuEntry(ret, ([
+                "name": "Commit standing hold order",
+                "type": "pvp-campaign-order",
+                "campaign": campaign["id"],
+                "round id": campaign["round id"],
+                "role": "defender",
+                "order": "hold",
+                "description": sprintf("Commit to hold the mapped edge. "
+                    "If you do not submit an order before %s, this "
+                    "standing hold will be used.\n",
+                    ctime(campaign["deadline"])),
+                "canShow": 1
+            ]), counter);
+        }
+        if (campaign["order"] == "assault" &&
+            campaign["defender order"] == "hold")
+        {
+            counter = appendMenuEntry(ret, ([
+                "name": "Resolve domain campaign",
+                "type": "pvp-campaign-resolve",
+                "campaign": campaign["id"],
+                "round id": campaign["round id"],
+                "description": "Resolve the persisted orders against "
+                    "the selected mapped edge.\n",
+                "canShow": 1
+            ]), counter);
+        }
+    }
+    else if (campaign["status"] == "completed" &&
+        !campaign["effects applied"])
+    {
+        counter = appendMenuEntry(ret, ([
+            "name": "Retry campaign settlement",
+            "type": "pvp-campaign-resolve",
+            "campaign": campaign["id"],
+            "round id": campaign["round id"],
+            "description": "The result is persisted. Retry applying "
+                "this owner's campaign outcome.\n",
+            "canShow": 1
+        ]), counter);
+    }
+    return counter;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int addCampaignInvitationOptions(mapping ret, object user,
+    string location, object campaignService, int counter)
+{
+    mapping invitations =
+        campaignService->getPlayerDomainCampaignInvitations(user, location);
+    mapping holdings = user->getDomainHoldingsForService();
+    mapping roster = user->getDomainUnitRoster(location);
+    string *unitIds = mappingp(roster) ?
+        sort_array(m_indices(roster), (: $1 < $2 :)) : ({});
+
+    foreach (string campaignId in m_indices(invitations))
+    {
+        mapping invitation = invitations[campaignId];
+        counter = appendMenuEntry(ret, ([
+            "name": sprintf("Review campaign proposal from %s",
+                capitalize(invitation["attacker owner"])),
+            "type": "campaign-domain-invitation",
+            "campaign": campaignId,
+            "description": sprintf("%s proposes a campaign against %s "
+                "at %s %s. Accepting commits the selected forces; "
+                "declining has no combat effect.\n",
+                capitalize(invitation["attacker owner"]), location,
+                invitation["target edge"]["segment"],
+                invitation["target edge"]["direction"]),
+            "canShow": 1
+        ]), counter);
+        counter = appendMenuEntry(ret, ([
+            "name": "Decline campaign proposal",
+            "type": "campaign-domain-decline",
+            "campaign": campaignId,
+            "description": "Decline this proposal without committing "
+                "either force.\n",
+            "canShow": 1
+        ]), counter);
+
+        foreach (string unitId in unitIds)
+        {
+            if (campaignService->validDomainCampaignUnit(holdings,
+                location, roster[unitId], "stationed"))
+            {
+                counter = appendMenuEntry(ret, ([
+                    "name": sprintf("Accept with %s (%d)",
+                        getTroopName(roster[unitId]),
+                        roster[unitId]["strength"]),
+                    "type": "campaign-domain-accept",
+                    "campaign": campaignId,
+                    "unit id": unitId,
+                    "description": sprintf("Accept the proposal and "
+                        "commit %s to defend the mapped edge.\n",
+                        getTroopName(roster[unitId])),
+                    "canShow": 1
+                ]), counter);
+            }
+        }
+    }
+    return counter;
+}
+
 public nomask varargs mapping getTroopsMenu(object user, string location)
 {
     mapping ret = ([]);
@@ -547,8 +722,13 @@ public nomask varargs mapping getTroopsMenu(object user, string location)
         object campaignService = getService("domain");
         mapping roster = user->getDomainUnitRoster(location);
         mapping campaign = user->getActiveDomainCampaign(location);
-        mapping domainCampaign = campaignService->getPlayerDomainCampaign(
-            user, user->getDomainHoldingsForService(), location);
+        mapping consentingCampaign =
+            campaignService->getConsentingPlayerDomainCampaign(user,
+                location);
+        mapping domainCampaign = mappingp(consentingCampaign) ?
+            consentingCampaign :
+            campaignService->getPlayerDomainCampaign(user,
+                user->getDomainHoldingsForService(), location);
         string campaignId = mappingp(campaign) ? campaign["id"] : 0;
         int campaignActive = mappingp(campaign) &&
             campaign["status"] == "orders";
@@ -558,6 +738,13 @@ public nomask varargs mapping getTroopsMenu(object user, string location)
         {
             counter = addDomainCampaignMenu(ret, domainCampaign, counter);
         }
+        if (mappingp(consentingCampaign))
+        {
+            counter = addConsentingCampaignMenu(ret, consentingCampaign,
+                counter);
+        }
+        counter = addCampaignInvitationOptions(ret, user, location,
+            campaignService, counter);
         counter = addCampaignStatusMenu(ret, campaign, campaignId,
             campaignActive, counter);
         if (mappingp(roster))

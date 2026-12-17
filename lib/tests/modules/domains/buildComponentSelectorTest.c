@@ -1243,6 +1243,22 @@ private mapping completeBuildDraft()
     });
     int *workerCounts = ({ 10, 3, 1, 1, 1 });
     object service = getService("domain");
+    string researchTree =
+        "/lib/instances/research/domains/domainStewardship.c";
+    string buildingResearch =
+        "/lib/instances/research/domains/construction/basicBuilding.c";
+    string keepResearch =
+        "/lib/instances/research/domains/construction/keeps/buildKeep.c";
+
+    if (!Player->isResearched(buildingResearch))
+    {
+        Player->addResearchTree(researchTree);
+        Player->initiateResearch(buildingResearch);
+    }
+    if (!Player->isResearched(keepResearch))
+    {
+        Player->initiateResearch(keepResearch);
+    }
 
     for (int i = 0; i < sizeof(workerTypes); i++)
     {
@@ -1287,6 +1303,35 @@ private mapping completeBuildDraft()
         "selected sections": selectedSections,
         "assigned workers": assignedWorkers
     ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void BasicBuildingResearchIsRequiredAtConstructionCommit()
+{
+    mapping draft = completeBuildDraft();
+    string researchTree =
+        "/lib/instances/research/domains/domainStewardship.c";
+    string buildingResearch =
+        "/lib/instances/research/domains/construction/basicBuilding.c";
+    string keepResearch =
+        "/lib/instances/research/domains/construction/keeps/buildKeep.c";
+
+    Player->removeResearchBySource("domains");
+    ExpectFalse(Player->isResearched(buildingResearch));
+    ExpectFalse(startDomainUpgrade("argalach castle", "keep",
+        "stone keep", draft),
+        "The construction service must reject an unresearched commit");
+    ExpectFalse(member(Player->getPendingDomainProjects("argalach castle"),
+        "keep"));
+
+    ExpectTrue(Player->addResearchTree(researchTree));
+    ExpectTrue(Player->initiateResearch(buildingResearch));
+    ExpectFalse(startDomainUpgrade("argalach castle", "keep",
+        "stone keep", draft),
+        "Basic Building alone must not authorize keep construction");
+    ExpectTrue(Player->initiateResearch(keepResearch));
+    ExpectTrue(startDomainUpgrade("argalach castle", "keep",
+        "stone keep", draft));
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -1646,6 +1691,10 @@ void ReplacementRetiresItsStationedUnitsAndPreservesDeployedUnits()
         "keep-knights-stationed", "knight", provider, 3));
     ExpectTrue(Player.seedDomainUnitForTest("argalach castle",
         "keep-knights-deployed", "knight", provider, 2));
+    Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    Player->initiateResearch(
+        "/lib/instances/research/domains/troops/troops/basicTroops.c");
     ExpectTrue(Player.musterDomainUnit("argalach castle",
         "keep-knights-deployed", "expedition-1"));
 

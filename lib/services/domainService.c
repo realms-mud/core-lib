@@ -17,6 +17,7 @@ virtual inherit "/lib/services/domains/sub-services/troops-menu.c";
 virtual inherit "/lib/services/domains/sub-services/units.c";
 virtual inherit "/lib/services/domains/sub-services/unit-provider-grants.c";
 virtual inherit "/lib/services/domains/sub-services/fixed-emplacement-crew.c";
+virtual inherit "/lib/services/domains/sub-services/structural-integrity.c";
 virtual inherit "/lib/services/domains/sub-services/unit-campaigns.c";
 virtual inherit "/lib/services/domains/sub-services/unit-commanders.c";
 virtual inherit "/lib/services/domains/sub-services/unit-combat-bonuses.c";
@@ -182,7 +183,11 @@ public nomask int getDomainFacilityActionDurationBonusForPlayer(
                     upgrade["selected sections"] : ([]);
                 if (mappingp(upgrade) &&
                     intp(upgrade["construction completion"]) &&
-                    upgrade["construction completion"] <= time())
+                    upgrade["construction completion"] <= time() &&
+                    (!member(upgrade, "condition") ||
+                        (intp(upgrade["condition"]) &&
+                            upgrade["condition"] > 0 &&
+                            upgrade["condition"] <= 100)))
                 {
                     foreach (string section, mapping selection in sections)
                     {

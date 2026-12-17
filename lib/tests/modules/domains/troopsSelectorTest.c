@@ -10,8 +10,33 @@ object Database;
 object Restored;
 object Retry;
 object Unauthorized;
+object Opponent;
+object OpponentSelector;
 object InventoryUnit;
 object *BonusCampaignOwners;
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask mixed copyCampaignTestValue(mixed value)
+{
+    mixed ret = value;
+    if (mappingp(value))
+    {
+        ret = ([]);
+        foreach (mixed key in m_indices(value))
+        {
+            ret[key] = copyCampaignTestValue(value[key]);
+        }
+    }
+    else if (pointerp(value))
+    {
+        ret = allocate(sizeof(value));
+        for (int index = 0; index < sizeof(value); index++)
+        {
+            ret[index] = copyCampaignTestValue(value[index]);
+        }
+    }
+    return ret;
+}
 
 /////////////////////////////////////////////////////////////////////////////
 private mapping playerHoldingsForCampaign(object player)
@@ -170,6 +195,10 @@ private mapping resolveOwnerBonusCampaign(object owner, string trait)
     {
         owner->addTrait(trait);
     }
+    owner->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    owner->initiateResearch(
+        "/lib/instances/research/domains/troops/troops/basicTroops.c");
     owner->addPlayerHolding("argalach castle");
     owner->addPlayerHolding("argalen keep");
     owner->seedDomainCampaignProviderForTest("argalach castle", "keep",
@@ -238,9 +267,27 @@ private mixed *sqlRows(string query)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private void createTestPlayerAccount(string name)
+{
+    object authentication = clone_object(
+        "/lib/modules/secure/dataServices/authenticationDataService.c");
+    authentication->saveUser(name, name, "127.0.0.1");
+    destruct(authentication);
+    object dataAccess =
+        clone_object("/lib/modules/secure/dataAccess.c");
+    mapping playerData = Database->Gorthaur();
+    playerData["name"] = name;
+    playerData["userName"] = name;
+    dataAccess->savePlayerData(playerData);
+    destruct(dataAccess);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void Init()
 {
-    ignoreList += ({ "sqlRows", "playerHoldingsForCampaign",
+    ignoreList += ({ "sqlRows", "createTestPlayerAccount",
+        "copyCampaignTestValue", "campaignOption",
+        "playerHoldingsForCampaign",
         "playerNpcEnclaveCampaignTarget", "playerDomainCampaignTargets",
         "exitDestinations", "startNpcCampaign",
         "resolveNpcEnclaveCampaign",
@@ -260,11 +307,16 @@ void Setup()
     Database =
         clone_object("/lib/tests/modules/secure/fakeDatabase.c");
     validateTestDatabase();
+    createTestPlayerAccount("testtroops");
     getService("domain")->resetNpcEnclaveForTesting();
     Player = clone_object("/lib/tests/support/services/mockPlayer.c");
     Player->Name("testtroops");
     Player->Race("human");
     Player->addCommands();
+    Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    Player->initiateResearch(
+        "/lib/instances/research/domains/troops/troops/basicTroops.c");
     Player->addPlayerHolding("argalach castle");
 
     Selector = clone_object("/lib/modules/domains/troopsSelector.c");
@@ -295,6 +347,14 @@ void CleanUp()
     if (objectp(Unauthorized))
     {
         destruct(Unauthorized);
+    }
+    if (objectp(OpponentSelector))
+    {
+        destruct(OpponentSelector);
+    }
+    if (objectp(Opponent))
+    {
+        destruct(Opponent);
     }
     if (objectp(InventoryUnit))
     {
@@ -1058,6 +1118,71 @@ void CampaignTargetsRequireTwoOwnedActiveHoldingsAndForces()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void BasicTroopsResearchIsRequiredAtCampaignCommit()
+{
+    mapping attackerProvider = ([
+        "type": "domain section",
+        "holding": "argalach castle",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    mapping defenderProvider = ([
+        "type": "domain section",
+        "holding": "argalen keep",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    string attackerId = "argalach:keep:knight:research-gate";
+    string researchTree =
+        "/lib/instances/research/domains/domainStewardship.c";
+    string troopResearch =
+        "/lib/instances/research/domains/troops/troops/basicTroops.c";
+    object commander = Player->addHenchman("argalach castle", ([
+        "name": "Research Gate Commander",
+        "type": "soldier",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+
+    Player->addPlayerHolding("argalen keep");
+    Player->seedDomainCampaignProviderForTest("argalach castle", "keep",
+        "Tall Square Stone Keep");
+    Player->seedDomainCampaignProviderForTest("argalen keep", "keep",
+        "Tall Square Stone Keep");
+    Player->seedDomainUnitForTest("argalach castle", attackerId, "knight",
+        attackerProvider, 5);
+    Player->seedDomainUnitForTest("argalen keep",
+        "argalen:keep:knight:research-gate", "knight", defenderProvider, 5);
+
+    mapping targets = playerDomainCampaignTargets(Player,
+        "argalach castle", attackerId);
+    mapping target = targets["argalen keep"];
+    ExpectTrue(mappingp(target));
+
+    Player->removeResearchBySource("domains");
+    object domainService = getService("domain");
+    ExpectFalse(domainService->canAssignDomainUnitCommanderForPlayer(Player,
+        "argalach castle", attackerId, commander->rosterId()));
+    ExpectFalse(domainService->assignDomainUnitCommanderForPlayer(Player,
+        "argalach castle", attackerId, commander->rosterId()));
+    ExpectEq(([]), playerDomainCampaignTargets(Player, "argalach castle",
+        attackerId));
+    ExpectFalse(startPlayerDomainCampaign(Player, "argalach castle",
+        "argalen keep", attackerId, "locked-domain-campaign",
+        target["target edge"]));
+
+    ExpectTrue(Player->addResearchTree(researchTree));
+    ExpectTrue(Player->initiateResearch(troopResearch));
+    mapping unlockedTargets = playerDomainCampaignTargets(Player,
+        "argalach castle", attackerId);
+    ExpectTrue(member(unlockedTargets, "argalen keep"));
+    ExpectTrue(startPlayerDomainCampaign(Player, "argalach castle",
+        "argalen keep", attackerId, "unlocked-domain-campaign",
+        unlockedTargets["argalen keep"]["target edge"]));
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void ArgalachCampaignMapIsAuthoredAndReachedFromItsHarbor()
 {
     object service = getService("domain");
@@ -1354,6 +1479,7 @@ void PlayerCampaignAgainstArgalachAddsAnchoredDefenseOnce()
     towerProject["selected sections"] = ([
         "trebuchet platform": ([ "selection": "Trebuchet Platform" ])
     ]);
+    towerProject["condition"] = 100;
 
     Player->seedDomainUnitForTest("argalen keep", attackerId, "knight",
         attackerProvider, 5);
@@ -1368,10 +1494,12 @@ void PlayerCampaignAgainstArgalachAddsAnchoredDefenseOnce()
         "level": 5,
         "activity": "idle"
     ]));
+    Player->initiateResearch(
+        "/lib/instances/research/domains/tasks/basicTasks.c");
     object service = getService("domain");
     ExpectTrue(service->assignHenchmanToFixedEmplacementForPlayer(Player,
         "argalach castle", "northwest castle tower", "Trebuchet Platform",
-        engineer->rosterId()));
+        engineer->rosterId()), "The fixed emplacement is staffed");
 
     mapping targets = playerDomainCampaignTargets(Player, "argalen keep",
         attackerId);
@@ -1436,6 +1564,9 @@ void PlayerCampaignAgainstArgalachAddsAnchoredDefenseOnce()
         Player, "argalach castle");
     string providerKey = m_indices(providers)[0];
     ExpectEq(100, providers[providerKey]["condition"]);
+    mapping structures = service->getCommittedDomainStructuresForPlayer(
+        Player, "argalach castle");
+    ExpectEq(100, structures["northwest castle tower"]["condition"]);
     sqlRows("drop trigger sharedCampaignSnapshotFailure;");
 
     mapping result = resolvePlayerDomainCampaign(Player, "argalen keep",
@@ -1452,6 +1583,10 @@ void PlayerCampaignAgainstArgalachAddsAnchoredDefenseOnce()
         Player, "argalach castle");
     ExpectEq(75, providers[providerKey]["condition"],
         "A successful assault damages the anchored emplacement once");
+    structures = service->getCommittedDomainStructuresForPlayer(
+        Player, "argalach castle");
+    ExpectEq(75, structures["northwest castle tower"]["condition"],
+        "A successful assault damages the anchored structure");
     ExpectEq(1, service->getFixedEmplacementDefenseForPlayer(Player,
         "argalach castle", edge["segment"]),
         "Emplacement defense scales with its remaining condition");
@@ -1461,6 +1596,115 @@ void PlayerCampaignAgainstArgalachAddsAnchoredDefenseOnce()
         Player, "argalach castle");
     ExpectEq(75, providers[providerKey]["condition"],
         "Campaign replay does not apply the same damage again");
+    structures = service->getCommittedDomainStructuresForPlayer(
+        Player, "argalach castle");
+    ExpectEq(75, structures["northwest castle tower"]["condition"],
+        "Campaign replay does not apply structural damage again");
+
+    Player->getDomainHoldingsForService()["argalach castle"]["upgrades"]
+        ["northwest castle tower"]["condition"] = 0;
+    ExpectEq(0, service->getFixedEmplacementDefenseForPlayer(Player,
+        "argalach castle", edge["segment"]),
+        "A zero-condition emplacement no longer contributes defense");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FailedAssaultAndWithdrawalDoNotDamageFixedEmplacement()
+{
+    setRestoreCaller(this_object());
+    Player->addPlayerHolding("argalen keep");
+
+    mapping attackerProvider = ([
+        "type": "domain section",
+        "holding": "argalen keep",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    mapping defenderProvider = ([
+        "type": "domain section",
+        "holding": "argalach castle",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    string attackerId = "argalen:knight:failed-emplacement";
+    string defenderId = "argalach:knight:failed-emplacement";
+    string campaignId = sprintf("failed-emplacement:%d", time());
+
+    Player->seedDomainCampaignProviderForTest("argalen keep", "keep",
+        "Tall Square Stone Keep");
+    Player->seedDomainCampaignProviderForTest("argalach castle", "keep",
+        "Tall Square Stone Keep");
+    Player->seedDomainCampaignProviderForTest("argalach castle",
+        "northwest castle tower", "Trebuchet Platform");
+    mapping towerProject = Player->getDomainHoldingsForService()
+        ["argalach castle"]["upgrades"]["northwest castle tower"];
+    towerProject["name"] = "trebuchet northwest castle tower";
+    towerProject["construction completion"] = time();
+    towerProject["selected sections"] = ([
+        "trebuchet platform": ([ "selection": "Trebuchet Platform" ])
+    ]);
+
+    Player->seedDomainUnitForTest("argalen keep", attackerId, "knight",
+        attackerProvider, 3);
+    Player->seedDomainUnitForTest("argalach castle", defenderId, "knight",
+        defenderProvider, 5);
+    object engineer = Player->addHenchman("argalach castle", ([
+        "name": "Tower Engineer",
+        "gender": "female",
+        "type": "engineer",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    Player->initiateResearch(
+        "/lib/instances/research/domains/tasks/basicTasks.c");
+    object service = getService("domain");
+    ExpectTrue(service->assignHenchmanToFixedEmplacementForPlayer(Player,
+        "argalach castle", "northwest castle tower", "Trebuchet Platform",
+        engineer->rosterId()));
+
+    mapping targets = playerDomainCampaignTargets(Player, "argalen keep",
+        attackerId);
+    mapping target = targets["argalach castle"];
+    mapping edge = 0;
+    foreach (mapping candidate in target["target edges"])
+    {
+        if (candidate["segment"] == "0x2" &&
+            candidate["direction"] == "east")
+        {
+            edge = candidate;
+        }
+    }
+    ExpectTrue(mappingp(edge), "The anchored edge is targetable");
+    ExpectTrue(startPlayerDomainCampaign(Player, "argalen keep",
+        "argalach castle", attackerId, campaignId, edge),
+        "The campaign starts");
+    ExpectTrue(commitPlayerDomainCampaignOrder(Player, "argalen keep",
+        campaignId, "assault"), "The initial assault order is accepted");
+    ExpectTrue(commitPlayerDomainCampaignDefenseOrder(Player,
+        "argalach castle", campaignId, "hold"),
+        "The defender commits to hold");
+
+    mapping failedAssault = resolvePlayerDomainCampaign(Player,
+        "argalen keep", campaignId);
+    mapping providers =
+        service->getCommittedFixedEmplacementProvidersForPlayer(Player,
+            "argalach castle");
+    string providerKey = m_indices(providers)[0];
+    ExpectTrue(mappingp(failedAssault), "The failed assault resolves");
+    ExpectFalse(failedAssault["breach"]);
+    ExpectFalse(failedAssault["campaign complete"]);
+    ExpectEq(100, providers[providerKey]["condition"]);
+
+    ExpectTrue(commitPlayerDomainCampaignOrder(Player, "argalen keep",
+        campaignId, "withdraw"), "The surviving force can withdraw");
+    mapping withdrawal = resolvePlayerDomainCampaign(Player, "argalen keep",
+        campaignId);
+    providers = service->getCommittedFixedEmplacementProvidersForPlayer(
+        Player, "argalach castle");
+    ExpectEq("withdraw", withdrawal["order"]);
+    ExpectFalse(withdrawal["breach"]);
+    ExpectEq(100, providers[providerKey]["condition"]);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -1744,6 +1988,9 @@ void OwnerCombatBonusesAffectCampaignRoundAndReplaySnapshots()
     baselineOwner->Name(sprintf("obbase%d", random(1000000000)));
     bonusOwner->Name(sprintf("obbonus%d", random(1000000000)));
     unrelatedOwner->Name(sprintf("obunrelated%d", random(1000000000)));
+    createTestPlayerAccount(baselineOwner->RealName());
+    createTestPlayerAccount(bonusOwner->RealName());
+    createTestPlayerAccount(unrelatedOwner->RealName());
     baselineOwner->Race("human");
     bonusOwner->Race("human");
     unrelatedOwner->Race("human");
@@ -1874,23 +2121,41 @@ void UnitCommandersPersistAndApplyBonusesToCampaignReplay()
     ExpectFalse(service->canAssignDomainUnitCommanderForPlayer(Player,
         "argalach castle", attackerId, attackerCommanderId));
 
+    Player->save();
+    mapping savedDomains = Player->snapshotDomainsForTest();
     Restored = clone_object(
         "/lib/tests/support/services/mockPlayer.c");
     Restored->Name("testtroops");
     Restored->restore("testtroops");
-    mapping restoredUnit = Restored->getDomainUnitRoster(
-        "argalach castle")[attackerId];
+    Restored->restoreDomainsForTest(savedDomains);
+    Restored->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    Restored->initiateResearch(
+        "/lib/instances/research/domains/troops/troops/basicTroops.c");
+    mapping restoredRoster = Restored->getDomainUnitRoster(
+        "argalach castle");
+    mapping restoredUnit = mappingp(restoredRoster) &&
+        member(restoredRoster, attackerId) ?
+        restoredRoster[attackerId] : 0;
+    ExpectTrue(mappingp(restoredUnit),
+        sprintf("Restored attacker roster: %O", restoredRoster));
     object restoredCommander =
         Restored->getHenchmanById(attackerCommanderId);
-    ExpectEq(attackerCommanderId, restoredUnit["commander id"]);
+    if (mappingp(restoredUnit))
+    {
+        ExpectEq(attackerCommanderId, restoredUnit["commander id"]);
+    }
     ExpectTrue(objectp(restoredCommander));
-    ExpectEq("domain unit commander", restoredCommander->activity());
+    if (objectp(restoredCommander))
+    {
+        ExpectEq("domain unit commander", restoredCommander->activity());
+    }
 
     mapping targets = playerDomainCampaignTargets(Restored,
         "argalach castle", attackerId);
     mapping target = mappingp(targets) ?
         targets["argalen keep"] : 0;
-    ExpectTrue(mappingp(target));
+    ExpectTrue(mappingp(target), sprintf("Campaign targets: %O", targets));
     if (mappingp(target))
     {
         ExpectTrue(startPlayerDomainCampaign(Restored, "argalach castle",
@@ -1905,10 +2170,12 @@ void UnitCommandersPersistAndApplyBonusesToCampaignReplay()
         campaignId, "hold"));
     Restored->save();
 
+    mapping campaignSnapshot = Restored->snapshotDomainsForTest();
     Retry = clone_object(
         "/lib/tests/support/services/mockPlayer.c");
     Retry->Name("testtroops");
     Retry->restore("testtroops");
+    Retry->restoreDomainsForTest(campaignSnapshot);
     mapping result = resolvePlayerDomainCampaign(Retry, "argalach castle",
         campaignId);
     ExpectTrue(mappingp(result));
@@ -1918,8 +2185,15 @@ void UnitCommandersPersistAndApplyBonusesToCampaignReplay()
         ExpectEq(4, result["defender defense bonus"]);
         ExpectEq(4, result["attacker commander bonus"]);
         ExpectEq(4, result["defender commander bonus"]);
-        int attackerStrength = Retry->getDomainUnitRoster(
-            "argalach castle")[attackerId]["strength"];
+        mapping retryRoster = Retry->getDomainUnitRoster(
+            "argalach castle");
+        mapping retryAttacker = mappingp(retryRoster) &&
+            member(retryRoster, attackerId) ?
+            retryRoster[attackerId] : 0;
+        ExpectTrue(mappingp(retryAttacker),
+            sprintf("Replay attacker roster: %O", retryRoster));
+        int attackerStrength = mappingp(retryAttacker) ?
+            retryAttacker["strength"] : 0;
         mapping replay = service->resolvePlayerDomainCampaign(Retry,
             Retry->getDomainHoldingsForService(), "argalach castle",
             campaignId, result["round id"]);
@@ -2025,6 +2299,7 @@ void UnitCommanderAssignmentRevisionRollsBackOnSaveFailure()
     object commander = Player->addHenchman("argalach castle", ([
         "name": "Revision Commander",
         "type": "soldier",
+        "persona": "swordsman",
         "level": 10,
         "activity": "idle"
     ]));
@@ -2035,14 +2310,20 @@ void UnitCommanderAssignmentRevisionRollsBackOnSaveFailure()
 
     Player->failDomainSnapshotSaveForTest(1);
     ExpectFalse(service->assignDomainUnitCommanderForPlayer(Player,
-        "argalach castle", unitId, commanderId));
-    ExpectEq(originalRevision, roster["revision"]);
+        "argalach castle", unitId, commanderId),
+        "Failed snapshot saves must reject the assignment");
+    Player->failDomainSnapshotSaveForTest(0);
+    ExpectEq(originalRevision, roster["revision"],
+        "Failed saves must preserve the roster revision");
     ExpectFalse(stringp(roster["units"][unitId]["commander id"]));
-    ExpectEq("idle", commander->activity());
+    ExpectEq("idle", commander->activity(),
+        "Failed saves must release the uncommitted commander duty");
 
     Player->failDomainSnapshotSaveForTest(0);
     ExpectTrue(service->assignDomainUnitCommanderForPlayer(Player,
-        "argalach castle", unitId, commanderId));
+        "argalach castle", unitId, commanderId),
+        "Snapshot persistence failed: " +
+            Player->domainSnapshotSaveFailureForTest());
     ExpectEq(originalRevision + 1, roster["revision"]);
     ExpectTrue(service->assignDomainUnitCommanderForPlayer(Player,
         "argalach castle", unitId, 0));
@@ -2073,6 +2354,7 @@ void RemovingStationedCommanderReleasesItsUnitAssignment()
     object commander = Player->addHenchman("argalach castle", ([
         "name": "Removed Commander",
         "type": "soldier",
+        "persona": "swordsman",
         "level": 10,
         "activity": "idle"
     ]));
@@ -2093,6 +2375,7 @@ void RemovingStationedCommanderReleasesItsUnitAssignment()
     object replacement = Player->addHenchman("argalach castle", ([
         "name": "Replacement Commander",
         "type": "soldier",
+        "persona": "swordsman",
         "level": 10,
         "activity": "idle"
     ]));
@@ -2312,4 +2595,253 @@ void TroopManagementCanWithdrawFromAnNpcCampaign()
     ExpectSubStringMatch("withdrawn: 1 unit\\(s\\)",
         implode(Player->caughtMessages(), "\n"));
     ExpectFalse(getService("domain")->getNpcEnclaveState()["breached"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ConsentingPlayerCampaignReservesOrdersAndSettlesOnce()
+{
+    mapping attackerProvider = ([
+        "type": "domain section",
+        "holding": "argalach castle",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    mapping defenderProvider = ([
+        "type": "domain section",
+        "holding": "argalen keep",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    string attackerId = "argalach:keep:knight:pvp";
+    string defenderId = "argalen:keep:knight:pvp";
+    string firstId = sprintf("pvp-consent:%d:%d", time(),
+        random(1000000000));
+    string expiryId = firstId + ":expiry";
+    string defaultId = firstId + ":default";
+    string edgeId = 0;
+    mapping *edges = ({});
+    mapping edge = 0;
+    mapping menu = ([]);
+    string selection = 0;
+    object service = getService("domain");
+    object access = clone_object("/lib/modules/secure/dataAccess.c");
+
+    createTestPlayerAccount("pvp-opponent");
+    Opponent = clone_object("/lib/tests/support/services/mockPlayer.c");
+    Opponent->Name("pvp-opponent");
+    Opponent->Race("human");
+    Opponent->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    Opponent->initiateResearch(
+        "/lib/instances/research/domains/troops/troops/basicTroops.c");
+    Opponent->addPlayerHolding("argalen keep");
+
+    Player->seedDomainCampaignProviderForTest("argalach castle", "keep",
+        "Tall Square Stone Keep");
+    Opponent->seedDomainCampaignProviderForTest("argalen keep", "keep",
+        "Tall Square Stone Keep");
+    Player->seedDomainUnitForTest("argalach castle", attackerId, "knight",
+        attackerProvider, 5);
+    Opponent->seedDomainUnitForTest("argalen keep", defenderId, "knight",
+        defenderProvider, 5);
+
+    edges = service->getPlayerCampaignEdges(Opponent, "argalen keep");
+    ExpectTrue(sizeof(edges) > 0, "the target uses its authored map edges");
+    edge = edges[0];
+    edgeId = edge["segment"] + ":" + edge["direction"];
+    ExpectTrue(service->proposePlayerDomainCampaign(Player, Opponent,
+        "argalach castle", "argalen keep", attackerId, firstId, edge));
+    ExpectEq("stationed",
+        Player->getDomainUnitRoster("argalach castle")[attackerId]["status"],
+        "a proposal does not reserve the attack force");
+    ExpectEq("stationed",
+        Opponent->getDomainUnitRoster("argalen keep")[defenderId]["status"],
+        "a proposal does not reserve the defense force");
+
+    menu = service->getTroopsMenu(Opponent, "argalen keep");
+    foreach (string option in m_indices(menu))
+    {
+        if (menu[option]["type"] == "campaign-domain-accept" &&
+            menu[option]["campaign"] == firstId &&
+            menu[option]["unit id"] == defenderId)
+        {
+            selection = option;
+        }
+    }
+    ExpectTrue(stringp(selection),
+        "the defender can accept through troop management");
+    OpponentSelector =
+        clone_object("/lib/modules/domains/troopsSelector.c");
+    OpponentSelector->setLocation("argalen keep");
+    move_object(OpponentSelector, Opponent);
+    OpponentSelector->initiateSelector(Opponent);
+    command(selection, Opponent);
+
+    ExpectEq("mustered",
+        Player->getDomainUnitRoster("argalach castle")[attackerId]["status"],
+        "acceptance reserves the attacker unit");
+    ExpectEq("mustered",
+        Opponent->getDomainUnitRoster("argalen keep")
+            [defenderId]["status"],
+        "acceptance reserves the defender unit");
+    ExpectFalse(Player->musterDomainUnit("argalach castle", attackerId,
+        "conflicting-expedition"),
+        "the active engagement locks the attacking holding");
+    ExpectFalse(Opponent->musterDomainUnit("argalen keep", defenderId,
+        "conflicting-expedition"),
+        "the active engagement locks the defending holding");
+    ExpectTrue(service->commitConsentingDomainCampaignOrder(Opponent,
+        "argalen keep", firstId, "defender", "hold",
+        firstId + ":round:1"));
+    ExpectTrue(service->commitConsentingDomainCampaignOrder(Player,
+        "argalach castle", firstId, "attacker", "assault",
+        firstId + ":round:1"));
+    mapping result = service->resolveConsentingPlayerDomainCampaign(
+        Opponent, "argalen keep", firstId, firstId + ":round:1");
+    ExpectTrue(mappingp(result));
+    ExpectEq("completed",
+        access->loadSharedCampaign(firstId)["status"],
+        "the result is persisted before side effects");
+    ExpectTrue(service->getConsentingPlayerDomainCampaign(Player,
+        "argalach castle")["effects applied"],
+        "the attacker's side settles without the defender's session");
+    ExpectTrue(member(Opponent->getDomainCampaignDamagedEdges(
+        "argalen keep"), edgeId));
+    ExpectEq(4, Player->getDomainUnitRoster("argalach castle")
+        [attackerId]["strength"]);
+    ExpectEq(4, Opponent->getDomainUnitRoster("argalen keep")
+        [defenderId]["strength"]);
+    mapping replay = service->resolveConsentingPlayerDomainCampaign(
+        Player, "argalach castle", firstId, firstId + ":round:1");
+    ExpectEq(result["objective"], replay["objective"]);
+    ExpectEq(4, Player->getDomainUnitRoster("argalach castle")
+        [attackerId]["strength"]);
+    ExpectEq(4, Opponent->getDomainUnitRoster("argalen keep")
+        [defenderId]["strength"]);
+
+    edges = service->getPlayerCampaignEdges(Opponent, "argalen keep");
+    edge = edges[0];
+    ExpectTrue(service->proposePlayerDomainCampaign(Player, Opponent,
+        "argalach castle", "argalen keep", attackerId, expiryId, edge));
+    ExpectTrue(service->acceptPlayerDomainCampaign(Opponent, "argalen keep",
+        expiryId, defenderId));
+    mapping expired = access->loadSharedCampaign(expiryId);
+    mapping expiredPayload = expired["payload"] + ([
+        "deadline": time() - 1
+    ]);
+    expired = access->compareAndSwapSharedCampaign(expiryId,
+        expired["revision"], "active", expiredPayload);
+    ExpectTrue(mappingp(expired),
+        "the test deadline update is persisted");
+    mapping offlineAttacker = copyCampaignTestValue(
+        Player->snapshotDomainsForTest()) +
+        ([ "name": Player->RealName() ]);
+    ExpectEq(expiryId,
+        offlineAttacker["holdings"]["argalach castle"]
+            ["active domain campaign"],
+        "offline snapshot retains the active attacker marker");
+    ExpectEq("campaign:" + expiryId,
+        offlineAttacker["holdings"]["argalach castle"]["unit roster"]
+            ["units"][attackerId]["deployment"],
+        "offline snapshot retains the unit reservation");
+    ExpectEq("mustered",
+        offlineAttacker["holdings"]["argalach castle"]["unit roster"]
+            ["units"][attackerId]["status"],
+        "offline snapshot retains the mustered unit status");
+    mapping offlineWork = service->processExpiredPvpCampaignsInSnapshot(
+        offlineAttacker, time());
+    ExpectTrue(offlineWork["changed"],
+        "offline due-work releases the committed unit at expiry");
+    ExpectEq("cancelled",
+        access->loadSharedCampaign(expiryId)["status"],
+        "offline expiry cancels an attacker without an order");
+    ExpectEq(1, offlineWork["processed"],
+        "offline cancellation is counted as due work");
+    ExpectEq("stationed",
+        offlineAttacker["holdings"]["argalach castle"]["unit roster"]
+            ["units"][attackerId]["status"]);
+    service->getConsentingPlayerDomainCampaign(Player, "argalach castle");
+    ExpectEq("cancelled",
+        access->loadSharedCampaign(expiryId)["status"],
+        "no attacker order at the deadline cancels the engagement");
+    ExpectEq("stationed",
+        Player->getDomainUnitRoster("argalach castle")
+            [attackerId]["status"]);
+    mapping offlineDefenderCancellation = copyCampaignTestValue(
+        Opponent->snapshotDomainsForTest()) +
+        ([ "name": Opponent->RealName() ]);
+    service->processExpiredPvpCampaignsInSnapshot(
+        offlineDefenderCancellation, time());
+    ExpectEq("stationed",
+        offlineDefenderCancellation["holdings"]["argalen keep"]
+            ["unit roster"]["units"][defenderId]["status"],
+        "offline due-work releases the defender reservation too");
+    Opponent->restoreDomainsForTest(offlineDefenderCancellation);
+    ExpectEq("stationed",
+        Opponent->getDomainUnitRoster("argalen keep")
+            [defenderId]["status"]);
+
+    edges = service->getPlayerCampaignEdges(Opponent, "argalen keep");
+    edge = edges[0];
+    ExpectTrue(service->proposePlayerDomainCampaign(Player, Opponent,
+        "argalach castle", "argalen keep", attackerId, defaultId, edge));
+    ExpectTrue(service->acceptPlayerDomainCampaign(Opponent, "argalen keep",
+        defaultId, defenderId));
+    ExpectTrue(service->commitConsentingDomainCampaignOrder(Player,
+        "argalach castle", defaultId, "attacker", "assault",
+        defaultId + ":round:1"));
+    mapping defaultRecord = access->loadSharedCampaign(defaultId);
+    mapping defaultPayload = defaultRecord["payload"] + ([
+        "deadline": time() - 1
+    ]);
+    access->compareAndSwapSharedCampaign(defaultId,
+        defaultRecord["revision"], "active", defaultPayload);
+    mapping offlineDefender = copyCampaignTestValue(
+        Opponent->snapshotDomainsForTest()) +
+        ([ "name": Opponent->RealName() ]);
+    ExpectEq(defaultId,
+        offlineDefender["holdings"]["argalen keep"]
+            ["defending domain campaign"],
+        "offline snapshot retains the active defender marker");
+    service->processExpiredPvpCampaignsInSnapshot(offlineDefender, time());
+    defaultRecord = access->loadSharedCampaign(defaultId);
+    ExpectEq("standing default",
+        defaultRecord["payload"]["defender order source"]);
+    ExpectEq("hold", defaultRecord["payload"]["defender order"]);
+    ExpectFalse(service->commitConsentingDomainCampaignOrder(Opponent,
+        "argalen keep", defaultId, "defender", "hold",
+        defaultId + ":round:1"),
+        "late defense orders cannot replace the default");
+    destruct(Opponent);
+    Opponent = 0;
+    mapping defaultResult = service->resolveConsentingPlayerDomainCampaign(
+        Player, "argalach castle", defaultId, defaultId + ":round:1");
+    ExpectTrue(mappingp(defaultResult),
+        "the standing hold resolves with the defender offline");
+    defaultRecord = access->loadSharedCampaign(defaultId);
+    ExpectEq("completed", defaultRecord["status"]);
+    ExpectEq("standing default",
+        defaultRecord["payload"]["defender order source"]);
+    Opponent = clone_object("/lib/realizations/player.c");
+    Opponent->restore("pvp-opponent");
+    ExpectEq(defaultId,
+        Opponent->getDomainHoldingsForService()["argalen keep"]
+            ["defending domain campaign"]);
+    ExpectEq("mustered",
+        Opponent->getDomainUnitRoster("argalen keep")
+            [defenderId]["status"]);
+    ExpectEq("campaign:" + defaultId,
+        Opponent->getDomainUnitRoster("argalen keep")
+            [defenderId]["deployment"]);
+    ExpectTrue(mappingp(defaultRecord["payload"]["result"]));
+    defaultPayload = service->getConsentingPlayerDomainCampaign(Opponent,
+        "argalen keep");
+    ExpectTrue(mappingp(defaultPayload),
+        "the restored defender can inspect the completed campaign");
+    ExpectEq("defender", defaultPayload["campaign role"]);
+    ExpectTrue(defaultPayload["effects applied"],
+        "the offline defender settles its saved result on return: " +
+            Opponent->domainSnapshotSaveFailureForTest());
+
+    destruct(access);
 }

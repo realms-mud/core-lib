@@ -13,12 +13,36 @@ private nomask string facilityWorkOrderReference(string location)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int miningCompanyIsOperational(mapping holdings,
+    string location)
+{
+    int ret = 0;
+    mapping holding = mappingp(holdings) && member(holdings, location) ?
+        holdings[location] : 0;
+    mapping upgrades = mappingp(holding) &&
+        mappingp(holding["upgrades"]) ? holding["upgrades"] : ([]);
+
+    foreach (string element, mapping upgrade in upgrades)
+    {
+        if (mappingp(upgrade) && upgrade["name"] == "mining company")
+        {
+            ret = !member(upgrade, "condition") ||
+                (intp(upgrade["condition"]) &&
+                    upgrade["condition"] > 0 &&
+                    upgrade["condition"] <= 100);
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask int facilityWorkerIsAssignable(mapping holdings,
     mapping henchmen, string location, string rosterId, mapping workOrder,
     object worker, string role, string reference)
 {
     int ret = mappingp(workOrder) &&
         member(({ "miner", "foreman" }), role) >= 0 &&
+        miningCompanyIsOperational(holdings, location) &&
         workOrder["source remaining"] > 0 &&
         workOrder["stock"] < workOrder["capacity"] &&
         member(henchmen, location) &&
@@ -81,12 +105,16 @@ public nomask int assignHenchmanToFacilityWorkOrderForPlayer(object player,
     string location, string rosterId)
 {
     int ret = 0;
+    string requiredResearch =
+        "/lib/instances/research/domains/tasks/basicTasks.c";
     mapping holdings = objectp(player) ?
         player->getDomainHoldingsForService() : 0;
     mapping henchmen = objectp(player) ?
         player->getDomainHenchmenForService() : 0;
 
     if (objectp(player) &&
+        function_exists("canApplyResearchBonus", player) &&
+        player->canApplyResearchBonus(requiredResearch) &&
         member(player->getPlayerHoldingLocations(), location) > -1 &&
         stringp(rosterId) && sizeof(rosterId))
     {
@@ -158,7 +186,13 @@ public nomask int assignHenchmanToDutyForPlayer(object player,
         player->getHenchmanById(rosterId) : 0;
     mapping holdings = objectp(player) ?
         player->getDomainHoldingsForService() : 0;
-    int ret = objectp(worker) && duty != "facility work order" &&
+    string requiredResearch =
+        "/lib/instances/research/domains/tasks/basicTasks.c";
+    int hasResearch = objectp(player) &&
+        function_exists("canApplyResearchBonus", player) &&
+        player->canApplyResearchBonus(requiredResearch);
+    int ret = hasResearch && objectp(worker) &&
+        duty != "facility work order" &&
         !domainPendingProjectReferencesWorker(holdings, rosterId);
 
     if (ret)

@@ -17,6 +17,10 @@ void Setup()
 {
     Player = clone_object("/lib/tests/support/services/mockPlayer.c");
     Player.Name("bob");
+    Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    Player->initiateResearch(
+        "/lib/instances/research/domains/tasks/basicTasks.c");
     Player.addPlayerHolding("argalach castle");
 }
 
@@ -37,6 +41,25 @@ object createWorker()
         "level": 5,
         "activity": "idle"
     ]));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void BasicTasksResearchIsRequiredForDutyAssignment()
+{
+    object worker = createWorker();
+    string researchTree =
+        "/lib/instances/research/domains/domainStewardship.c";
+    string tasksResearch =
+        "/lib/instances/research/domains/tasks/basicTasks.c";
+    object service = getService("domain");
+
+    Player->removeResearchBySource("domains");
+    ExpectFalse(service->assignHenchmanToDutyForPlayer(Player,
+        worker->rosterId(), "domain duty", "argalach castle"));
+    ExpectTrue(Player->addResearchTree(researchTree));
+    ExpectTrue(Player->initiateResearch(tasksResearch));
+    ExpectTrue(service->assignHenchmanToDutyForPlayer(Player,
+        worker->rosterId(), "domain duty", "argalach castle"));
 }
 
 /////////////////////////////////////////////////////////////////////////////

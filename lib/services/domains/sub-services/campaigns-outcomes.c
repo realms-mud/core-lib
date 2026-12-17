@@ -304,6 +304,8 @@ private nomask void applyDefenderCampaignResult(object player,
             {
                 service->damageFixedEmplacementsAtSegment(player, holdings,
                     location, payload["target edge"]["segment"], 25);
+                service->damageDomainStructuresAtSegment(player, holdings,
+                    location, payload["target edge"]["segment"], 25);
             }
         }
         context["defender roster"]["revision"]++;
@@ -394,6 +396,143 @@ protected nomask int applyPlayerCampaignOutcome(object player,
             }
         }
     }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getRepairableDomainEdgesForPlayer(object player,
+    string location)
+{
+    mapping ret = ([]);
+    mapping holdings = objectp(player) ?
+        player->getDomainHoldingsForService() : 0;
+
+    if (objectp(player) && mappingp(holdings) && member(holdings, location) &&
+        member(player->getPlayerHoldingLocations(), location) > -1 &&
+        !stringp(holdings[location]["active domain campaign"]) &&
+        !stringp(holdings[location]["defending domain campaign"]))
+    {
+        mapping damaged = mappingp(
+            holdings[location]["campaign damaged edges"]) ?
+            holdings[location]["campaign damaged edges"] : ([]);
+        mapping breached = mappingp(
+            holdings[location]["campaign breached edges"]) ?
+            holdings[location]["campaign breached edges"] : ([]);
+
+        if (sizeof(damaged) || sizeof(breached))
+        {
+            object region = player->getDomainRegion(location);
+
+            foreach (string edgeId in m_indices(damaged))
+            {
+                mapping edge = damaged[edgeId];
+                if (mappingp(edge) &&
+                    campaignEdgeIsMapped(region, edge["segment"],
+                        edge["direction"], edge["destination"]) &&
+                    !campaignEdgeIsOpen(region, edge["segment"],
+                        edge["direction"], edge["destination"]))
+                {
+                    ret[edgeId] = edge + ([
+                        "repair type": "damaged passage"
+                    ]);
+                }
+            }
+
+            foreach (string edgeId in m_indices(breached))
+            {
+                mapping edge = breached[edgeId];
+                if (mappingp(edge) &&
+                    campaignEdgeIsMapped(region, edge["segment"],
+                        edge["direction"], edge["destination"]) &&
+                    campaignEdgeIsOpen(region, edge["segment"],
+                        edge["direction"], edge["destination"]))
+                {
+                    ret[edgeId] = edge + ([
+                        "repair type": "breached gate"
+                    ]);
+                }
+            }
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int repairCampaignDomainEdgeForPlayer(object player,
+    string location, string edgeId)
+{
+    int ret = 0;
+    mapping holdings = objectp(player) ?
+        player->getDomainHoldingsForService() : 0;
+    mapping repairable = getRepairableDomainEdgesForPlayer(player, location);
+    mapping edge = mappingp(repairable) && member(repairable, edgeId) ?
+        repairable[edgeId] : 0;
+
+    if (objectp(player) && mappingp(holdings) && member(holdings, location) &&
+        mappingp(edge))
+    {
+        mapping snapshot = copyCampaignSnapshotValue(holdings[location]);
+        int restoreOpen = edge["repair type"] != "breached gate";
+        object region = player->getDomainRegion(location);
+        mixed failure = catch(region->setDomainEdge(edge["segment"],
+            edge["direction"], restoreOpen); nolog);
+
+        if (!failure)
+        {
+            if (edge["repair type"] == "breached gate")
+            {
+                m_delete(holdings[location]["campaign breached edges"],
+                    edgeId);
+            }
+            else
+            {
+                m_delete(holdings[location]["campaign damaged edges"],
+                    edgeId);
+            }
+            holdings[location]["topology revision"] =
+                to_int(holdings[location]["topology revision"]) + 1;
+            player->setDomainRegionRevisionForService(location,
+                holdings[location]["topology revision"]);
+
+            mixed saveFailure = catch(ret = player->persistPlayerState(({}));
+                nolog);
+            if (ret)
+            {
+                ret = 1;
+            }
+            else
+            {
+                holdings[location] = snapshot;
+                player->setDomainRegionRevisionForService(location,
+                    to_int(snapshot["topology revision"]));
+                mixed rollbackFailure = catch(region->setDomainEdge(
+                    edge["segment"], edge["direction"], !restoreOpen);
+                    nolog);
+                if (rollbackFailure)
+                {
+                    raise_error(sprintf("Could not roll back live exits "
+                        "after failed domain passage repair: %O\n",
+                        rollbackFailure));
+                }
+
+                int uncertainSave =
+                    function_exists("domainProjectStartNeedsReconnect",
+                        player) &&
+                    player->domainProjectStartNeedsReconnect();
+                if (saveFailure && !uncertainSave)
+                {
+                    raise_error(sprintf("Could not persist domain passage "
+                        "repair: %O\n", saveFailure));
+                }
+                if (uncertainSave)
+                {
+                    ret = 2;
+                }
+            }
+        }
+    }
+
     return ret;
 }
 

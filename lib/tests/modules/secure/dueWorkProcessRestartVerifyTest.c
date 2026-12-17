@@ -38,8 +38,12 @@ void DueWorkDrainsOnceAfterFreshProcessStarts()
     mapping before = DataAccess->getPlayerData("gorthaur");
     int startingRevision =
         to_int(before["runtime domain revision"]);
+    mapping beforeWorkOrder = before["holdings"]
+        ["eledhel trading post"]["facility work orders"]["mining company"];
     mapping beforeJourney = before["trader"]["company"]["journey"];
     string journeyId = beforeJourney["request id"];
+    ExpectEq(0, beforeWorkOrder["stock"]);
+    ExpectEq(12, beforeWorkOrder["source remaining"]);
     object vehicle = restoreVehicle(before["trader"]["vehicles"][0]);
     ExpectTrue(member(vehicle->query("pending construction"),
         "cargo1"));
@@ -49,8 +53,12 @@ void DueWorkDrainsOnceAfterFreshProcessStarts()
     getService("dueWork")->runDueWorkBatchForTesting(({}));
 
     mapping completed = DataAccess->getPlayerData("gorthaur");
+    mapping completedWorkOrder = completed["holdings"]
+        ["eledhel trading post"]["facility work orders"]["mining company"];
     ExpectEq(startingRevision + 1,
         to_int(completed["runtime domain revision"]));
+    ExpectEq(4, completedWorkOrder["stock"]);
+    ExpectEq(10, completedWorkOrder["source remaining"]);
     mapping completedJourney = completed["trader"]["company"]["journey"];
     ExpectEq("ready", completedJourney["status"]);
     ExpectEq("journey-ready:" + journeyId,
@@ -66,8 +74,13 @@ void DueWorkDrainsOnceAfterFreshProcessStarts()
     getService("dueWork")->runDueWorkBatchForTesting(({}));
 
     mapping replay = DataAccess->getPlayerData("gorthaur");
+    mapping replayWorkOrder = replay["holdings"]
+        ["eledhel trading post"]["facility work orders"]["mining company"];
     ExpectEq(to_int(completed["runtime domain revision"]),
         to_int(replay["runtime domain revision"]));
+    ExpectEq(completedWorkOrder["stock"], replayWorkOrder["stock"]);
+    ExpectEq(completedWorkOrder["source remaining"],
+        replayWorkOrder["source remaining"]);
     ExpectEq(completedJourney["arrival ready receipt"],
         replay["trader"]["company"]["journey"]
             ["arrival ready receipt"]);

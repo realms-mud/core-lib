@@ -63,7 +63,18 @@ private int craftingTutorialResearchIsComplete(object player)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private int hasThreeOakOnHand(object player)
+private int craftingTutorialRecipeResearchIsComplete(object player)
+{
+    return objectp(player) && function_exists("isResearched", player) &&
+        player->isResearched(
+            "/lib/instances/research/crafting/weapons/craftWeapons.c") &&
+        player->isResearched(
+            "/lib/instances/research/crafting/weapons/maces/"
+            "craftBasicMace.c");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private int hasFourOakOnHand(object player)
 {
     int quantity = 0;
     string oakPath = "/lib/instances/items/materials/wood/oak.c";
@@ -79,27 +90,21 @@ private int hasThreeOakOnHand(object player)
             }
         }
     }
-    return quantity >= 3;
+    return quantity >= 4;
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private int craftingMaterialsContainOak(mapping materials)
+private int craftingTutorialClubUsesOak(object item)
 {
     int ret = 0;
-    if (mappingp(materials))
+    mapping materials = objectp(item) ?
+        item->query("crafting materials") : 0;
+    if (objectp(item) && item->query("blueprint") == "club" &&
+        mappingp(materials) && mappingp(materials["club head"]) &&
+        mappingp(materials["haft"]))
     {
-        foreach (mixed key, mixed value in materials)
-        {
-            if (stringp(key) && key == "wood" && stringp(value) &&
-                value == "oak")
-            {
-                ret = 1;
-            }
-            else if (mappingp(value))
-            {
-                ret ||= craftingMaterialsContainOak(value);
-            }
-        }
+        ret = materials["club head"]["wood"] == "oak" &&
+            materials["haft"]["wood"] == "oak";
     }
     return ret;
 }
@@ -128,29 +133,35 @@ private void advanceCraftingTutorial(object player, string eventName,
     object quest = load_object(CraftingTutorial);
     if (objectp(quest) && player->questIsActive(CraftingTutorial))
     {
-        if (eventName == "onResearchCompleted" &&
-            player->questState(CraftingTutorial) == "research" &&
-            craftingTutorialResearchIsComplete(player))
+        if (eventName == "onResearchCompleted")
         {
-            quest->receiveEvent(player,
-                "onCraftingTutorialResearchCompleted", 0);
+            if (player->questState(CraftingTutorial) == "research" &&
+                craftingTutorialResearchIsComplete(player))
+            {
+                quest->receiveEvent(player,
+                    "onCraftingTutorialMaterialResearchCompleted", 0);
+            }
+            if (player->questState(CraftingTutorial) == "recipe research" &&
+                craftingTutorialRecipeResearchIsComplete(player))
+            {
+                quest->receiveEvent(player,
+                    "onCraftingTutorialRecipeResearchCompleted", 0);
+            }
         }
         else if (eventName == "onResourceHarvested" &&
             player->questState(CraftingTutorial) == "materials" &&
             objectp(subject) &&
             program_name(subject) ==
                 "/lib/instances/items/materials/wood/oak.c" &&
-            hasThreeOakOnHand(player))
+            hasFourOakOnHand(player))
         {
             quest->receiveEvent(player, "onOakHarvested", subject);
         }
         else if (eventName == "onCraftingCompleted" &&
             player->questState(CraftingTutorial) == "crafting" &&
-            objectp(subject) &&
-            craftingMaterialsContainOak(
-                subject->query("crafting materials")))
+            craftingTutorialClubUsesOak(subject))
         {
-            quest->receiveEvent(player, "onOakCrafted", subject);
+            quest->receiveEvent(player, "onOakClubCrafted", subject);
         }
     }
 }
@@ -173,7 +184,6 @@ private void advanceTutorialFromEvent(object player, string eventName,
         }
         else
         {
-            advanceKeepTutorial(player, eventName);
             advanceCraftingTutorial(player, eventName, data);
         }
     }

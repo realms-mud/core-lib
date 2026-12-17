@@ -49,8 +49,13 @@ public nomask int execute(string command, object initiator)
                 tell_object(initiator, "That resource is not a capture-enabled "
                     "site in a stable authored region.\n");
             }
+            else if (!objectp(domainService) ||
+                !domainService->canCaptureResourceSite(initiator))
+            {
+                tell_object(initiator, "You need Basic Holdings research to "
+                    "claim and manage a resource site.\n");
+            }
             else if (member(holdings, holding) < 0 ||
-                !objectp(domainService) ||
                 !domainService->claimResourceSite(
                     initiator->getDomainHoldingsForService(), initiator,
                     holding, site))

@@ -31,6 +31,26 @@ private nomask int hasCompletedMiningCompany(mapping holding, int now)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+protected nomask int miningCompanyIsOperational(mapping holding)
+{
+    int ret = 0;
+    mapping upgrades = mappingp(holding["upgrades"]) ?
+        holding["upgrades"] : ([]);
+
+    foreach (string element, mapping upgrade in upgrades)
+    {
+        if (mappingp(upgrade) && upgrade["name"] == "mining company")
+        {
+            ret = !member(upgrade, "condition") ||
+                (intp(upgrade["condition"]) &&
+                    upgrade["condition"] > 0 &&
+                    upgrade["condition"] <= 100);
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask int miningCompanyCompletionTime(mapping holding, int now)
 {
     int ret = now;
@@ -332,7 +352,8 @@ public nomask int domainResourceSiteWorkOrderIsStaffed(string location,
 
 /////////////////////////////////////////////////////////////////////////////
 private nomask void processFacilityOrder(mapping summary, string location,
-    mapping workOrder, mapping henchmen, object owner, int now)
+    mapping holding, mapping workOrder, mapping henchmen, object owner,
+    int now)
 {
     int previousCursor = workOrder["last processed"];
     int previousStock = workOrder["stock"];
@@ -340,13 +361,20 @@ private nomask void processFacilityOrder(mapping summary, string location,
     int staffed = domainFacilityWorkOrderIsStaffed(location, workOrder,
         henchmen, owner);
 
-    summary["processed"] += processDomainFacilityWorkOrder(workOrder, now,
-        staffed);
+    if (miningCompanyIsOperational(holding))
+    {
+        summary["processed"] += processDomainFacilityWorkOrder(workOrder,
+            now, staffed);
+        summary["backlog"] ||= domainFacilityWorkOrderHasBacklog(workOrder,
+            now, staffed);
+    }
+    else if (workOrder["last processed"] < now)
+    {
+        workOrder["last processed"] = now;
+    }
     summary["changed"] ||= previousCursor != workOrder["last processed"] ||
         previousStock != workOrder["stock"] ||
         previousReserve != workOrder["source remaining"];
-    summary["backlog"] ||= domainFacilityWorkOrderHasBacklog(workOrder,
-        now, staffed);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -389,7 +417,7 @@ public nomask mapping reconcileDomainProduction(mapping holdings,
             if (mappingp(workOrders) &&
                 mappingp(workOrders["mining company"]))
             {
-                processFacilityOrder(ret, location,
+                processFacilityOrder(ret, location, holding,
                     workOrders["mining company"], henchmen, owner, now);
             }
 

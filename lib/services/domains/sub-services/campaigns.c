@@ -4,3 +4,4 @@
 virtual inherit "/lib/services/domains/sub-services/campaigns-start.c";
 virtual inherit "/lib/services/domains/sub-services/campaigns-outcomes.c";
 virtual inherit "/lib/services/domains/sub-services/campaigns-resolution.c";
+virtual inherit "/lib/services/domains/sub-services/pvp-campaigns.c";

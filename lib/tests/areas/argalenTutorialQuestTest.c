@@ -64,6 +64,7 @@ private object ContractsSelector;
 private object VehicleManagementSelector;
 private object TravelEventSelector;
 private object TravelConfirmSelector;
+private mapping JourneyState;
 private object *DraftWorkers = ({});
 private object *DraftMaterials = ({});
 
@@ -71,7 +72,8 @@ private object *DraftMaterials = ({});
 void Init()
 {
     setRestoreCaller(this_object());
-    ignoreList += ({ "completeKeepDraft", "beginTutorial" });
+    ignoreList += ({ "completeKeepDraft", "beginTutorial",
+        "completeVehicleRepairTutorial" });
     ignoreList += ({ "findOptionByText", "completeResourceSiteTutorial",
         "completeMarketTradeTutorial", "completeBankTransactionTutorial",
         "completePlayerLedShipmentTutorial",
@@ -630,15 +632,33 @@ void StandaloneCraftingTutorialRequiresResearchHarvestAndCrafting()
         "The crafting topic begins the standalone lesson");
     ExpectEq("research", Player->questState(CraftingQuestPath));
 
+    Player->addResearchPoints(10);
     ExpectTrue(Player->initiateResearch(
         "/lib/instances/research/crafting/materials/craftCommonWood.c"),
-        "The player learns common wood through normal research");
+        "The player researches common wood through normal research");
+    ExpectEq("recipe research", Player->questState(CraftingQuestPath));
+    ExpectFalse(Player->initiateResearch(
+        "/lib/instances/research/crafting/weapons/maces/"
+        "craftBasicMace.c"),
+        "The mace recipe retains its Craft Weapons prerequisite");
+    ExpectEq("recipe research", Player->questState(CraftingQuestPath));
+
+    Player->addSkillPoints(30);
+    Player->advanceSkill("weapon smithing", 1);
+    ExpectTrue(Player->initiateResearch(
+        "/lib/instances/research/crafting/weapons/craftWeapons.c"),
+        "The player learns normal weapon-crafting research");
+    ExpectEq("recipe research", Player->questState(CraftingQuestPath),
+        "The lesson still requires the specific mace recipe");
+    ExpectTrue(Player->initiateResearch(
+        "/lib/instances/research/crafting/weapons/maces/"
+        "craftBasicMace.c"),
+        "The player learns the actual club recipe through research");
     ExpectEq("materials", Player->questState(CraftingQuestPath));
 
     object axe = clone_object("/lib/instances/items/weapons/axes/axe.c");
     move_object(axe, Player);
     command("wield axe", Player);
-    Player->addSkillPoints(30);
     Player->advanceSkill("forestry", 5);
     HarvestRoom = clone_object(
         "/lib/tests/support/environment/harvestRoom.c");
@@ -646,32 +666,197 @@ void StandaloneCraftingTutorialRequiresResearchHarvestAndCrafting()
 
     command("harvest oak", Player);
     ExpectEq("materials", Player->questState(CraftingQuestPath),
-        "One harvested unit is not enough for the material lesson");
+        "One harvested unit is not enough for the four-oak recipe");
+    command("harvest oak", Player);
+    ExpectEq("materials", Player->questState(CraftingQuestPath));
     command("harvest oak", Player);
     ExpectEq("materials", Player->questState(CraftingQuestPath));
     command("harvest oak", Player);
     ExpectEq("crafting", Player->questState(CraftingQuestPath),
-        "The lesson advances only after carrying three harvested oak");
+        "The lesson waits until all four recipe materials are harvested");
 
-    object notOakCraft = clone_object(
-        "/lib/instances/items/instruments/woodwind/flute.c");
-    notOakCraft->set("crafting materials", ([
-        "body": ([ "wood": "koa" ])
-    ]));
-    Player->itemBeingCrafted(notOakCraft);
-    Player->completeCrafting();
+    object clubBlueprint = clone_object("/lib/items/weapon.c");
+    clubBlueprint->set("blueprint", "club");
+    object crafting = getService("crafting");
+    mapping oakOptions = crafting->getMaterialsOfType(
+        "wood", Player, 2, clubBlueprint);
+    string oakOption = 0;
+    foreach (string option in m_indices(oakOptions))
+    {
+        if (oakOptions[option]["type"] == "oak")
+        {
+            oakOption = option;
+        }
+    }
+    ExpectTrue(oakOption != 0, "Oak is listed as a recipe material");
+    if (oakOption)
+    {
+        ExpectTrue(oakOptions[oakOption]["has materials"],
+            "The four harvested oak meet the recipe quantity");
+        ExpectFalse(oakOptions[oakOption]["prerequisites met"],
+            "Oak quality remains gated below wood crafting 3");
+    }
+    Player->advanceSkill("wood crafting", 3);
+    oakOptions = crafting->getMaterialsOfType(
+        "wood", Player, 2, clubBlueprint);
+    if (oakOption)
+    {
+        ExpectTrue(oakOptions[oakOption]["canShow"],
+            "Wood crafting 3 meets oak's normal quality gate");
+    }
+
+    object wrongRecipe = clone_object(
+        "/lib/instances/items/weapons/maces/mace.c");
+    load_object("/areas/argalen-keep/quests/resident-events.c")->
+        receiveEvent(Player, "onCraftingCompleted", wrongRecipe);
     ExpectEq("crafting", Player->questState(CraftingQuestPath),
-        "A completed recipe using another wood does not count");
+        "A different crafted item does not complete the lesson");
 
-    object oakCraft = clone_object(
-        "/lib/instances/items/instruments/woodwind/flute.c");
-    oakCraft->set("crafting materials", ([
-        "body": ([ "wood": "oak" ])
-    ]));
-    Player->itemBeingCrafted(oakCraft);
-    Player->completeCrafting();
+    command("craft", Player);
+    command("4", Player);
+    mapping weaponTypes = crafting->getCraftingList("weapons", Player);
+    string maceChoice = 0;
+    foreach (string choice, mapping data in weaponTypes)
+    {
+        if (data["sub type"] == "mace")
+        {
+            maceChoice = choice;
+        }
+    }
+    ExpectTrue(maceChoice != 0, "The ordinary weapon menu offers maces");
+    command(maceChoice, Player);
+    mapping maceRecipes = crafting->getCraftingListBySubType(
+        "weapons", "mace", Player);
+    string clubChoice = 0;
+    foreach (string choice, mapping data in maceRecipes)
+    {
+        if (data["selector"] == "club")
+        {
+            clubChoice = choice;
+        }
+    }
+    ExpectTrue(clubChoice != 0,
+        "The ordinary mace menu offers the researched club recipe");
+    command(clubChoice, Player);
+
+    mapping clubComponents = crafting->getCraftingDataForItem(
+        "weapons", "club", Player);
+    foreach (string componentChoice, mapping componentData in clubComponents)
+    {
+        command(componentChoice, Player);
+        mapping materialsData = crafting->getMaterialsDataForItem(
+            componentData["type"], Player, componentData["details"]);
+        string woodChoice = 0;
+        string styleChoice = 0;
+        foreach (string option, mapping data in materialsData)
+        {
+            if (data["type"] == "wood")
+            {
+                woodChoice = option;
+            }
+            else if (!data["is disabled"] && !styleChoice)
+            {
+                styleChoice = option;
+            }
+        }
+        ExpectTrue(woodChoice != 0 && styleChoice != 0,
+            "The normal component selector offers wood and a valid style");
+        command(styleChoice, Player);
+        command(woodChoice, Player);
+
+        mapping materialOptions = crafting->getMaterialsOfType(
+            "wood", Player, 2, clubBlueprint);
+        oakOption = 0;
+        foreach (string option in m_indices(materialOptions))
+        {
+            if (materialOptions[option]["type"] == "oak")
+            {
+                oakOption = option;
+            }
+        }
+        ExpectTrue(oakOption != 0,
+            "The material selector offers the researched oak");
+        command(oakOption, Player);
+        command(to_string(sizeof(materialsData) + 1), Player);
+    }
+    command(to_string(sizeof(clubComponents) + 4), Player);
+
     ExpectEq("completed", Player->questState(CraftingQuestPath),
-        "The completed crafting action must record oak as a recipe material");
+        "The normal recipe flow records a club made with oak");
+    int clubs = 0;
+    foreach (object item in all_inventory(Player))
+    {
+        if (objectp(item) && item->query("blueprint") == "club")
+        {
+            clubs++;
+        }
+    }
+    ExpectEq(1, clubs, "The crafting flow produced one real club");
+    destruct(wrongRecipe);
+    destruct(clubBlueprint);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void CraftingTutorialRecognizesPriorResearchOnStart()
+{
+    Player->addSkillPoints(10);
+    Player->advanceSkill("weapon smithing", 1);
+    ExpectTrue(Player->initiateResearch(
+        "/lib/instances/research/crafting/materials/craftCommonWood.c"));
+    ExpectTrue(Player->initiateResearch(
+        "/lib/instances/research/crafting/weapons/craftWeapons.c"));
+    ExpectTrue(Player->initiateResearch(
+        "/lib/instances/research/crafting/weapons/maces/"
+        "craftBasicMace.c"));
+
+    object conversation = load_object(
+        "/areas/argalen-keep/characters/lord-argalen/"
+            "startingConversation.c");
+    ExpectTrue(conversation->speakMessage(
+        "first conversation", Player, Lord));
+    ExpectTrue(conversation->speakMessage(
+        "crafting lessons", Player, Lord));
+    ExpectEq("materials", Player->questState(CraftingQuestPath),
+        "Previously learned research advances both research steps");
+
+    int oakCount = 0;
+    foreach (object item in all_inventory(Player))
+    {
+        if (objectp(item) &&
+            program_name(item) ==
+                "/lib/instances/items/materials/wood/oak.c")
+        {
+            oakCount += to_int(item->query("quantity"));
+        }
+    }
+    ExpectEq(0, oakCount, "Starting the lesson grants no tutorial materials");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void completeVehicleRepairTutorial(object vehicle)
+{
+    int repairCost = (vehicle->getMaxStructure() -
+        vehicle->getCurrentStructure()) * 5;
+    int cashBeforeRepair = Player->getCash();
+    VehicleManagementSelector = clone_object(
+        "/lib/modules/domains/trading/selectors/vehicleSelector.c");
+    VehicleManagementSelector->setLocation("Argalen Keep");
+    move_object(VehicleManagementSelector, Player);
+    Player->resetCatchList();
+    VehicleManagementSelector->initiateSelector(Player);
+    string repairOption = findOptionByText("Repair Picard");
+    ExpectTrue(repairOption != "0",
+        "The normal vehicle menu offers its paid repair option");
+    if (repairOption != "0")
+    {
+        command(repairOption, Player);
+    }
+    ExpectEq(vehicle->getMaxStructure(), vehicle->getCurrentStructure(),
+        "The ordinary repair option restores the vessel");
+    ExpectEq(cashBeforeRepair - repairCost, Player->getCash(),
+        "The ordinary repair option charges its real gold cost");
+    ExpectEq("completed", Player->questState(QuestPath),
+        "Only the successful ordinary repair completes the lesson");
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -679,11 +864,22 @@ void RealActionsProgressAndResumeTheKeepTutorial()
 {
     Player->addPlayerHolding("argalen keep");
     Player->addPlayerHolding("argalach castle");
-    ExpectTrue(beginTutorial());
+    ExpectTrue(beginTutorial(),
+        "The Keep lesson starts for its owner");
     ExpectTrue(Player->questIsActive(QuestPath),
         "The tutorial remains active before its first action");
     ExpectEq("domain management", Player->questState(QuestPath),
         "The tutorial starts at domain management");
+
+    ExpectTrue(Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c"),
+        "The player opens the normal domain research tree");
+    ExpectTrue(Player->initiateResearch(
+        "/lib/instances/research/domains/construction/basicBuilding.c"),
+        "Basic Building is learned before starting Keep construction");
+    ExpectTrue(Player->initiateResearch(
+        "/lib/instances/research/domains/construction/keeps/buildKeep.c"),
+        "Build Keeps is learned before starting Keep construction");
 
     mapping draft = completeKeepDraft();
     BuildSelector = clone_object(
@@ -694,12 +890,19 @@ void RealActionsProgressAndResumeTheKeepTutorial()
     BuildSelector->initiateSelector(Player);
     command("5", Player);
     ExpectTrue(mappingp(Player->getPendingDomainProjects(
-        "argalach castle")["keep"]));
+        "argalach castle")["keep"]),
+        "The ordinary construction menu creates a pending Keep project");
     ExpectEq("domain management", Player->questState(QuestPath),
         "A pending construction is not completion");
-    ExpectTrue(Player->makeDomainProjectDueForTest("argalach castle", "keep"));
+    ExpectTrue(Player->makeDomainProjectDueForTest("argalach castle", "keep"),
+        "The pending Keep project becomes due");
+    ExpectTrue(mappingp(Player->getDomainUpgrades(
+        "argalach castle")["keep"]),
+        "Completing the project creates the Keep upgrade");
     ExpectEq("stone keep",
-        Player->getDomainUpgrades("argalach castle")["keep"]["name"],
+        mappingp(Player->getDomainUpgrades("argalach castle")["keep"]) ?
+            Player->getDomainUpgrades("argalach castle")["keep"]["name"] :
+            "missing",
         "The pending project is promoted before lesson progression");
     ExpectEq(([]), Player->getPendingDomainProjects("argalach castle"));
     ExpectEq("staff", Player->questState(QuestPath),
@@ -734,8 +937,10 @@ void RealActionsProgressAndResumeTheKeepTutorial()
     Player->restoreDomainsForTest(compactDomainData);
 
     Player->addMoney(250);
-    ExpectTrue(Player->initiateResearch(
-        "/lib/instances/research/domains/hiring/basicHiring.c"),
+    ExpectTrue(Player->isResearched(
+        "/lib/instances/research/domains/hiring/basicHiring.c") ||
+        Player->initiateResearch(
+            "/lib/instances/research/domains/hiring/basicHiring.c"),
         "The normal research flow grants Basic Hiring");
     ExpectEq("staff", Player->questState(QuestPath),
         "Learning the prerequisite alone does not complete the lesson");
@@ -745,6 +950,9 @@ void RealActionsProgressAndResumeTheKeepTutorial()
     ExpectEq("staff duties", Player->questState(QuestPath),
         "Successful recruitment opens the staff assignment lesson");
 
+    ExpectTrue(Player->initiateResearch(
+        "/lib/instances/research/domains/tasks/basicTasks.c"),
+        "Basic Tasks is learned before assigning staff");
     mapping taskMenu = getService("domain")->getTaskMenu(Player,
         "argalach castle");
     string assignment = 0;
@@ -861,7 +1069,8 @@ void RealActionsProgressAndResumeTheKeepTutorial()
     for (int researchIndex = 0;
         researchIndex < sizeof(tutorialResearch); researchIndex++)
     {
-        ExpectTrue(Player->initiateResearch(tutorialResearch[researchIndex]),
+        ExpectTrue(Player->isResearched(tutorialResearch[researchIndex]) ||
+            Player->initiateResearch(tutorialResearch[researchIndex]),
             sprintf("Learn tutorial research %s",
                 tutorialResearch[researchIndex]));
         if (researchIndex < (sizeof(tutorialResearch) - 1))
@@ -1252,39 +1461,17 @@ void RealActionsProgressAndResumeTheKeepTutorial()
         ExpectEq("vehicle repair", Player->questState(QuestPath),
             "A damaging encounter opens the ordinary repair lesson");
 
-        object calendar = getService("environment");
-        mapping journeyState = Player->getTravelJourneyState();
-        journeyState["arrival minute"] = calendar->worldMinute();
-        ExpectTrue(Player->setTravelJourneyState(journeyState),
+        JourneyState = Player->getTravelJourneyState();
+        JourneyState["arrival minute"] =
+            getService("environment")->worldMinute();
+        ExpectTrue(Player->setTravelJourneyState(JourneyState),
             "The test makes the persisted arrival due");
         Player->setCurrentLocation("Argalen Keep");
         vehicle->setLocation("Argalen Keep");
         ExpectTrue(getService("travel")->completeJourney(Player, journeyId,
             1), "The player completes the real journey after the encounter");
 
-        int repairCost = (vehicle->getMaxStructure() -
-            vehicle->getCurrentStructure()) * 5;
-        int cashBeforeRepair = Player->getCash();
-        VehicleManagementSelector = clone_object(
-            "/lib/modules/domains/trading/selectors/vehicleSelector.c");
-        VehicleManagementSelector->setLocation("Argalen Keep");
-        move_object(VehicleManagementSelector, Player);
-        Player->resetCatchList();
-        VehicleManagementSelector->initiateSelector(Player);
-        string repairOption = findOptionByText("Repair Picard");
-        ExpectTrue(repairOption != "0",
-            "The normal vehicle menu offers its paid repair option");
-        if (repairOption != "0")
-        {
-            command(repairOption, Player);
-        }
-        ExpectEq(vehicle->getMaxStructure(),
-            vehicle->getCurrentStructure(),
-            "The ordinary repair option restores the vessel");
-        ExpectEq(cashBeforeRepair - repairCost, Player->getCash(),
-            "The ordinary repair option charges its real gold cost");
-        ExpectEq("completed", Player->questState(QuestPath),
-            "Only the successful ordinary repair completes the lesson");
+        completeVehicleRepairTutorial(vehicle);
     }
 }
 

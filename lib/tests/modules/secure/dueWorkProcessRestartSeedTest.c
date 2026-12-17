@@ -64,6 +64,37 @@ private object restoreVehicle(mapping record)
 /////////////////////////////////////////////////////////////////////////////
 void PersistsDueVehicleComponentForNextProcess()
 {
+    Player->seedDomainUpgradeForTest("eledhel trading post", "trading",
+        "mining company");
+    Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    Player->initiateResearch(
+        "/lib/instances/research/domains/tasks/basicTasks.c");
+    object dueWork = getService("dueWork");
+    dueWork->reconcileDomainProductionForPlayer(Player, 0);
+
+    object miner = Player->addHenchman("eledhel trading post", ([
+        "name": "Process Restart Mine Worker",
+        "type": "miner",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    object foreman = Player->addHenchman("eledhel trading post", ([
+        "name": "Process Restart Mine Foreman",
+        "type": "foreman",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    object domainService = getService("domain");
+    ExpectTrue(domainService->assignHenchmanToFacilityWorkOrderForPlayer(
+        Player, "eledhel trading post", miner->rosterId()));
+    ExpectTrue(domainService->assignHenchmanToFacilityWorkOrderForPlayer(
+        Player, "eledhel trading post", foreman->rosterId()));
+    ExpectTrue(Player->setDomainFacilityProductionTimeForTest(
+        "eledhel trading post", time() - 2 * 3600));
+
     object vehicle = Player->addVehicle("wagon", "eledhel trading post");
     vehicle->initializeVehicle(
         getService("vehicle")->queryVehicleBlueprint("wagon"));
@@ -87,6 +118,11 @@ void PersistsDueVehicleComponentForNextProcess()
 
     mapping domains = Player->snapshotDomainsForTest();
     mapping trader = Player->snapshotTraderForTest();
+    mapping seededWorkOrder = domains["holdings"]["eledhel trading post"]
+        ["facility work orders"]["mining company"];
+    seededWorkOrder["stock"] = 0;
+    seededWorkOrder["source remaining"] = 12;
+    seededWorkOrder["last processed"] = time() - 2 * 3600;
     mapping snapshot = DataAccess->getPlayerData("gorthaur");
     snapshot["holdings"] = domains["holdings"];
     snapshot["henchmen"] = domains["henchmen"];
@@ -103,5 +139,10 @@ void PersistsDueVehicleComponentForNextProcess()
     ExpectEq(2, sizeof(persisted["trader"]["vehicles"]));
     ExpectTrue(member(pending, "cargo1"));
     ExpectTrue(pending["cargo1"]["construction completion"] <= time());
+    mapping persistedWorkOrder = persisted["holdings"]
+        ["eledhel trading post"]
+        ["facility work orders"]["mining company"];
+    ExpectEq(0, persistedWorkOrder["stock"]);
+    ExpectEq(12, persistedWorkOrder["source remaining"]);
     destruct(persistedVehicle);
 }

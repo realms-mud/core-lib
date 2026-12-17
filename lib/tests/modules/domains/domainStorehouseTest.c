@@ -285,6 +285,32 @@ void CompletedWarehouseExposesDomainOwnedStorehouseSelector()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void ZeroConditionWarehouseDisablesCapacityButAllowsRecovery()
+{
+    completeWarehouseConstruction();
+    object service = getService("domain");
+    addMaterial(oak, 2);
+    ExpectTrue(service->transferPersonalInventoryToDomainStorehouse(Player,
+        oak, 2, "argalach castle", operationId(1)));
+
+    mapping project = Player->getDomainHoldingsForService()
+        ["argalach castle"]["upgrades"]
+        ["storage northwest castle building"];
+    project["condition"] = 0;
+
+    ExpectFalse(Player->hasCompletedDomainStorehouseForService(
+        "argalach castle"));
+    ExpectEq(0, service->getDomainStorehouse(Player,
+        "argalach castle")["capacity"]);
+    ExpectFalse(service->transferPersonalInventoryToDomainStorehouse(Player,
+        oak, 1, "argalach castle", operationId(2)));
+    ExpectTrue(service->transferDomainStorehouseToPersonalInventory(Player,
+        oak, 1, "argalach castle", operationId(3)));
+    ExpectEq(1, service->getDomainStorehouse(Player,
+        "argalach castle")["inventory"][oak]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void StorehouseSelectorReportsCommittedTransferWhenAcknowledgmentFails()
 {
     completeWarehouseConstruction();

@@ -4,6 +4,17 @@
 virtual inherit "/lib/services/domains/sub-services/npc-enclave-state.c";
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int playerCanCommandDomainForces(object player)
+{
+    string requiredResearch =
+        "/lib/instances/research/domains/troops/troops/basicTroops.c";
+    int ret = objectp(player) &&
+        function_exists("canApplyResearchBonus", player) &&
+        player->canApplyResearchBonus(requiredResearch);
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask int npcCampaignLocksHolding(mapping holdings,
     string location)
 {
@@ -237,7 +248,8 @@ public nomask int startPlayerNpcEnclaveCampaign(object player,
     mapping reservation = mappingp(target) && objectp(service) ?
         reserveNpcEnclaveCampaign(campaignId) : 0;
 
-    if (member(holdings, location) && mappingp(roster) &&
+    if (playerCanCommandDomainForces(player) &&
+        member(holdings, location) && mappingp(roster) &&
         mappingp(target) && mappingp(reservation) && objectp(service))
     {
         string *eligibleUnits = getEligibleNpcCampaignUnits(service,

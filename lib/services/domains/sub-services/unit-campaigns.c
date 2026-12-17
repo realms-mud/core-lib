@@ -5,6 +5,17 @@
 virtual inherit "/lib/services/domains/sub-services/units.c";
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int playerCanCommandDomainForces(object player)
+{
+    string requiredResearch =
+        "/lib/instances/research/domains/troops/troops/basicTroops.c";
+    int ret = !objectp(player) ||
+        (function_exists("canApplyResearchBonus", player) &&
+            player->canApplyResearchBonus(requiredResearch));
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask int playerCampaignLocksHolding(object player,
     string location)
 {
@@ -85,7 +96,8 @@ public nomask varargs int startNpcDomainCampaign(mapping roster,
     string location)
 {
     int ret = 0;
-    if (!playerCampaignLocksHolding(player, location) &&
+    if (playerCanCommandDomainForces(player) &&
+        !playerCampaignLocksHolding(player, location) &&
         mappingp(roster) && mappingp(roster["units"]) &&
         stringp(campaignId) && sizeof(campaignId) <= 160 &&
         (!mappingp(roster["campaigns"]) ||

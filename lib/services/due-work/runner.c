@@ -237,6 +237,7 @@ private nomask void runDueWorkBatch()
     if (runnerStarted)
     {
         refreshOnlineOwners();
+        getService("domain")->processExpiredPvpCampaignsForOnlineOwners();
         processLocalMarketSchedules(time());
         processOwnerBatch();
         call_out("runDueWorkBatch", RUN_INTERVAL);

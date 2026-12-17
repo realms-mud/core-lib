@@ -113,6 +113,34 @@ void EmptyTargetDoesNotReportAttackSuccess()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void InvalidTargetUnitTypeDoesNotReportAttackSuccess()
+{
+    DefendingUnit.set("unit type", "invalid");
+    AttackingOwner->resetCatchList();
+    DefendingOwner->resetCatchList();
+
+    ExpectEq(0, AttackingUnit.attackUnit("archers"));
+    ExpectEq("10", AttackingUnit.query("troop count"));
+    ExpectEq("10", DefendingUnit.query("troop count"));
+    ExpectFalse(AttackingOwner.caughtMessage());
+    ExpectFalse(DefendingOwner.caughtMessage());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void InvalidAttackerUnitTypeDoesNotReportAttackSuccess()
+{
+    AttackingUnit.set("unit type", "invalid");
+    AttackingOwner->resetCatchList();
+    DefendingOwner->resetCatchList();
+
+    ExpectEq(0, AttackingUnit.attackUnit("archers"));
+    ExpectEq("10", AttackingUnit.query("troop count"));
+    ExpectEq("10", DefendingUnit.query("troop count"));
+    ExpectFalse(AttackingOwner.caughtMessage());
+    ExpectFalse(DefendingOwner.caughtMessage());
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void NoCasualtiesDoesNotReportAttackSuccessOrRewardSkills()
 {
     int attackingSkill = to_int(AttackingUnit.query("unit skill"));

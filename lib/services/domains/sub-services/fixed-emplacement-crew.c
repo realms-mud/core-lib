@@ -99,6 +99,13 @@ private nomask mapping fixedEmplacementProvider(mapping holdings,
         {
             condition = 0;
         }
+        if (member(project, "condition") &&
+            (!intp(project["condition"]) ||
+                project["condition"] <= 0 ||
+                project["condition"] > 100))
+        {
+            condition = 0;
+        }
         if ((!member(project, "disabled") || !project["disabled"]) &&
             (!member(project, "active") || project["active"]))
         {
@@ -351,6 +358,8 @@ public nomask int assignHenchmanToFixedEmplacementForPlayer(
     string rosterId)
 {
     int ret = 0;
+    string requiredResearch =
+        "/lib/instances/research/domains/tasks/basicTasks.c";
     mapping holdings = objectp(player) ?
         player->getDomainHoldingsForService() : 0;
     object worker = objectp(player) ?
@@ -375,7 +384,10 @@ public nomask int assignHenchmanToFixedEmplacementForPlayer(
     string role = objectp(worker) ? worker->type() : 0;
     string reference = mappingp(provider) ? provider["duty reference"] : 0;
 
-    if (objectp(player) && mappingp(holdings) && member(holdings, location) &&
+    if (objectp(player) &&
+        function_exists("canApplyResearchBonus", player) &&
+        player->canApplyResearchBonus(requiredResearch) &&
+        mappingp(holdings) && member(holdings, location) &&
         member(player->getPlayerHoldingLocations(), location) > -1 &&
         mappingp(provider) && member(providers, key) &&
         provider["condition"] > 0 &&

@@ -527,6 +527,42 @@ private void addFixedEmplacementRepairOptions(object user, string location,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private void addDomainEdgeRepairOptions(object user, string location,
+    mapping state)
+{
+    object domainService = getService("domain");
+    mapping edges = objectp(domainService) ?
+        domainService->getRepairableDomainEdgesForPlayer(user, location) :
+        ([]);
+
+    foreach (string edgeId in sort_array(m_indices(edges),
+        (: $1 < $2 :)))
+    {
+        mapping edge = edges[edgeId];
+        string repairType = edge["repair type"];
+        string name = repairType == "breached gate" ?
+            "Restore breached gate" : "Repair damaged passage";
+        string description = repairType == "breached gate" ?
+            sprintf("Restore the gate at %s %s to its authored closed state. "
+                "This passage repair does not rebuild the gate structure.\n",
+                edge["segment"], edge["direction"]) :
+            sprintf("Restore the damaged passage from %s to %s. This "
+                "passage repair does not rebuild its surrounding structure.\n",
+                edge["segment"], edge["destination"]);
+
+        state["menu"][to_string(state["next choice"])] = ([
+            "name": sprintf("%s (%s %s)", name, edge["segment"],
+                edge["direction"]),
+            "type": "repair domain edge",
+            "edge id": edgeId,
+            "description": description,
+            "canShow": 1
+        ]);
+        state["next choice"] = state["next choice"] + 1;
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private void addStaffRosterOptions(string location, mapping workers,
     mapping projects, mapping workOrder,
     mapping resourceOrders, mapping state)
@@ -552,6 +588,63 @@ private void addStaffRosterOptions(string location, mapping workers,
     else
     {
         state["description"] += "  No staff are assigned to this holding.\n";
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private string structuralRepairMaterialList(mapping materials)
+{
+    string *parts = ({});
+    if (mappingp(materials))
+    {
+        foreach (string materialName in
+            sort_array(m_indices(materials), (: $1 > $2 :)))
+        {
+            parts += ({ sprintf("%d %s", materials[materialName],
+                materialName) });
+        }
+    }
+    return implode(parts, ", ");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void addDomainStructureRepairOptions(object user, string location,
+    mapping state)
+{
+    object domainService = getService("domain");
+    mapping structures = objectp(domainService) ?
+        domainService->getCommittedDomainStructuresForPlayer(user, location) :
+        ([]);
+
+    if (objectp(domainService) && mappingp(structures))
+    {
+        foreach (string section, mapping structure in structures)
+        {
+            if (structure["condition"] < 100)
+            {
+                mapping materials =
+                    domainService->getDomainStructureRepairMaterialsForPlayer(
+                        user, location, section);
+                if (mappingp(materials) && sizeof(materials))
+                {
+                    state["menu"][to_string(state["next choice"])] = ([
+                        "name": sprintf("Repair %s (%d%% condition)",
+                            generateTitle(structure["name"]),
+                            structure["condition"]),
+                        "type": "repair domain structure",
+                        "component section": section,
+                        "description": sprintf("Repair the %s at %s from "
+                            "%d%% to full condition. Materials required: "
+                            "%s.\n", generateTitle(structure["name"]),
+                            implode(structure["segments"], ", "),
+                            structure["condition"],
+                            structuralRepairMaterialList(materials)),
+                        "canShow": 1
+                    ]);
+                    state["next choice"] = state["next choice"] + 1;
+                }
+            }
+        }
     }
 }
 
@@ -632,6 +725,8 @@ public nomask mapping getTaskMenu(object user, string location)
             state);
         addFixedEmplacementRepairOptions(user, location, fixedEmplacements,
             state);
+        addDomainStructureRepairOptions(user, location, state);
+        addDomainEdgeRepairOptions(user, location, state);
         state["menu"]["1"] = ([
             "name": "Review Staff Duties",
             "type": "status",

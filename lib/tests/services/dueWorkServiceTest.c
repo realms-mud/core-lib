@@ -210,6 +210,10 @@ void OfflineResourceSiteProductionIsBoundedFiniteAndReplaySafe()
 {
     string siteIdentity =
         "/areas/test-resource-sites/region.c|2x5|test-coppice|test-wood";
+    Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    Player->initiateResearch(
+        "/lib/instances/research/domains/tasks/basicTasks.c");
     object forester = Player->addHenchman("eledhel trading post", ([
         "name": "Offline Coppice Worker",
         "type": "forester",
@@ -670,6 +674,10 @@ void OfflineMiningCompanyProductionIsBoundedCappedAndReplaySafe()
 {
     Player->seedDomainUpgradeForTest("eledhel trading post", "trading",
         "mining company");
+    Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    Player->initiateResearch(
+        "/lib/instances/research/domains/tasks/basicTasks.c");
     object service = getService("dueWork");
     service->reconcileDomainProductionForPlayer(Player, 0);
 
@@ -687,7 +695,14 @@ void OfflineMiningCompanyProductionIsBoundedCappedAndReplaySafe()
         "level": 5,
         "activity": "idle"
     ]));
+    Player->getDomainHoldingsForService()["eledhel trading post"]
+        ["upgrades"]["trading"]["condition"] = 0;
     object domainService = getService("domain");
+    ExpectFalse(domainService->assignHenchmanToFacilityWorkOrderForPlayer(
+        Player, "eledhel trading post", miner->rosterId()),
+        "A zero-condition mine cannot accept workers");
+    Player->getDomainHoldingsForService()["eledhel trading post"]
+        ["upgrades"]["trading"]["condition"] = 100;
     ExpectTrue(domainService->assignHenchmanToFacilityWorkOrderForPlayer(
         Player, "eledhel trading post", miner->rosterId()));
     ExpectTrue(domainService->assignHenchmanToFacilityWorkOrderForPlayer(
@@ -741,6 +756,45 @@ void OfflineMiningCompanyProductionIsBoundedCappedAndReplaySafe()
     ExpectEq(24, cappedResult["stock"],
         "Offline production never exceeds the facility stock capacity");
     ExpectEq(10, cappedResult["source remaining"]);
+
+    mapping damagedSnapshot = deep_copy(snapshot);
+    mapping damagedFacility = damagedSnapshot["holdings"]
+        ["eledhel trading post"]["upgrades"]["trading"];
+    damagedFacility["condition"] = 0;
+    int disabledAt = time();
+    mapping disabled = service->processDueWorkSnapshotForTesting(
+        damagedSnapshot, disabledAt);
+    mapping disabledOrder = disabled["data"]["holdings"]
+        ["eledhel trading post"]["facility work orders"]["mining company"];
+    ExpectTrue(disabled["success"]);
+    ExpectEq(0, disabled["processed"],
+        "A zero-condition mine produces no resources");
+    ExpectTrue(disabledOrder["last processed"] >= disabledAt,
+        "Disabled production does not accrue catch-up time");
+
+    disabled["data"]["holdings"]["eledhel trading post"]["upgrades"]
+        ["trading"]["condition"] = 100;
+    mapping resumed = service->processDueWorkSnapshotForTesting(
+        disabled["data"], getService("environment")->worldMinute());
+    mapping resumedOrder = resumed["data"]["holdings"]
+        ["eledhel trading post"]["facility work orders"]["mining company"];
+    ExpectTrue(resumed["success"]);
+    ExpectEq(0, resumed["processed"],
+        "Production resumes from the repair time without disabled backlog");
+    ExpectEq(0, resumedOrder["stock"]);
+
+    Player->getDomainHoldingsForService()["eledhel trading post"]
+        ["upgrades"]["trading"]["condition"] = 0;
+    ExpectEq(0, service->reconcileDomainProductionForPlayer(Player, 0),
+        "Online reconciliation also disables a damaged mine");
+    mapping liveOrder = Player->getDomainHoldingsForService()
+        ["eledhel trading post"]["facility work orders"]["mining company"];
+    ExpectEq(0, liveOrder["stock"]);
+    Player->getDomainHoldingsForService()["eledhel trading post"]
+        ["upgrades"]["trading"]["condition"] = 100;
+    ExpectEq(0, service->reconcileDomainProductionForPlayer(Player, 0),
+        "Repair does not backfill production from the disabled interval");
+    ExpectEq(0, liveOrder["stock"]);
 }
 
 /////////////////////////////////////////////////////////////////////////////

@@ -389,15 +389,30 @@ private void updateUnitInformation(object unit, int troopCount, int carnage)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int isCombatUnit(object unit)
+{
+    int ret = 0;
+
+    if (objectp(unit) &&
+        (member(inherit_list(unit), "/lib/items/unit.c") > -1))
+    {
+        string unitType = unit->query("unit type");
+        ret = stringp(unitType) &&
+            ((unitType == "ground") || (unitType == "air")) &&
+            (to_int(unit->query("troop count")) > 0);
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public int attackUnit(string target) 
 {
     int ret = 0;
 
     object targetObj = canAttack(target);
-    if (objectp(targetObj) && (targetObj != this_object()) &&
-        (member(inherit_list(targetObj), "/lib/items/unit.c") > -1) &&
-        (query("troop count") > 0) &&
-        (targetObj->query("troop count") > 0))
+    if (isCombatUnit(this_object()) && isCombatUnit(targetObj) &&
+        (targetObj != this_object()))
     {
         int defense = getDefense(targetObj);
         int offense = getSupportBonus(getAttack(targetObj));

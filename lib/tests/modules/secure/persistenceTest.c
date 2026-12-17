@@ -149,6 +149,21 @@ private void removePersistenceMaterial(string blueprint)
 /////////////////////////////////////////////////////////////////////////////
 private mapping persistenceBuildDraft()
 {
+    string researchTree =
+        "/lib/instances/research/domains/domainStewardship.c";
+    string buildingResearch =
+        "/lib/instances/research/domains/construction/basicBuilding.c";
+    string keepResearch =
+        "/lib/instances/research/domains/construction/keeps/buildKeep.c";
+    if (!Player->isResearched(buildingResearch))
+    {
+        Player->addResearchTree(researchTree);
+        Player->initiateResearch(buildingResearch);
+    }
+    if (!Player->isResearched(keepResearch))
+    {
+        Player->initiateResearch(keepResearch);
+    }
     return ([
         "type": "keep",
         "name": "stone keep",
@@ -376,6 +391,10 @@ void NormalSaveAndRestorePreservesHenchmanDutyAssignment()
     move_object(Player, "/lib/tests/support/environment/fakeEnvironment.c");
     Player.restore("gorthaur");
     Player.addPlayerHolding("argalach castle");
+    Player.addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    Player.initiateResearch(
+        "/lib/instances/research/domains/tasks/basicTasks.c");
 
     object worker = Player.addHenchman("argalach castle", ([
         "name": "Mira",
@@ -614,6 +633,10 @@ void RuntimeDomainSnapshotPersistsMiningProductionState()
     Player.restore("gorthaur");
     Player.Name("Gorthaur");
     Player.addPlayerHolding("argalach castle");
+    Player.addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    Player.initiateResearch(
+        "/lib/instances/research/domains/tasks/basicTasks.c");
     Player.seedDomainUpgradeForTest("argalach castle", "trading",
         "mining company");
     getService("dueWork")->reconcileDomainProductionForPlayer(Player, 0);

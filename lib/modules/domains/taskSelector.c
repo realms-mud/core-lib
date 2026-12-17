@@ -112,6 +112,49 @@ private nomask int isFixedEmplacementRepairAvailable(string providerKey)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int isDomainEdgeRepairAvailable(string edgeId)
+{
+    int ret = 0;
+    object Service = getService("domain");
+
+    if (Service)
+    {
+        mapping currentMenu = Service->getTaskMenu(User, Location);
+        foreach (string key, mapping option in currentMenu)
+        {
+            if (option["type"] == "repair domain edge" &&
+                option["edge id"] == edgeId)
+            {
+                ret = 1;
+            }
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int isDomainStructureRepairAvailable(string section)
+{
+    int ret = 0;
+    object Service = getService("domain");
+
+    if (Service)
+    {
+        mapping currentMenu = Service->getTaskMenu(User, Location);
+        foreach (string key, mapping option in currentMenu)
+        {
+            if (option["type"] == "repair domain structure" &&
+                option["component section"] == section)
+            {
+                ret = 1;
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 protected nomask int processSelection(string selection)
 {
     int ret = -1;
@@ -384,6 +427,58 @@ protected nomask int processSelection(string selection)
             else
             {
                 tell_object(User, "Could not repair that fixed emplacement. "
+                    "Check that the required materials are available.\n");
+            }
+            setUpUserForSelection();
+            ret = 0;
+        }
+        else if (Data[selection]["type"] == "repair domain edge")
+        {
+            int repaired = isDomainEdgeRepairAvailable(
+                Data[selection]["edge id"]) ?
+                domainService->repairCampaignDomainEdgeForPlayer(User,
+                    Location, Data[selection]["edge id"]) : 0;
+            if (repaired)
+            {
+                if (repaired == 1)
+                {
+                    tell_object(User,
+                        "The domain passage has been repaired.\n");
+                }
+                else
+                {
+                    tell_object(User, "The repair save outcome is uncertain. "
+                        "Reconnect before attempting the repair again.\n");
+                }
+            }
+            else
+            {
+                tell_object(User, "Could not repair that domain passage. "
+                    "Its campaign state may have changed; no repair was "
+                    "applied.\n");
+            }
+            setUpUserForSelection();
+            ret = 0;
+        }
+        else if (Data[selection]["type"] == "repair domain structure")
+        {
+            int repaired = isDomainStructureRepairAvailable(
+                Data[selection]["component section"]) ?
+                domainService->repairDomainStructureForPlayer(User, Location,
+                    Data[selection]["component section"]) : 0;
+            if (repaired == 1)
+            {
+                tell_object(User,
+                    "The domain structure has been repaired.\n");
+            }
+            else if (repaired == 2)
+            {
+                tell_object(User, "The repair save outcome is uncertain. "
+                    "Reconnect before attempting the repair again.\n");
+            }
+            else
+            {
+                tell_object(User, "Could not repair that domain structure. "
                     "Check that the required materials are available.\n");
             }
             setUpUserForSelection();

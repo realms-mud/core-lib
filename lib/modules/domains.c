@@ -59,6 +59,10 @@ public nomask int hasCompletedDomainStorehouseForService(string location)
             project["selected sections"] : ([]);
         ret = intp(project["construction completion"]) &&
             project["construction completion"] <= time() &&
+            (!member(project, "condition") ||
+                (intp(project["condition"]) &&
+                    project["condition"] > 0 &&
+                    project["condition"] <= 100)) &&
             mappingp(sections["storage floorplan"]) &&
             sections["storage floorplan"]["selection"] == "warehouse";
     }
@@ -543,10 +547,15 @@ public nomask int stationDomainUnit(string location, string unitId,
     mapping station)
 {
     int ret = 0;
+    string requiredResearch =
+        "/lib/instances/research/domains/troops/troops/basicTroops.c";
     object service = getService("domain");
     mapping roster = getOrCreateDomainUnitRoster(location);
 
-    if (objectp(service) && mappingp(roster) &&
+    if (function_exists("canApplyResearchBonus", this_object()) &&
+        call_other(this_object(), "canApplyResearchBonus",
+            requiredResearch) &&
+        objectp(service) && mappingp(roster) &&
         !domainCampaignLocksHolding(location) &&
         service->isCommittedDomainUnitProvider(holdings, location, station))
     {
@@ -560,10 +569,15 @@ public nomask int musterDomainUnit(string location, string unitId,
     string deploymentId)
 {
     int ret = 0;
+    string requiredResearch =
+        "/lib/instances/research/domains/troops/troops/basicTroops.c";
     object service = getService("domain");
     mapping roster = getOrCreateDomainUnitRoster(location);
 
-    if (objectp(service) && mappingp(roster) &&
+    if (function_exists("canApplyResearchBonus", this_object()) &&
+        call_other(this_object(), "canApplyResearchBonus",
+            requiredResearch) &&
+        objectp(service) && mappingp(roster) &&
         !domainCampaignLocksHolding(location))
     {
         ret = service->musterDomainUnit(roster, unitId, deploymentId);
@@ -847,13 +861,8 @@ public nomask void setDomainRegionRevisionForService(string location,
 /////////////////////////////////////////////////////////////////////////////
 private nomask int saveDomainCampaignSnapshot()
 {
-    mixed failure = catch(this_object()->save());
-    if (failure)
-    {
-        debug_message(sprintf("Could not save domain campaign snapshot: %s",
-            failure), 0x5);
-    }
-    return !failure;
+    int ret = persistDomainStockStateForService();
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////

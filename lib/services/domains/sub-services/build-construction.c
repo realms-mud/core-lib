@@ -470,7 +470,18 @@ private nomask int materializeTemporaryHires(object player, string location,
 public nomask int canBuildComponent(object player, string location,
     string element, string upgrade, mapping componentData)
 {
-    int ret = objectp(player) && mappingp(componentData) &&
+    string requiredResearch =
+        "/lib/instances/research/domains/construction/basicBuilding.c";
+    int hasResearch = objectp(player) &&
+        function_exists("canApplyResearchBonus", player) &&
+        player->canApplyResearchBonus(requiredResearch);
+    if (hasResearch && (element == "keep"))
+    {
+        string keepResearch =
+            "/lib/instances/research/domains/construction/keeps/buildKeep.c";
+        hasResearch = player->canApplyResearchBonus(keepResearch);
+    }
+    int ret = hasResearch && mappingp(componentData) &&
         member(componentData, "type") &&
         (componentData["type"] == element) &&
         member(componentData, "name") &&

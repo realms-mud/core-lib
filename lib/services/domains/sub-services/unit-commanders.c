@@ -4,6 +4,17 @@
 virtual inherit "/lib/services/domains/sub-services/core.c";
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int playerCanCommandDomainForces(object player)
+{
+    string requiredResearch =
+        "/lib/instances/research/domains/troops/troops/basicTroops.c";
+    int ret = objectp(player) &&
+        function_exists("canApplyResearchBonus", player) &&
+        player->canApplyResearchBonus(requiredResearch);
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask int unitCommanderIsAssignedElsewhere(object player,
     string rosterId, string location, string unitId)
 {
@@ -80,7 +91,8 @@ public nomask int canAssignDomainUnitCommanderForPlayer(object player,
     object worker = objectp(player) ?
         player->getHenchmanById(rosterId) : 0;
 
-    if (domainUnitCommanderAssignmentIsOpen(player, holdings, location,
+    if (playerCanCommandDomainForces(player) &&
+        domainUnitCommanderAssignmentIsOpen(player, holdings, location,
         unit) && unitCommanderIsRosteredAt(player, location, rosterId,
             worker) && worker->activity() == "idle" &&
         !mappingp(worker->dutyAssignment()) &&

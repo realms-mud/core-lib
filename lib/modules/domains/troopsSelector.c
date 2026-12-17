@@ -213,6 +213,98 @@ protected nomask int processSelection(string selection)
             }
             ret = -1;
         }
+        else if (type == "campaign-domain-propose")
+        {
+            object defender = service->findOnlineDomainCampaignOwner(
+                Data[selection]["defender owner"]);
+            string campaignId = sprintf("pvp:%s:%d:%d",
+                lower_case(User->RealName()), time(), random(1000000000));
+            if (objectp(defender) &&
+                service->proposePlayerDomainCampaign(User, defender,
+                    Location, Data[selection]["defender holding"], unitId,
+                    campaignId, Data[selection]["target edge"]))
+            {
+                tell_object(User, sprintf("Campaign proposal %s was sent "
+                    "to %s. Both owners must be eligible, and the "
+                    "defender must accept before forces are committed.\n",
+                    campaignId, capitalize(defender->RealName())));
+            }
+            else
+            {
+                tell_object(User, "That owner or mapped target is no "
+                    "longer eligible for a campaign proposal.\n");
+            }
+            ret = -1;
+        }
+        else if (type == "campaign-domain-accept")
+        {
+            if (service->acceptPlayerDomainCampaign(User, Location,
+                Data[selection]["campaign"], unitId))
+            {
+                tell_object(User, "Campaign accepted. Both forces are "
+                    "reserved for the 24-hour conflict window.\n");
+            }
+            else
+            {
+                tell_object(User, "That proposal or defending force is "
+                    "no longer eligible.\n");
+            }
+            ret = -1;
+        }
+        else if (type == "campaign-domain-decline")
+        {
+            if (service->declinePlayerDomainCampaign(User, Location,
+                Data[selection]["campaign"]))
+            {
+                tell_object(User, "Campaign proposal declined.\n");
+            }
+            else
+            {
+                tell_object(User, "That proposal is no longer available.\n");
+            }
+            ret = -1;
+        }
+        else if (type == "pvp-campaign-order")
+        {
+            if (service->commitConsentingDomainCampaignOrder(User,
+                Location, Data[selection]["campaign"],
+                Data[selection]["role"], Data[selection]["order"],
+                Data[selection]["round id"]))
+            {
+                tell_object(User, "Campaign order committed.\n");
+            }
+            else
+            {
+                tell_object(User, "That campaign order is no longer "
+                    "available.\n");
+            }
+            ret = -1;
+        }
+        else if (type == "pvp-campaign-resolve")
+        {
+            mapping result =
+                service->resolveConsentingPlayerDomainCampaign(User,
+                    Location, Data[selection]["campaign"],
+                    Data[selection]["round id"]);
+            if (mappingp(result))
+            {
+                tell_object(User, sprintf("Campaign resolved: %s "
+                    "Attacker casualties: %d; defender casualties: %d; "
+                    "mapped edge changed: %s.\n",
+                    result["objective"],
+                    result["attacker casualties"]
+                        [result["attacker unit id"]],
+                    result["defender casualties"]
+                        [result["defender unit id"]],
+                    result["breach"] ? "yes" : "no"));
+            }
+            else
+            {
+                tell_object(User, "The campaign is not ready to resolve "
+                    "or its persisted result could not be applied.\n");
+            }
+            ret = -1;
+        }
         else if (type == "campaign-domain-order")
         {
             if (service->commitPlayerDomainCampaignOrder(User, holdings,

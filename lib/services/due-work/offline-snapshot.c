@@ -168,7 +168,10 @@ protected nomask mapping processSnapshot(mapping source, int worldMinute)
     if (mappingp(source))
     {
         mapping data = copyDueWorkValue(source);
-        int processed = processOfflineResourceSites(data, time());
+        mapping campaignWork = getService("domain")->
+            processExpiredPvpCampaignsInSnapshot(data, time());
+        int processed = campaignWork["processed"] +
+            processOfflineResourceSites(data, time());
         mapping facilityProduction =
             processOfflineDomainFacilityWorkOrders(data, time());
         processed += facilityProduction["processed"];
@@ -199,7 +202,7 @@ protected nomask mapping processSnapshot(mapping source, int worldMinute)
             processed += processDueJourney(company, worldMinute);
             ret["success"] = 1;
             ret["changed"] = processed > 0 ||
-                facilityProduction["changed"];
+                facilityProduction["changed"] || campaignWork["changed"];
             ret["processed"] = processed;
             ret["data"] = data;
         }

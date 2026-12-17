@@ -4,7 +4,18 @@
 virtual inherit "/lib/services/domains/sub-services/campaign-support.c";
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask mapping getCampaignDefenseUnit(object player,
+public nomask int playerCanCommandDomainForces(object player)
+{
+    string requiredResearch =
+        "/lib/instances/research/domains/troops/troops/basicTroops.c";
+    int ret = objectp(player) &&
+        function_exists("canApplyResearchBonus", player) &&
+        player->canApplyResearchBonus(requiredResearch);
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getCampaignDefenseUnit(object player,
     mapping holdings, string location)
 {
     mapping ret = 0;
@@ -125,7 +136,8 @@ private nomask int savePlayerCampaignStart(object player, mapping holdings,
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask mapping *campaignEdges(object player, string location)
+public nomask mapping *getPlayerCampaignEdges(object player,
+    string location)
 {
     mapping *ret = ({});
     object region = player->getDomainRegion(location);
@@ -195,7 +207,8 @@ public nomask mapping getPlayerDomainCampaignTargets(object player,
     mapping oldCampaign = mappingp(attackerRoster) ?
         player->getActiveDomainCampaign(attackerLocation) : 0;
 
-    if (member(holdings, attackerLocation) && mappingp(attacker) &&
+    if (playerCanCommandDomainForces(player) &&
+        member(holdings, attackerLocation) && mappingp(attacker) &&
         campaignUnitIsValid(holdings, attackerLocation, attacker,
             "stationed") &&
         !campaignLocksHolding(holdings, attackerLocation) &&
@@ -211,7 +224,7 @@ public nomask mapping getPlayerDomainCampaignTargets(object player,
                 mapping defender = getCampaignDefenseUnit(player, holdings,
                     defenderLocation);
                 mapping *edges = mappingp(defender) ?
-                    campaignEdges(player, defenderLocation) : ({});
+                    getPlayerCampaignEdges(player, defenderLocation) : ({});
 
                 if (mappingp(defender) && sizeof(edges))
                 {
@@ -253,10 +266,10 @@ public nomask int startPlayerDomainCampaign(object player,
         player->getDomainRegion(defenderLocation) : 0;
     string deploymentId = stringp(campaignId) ?
         "campaign:" + campaignId : "";
-    int eligible = playerCampaignStartIsValid(holdings, attackerLocation,
-        defenderLocation, campaignId, targetEdge, attackerRoster,
-        defenderRoster, attacker, defender,
-        attackerNpcCampaign, region);
+    int eligible = playerCanCommandDomainForces(player) &&
+        playerCampaignStartIsValid(holdings, attackerLocation,
+            defenderLocation, campaignId, targetEdge, attackerRoster,
+            defenderRoster, attacker, defender, attackerNpcCampaign, region);
 
     if (eligible && objectp(service) && service->musterDomainUnit(
         attackerRoster, attackerUnitId, deploymentId))

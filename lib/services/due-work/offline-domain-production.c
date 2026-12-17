@@ -112,8 +112,15 @@ private nomask mapping processOfflineFacilityOrderBatch(
         int staffed = savedFacilityWorkOrderIsStaffed(domainData, location,
             workOrder);
 
-        ret["processed"] += processDomainFacilityWorkOrder(workOrder, now,
-            staffed);
+        if (miningCompanyIsOperational(holdings[location]))
+        {
+            ret["processed"] += processDomainFacilityWorkOrder(workOrder,
+                now, staffed);
+        }
+        else if (workOrder["last processed"] < now)
+        {
+            workOrder["last processed"] = now;
+        }
         ret["changed"] ||= previousCursor != workOrder["last processed"] ||
             previousStock != workOrder["stock"] ||
             previousReserve != workOrder["source remaining"];
