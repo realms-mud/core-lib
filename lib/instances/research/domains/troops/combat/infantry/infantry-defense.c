@@ -17,5 +17,4 @@ protected void Setup()
         "/lib/instances/research/domains/troops/combat/infantry/root.c",
         (["type": "research"]));
 
-    addSpecification("bonus defense", 1);
 }

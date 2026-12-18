@@ -172,7 +172,8 @@ private mapping resolvePlayerDomainCampaign(object player, string location,
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private mapping resolveOwnerBonusCampaign(object owner, string trait)
+private mapping resolveOwnerBonusCampaign(object owner, string trait,
+    string attackerTroopType, string defenderTroopType)
 {
     mapping ret = ([]);
     mapping attackerProvider = ([
@@ -191,24 +192,24 @@ private mapping resolveOwnerBonusCampaign(object owner, string trait)
     string defenderId = "owner-bonus-defender";
     string campaignId = sprintf("owner-bonus:%s", owner->RealName());
 
-    if (stringp(trait))
-    {
-        owner->addTrait(trait);
-    }
     owner->addResearchTree(
         "/lib/instances/research/domains/domainStewardship.c");
     owner->initiateResearch(
         "/lib/instances/research/domains/troops/troops/basicTroops.c");
+    if (stringp(trait))
+    {
+        owner->addTrait(trait);
+    }
     owner->addPlayerHolding("argalach castle");
     owner->addPlayerHolding("argalen keep");
     owner->seedDomainCampaignProviderForTest("argalach castle", "keep",
         "Tall Square Stone Keep");
     owner->seedDomainCampaignProviderForTest("argalen keep", "keep",
         "Tall Square Stone Keep");
-    owner->seedDomainUnitForTest("argalach castle", attackerId, "knight",
-        attackerProvider, 3);
-    owner->seedDomainUnitForTest("argalen keep", defenderId, "knight",
-        defenderProvider, 5);
+    owner->seedDomainUnitForTest("argalach castle", attackerId,
+        attackerTroopType, attackerProvider, 3);
+    owner->seedDomainUnitForTest("argalen keep", defenderId,
+        defenderTroopType, defenderProvider, 5);
 
     mapping targets = playerDomainCampaignTargets(owner, "argalach castle",
         attackerId);
@@ -1465,6 +1466,13 @@ void PlayerCampaignAgainstArgalachAddsAnchoredDefenseOnce()
     ]);
     string attackerId = "argalen:knight:argalach-defense";
     string defenderId = "argalach:knight:argalach-defense";
+    string fortificationRoot =
+        "/lib/instances/research/domains/troops/combat/fortifications/root.c";
+    string fortificationTree =
+        "/lib/instances/research/domains/troops/combat/fortifications.c";
+    string emplacementCommand =
+        "/lib/instances/research/domains/troops/combat/fortifications/"
+        "emplacement-command.c";
 
     Player->seedDomainCampaignProviderForTest("argalen keep", "keep",
         "Tall Square Stone Keep");
@@ -1549,6 +1557,15 @@ void PlayerCampaignAgainstArgalachAddsAnchoredDefenseOnce()
         "argalach castle", edge["segment"]));
     ExpectEq(0, service->getFixedEmplacementDefenseForPlayer(Player,
         "argalach castle", "1x2"));
+    Player->addResearchPoints(1);
+    ExpectTrue(member(Player->availableResearchTrees(),
+        fortificationTree) > -1);
+    ExpectTrue(Player->canResearch(fortificationRoot));
+    ExpectTrue(Player->initiateResearch(fortificationRoot));
+    ExpectTrue(Player->canResearch(emplacementCommand));
+    ExpectTrue(Player->initiateResearch(emplacementCommand));
+    ExpectEq(4, service->getFixedEmplacementDefenseForPlayer(Player,
+        "argalach castle", edge["segment"]));
 
     ExpectTrue(commitPlayerDomainCampaignOrder(Player, "argalen keep",
         campaign["id"], "assault"));
@@ -1576,8 +1593,8 @@ void PlayerCampaignAgainstArgalachAddsAnchoredDefenseOnce()
 
     ExpectTrue(mappingp(result));
     ExpectEq(edge, result["target edge"]);
-    ExpectEq(2, result["fixed emplacement defense"]);
-    ExpectEq(troopDefense + 2, result["defense power"]);
+    ExpectEq(4, result["fixed emplacement defense"]);
+    ExpectEq(troopDefense + 4, result["defense power"]);
     ExpectTrue(result["breach"]);
     providers = service->getCommittedFixedEmplacementProvidersForPlayer(
         Player, "argalach castle");
@@ -1587,7 +1604,7 @@ void PlayerCampaignAgainstArgalachAddsAnchoredDefenseOnce()
         Player, "argalach castle");
     ExpectEq(75, structures["northwest castle tower"]["condition"],
         "A successful assault damages the anchored structure");
-    ExpectEq(1, service->getFixedEmplacementDefenseForPlayer(Player,
+    ExpectEq(3, service->getFixedEmplacementDefenseForPlayer(Player,
         "argalach castle", edge["segment"]),
         "Emplacement defense scales with its remaining condition");
 
@@ -1995,10 +2012,12 @@ void OwnerCombatBonusesAffectCampaignRoundAndReplaySnapshots()
     bonusOwner->Race("human");
     unrelatedOwner->Race("human");
 
-    mapping baseline = resolveOwnerBonusCampaign(baselineOwner, 0);
-    mapping withBonus = resolveOwnerBonusCampaign(bonusOwner, tactician);
+    mapping baseline = resolveOwnerBonusCampaign(baselineOwner, 0,
+        "knight", "knight");
+    mapping withBonus = resolveOwnerBonusCampaign(bonusOwner, tactician,
+        "knight", "knight");
     mapping withUnrelatedBonus = resolveOwnerBonusCampaign(unrelatedOwner,
-        unrelatedTrait);
+        unrelatedTrait, "knight", "knight");
     mapping baseResult = baseline["result"];
     mapping bonusResult = withBonus["result"];
     mapping unrelatedResult = withUnrelatedBonus["result"];
@@ -2037,6 +2056,52 @@ void OwnerCombatBonusesAffectCampaignRoundAndReplaySnapshots()
         ExpectEq(2, bonusCampaign["round"]);
         ExpectEq(0, bonusCampaign["attacker attack bonus"]);
         ExpectEq(0, bonusCampaign["defender defense bonus"]);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void InfantryResearchIsScopedInCampaignSnapshots()
+{
+    object researchOwner =
+        clone_object("/lib/tests/support/services/mockPlayer.c");
+    string infantryRoot =
+        "/lib/instances/research/domains/troops/combat/infantry/root.c";
+    string infantryAttack =
+        "/lib/instances/research/domains/troops/combat/infantry/"
+        "infantry-attack.c";
+    mapping campaign = ([]);
+    mapping result = ([]);
+    mapping replay = ([]);
+
+    BonusCampaignOwners += ({ researchOwner });
+    researchOwner->Name(sprintf("infantry%d", random(1000000000)));
+    createTestPlayerAccount(researchOwner->RealName());
+    researchOwner->Race("human");
+    researchOwner->addResearchPoints(10);
+    researchOwner->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    ExpectTrue(researchOwner->initiateResearch(
+        "/lib/instances/research/domains/troops/troops/basicTroops.c"));
+    ExpectTrue(researchOwner->canResearch(infantryRoot));
+    ExpectTrue(researchOwner->initiateResearch(infantryRoot));
+    ExpectTrue(researchOwner->canResearch(infantryAttack));
+    ExpectTrue(researchOwner->initiateResearch(infantryAttack));
+
+    campaign = resolveOwnerBonusCampaign(researchOwner, 0, "spearman",
+        "knight");
+    result = mappingp(campaign) ? campaign["result"] : 0;
+    replay = mappingp(campaign) ? campaign["replay"] : 0;
+    ExpectTrue(mappingp(result));
+    ExpectTrue(mappingp(replay));
+    if (mappingp(result) && mappingp(replay))
+    {
+        ExpectEq(1, result["attacker attack bonus"],
+            "Infantry training applies to a spearman formation");
+        ExpectEq(0, result["defender defense bonus"],
+            "Infantry training does not affect a knight formation");
+        ExpectEq(result["attacker attack bonus"],
+            replay["attacker attack bonus"],
+            "Campaign replay retains the sampled research modifier");
     }
 }
 

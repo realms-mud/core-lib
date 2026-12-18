@@ -104,6 +104,8 @@ void InfantryResearchBonusesAreReachableAndAffectUnitCombat()
         "/lib/instances/research/domains/troops/combat/infantry/"
         "infantry-defense.c";
 
+    AttackingUnit.set("troop type", "spearman");
+    DefendingUnit.set("troop type", "archer");
     AttackingOwner->addResearchPoints(10);
     ExpectTrue(member(AttackingOwner->availableResearchTrees(),
         domainTree) > -1);
@@ -124,6 +126,12 @@ void InfantryResearchBonusesAreReachableAndAffectUnitCombat()
     ExpectTrue(AttackingOwner->canResearch(attack));
     ExpectTrue(AttackingOwner->canResearch(damage));
     ExpectTrue(AttackingOwner->canResearch(defense));
+    ExpectEq(0.0, DomainService->getOwnerCombatBonusForDomainUnit(
+        AttackingOwner, "cavalry", "attack"));
+    ExpectEq(0.0, DomainService->getOwnerCombatBonusForDomainUnit(
+        AttackingOwner, "mage", "defense"));
+    ExpectEq(0.0, DomainService->getOwnerCombatBonusForDomainUnit(
+        DefendingOwner, "spearman", "attack"));
 
     AttackingUnit.set("ground attack", 499);
     DefendingUnit.set("ground attack", 0);
@@ -159,6 +167,76 @@ void InfantryResearchBonusesAreReachableAndAffectUnitCombat()
     ExpectTrue(AttackingOwner->initiateResearch(defense));
     ExpectEq(to_int(baseDefense * 1.01),
         AttackingUnit.getDefense(DefendingUnit));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void CavalryResearchIsReachableAndScopedToCavalry()
+{
+    string domainTree =
+        "/lib/instances/research/domains/domainStewardship.c";
+    string troops =
+        "/lib/instances/research/domains/troops/troops/basicTroops.c";
+    string cavalryRoot =
+        "/lib/instances/research/domains/troops/combat/cavalry/root.c";
+    string cavalryTree =
+        "/lib/instances/research/domains/troops/combat/cavalry.c";
+    string fortificationTree =
+        "/lib/instances/research/domains/troops/combat/fortifications.c";
+    string attack =
+        "/lib/instances/research/domains/troops/combat/cavalry/"
+        "cavalry-attack.c";
+    string damage =
+        "/lib/instances/research/domains/troops/combat/cavalry/"
+        "cavalry-damage.c";
+    string defense =
+        "/lib/instances/research/domains/troops/combat/cavalry/"
+        "cavalry-defense.c";
+    object tree = 0;
+
+    AttackingUnit.set("troop type", "cavalry");
+    DefendingUnit.set("troop type", "archer");
+    AttackingOwner->addResearchPoints(10);
+    ExpectFalse(member(AttackingOwner->availableResearchTrees(),
+        cavalryTree) > -1);
+    ExpectFalse(member(AttackingOwner->availableResearchTrees(),
+        fortificationTree) > -1);
+    ExpectTrue(AttackingOwner->addResearchTree(domainTree));
+    ExpectTrue(AttackingOwner->initiateResearch(troops));
+    ExpectTrue(member(AttackingOwner->availableResearchTrees(),
+        cavalryTree) > -1);
+    ExpectTrue(member(AttackingOwner->availableResearchTrees(),
+        fortificationTree) > -1);
+    ExpectTrue(AttackingOwner->canResearch(cavalryRoot));
+    ExpectTrue(AttackingOwner->initiateResearch(cavalryRoot));
+    ExpectTrue(AttackingOwner->isResearched(cavalryRoot));
+
+    tree = getService("research")->researchTree(cavalryTree);
+    ExpectTrue(objectp(tree));
+    if (objectp(tree))
+    {
+        ExpectTrue(member(tree->getResearchPaths(), attack) > -1);
+        ExpectTrue(member(tree->getResearchPaths(), damage) > -1);
+        ExpectTrue(member(tree->getResearchPaths(), defense) > -1);
+    }
+    ExpectTrue(AttackingOwner->canResearch(attack));
+    ExpectTrue(AttackingOwner->canResearch(damage));
+    ExpectTrue(AttackingOwner->canResearch(defense));
+    ExpectTrue(AttackingOwner->initiateResearch(attack));
+    ExpectTrue(AttackingOwner->initiateResearch(damage));
+    ExpectTrue(AttackingOwner->initiateResearch(defense));
+
+    ExpectEq(0.01, DomainService->getOwnerCombatBonusForDomainUnit(
+        AttackingOwner, "cavalry", "attack"));
+    ExpectEq(0.01, DomainService->getOwnerCombatBonusForDomainUnit(
+        AttackingOwner, "heavy cavalry", "damage"));
+    ExpectEq(0.01, DomainService->getOwnerCombatBonusForDomainUnit(
+        AttackingOwner, "light cavalry", "defense"));
+    ExpectEq(0.0, DomainService->getOwnerCombatBonusForDomainUnit(
+        AttackingOwner, "archer", "attack"));
+    ExpectEq(0.0, DomainService->getOwnerCombatBonusForDomainUnit(
+        DefendingOwner, "cavalry", "attack"));
+    ExpectEq(1.01, DomainService->getAttackBonus(
+        AttackingUnit, DefendingUnit));
 }
 
 /////////////////////////////////////////////////////////////////////////////

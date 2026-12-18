@@ -178,6 +178,12 @@ public nomask void limitHarvestByState(string state)
 /////////////////////////////////////////////////////////////////////////////
 public nomask void limitHarvestByTool(mixed tool)
 {
+    object materials = getService("materials");
+    if (stringp(tool) && materials->isValidWeaponBlueprint(tool) &&
+        !materials->isValidWeaponType(tool))
+    {
+        tool = ([ "blueprint": tool ]);
+    }
     addToLimitors("equipment", tool);
 }
 
@@ -245,34 +251,44 @@ public nomask object harvestResource(string resource, object user,
     object environment)
 {
     object ret = 0;
-    mapping site = objectp(environment) &&
-        function_exists("getCapturableHarvestSite", environment) ?
-        environment->getCapturableHarvestSite(resource) : 0;
-    object service = getService("domain");
-    int captured = mappingp(site) && objectp(service) &&
-        service->isResourceSiteClaimed(user, site["site identity"]);
 
-    if (!captured &&
-        isHarvestableResource(resource, user, environment, 1) &&
+    if (isHarvestableResource(resource, user, environment, 1) &&
         userFactorsMet(user, user, 1))
     {
-        harvestData["available quantity"][environment] -= 1;
-
-        ret = present_clone(harvestData["resource file"], user);
-        if (ret)
+        int reserveAvailable = 1;
+        mapping site = objectp(environment) &&
+            function_exists("getCapturableHarvestSite", environment) ?
+            environment->getCapturableHarvestSite(resource) : 0;
+        if (mappingp(site))
         {
-            ret->set("quantity", ret->query("quantity") + 1);
+            object domainService = getService("domain");
+            reserveAvailable = objectp(domainService) &&
+                function_exists("consumeManualHarvestReserveForPlayer",
+                    domainService) &&
+                domainService->consumeManualHarvestReserveForPlayer(user,
+                    site);
         }
-        else
-        {
-            ret = clone_object(harvestData["resource file"]);
-            ret->set("quantity", 1);
-        }
 
-        if (member(harvestData, "description when harvested"))
+        if (reserveAvailable)
         {
-            HarvestedDescription =
-                harvestData["description when harvested"];
+            harvestData["available quantity"][environment] -= 1;
+
+            ret = present_clone(harvestData["resource file"], user);
+            if (ret)
+            {
+                ret->set("quantity", ret->query("quantity") + 1);
+            }
+            else
+            {
+                ret = clone_object(harvestData["resource file"]);
+                ret->set("quantity", 1);
+            }
+
+            if (member(harvestData, "description when harvested"))
+            {
+                HarvestedDescription =
+                    harvestData["description when harvested"];
+            }
         }
     }
     return ret;

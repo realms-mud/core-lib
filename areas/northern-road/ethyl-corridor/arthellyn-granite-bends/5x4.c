@@ -10,6 +10,7 @@ public void Setup()
     setTerrain("/lib/environment/terrain/rocky-mountain.c");
     addFeature("/lib/environment/features/paths/path.c", "south");
     addFeature("/lib/environment/features/landforms/crag.c", "west");
+    addFeature("/lib/environment/features/quarries/sandstone.c", "southeast");
     addItem("/lib/environment/items/objects/iron-cotter-pin.c", "east");
     addDecorator("village north-south road");
     addLowerPinClue("split pin half", "findSplitPinHalf",

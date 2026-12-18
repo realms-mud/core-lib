@@ -10,6 +10,7 @@ public void Setup()
     addFeature("/lib/environment/features/paths/gravel-road.c", "east");
     addFeature("/lib/environment/features/paths/gravel-road.c", "west");
     addFeature("/lib/environment/features/landforms/crag.c", "west");
+    addFeature("/lib/environment/features/quarries/slate.c", "north");
     addDecorator("village east-west road");
 
     addExit("east",

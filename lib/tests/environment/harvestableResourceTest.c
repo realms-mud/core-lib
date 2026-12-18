@@ -164,6 +164,31 @@ void CanLimitHarvestableResourceByTool()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void WeaponBlueprintToolNamesRequireTheExactEquippedBlueprint()
+{
+    Resource.setup("granite", 8,
+        "/lib/instances/items/materials/stone/granite.c",
+        "a coarse granite face", ({ }));
+    Resource.limitHarvestByTool("pick axe");
+    Resource.resetQuantity(Environment);
+
+    Player->addSkillPoints(50);
+    Player->advanceSkill("hammer", 5);
+    object pickaxe = clone_object(
+        "/lib/instances/items/weapons/hammers/pick-axe.c");
+    move_object(pickaxe, Player);
+    command("equip pick axe", Player);
+
+    ExpectTrue(Player->isEquipped(pickaxe));
+    ExpectTrue(Player->usingEquipmentMatching(([
+        "blueprint": "pick axe"
+    ])));
+    ExpectTrue(Resource.isHarvestableResource("granite", Player,
+        Environment, 0),
+        "A pick axe blueprint satisfies the string tool requirement");
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void CanLimitHarvestableResourceByOneOfTools()
 {
     Resource.setup("yew", 25, "/lib/instances/items/materials/wood/yew.c",

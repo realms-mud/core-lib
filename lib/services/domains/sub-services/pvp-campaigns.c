@@ -776,11 +776,11 @@ public nomask int acceptPlayerDomainCampaign(object defender,
                 "defender unit": defenderMustered + ([]),
                 "attacker unit": attackerMustered + ([]),
                 "attacker attack bonus": to_int(
-                    service->getOwnerCombatBonus(attacker, "attack") *
-                    100.0),
+                    service->getOwnerCombatBonusForDomainUnit(attacker,
+                        attackerMustered["troop type"], "attack") * 100.0),
                 "defender defense bonus": to_int(
-                    service->getOwnerCombatBonus(defender, "defense") *
-                    100.0),
+                    service->getOwnerCombatBonusForDomainUnit(defender,
+                        defenderMustered["troop type"], "defense") * 100.0),
                 "attacker commander bonus": to_int(
                     service->getDomainUnitCommanderBonusForPlayer(
                         attacker, attackerLocation, attackerMustered,

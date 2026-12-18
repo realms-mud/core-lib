@@ -67,8 +67,8 @@ public nomask int execute(string command, object initiator)
             else
             {
                 tell_object(initiator, sprintf("You tag the %s site for %s. "
-                    "Manual harvesting is now closed; staff it from the "
-                    "holding's task menu.\n", resource, holding));
+                    "Staff it from the holding's task menu; anyone can "
+                    "still harvest it by hand.\n", resource, holding));
                 catch(initiator->notifyCustomEvent(
                     "onResourceSiteCaptured"); nolog);
             }
@@ -101,14 +101,8 @@ public nomask int execute(string command, object initiator)
             }
             else
             {
-                mapping site = location->getCapturableHarvestSite(resource);
-                object service = getService("domain");
-                int captured = mappingp(site) &&
-                    objectp(service) &&
-                    service->isResourceSiteClaimed(initiator,
-                        site["site identity"]);
-                object element = captured ? 0 :
-                    location->harvestResource(resource, initiator);
+                object element = location->harvestResource(resource,
+                    initiator);
                 if (element)
                 {
                     string message;
@@ -128,11 +122,6 @@ public nomask int execute(string command, object initiator)
                             "on the ground.", resource);
                     }
                     displayMessage(message, initiator);
-                }
-                else if (captured)
-                {
-                    tell_object(initiator, "This site is tagged for crew "
-                        "production; manual harvesting is disabled.\n");
                 }
                 else
                 {

@@ -214,6 +214,22 @@ public nomask string *researchTreesAvailableToUser(object user)
     {
         ret += ({ domainTree });
     }
+
+    string *domainTroopTrees = ({
+        "/lib/instances/research/domains/troops/combat/cavalry.c",
+        "/lib/instances/research/domains/troops/combat/fortifications.c"
+    });
+    if (objectp(user))
+    {
+        foreach (string troopTree in domainTroopTrees)
+        {
+            tree = researchTree(troopTree);
+            if (objectp(tree) && tree->checkPrerequisites(user))
+            {
+                ret += ({ troopTree });
+            }
+        }
+    }
     return ret;
 }
 

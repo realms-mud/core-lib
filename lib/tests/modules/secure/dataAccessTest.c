@@ -1078,6 +1078,53 @@ void ResourceSiteClaimAndRuntimeSnapshotCommitShareARevision()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void ManualHarvestConsumesTheClaimedSitesPersistedReserve()
+{
+    mapping before = DataAccess.getPlayerData("gorthaur");
+    mapping snapshot = deep_copy(before);
+    string siteIdentity = sprintf(
+        "/areas/runtime-test/region.c|%d-%dx%d|granite-quarry|granite",
+        time(), random(25), random(25));
+    string holding = "manual harvest reserve " + to_string(random(1000000));
+    int startingRevision =
+        to_int(snapshot["runtime domain revision"]);
+
+    snapshot["holdings"][holding] = ([
+        "resource site work orders": ([
+            siteIdentity: ([
+                "site identity": siteIdentity,
+                "resource id": "granite",
+                "source total": 1,
+                "source remaining": 1,
+                "stock": 0
+            ])
+        ])
+    ]);
+
+    ExpectTrue(DataAccess.claimResourceSiteAndSaveRuntimeDomainSnapshot(
+        "gorthaur", siteIdentity, "granite", holding, snapshot));
+    ExpectTrue(DataAccess.consumeResourceSiteReserveForManualHarvest(
+        siteIdentity, "granite"));
+
+    mapping afterDebit = DataAccess.getPlayerData("gorthaur");
+    ExpectEq(0, afterDebit["holdings"][holding]
+        ["resource site work orders"][siteIdentity]["source remaining"]);
+    ExpectEq(startingRevision + 2,
+        to_int(afterDebit["runtime domain revision"]));
+    ExpectEq(before["trader"], afterDebit["trader"]);
+
+    ExpectFalse(DataAccess.consumeResourceSiteReserveForManualHarvest(
+        siteIdentity, "granite"));
+    mapping afterExhaustion = DataAccess.getPlayerData("gorthaur");
+    ExpectEq(startingRevision + 2,
+        to_int(afterExhaustion["runtime domain revision"]));
+
+    before["runtime domain revision"] =
+        to_int(afterExhaustion["runtime domain revision"]);
+    DataAccess.savePlayerData(before);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void OfflineDueJourneyReadinessPersistsAndCanBeRestored()
 {
     mapping before = DataAccess.getPlayerData("gorthaur");

@@ -321,6 +321,13 @@ protected nomask void saveDueWorkRuntimeDomainSnapshot(int dbHandle,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+protected nomask void saveResourceSiteRuntimeDomainSnapshot(int dbHandle,
+    string player, mapping playerData)
+{
+    saveRuntimeDomainSnapshot(dbHandle, player, playerData);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 protected nomask int claimRuntimeResourceSite(int dbHandle, string player,
     string siteIdentity, string resourceId, string holding,
     mapping playerData)

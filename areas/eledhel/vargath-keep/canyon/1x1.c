@@ -12,6 +12,7 @@ public void Setup()
     addFeature("/lib/environment/features/ore-veins/iron.c", "north");
     addFeature("/lib/environment/features/ore-veins/claimable-gold-vein.c",
         "east");
+    addFeature("/lib/environment/features/quarries/flint.c", "south");
     addExit("south", "/areas/eledhel/vargath-keep/canyon/1x2.c");
     addExit("east", "/areas/eledhel/vargath-keep/canyon/2x1.c");
 }

@@ -10,6 +10,8 @@ public void Setup()
     setTerrain("/lib/environment/terrain/rocky-mountain.c");
     addDecorator("hill quarry T-east");
     setShortDescription("The stoneworkers' yard");
+    addFeature("/lib/environment/features/quarries/granite.c", "northwest");
+    addFeature("/lib/environment/features/quarries/stone.c", "northeast");
     addItem("/lib/environment/items/objects/stone-pile.c", "west");
     addItem("/lib/environment/items/crafts/ore-cart.c", "south");
     addItem("/lib/environment/items/objects/notice-board.c", "east");

@@ -11,6 +11,8 @@ public void Setup()
     setShortDescription("Blocky runes circle the northern face; a notice "
         "marks the foundry beyond as restricted");
     addFeature("/lib/environment/features/landforms/crag.c", "north");
+    addFeature("/lib/environment/features/quarries/bauxite.c", "northeast");
+    addFeature("/lib/environment/features/quarries/basalt.c", "southeast");
     addFeature("/lib/environment/features/paths/path.c", "north");
     addFeature("/lib/environment/features/paths/path.c", "south");
     addFeature("/lib/environment/features/paths/path.c", "west");

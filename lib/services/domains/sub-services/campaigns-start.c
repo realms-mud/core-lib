@@ -103,9 +103,11 @@ private nomask int savePlayerCampaignStart(object player, mapping holdings,
         "defender unit": defender + ([]),
         "defender unit id": defender["unit id"],
         "attacker attack bonus": to_int(
-            service->getOwnerCombatBonus(player, "attack") * 100.0),
+            service->getOwnerCombatBonusForDomainUnit(player,
+                attacker["troop type"], "attack") * 100.0),
         "defender defense bonus": to_int(
-            service->getOwnerCombatBonus(player, "defense") * 100.0),
+            service->getOwnerCombatBonusForDomainUnit(player,
+                defender["troop type"], "defense") * 100.0),
         "target edge": targetEdge + ([])
     ]);
     mapping created = 0;

@@ -24,7 +24,8 @@ public nomask int canAccessDatabase(object previous)
         "/lib/commands/player/quit.c", "/secure/login.c",
         "/lib/modules/secure/login.c", "/secure/master/user-management.c",
         "/lib/modules/creation/initializePlayer.c",
-        "/secure/simulated-efuns/database.c" });
+        "/secure/simulated-efuns/database.c",
+        "/lib/services/domainService.c" });
 
     if (member(inherit_list(this_object()),
         "/secure/simulated-efuns/testing.c") > -1)

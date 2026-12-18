@@ -553,10 +553,22 @@ private nomask int fixedEmplacementIsStaffed(object player,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int hasFortificationResearch(object player)
+{
+    string researchPath =
+        "/lib/instances/research/domains/troops/combat/fortifications/"
+        "emplacement-command.c";
+
+    return objectp(player) && function_exists("isResearched", player) &&
+        player->isResearched(researchPath);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask int getFixedEmplacementDefenseForPlayer(object player,
     string location, string segment)
 {
     int ret = 0;
+    int fortificationBonus = hasFortificationResearch(player);
     mapping providers =
         getCommittedFixedEmplacementProvidersForPlayer(player, location);
 
@@ -566,11 +578,16 @@ public nomask int getFixedEmplacementDefenseForPlayer(object player,
         {
             if (provider["segment"] == segment &&
                 fixedEmplacementIsStaffed(player, location, provider) &&
-                intp(provider["blueprint"]["defend ground attack"]))
+                intp(provider["blueprint"]["defend ground attack"]) &&
+                provider["condition"] > 0)
             {
                 ret += to_int(provider["blueprint"]
                     ["defend ground attack"] * provider["condition"] /
                     100.0);
+                if (fortificationBonus)
+                {
+                    ret += 2;
+                }
             }
         }
     }

@@ -369,6 +369,97 @@ void CapturedSiteTransfersItsExactCommodityToAnExistingPortWarehouse()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void QuarryProductionCanBeTransferredToAnExistingPortWarehouse()
+{
+    object service = getService("domain");
+    object region = clone_object("/areas/minlach/surrounding/region.c");
+    object room = region->getEnvironment("3x5");
+    mapping site = room->getCapturableHarvestSite("granite");
+    string siteIdentity = site["site identity"];
+    string product = site["product"];
+    string location = "argalach castle";
+    mapping order = ([
+        "version": 1,
+        "site identity": siteIdentity,
+        "site key": site["site key"],
+        "resource id": site["resource id"],
+        "resource name": site["resource name"],
+        "region identity": site["region identity"],
+        "coordinates": site["coordinates"],
+        "product": product,
+        "worker role": site["worker role"],
+        "source total": site["reserve"],
+        "source remaining": site["reserve"],
+        "quantity per hour": site["quantity per hour"],
+        "stock": 0,
+        "capacity": site["capacity"],
+        "last processed": time() - 20 * 3600,
+        "assigned workers": ([ "stonemason": 0, "foreman": 0 ])
+    ]);
+    Player->seedDomainResourceSiteWorkOrderForTest(location, siteIdentity,
+        order);
+    object mason = Player->addHenchman(location, ([
+        "name": "Granite Transfer Mason",
+        "type": "stonemason",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    object foreman = Player->addHenchman(location, ([
+        "name": "Granite Transfer Foreman",
+        "type": "foreman",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    ExpectTrue(service->assignHenchmanToResourceSiteForPlayer(Player,
+        location, siteIdentity, mason->rosterId()));
+    ExpectTrue(service->assignHenchmanToResourceSiteForPlayer(Player,
+        location, siteIdentity, foreman->rosterId()));
+    Player->setDomainResourceSiteProductionTimeForTest(location, siteIdentity,
+        time() - 20 * 3600);
+
+    mapping domains = Player->snapshotDomainsForTest();
+    mapping trader = Player->snapshotTraderForTest();
+    mapping snapshot = ([
+        "holdings": domains["holdings"],
+        "henchmen": domains["henchmen"],
+        "trader": trader["trader"],
+        "runtime domain revision": 0
+    ]);
+    mapping production = getService("dueWork")->
+        processDueWorkSnapshotForTesting(snapshot,
+            getService("environment")->worldMinute());
+    ExpectTrue(production["success"]);
+    mapping producedOrder = production["data"]["holdings"][location]
+        ["resource site work orders"][siteIdentity];
+    ExpectEq(24, producedOrder["stock"],
+        "Offline quarry output respects its configured capacity");
+    ExpectEq(96, producedOrder["source remaining"]);
+
+    Player->seedDomainResourceSiteWorkOrderForTest(location, siteIdentity,
+        producedOrder);
+    ExpectTrue(getService("warehouse")->leaseWarehouse(Player, "Eledhel"));
+    ExpectTrue(getService("warehouse")->storeInWarehouse(Player, IronOre, 1,
+        "Eledhel"));
+    ExpectTrue(service->configureDomainFacilityPortForPlayer(Player, location,
+        "Eledhel", siteIdentity));
+    ExpectTrue(service->transferDomainFacilityStockToPortForPlayer(Player,
+        location, product, 5, "granite-quarry-port-transfer", siteIdentity));
+    ExpectTrue(service->transferDomainFacilityStockToPortForPlayer(Player,
+        location, product, 5, "granite-quarry-port-transfer", siteIdentity),
+        "Quarry transfer receipts are replay-safe");
+
+    mapping transferredOrder =
+        Player->getDomainResourceSiteWorkOrder(location, siteIdentity);
+    mapping warehouse = Player->getWarehouse("Eledhel");
+    ExpectEq(19, transferredOrder["stock"]);
+    ExpectEq(5, warehouse["inventory"][product]);
+    ExpectEq(1, warehouse["inventory"][IronOre]);
+    destruct(region);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void TaskMenuProvidesReachableMiningStockManagement()
 {
     object selector = clone_object("/lib/modules/domains/taskSelector.c");

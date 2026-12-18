@@ -992,6 +992,100 @@ public nomask string getResourceSiteClaimOwner(string siteIdentity)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask int consumeResourceSiteReserveForManualHarvest(
+    string siteIdentity, string resourceId)
+{
+    int ret = 0;
+    int authorized = canAccessDatabase(previous_object());
+
+    if (!authorized)
+    {
+        raise_error("Unauthorized manual resource-site harvest request.\n");
+    }
+    else if (stringp(siteIdentity) && sizeof(siteIdentity) <= 512 &&
+        stringp(resourceId) && sizeof(resourceId) <= 128)
+    {
+        int dbHandle = connect();
+        db_exec(dbHandle, "start transaction;");
+        mixed failure = db_error(dbHandle);
+
+        if (!failure)
+        {
+            string query = sprintf("select players.name, claims.resourceId, "
+                "claims.holding from runtimeResourceSiteClaims claims "
+                "inner join players on players.id = claims.ownerPlayerId "
+                "where claims.siteIdentity = '%s' for update;",
+                sanitizeString(siteIdentity));
+            db_exec(dbHandle, query);
+            mixed result = db_fetch(dbHandle);
+            failure = db_error(dbHandle);
+
+            if (!failure && result && sizeof(result) >= 3)
+            {
+                string owner = result[0] ?
+                    convertString(result[0]) : 0;
+                string claimedResource = result[1] ?
+                    convertString(result[1]) : 0;
+                string holding = result[2] ?
+                    convertString(result[2]) : 0;
+
+                if (stringp(owner) && sizeof(owner) <= 40 &&
+                    claimedResource == resourceId &&
+                    stringp(holding) && sizeof(holding) <= 128)
+                {
+                    mapping data = getRuntimePlayerDomainData(owner,
+                        dbHandle);
+                    mapping holdings = mappingp(data["holdings"]) ?
+                        data["holdings"] : ([]);
+                    mapping holdingData = mappingp(holdings[holding]) ?
+                        holdings[holding] : 0;
+                    mapping orders = mappingp(holdingData) &&
+                        mappingp(holdingData["resource site work orders"]) ?
+                        holdingData["resource site work orders"] : ([]);
+                    mapping order = mappingp(orders[siteIdentity]) ?
+                        orders[siteIdentity] : 0;
+
+                    if (mappingp(order) &&
+                        order["site identity"] == siteIdentity &&
+                        order["resource id"] == resourceId &&
+                        intp(order["source remaining"]) &&
+                        order["source remaining"] > 0)
+                    {
+                        order["source remaining"]--;
+                        failure = catch(
+                            saveResourceSiteRuntimeDomainSnapshot(dbHandle,
+                                owner, data); nolog);
+                        if (!failure)
+                        {
+                            failure = db_error(dbHandle);
+                            ret = !failure;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!failure && ret)
+        {
+            db_exec(dbHandle, "commit;");
+            failure = db_error(dbHandle);
+        }
+        if (failure || !ret)
+        {
+            db_exec(dbHandle, "rollback;");
+        }
+        disconnect(dbHandle);
+
+        if (failure)
+        {
+            raise_error(sprintf("Could not reserve a manual resource-site "
+                "harvest: %s\n", failure));
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask mixed *getRuntimeDomainDueWorkBatch(int afterPlayerId,
     int batchSize)
 {

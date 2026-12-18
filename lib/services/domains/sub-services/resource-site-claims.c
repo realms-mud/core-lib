@@ -3,8 +3,21 @@
 //*****************************************************************************
 virtual inherit "/lib/services/domains/sub-services/core.c";
 
+private nosave object resourceSiteDataAccess;
+
 public nomask int domainPendingProjectReferencesWorker(mapping holdings,
     string rosterId);
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask object getResourceSiteDataAccess()
+{
+    if (!objectp(resourceSiteDataAccess))
+    {
+        resourceSiteDataAccess =
+            clone_object("/lib/modules/secure/dataAccess.c");
+    }
+    return resourceSiteDataAccess;
+}
 
 /////////////////////////////////////////////////////////////////////////////
 private nomask mixed copyResourceSiteValue(mixed value)
@@ -50,6 +63,100 @@ public nomask int isResourceSiteClaimed(object player, string siteIdentity)
     {
         ret = stringp(player->getPlayerResourceSiteClaimOwner(
             siteIdentity));
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask mapping resourceSiteWorkOrderForPlayer(object player,
+    string siteIdentity)
+{
+    mapping ret = 0;
+    int matches = 0;
+    mapping holdings = objectp(player) &&
+        function_exists("getDomainHoldingsForService", player) ?
+        player->getDomainHoldingsForService() : 0;
+
+    if (mappingp(holdings))
+    {
+        foreach (string location, mapping holding in holdings)
+        {
+            if (mappingp(holding) &&
+                mappingp(holding["resource site work orders"]) &&
+                mappingp(holding["resource site work orders"][siteIdentity]))
+            {
+                ret = holding["resource site work orders"][siteIdentity];
+                matches++;
+            }
+        }
+    }
+    if (matches != 1)
+    {
+        ret = 0;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int consumeManualHarvestReserveForPlayer(object harvester,
+    mapping site)
+{
+    int ret = 0;
+    if (objectp(harvester) && mappingp(site) &&
+        stringp(site["site identity"]) && stringp(site["resource id"]) &&
+        function_exists("getPlayerResourceSiteClaimOwner", harvester))
+    {
+        string ownerName = harvester->getPlayerResourceSiteClaimOwner(
+            site["site identity"]);
+
+        if (stringp(ownerName) && sizeof(ownerName))
+        {
+            object owner = stringp(harvester->RealName()) &&
+                lower_case(ownerName) == lower_case(harvester->RealName()) ?
+                harvester : findPlayer(ownerName);
+
+            if (objectp(owner))
+            {
+                mapping workOrder = resourceSiteWorkOrderForPlayer(owner,
+                    site["site identity"]);
+                if (mappingp(workOrder) &&
+                    workOrder["site identity"] == site["site identity"] &&
+                    workOrder["resource id"] == site["resource id"] &&
+                    intp(workOrder["source remaining"]) &&
+                    workOrder["source remaining"] > 0 &&
+                    function_exists("snapshotDomainDataForService", owner) &&
+                    function_exists("savePlayerDomains", owner) &&
+                    function_exists("Name", owner))
+                {
+                    int previousReserve = workOrder["source remaining"];
+                    workOrder["source remaining"]--;
+                    mixed saveError = catch(owner->savePlayerDomains(
+                        owner->Name(), owner->snapshotDomainDataForService());
+                        nolog);
+                    if (saveError)
+                    {
+                        workOrder["source remaining"] = previousReserve;
+                        raise_error(sprintf("Could not save the resource "
+                            "site reserve; no resource was harvested: %O\n",
+                            saveError));
+                    }
+                }
+                else
+                {
+                    ret = 0;
+                }
+            }
+            else
+            {
+                ret = getResourceSiteDataAccess()->
+                    consumeResourceSiteReserveForManualHarvest(
+                        site["site identity"], site["resource id"]);
+            }
+        }
+        else
+        {
+            ret = 1;
+        }
     }
     return ret;
 }

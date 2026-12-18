@@ -8,6 +8,7 @@ public void Setup()
 {
     setTerrain("/lib/environment/terrain/rocky-mountain.c");
     addFeature("/lib/environment/features/landforms/precipice.c", "east");
+    addFeature("/lib/environment/features/quarries/quartzite.c", "west");
     addFeature("/lib/environment/features/water/gorge-creek.c", "south");
     addDecorator("village tree");
     addExit("south", "/areas/northern-road/ethyl-corridor/arthellyn-snowmelt-foothills/14x1.c");

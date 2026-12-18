@@ -10,6 +10,7 @@ public void Setup()
     addDecorator("cave north-east passage");
     setShortDescription("The stalactite choke");
     addFeature("/lib/environment/features/landforms/crag.c", "north");
+    addFeature("/lib/environment/features/quarries/limestone.c", "south");
     addExit("north", "/areas/evenholt/limestone-caves/1x0.c");
     addExit("east", "/areas/evenholt/limestone-caves/2x1.c");
 }

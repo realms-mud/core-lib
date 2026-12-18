@@ -72,14 +72,14 @@ private nomask mapping playerCampaignCombatContext(object player,
         intp(payload["attacker attack bonus"]) ?
         payload["attacker attack bonus"] :
         (objectp(service) ?
-            to_int(service->getOwnerCombatBonus(player, "attack") *
-                100.0) : 0);
+            to_int(service->getOwnerCombatBonusForDomainUnit(player,
+                attackerRecord["troop type"], "attack") * 100.0) : 0);
     int defenderDefenseBonus =
         intp(payload["defender defense bonus"]) ?
         payload["defender defense bonus"] :
         (objectp(service) ?
-            to_int(service->getOwnerCombatBonus(player, "defense") *
-                100.0) : 0);
+            to_int(service->getOwnerCombatBonusForDomainUnit(player,
+                defenderRecord["troop type"], "defense") * 100.0) : 0);
     int attackerCommanderBonus = objectp(service) &&
         mappingp(attacker) && mappingp(attackerRecord) &&
         attacker["commander id"] == attackerRecord["commander id"] ?

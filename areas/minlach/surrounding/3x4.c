@@ -11,6 +11,7 @@ public void Setup()
     addDecorator("hill quarry T-west");
     setShortDescription("The quarry settling lane");
     addFeature("/lib/environment/features/water/silted-sluice.c", "east");
+    addFeature("/lib/environment/features/quarries/slate.c", "south");
     addItem("/lib/environment/items/crafts/ore-cart.c", "north");
     addFeature("/lib/environment/features/paths/path.c", "west");
     addClue("settling ditch", "roots-by-the-stream", "inspectSettlingDitch",

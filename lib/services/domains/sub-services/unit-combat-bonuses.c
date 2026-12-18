@@ -60,10 +60,93 @@ private nomask float getLivingBonus(object living, string type)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int isCavalryTroop(string troopType)
+{
+    return member(({ "cavalry", "light cavalry", "heavy cavalry" }),
+        troopType) > -1;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int isInfantryTroop(string troopType)
+{
+    return member(({ "man-at-arms", "spearman", "swordsman",
+        "light infantry", "archer", "axeman", "crossbowman",
+        "aegis guard", "auxiliary", "henchman", "men-at-arms" }),
+        troopType) > -1;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask string troopResearchBranch(string troopType)
+{
+    string ret = 0;
+
+    if (isInfantryTroop(troopType))
+    {
+        ret = "infantry";
+    }
+    else if (isCavalryTroop(troopType))
+    {
+        ret = "cavalry";
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask float getTroopResearchBonus(object owner, string troopType,
+    string type)
+{
+    float ret = 0.0;
+    string researchPath = 0;
+    string branch = troopResearchBranch(troopType);
+
+    if (objectp(owner) && stringp(branch))
+    {
+        switch(type)
+        {
+            case "attack":
+            {
+                researchPath = sprintf(
+                    "/lib/instances/research/domains/troops/combat/%s/"
+                    "%s-attack.c", branch, branch);
+                break;
+            }
+            case "damage":
+            {
+                researchPath = sprintf(
+                    "/lib/instances/research/domains/troops/combat/%s/"
+                    "%s-damage.c", branch, branch);
+                break;
+            }
+            case "defense":
+            {
+                researchPath = sprintf(
+                    "/lib/instances/research/domains/troops/combat/%s/"
+                    "%s-defense.c", branch, branch);
+                break;
+            }
+        }
+        if (stringp(researchPath) && function_exists("isResearched", owner)
+            && owner->isResearched(researchPath))
+        {
+            ret = 0.01;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask float getOwnerCombatBonus(object owner, string type)
 {
     float ret = getLivingBonus(owner, type);
     return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask float getOwnerCombatBonusForDomainUnit(object owner,
+    string troopType, string type)
+{
+    return getOwnerCombatBonus(owner, type) +
+        getTroopResearchBonus(owner, troopType, type);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -94,7 +177,9 @@ private nomask float getOwnerBonus(object unit, string type)
 
     if (objectp(unit) && function_exists("query", unit))
     {
-        ret = getLivingBonus(unit->query("unit owner"), type);
+        object owner = unit->query("unit owner");
+        ret = getLivingBonus(owner, type) +
+            getTroopResearchBonus(owner, unit->query("troop type"), type);
     }
     return ret;
 }

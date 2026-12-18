@@ -10,6 +10,8 @@ public void Setup()
     addDecorator("forest trail intersection");
     setShortDescription("A second trapdoor hides in the ravine floor");
     addFeature("/lib/environment/features/landforms/crag.c", "east");
+    addFeature("/lib/environment/features/quarries/sandstone.c", "northeast");
+    addFeature("/lib/environment/features/quarries/shale.c", "southeast");
     addFeature("/lib/environment/features/paths/path.c", "north");
     addFeature("/lib/environment/features/paths/path.c", "west");
     addFeature("/lib/environment/features/paths/path.c", "south");
