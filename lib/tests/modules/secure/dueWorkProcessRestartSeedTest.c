@@ -62,7 +62,7 @@ private object restoreVehicle(mapping record)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-void PersistsDueVehicleComponentForNextProcess()
+void PersistsDueWorkForNextProcess()
 {
     Player->seedDomainUpgradeForTest("eledhel trading post", "trading",
         "mining company");
@@ -87,6 +87,13 @@ void PersistsDueVehicleComponentForNextProcess()
         "level": 5,
         "activity": "idle"
     ]));
+    object builder = Player->addHenchman("eledhel trading post", ([
+        "name": "Process Restart Construction Mason",
+        "type": "stonemason",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
     object domainService = getService("domain");
     ExpectTrue(domainService->assignHenchmanToFacilityWorkOrderForPlayer(
         Player, "eledhel trading post", miner->rosterId()));
@@ -94,6 +101,11 @@ void PersistsDueVehicleComponentForNextProcess()
         Player, "eledhel trading post", foreman->rosterId()));
     ExpectTrue(Player->setDomainFacilityProductionTimeForTest(
         "eledhel trading post", time() - 2 * 3600));
+
+    string projectElement = "storehouse";
+    string projectReference =
+        "eledhel trading post:storehouse:process-restart";
+    builder->assignDuty("pending project", projectReference);
 
     object vehicle = Player->addVehicle("wagon", "eledhel trading post");
     vehicle->initializeVehicle(
@@ -118,6 +130,19 @@ void PersistsDueVehicleComponentForNextProcess()
 
     mapping domains = Player->snapshotDomainsForTest();
     mapping trader = Player->snapshotTraderForTest();
+    domains["holdings"]["eledhel trading post"]["pending projects"] =
+        ([ projectElement: ([
+            "construction started": time() - 600,
+            "construction completion": time() - 1,
+            "assignment reference": projectReference,
+            "assigned workers": ([
+                "stonemason": ([
+                    builder->rosterId(): ([
+                        "worker id": builder->rosterId()
+                    ])
+                ])
+            ])
+        ]) ]);
     mapping seededWorkOrder = domains["holdings"]["eledhel trading post"]
         ["facility work orders"]["mining company"];
     seededWorkOrder["stock"] = 0;

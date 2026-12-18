@@ -30,6 +30,25 @@ private int loseTravelEncounterSaveResponse = 0;
 private mapping travelEncounterSnapshot = ([]);
 private int skipDomainSnapshotSave = 0;
 private string domainSnapshotSaveFailure = "";
+private object OnlineDomainOwnerForTest = 0;
+
+/////////////////////////////////////////////////////////////////////////////
+protected object findOnlineDomainOwner(string ownerName)
+{
+    object ret = 0;
+    if (objectp(OnlineDomainOwnerForTest) &&
+        OnlineDomainOwnerForTest->RealName() == ownerName)
+    {
+        ret = OnlineDomainOwnerForTest;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public void setOnlineDomainOwnerForTest(object owner)
+{
+    OnlineDomainOwnerForTest = owner;
+}
 
 /////////////////////////////////////////////////////////////////////////////
 protected int experienceOwnerId()

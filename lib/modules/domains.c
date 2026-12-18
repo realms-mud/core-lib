@@ -8,6 +8,59 @@ virtual inherit "/lib/core/thing.c";
 private nosave mapping domainRegions = ([]);
 private nosave mapping domainRegionRevisions = ([]);
 
+private nomask object findDomainEntryKey(string location,
+    string ownerName)
+{
+    object ret = 0;
+    object *items = deep_inventory(this_object());
+
+    foreach (object item in items)
+    {
+        if (objectp(item) &&
+            member(inherit_list(item), "/lib/items/domainEntryKey.c") >= 0 &&
+            function_exists("domainEntryKeyHolding", item) &&
+            item->domainEntryKeyHolding() == location &&
+            (!stringp(ownerName) ||
+                item->domainEntryKeyOwner() == ownerName))
+        {
+            ret = item;
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void issueDomainEntryKey(string location)
+{
+    string ownerName = this_object()->RealName();
+    if (location == "argalen keep" && stringp(ownerName) &&
+        !objectp(findDomainEntryKey(location, ownerName)))
+    {
+        object key = clone_object("/lib/items/domainEntryKey.c");
+        key->configureDomainEntryKey(ownerName, location);
+        move_object(key, this_object());
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+protected object findOnlineDomainOwner(string ownerName)
+{
+    object ret = 0;
+    if (stringp(ownerName))
+    {
+        foreach (object user in users())
+        {
+            if (objectp(user) && function_exists("RealName", user) &&
+                user->RealName() == ownerName)
+            {
+                ret = user;
+            }
+        }
+    }
+    return ret;
+}
+
 /////////////////////////////////////////////////////////////////////////////
 private nomask int domainCampaignLocksHolding(string location)
 {
@@ -754,7 +807,8 @@ private nomask object createDomainRegion(string location, mapping holding,
         raise_error(sprintf("Domain '%s' has no valid entry point "
             "or coordinate.\n", location));
     }
-    object region = clone_object("/lib/environment/region.c");
+    object region = clone_object("/lib/environment/domainRegion.c");
+    region->setDomainProjectionOwner(this_object()->RealName());
     region->loadDomain(this_object(), location);
     object entryRoom = region->getEnvironment(entryCoordinate);
     if (!objectp(entryRoom))
@@ -766,6 +820,7 @@ private nomask object createDomainRegion(string location, mapping holding,
     setDomainReturnExits(region, entryPoint);
     domainRegions[location] = region;
     domainRegionRevisions[location] = topologyRevision;
+    issueDomainEntryKey(location);
     ret = region;
     return ret;
 }
@@ -800,6 +855,52 @@ public nomask object getDomainRegion(string location)
     if (member(holdings, location) && mappingp(holding))
     {
         ret = getOrCreateDomainRegion(location, holding, topologyRevision);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask object getExistingDomainRegion(string location)
+{
+    object ret = 0;
+    if (member(domainRegions, location) &&
+        objectp(domainRegions[location]))
+    {
+        ret = domainRegions[location];
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int canUseDomainEntryKey(string location)
+{
+    int ret = 0;
+    object *items = deep_inventory(this_object());
+    foreach (object item in items)
+    {
+        if (objectp(item) &&
+            member(inherit_list(item), "/lib/items/domainEntryKey.c") >= 0 &&
+            function_exists("domainEntryKeyHolding", item) &&
+            item->domainEntryKeyHolding() == location)
+        {
+            string keyOwner = item->domainEntryKeyOwner();
+            if (stringp(keyOwner) &&
+                keyOwner == this_object()->RealName() &&
+                member(holdings, location))
+            {
+                ret = objectp(getDomainRegion(location));
+            }
+            else if (stringp(keyOwner))
+            {
+                object domainOwner = findOnlineDomainOwner(keyOwner);
+                if (objectp(domainOwner) &&
+                    function_exists("getExistingDomainRegion", domainOwner))
+                {
+                    ret = objectp(
+                        domainOwner->getExistingDomainRegion(location));
+                }
+            }
+        }
     }
     return ret;
 }
@@ -843,6 +944,42 @@ public nomask mapping getDomainProjectionEntry(string destination)
                             "region": region
                         ]);
                     }
+                }
+            }
+        }
+    }
+
+    if (!mappingp(ret) &&
+        destination ==
+            "/areas/argalen-keep/keep-interior/5x6.c")
+    {
+        object key = findDomainEntryKey("argalen keep", 0);
+        if (objectp(key))
+        {
+            string keyOwner = key->domainEntryKeyOwner();
+            object domainOwner = 0;
+            if (keyOwner == this_object()->RealName() &&
+                member(holdings, "argalen keep"))
+            {
+                domainOwner = this_object();
+            }
+            else
+            {
+                domainOwner = findOnlineDomainOwner(keyOwner);
+            }
+
+            if (objectp(domainOwner) &&
+                function_exists("getExistingDomainRegion", domainOwner))
+            {
+                object region =
+                    domainOwner->getExistingDomainRegion("argalen keep");
+                if (objectp(region) &&
+                    objectp(region->getEnvironment("5x6")))
+                {
+                    ret = ([
+                        "destination": "5x6",
+                        "region": region
+                    ]);
                 }
             }
         }

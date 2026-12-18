@@ -18,5 +18,7 @@ public void Setup()
     addDecorator("keep interior northeast corner east entry");
 
     addExitWithDoor("east",
-        "/areas/argalen-keep/keep-interior/5x6.c");
+        "/areas/argalen-keep/keep-interior/5x6.c",
+        "/lib/environment/doors/domainEntryDoor.c",
+        "/lib/items/domainEntryKey.c");
 }

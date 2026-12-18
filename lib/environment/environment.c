@@ -59,7 +59,10 @@ private nomask int moveToDestination(object player, string direction,
         {
             door = environmentalElements["doors"][state][destination];
 
-            if (door->isLocked())
+            int isLocked = function_exists("isLockedFor", door) ?
+                door->isLockedFor(this_player()) : door->isLocked();
+
+            if (isLocked)
             {
                 canMove = 0;
                 door->displayLockedMessage(this_player());

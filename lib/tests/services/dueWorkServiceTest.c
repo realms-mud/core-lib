@@ -309,6 +309,46 @@ void RecurringBuyHonorsPriceAndLifetimeSpendCaps()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void RecurringMarketBlockRetriesWithoutBackfillingMissedCadence()
+{
+    int now = time();
+    setupRecurringMarket(10, 10, 1000000);
+    mapping reference = RecurringMarketPort->previewLocalMarketOrder(
+        recurringOak, 1, "buy");
+    mapping order = recurringMarketOrder("buy", 1, "all-or-nothing",
+        reference["last unit price"] - 1, 1000000, 0, now - 60);
+    mapping snapshot = recurringMarketSnapshot("retry-cadence", order,
+        100000, 0, now + 3600);
+
+    mapping blocked = processRecurringOrder(snapshot, now);
+    mapping savedOrder = snapshot["trader"]["company"]
+        ["recurring local market orders"]["retry-cadence"];
+    ExpectEq(1, blocked["processed"]);
+    ExpectEq(now + order["cadence"], savedOrder["next execution"]);
+    ExpectSubStringMatch("buy limit", savedOrder["last result"]);
+    ExpectEq(0, RecurringMarketAccess->querySettlementCount());
+
+    mapping early = processRecurringOrder(snapshot, now + 3599);
+    ExpectEq(0, early["processed"],
+        "A blocked order waits until its next scheduled cadence");
+    ExpectEq(0, RecurringMarketAccess->querySettlementCount());
+
+    savedOrder["unit price limit"] = reference["last unit price"];
+    int recoveryTime = now + 10 * order["cadence"];
+    snapshot["trader"]["company"]["warehouses"][order["port"]]
+        ["rent paid"] = recoveryTime + 3600;
+    mapping recovered = processRecurringOrder(snapshot, recoveryTime);
+    savedOrder = snapshot["trader"]["company"]
+        ["recurring local market orders"]["retry-cadence"];
+    ExpectEq(1, recovered["processed"]);
+    ExpectEq(1, RecurringMarketAccess->querySettlementCount(),
+        "A late recovery executes once instead of backfilling missed runs");
+    ExpectEq(recoveryTime + order["cadence"],
+        savedOrder["next execution"]);
+    ExpectSubStringMatch("Filled 1 units", savedOrder["last result"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void RecurringSaleHonorsPriceFloorAndWarehouseReserve()
 {
     int now = time();

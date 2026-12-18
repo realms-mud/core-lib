@@ -154,6 +154,18 @@ void ConfiguredMarketExposesLeasedWarehouseRecurringOrderControls()
     ]));
     Player->succeedTradingStatePersistenceForTest(1);
     PortMenuSelector->setPort(MockPort);
+    mapping orderResult = getService("trading")->
+        createRecurringLocalMarketOrder(Player, MockPort, ([
+            "action": "buy",
+            "commodity": "/lib/instances/items/materials/wood/oak.c",
+            "quantity": 1,
+            "cadence": 3600,
+            "unit price limit": 1000,
+            "total spend cap": 10000,
+            "reserve stock": 0,
+            "partial policy": "all-or-nothing"
+        ]));
+    ExpectTrue(orderResult["success"]);
 
     navigateToPortMenuSelector();
     string orderOption = findMenuOption(
@@ -164,6 +176,10 @@ void ConfiguredMarketExposesLeasedWarehouseRecurringOrderControls()
     string message = implode(Player->caughtMessages(), "\n");
     ExpectSubStringMatch("Create a recurring market order", message);
     ExpectSubStringMatch("no vehicles are sourced", message);
+    command("describe 2", Player);
+    message = implode(Player->caughtMessages(), "\n");
+    ExpectSubStringMatch("Next attempt in", message);
+    ExpectSubStringMatch("Last result:", message);
 }
 
 /////////////////////////////////////////////////////////////////////////////

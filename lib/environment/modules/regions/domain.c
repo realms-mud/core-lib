@@ -8,6 +8,19 @@ private mapping mapIcons = ([]);
 private mapping authoredEdges = ([]);
 private mapping campaignBreachableEdges = ([]);
 private string authoredRegionPath;
+private string DomainProjectionOwner;
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void setDomainProjectionOwner(string owner)
+{
+    DomainProjectionOwner = owner;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask string domainProjectionOwner()
+{
+    return DomainProjectionOwner;
+}
 /////////////////////////////////////////////////////////////////////////////
 public nomask void setAuthoredRegionIdentity(string regionPath)
 {
@@ -286,7 +299,8 @@ private nomask void loadAuthoredDomain(string regionPath)
                 }
 
                 domainRoom->configureAuthoredDomainSegment(this_object(),
-                    x, y, segmentExits, pathCoordinates);
+                    x, y, segmentExits, pathCoordinates,
+                    DomainProjectionOwner);
                 cell["environment"] = domainRoom;
                 cell["state exits"] = domainRoom->getExitDirections();
             }

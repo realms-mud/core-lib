@@ -25,7 +25,9 @@ public nomask void setCoordinates(object region, int x, int y)
 {
     if (objectp(region) && 
         (member(inherit_list(region), "/lib/environment/region.c") > -1 ||
-        member(inherit_list(region), "/lib/environment/walkableRegion.c") > -1))
+        member(inherit_list(region), "/lib/environment/walkableRegion.c") > -1 ||
+        (function_exists("isDomainRegion", region) &&
+            region->isDomainRegion())))
     {
         setRegion(region);
         xCoordinate = x;

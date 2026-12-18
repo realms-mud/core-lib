@@ -34,6 +34,22 @@ private void addChoice(int counter, string name, string type,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask string recurringOrderSchedule(mapping order)
+{
+    string ret = "Paused; resume to retry.";
+    if (mappingp(order) && order["status"] == "active" &&
+        intp(order["next execution"]))
+    {
+        int seconds = order["next execution"] - time();
+        ret = seconds <= 0 ?
+            "Due on the next production pass." :
+            sprintf("Next attempt in %d minute(s).",
+                (seconds + 59) / 60);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private void setupOrderList()
 {
     object trading = getService("trading");
@@ -46,7 +62,9 @@ private void setupOrderList()
     int counter = 1;
 
     Description = sprintf("Recurring local-market orders at %s. Orders "
-        "use only your leased warehouse here; no vehicles are sourced.",
+        "use only your leased warehouse here; no vehicles are sourced. "
+        "Missed cadence intervals are skipped; blocked active orders retry "
+        "at their next cadence. Lease-expired orders require manual resume.",
         Port->getPortName());
     addChoice(counter, "Create a recurring market order", "create",
         "Choose a buy or sell rule for this local market.",
@@ -62,10 +80,10 @@ private void setupOrderList()
         addChoice(counter++, sprintf("%s %s order %s", state,
             capitalize(order["action"]), orderId),
             order["status"] == "active" ? "pause" : "resume",
-            sprintf("%s %s, up to %d units every %d seconds. Last result: %s",
-                capitalize(order["action"]), order["commodity"],
-                order["quantity"], order["cadence"],
-                lastResult), orderId);
+            sprintf("%s %s, up to %d units every %d seconds. %s Last "
+                "result: %s", capitalize(order["action"]),
+                order["commodity"], order["quantity"], order["cadence"],
+                recurringOrderSchedule(order), lastResult), orderId);
         addChoice(counter++, sprintf("Cancel order %s", orderId),
             "cancel", "Permanently remove this recurring order.", orderId);
     }

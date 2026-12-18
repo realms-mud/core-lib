@@ -97,6 +97,11 @@ void HoldingProjectionUsesAuthoredEntryAndReturnExits()
     command("north", Player);
     object firstEntry = environment(Player);
     object firstRegion = Player->getDomainRegion(location);
+    ExpectEq("/lib/environment/domainRegion.c",
+        program_name(firstRegion));
+    ExpectFalse(member(inherit_list(firstRegion),
+        "/lib/environment/modules/regions/generate-region.c") >= 0,
+        "Domain projections do not inherit procedural region generation");
     ExpectEq(firstRegion->getEnvironment("5x0"), firstEntry,
         "The authored gate exit enters the owner's projected entry room");
 
@@ -106,6 +111,11 @@ void HoldingProjectionUsesAuthoredEntryAndReturnExits()
     ExpectEq(secondRegion->getEnvironment("5x0"), secondEntry);
     ExpectTrue(firstRegion != secondRegion);
     ExpectTrue(firstEntry != secondEntry);
+    object firstStateMachine = firstEntry->stateMachine();
+    object secondStateMachine = secondEntry->stateMachine();
+    ExpectTrue(objectp(firstStateMachine));
+    ExpectTrue(objectp(secondStateMachine));
+    ExpectTrue(firstStateMachine != secondStateMachine);
     ExpectEq(firstEntry, environment(Player),
         "Entering the second owner's holding does not move the first");
 

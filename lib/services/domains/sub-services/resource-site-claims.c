@@ -140,6 +140,10 @@ public nomask int consumeManualHarvestReserveForPlayer(object harvester,
                             "site reserve; no resource was harvested: %O\n",
                             saveError));
                     }
+                    else
+                    {
+                        ret = 1;
+                    }
                 }
                 else
                 {

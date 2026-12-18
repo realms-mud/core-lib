@@ -135,34 +135,47 @@ public nomask object stateMachine()
 /////////////////////////////////////////////////////////////////////////////
 public nomask varargs void setupStateMachine(string owner, object actor)
 {
-    object newSM = StateMachineService->getStateMachine(
-        StateMachinePath, owner);
-
-    if (objectp(newSM))
+    int mayChangeState = 1;
+    if (function_exists("isDomainEnvironment", this_object()) &&
+        this_object()->isDomainEnvironment() &&
+        function_exists("domainProjectionOwner", this_object()) &&
+        objectp(actor) && function_exists("RealName", actor) &&
+        actor->RealName() != this_object()->domainProjectionOwner())
     {
-        if (newSM != StateMachine)
+        mayChangeState = 0;
+    }
+
+    if (mayChangeState)
+    {
+        object newSM = StateMachineService->getStateMachine(
+            StateMachinePath, owner);
+
+        if (objectp(newSM))
         {
-            if (StateMachine)
+            if (newSM != StateMachine)
             {
-                StateMachine->unregisterStateActor(this_object());
+                if (StateMachine)
+                {
+                    StateMachine->unregisterStateActor(this_object());
+                }
+                StateMachine = newSM;
+                StateMachine->registerStateActor(this_object());
             }
-            StateMachine = newSM;
-            StateMachine->registerStateActor(this_object());
-        }
 
-        pruneStateObjects();
-        string state = StateMachine->getCurrentState(actor);
-        if (!state)
-        {
-            state = StateMachine->getCurrentState();
-        }
+            pruneStateObjects();
+            string state = StateMachine->getCurrentState(actor);
+            if (!state)
+            {
+                state = StateMachine->getCurrentState();
+            }
 
-        if (state != StateMachine->getCurrentState())
-        {
-            StateMachine->syncState(state);
+            if (state != StateMachine->getCurrentState())
+            {
+                StateMachine->syncState(state);
+            }
+            currentState(state);
+            createStateObjects();
         }
-        currentState(state);
-        createStateObjects();
     }
 }
 

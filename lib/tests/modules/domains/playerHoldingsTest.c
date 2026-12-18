@@ -119,7 +119,6 @@ void PlayerDomainViewsDoNotLeakUpgradesAcrossOwners()
         "Another owner's view must not inherit a prior upgrade");
 }
 
-/////////////////////////////////////////////////////////////////////////////
 void DisplaysPlayerHoldingInRegionMap()
 {
     getService("environment");
@@ -288,7 +287,6 @@ void DomainSegmentsAreAddressableAndOnlyExitToMappedNeighbors()
     ToggleCallOutBypass();
 }
 
-/////////////////////////////////////////////////////////////////////////////
 void DomainRegionRefreshesAfterCommittedConstructionRevision()
 {
     ToggleCallOutBypass();

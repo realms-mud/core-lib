@@ -8,11 +8,18 @@ virtual inherit "/lib/environment/modules/environment/region.c";
 
 private int DomainSegmentConfigured = 0;
 private string DomainReturnExit;
+private string DomainProjectionOwner;
 
 /////////////////////////////////////////////////////////////////////////////
 public nomask int isDomainEnvironment()
 {
     return DomainSegmentConfigured;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask string domainProjectionOwner()
+{
+    return DomainProjectionOwner;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -81,7 +88,7 @@ public nomask void setDomainSegmentExits(mapping segmentExits)
 
 /////////////////////////////////////////////////////////////////////////////
 public nomask void configureAuthoredDomainSegment(object region, int x, int y,
-    mapping segmentExits, mapping pathCoordinates)
+    mapping segmentExits, mapping pathCoordinates, string owner)
 {
     if (!objectp(region) || !mappingp(segmentExits) ||
         !mappingp(pathCoordinates))
@@ -91,6 +98,7 @@ public nomask void configureAuthoredDomainSegment(object region, int x, int y,
     }
 
     DomainSegmentConfigured = 1;
+    DomainProjectionOwner = owner;
     setCoordinates(region, x, y);
     m_delete(environmentalElements, "cloned");
 

@@ -21,5 +21,7 @@ public void Setup()
     addExit("east",
         "/areas/argalen-keep/keep-interior/6x5.c");
     addExitWithDoor("north",
-        "/areas/argalen-keep/keep-interior/5x6.c");
+        "/areas/argalen-keep/keep-interior/5x6.c",
+        "/lib/environment/doors/domainEntryDoor.c",
+        "/lib/items/domainEntryKey.c");
 }

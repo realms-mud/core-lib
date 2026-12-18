@@ -68,9 +68,31 @@ public nomask void enableCrewProduction(string siteKey, string resourceId,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask int supportsOfflineCrewProduction()
+{
+    int ret = 1;
+    mapping limiters = mappingp(specificationData["limited by"]) ?
+        specificationData["limited by"] : ([]);
+    string *unsupportedConditions = ({
+        "season", "time of day", "moon phase", "environment state",
+        "quests", "skill"
+    });
+
+    foreach (string condition in unsupportedConditions)
+    {
+        if (member(limiters, condition) && sizeof(limiters[condition]))
+        {
+            ret = 0;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask mapping crewProductionConfiguration()
 {
-    return mappingp(crewProduction) && sizeof(crewProduction) ?
+    return supportsOfflineCrewProduction() &&
+        mappingp(crewProduction) && sizeof(crewProduction) ?
         crewProduction + ([]) : ([]);
 }
 

@@ -37,7 +37,15 @@ void RestoresTheQAPlayerBaseline()
 {
     mapping gorthaur = DataAccess->getPlayerData("gorthaur");
     mapping elder = DataAccess->getPlayerData("elder");
+    mapping holdings = mappingp(gorthaur["holdings"]) ?
+        gorthaur["holdings"] : ([]);
+    mapping holding = mappingp(holdings["eledhel trading post"]) ?
+        holdings["eledhel trading post"] : ([]);
+    mapping pendingProjects = mappingp(holding["pending projects"]) ?
+        holding["pending projects"] : ([]);
 
     ExpectEq("gorthaur", gorthaur["name"]);
     ExpectEq("elder", elder["name"]);
+    ExpectFalse(member(pendingProjects, "storehouse"),
+        "Cleanup removes the fresh-process construction fixture");
 }

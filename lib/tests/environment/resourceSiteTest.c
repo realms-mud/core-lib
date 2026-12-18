@@ -68,6 +68,20 @@ void OnlyExplicitlyEnabledSitesHaveStableAuthoredIdentities()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void SeasonLimitedResourcesCannotBeCapturedForOfflineProduction()
+{
+    object region = clone_object(
+        "/areas/eledhel/estates/eolach/approach/region.c");
+    object room = region->getEnvironment("4x1");
+    mapping site = room->getCapturableHarvestSite("ash");
+
+    ExpectFalse(mappingp(site),
+        "A winter-only harvest cannot be automated without historical "
+        "season-aware catch-up");
+    destruct(region);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void ResourceSiteClaimIsExclusiveIdempotentAndBoundToAnOwnedHolding()
 {
     object service = getService("domain");
@@ -223,13 +237,17 @@ void CapturedSiteStillAllowsManualHarvestByANonOwner()
 }
 
 /////////////////////////////////////////////////////////////////////////////
-void ManualHarvestDebitsAnOnlineOwnersPersistedReserve()
+void ManualHarvestAndCrewProductionShareOnlineSiteReserve()
 {
     string siteIdentity = "/areas/test/region.c|1x1|granite|stone";
     mapping workOrder = ([
         "site identity": siteIdentity,
         "resource id": "granite",
-        "source remaining": 2
+        "source remaining": 2,
+        "quantity per hour": 1,
+        "last processed": time() - 3600,
+        "stock": 0,
+        "capacity": 10
     ]);
     mapping site = ([
         "site identity": siteIdentity,
@@ -243,6 +261,11 @@ void ManualHarvestDebitsAnOnlineOwnersPersistedReserve()
         owner, site));
     ExpectEq(1, workOrder["source remaining"]);
     ExpectEq(1, owner->saveCallsForTest());
+
+    ExpectEq(1, getService("dueWork")->processDomainResourceSiteWorkOrder(
+        workOrder, time(), 1));
+    ExpectEq(0, workOrder["source remaining"]);
+    ExpectEq(1, workOrder["stock"]);
     destruct(owner);
 }
 
@@ -264,14 +287,96 @@ void ManualHarvestRestoresOnlineReserveWhenSavingFails()
     owner->setup("manual-site-owner", siteIdentity, workOrder);
     owner->failSaveForTest(1);
 
-    string failure = catch(
+    mixed failure = catch(
         getService("domain")->consumeManualHarvestReserveForPlayer(
             owner, site); nolog);
 
-    ExpectTrue(stringp(failure));
+    ExpectTrue(failure, "A failed save rejects the reserve debit");
     ExpectEq(2, workOrder["source remaining"]);
     ExpectEq(1, owner->saveCallsForTest());
     destruct(owner);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RejectedClaimedHarvestDoesNotConsumeLocalResource()
+{
+    object region = clone_object("/areas/minlach/surrounding/region.c");
+    object quarryRoom = region->getEnvironment("3x5");
+    mapping site = quarryRoom->getCapturableHarvestSite("granite");
+    string siteIdentity = site["site identity"];
+    mapping workOrder = ([
+        "site identity": siteIdentity,
+        "resource id": "granite",
+        "source remaining": 9
+    ]);
+    object owner = clone_object(
+        "/lib/tests/support/services/mockManualResourceSiteOwner.c");
+    owner->setup("manual-site-owner", siteIdentity, workOrder);
+    owner->failSaveForTest(1);
+
+    object resource = clone_object("/lib/environment/harvestableResource.c");
+    object harvestedItem;
+    object *harvestedItems;
+    resource->setup("granite", 8,
+        "/lib/instances/items/materials/stone/granite.c",
+        "a split granite face", ({ "stone" }));
+    resource->resetQuantity(quarryRoom);
+
+    mixed failure = catch(resource->harvestResource("granite", owner,
+        quarryRoom); nolog);
+    ExpectTrue(failure, "The failed reserve save rejects harvesting");
+    ExpectEq(9, workOrder["source remaining"]);
+    ExpectEq(0, sizeof(all_inventory(owner)));
+
+    owner->failSaveForTest(0);
+    int harvested = 0;
+    for (int i = 0; i < 8; i++)
+    {
+        harvestedItem = resource->harvestResource("granite", owner,
+            quarryRoom);
+        if (objectp(harvestedItem))
+        {
+            harvested++;
+            move_object(harvestedItem, owner);
+        }
+    }
+    ExpectEq(8, harvested,
+        "A failed save leaves all local resource units available");
+    harvestedItems = all_inventory(owner);
+    ExpectEq(1, sizeof(harvestedItems));
+    if (sizeof(harvestedItems) == 1)
+    {
+        ExpectEq(8, harvestedItems[0]->query("quantity"));
+    }
+
+    resource->resetQuantity(quarryRoom);
+    mapping exhaustedOrder = ([
+        "site identity": siteIdentity,
+        "resource id": "granite",
+        "source remaining": 0
+    ]);
+    object exhaustedOwner = clone_object(
+        "/lib/tests/support/services/mockManualResourceSiteOwner.c");
+    exhaustedOwner->setup("exhausted-site-owner", siteIdentity,
+        exhaustedOrder);
+    ExpectFalse(objectp(resource->harvestResource("granite", exhaustedOwner,
+        quarryRoom)), "An exhausted reserve cannot produce an item");
+    ExpectEq(0, sizeof(all_inventory(exhaustedOwner)));
+
+    exhaustedOrder["source remaining"] = 1;
+    harvestedItem = resource->harvestResource("granite", exhaustedOwner,
+        quarryRoom);
+    ExpectTrue(objectp(harvestedItem),
+        "A rejected exhausted-site harvest leaves local stock available");
+    if (objectp(harvestedItem))
+    {
+        move_object(harvestedItem, exhaustedOwner);
+    }
+
+    destruct(exhaustedOwner);
+    destruct(resource);
+    destruct(owner);
+    destruct(region);
 }
 
 /////////////////////////////////////////////////////////////////////////////
