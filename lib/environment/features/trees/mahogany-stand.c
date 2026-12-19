@@ -85,4 +85,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/mahogany-fruit.c", 0,
         ({ "fruit" }));
     limitHarvestBySeason("mahogany fruit", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "mahogany", "mahogany-stand",
+        "mahogany-timber", "forester", ([
+            "reserve": 165,
+            "output per cycle": 4,
+            "capacity": 20,
+            "cycle seconds": 122400
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "mahogany fruit", "mahogany-stand",
+        "mahogany-fruit-produce", "farmer", ([
+            "reserve": 75,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 64800,
+            "seasons": ({ "summer" })
+        ]));
 }

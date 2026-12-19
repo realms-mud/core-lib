@@ -18,6 +18,8 @@ public nomask void setLocation(string location)
 public nomask void setResourceSiteIdentity(string siteIdentity)
 {
     SiteIdentity = siteIdentity;
+    Type = stringp(SiteIdentity) && sizeof(SiteIdentity) ?
+        "Resource Site Stock" : "Mining Company Stock";
 }
 
 /////////////////////////////////////////////////////////////////////////////

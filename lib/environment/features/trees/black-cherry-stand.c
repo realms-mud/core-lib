@@ -90,4 +90,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/black-cherry.c", 0,
         ({ "cherry", "fruit" }));
     limitHarvestBySeason("black cherry", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "black cherry tree", "black-cherry-stand",
+        "black-cherry-tree-timber", "forester", ([
+            "reserve": 218,
+            "output per cycle": 6,
+            "capacity": 40,
+            "cycle seconds": 86400
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "black cherry", "black-cherry-stand",
+        "black-cherry-produce", "farmer", ([
+            "reserve": 60,
+            "output per cycle": 1,
+            "capacity": 9,
+            "cycle seconds": 72000,
+            "seasons": ({ "summer" })
+        ]));
 }

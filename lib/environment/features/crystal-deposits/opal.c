@@ -46,4 +46,11 @@ public void Setup()
         "A vein of opal runs through the rock here. Some opal remains.",
         ({ "stone", "deposit", "gem" }));
     harvestRequiresTool("opal", "pick axe");
+    enableCrewProductionForResourceWithSchedule("opal", "opal-deposit",
+        "opal", "miner", ([
+            "reserve": 36,
+            "output per cycle": 2,
+            "capacity": 6,
+            "cycle seconds": 2 * 24 * 60 * 60
+        ]));
 }

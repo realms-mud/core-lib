@@ -46,4 +46,11 @@ public void Setup()
         "A vein of ruby runs through the rock here. Some ruby remains.",
         ({ "ruby crystal", "stone", "deposit", "gem" }));
     harvestRequiresTool("ruby", "pick axe");
+    enableCrewProductionForResourceWithSchedule("ruby", "ruby-deposit",
+        "ruby", "miner", ([
+            "reserve": 16,
+            "output per cycle": 1,
+            "capacity": 3,
+            "cycle seconds": 5 * 24 * 60 * 60
+        ]));
 }

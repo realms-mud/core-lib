@@ -38,5 +38,13 @@ public void Setup()
     harvestableResource("rye", 12,
         "/lib/instances/items/food/plants/grains/rye.c",
         "a rye field cut to short stubble");
+    enableCrewProductionForResourceWithSchedule("rye", "tenant-rye-field",
+        "rye-grain", "farmer", ([
+            "reserve": 180,
+            "output per cycle": 4,
+            "capacity": 36,
+            "cycle seconds": 12 * 60 * 60,
+            "seasons": ({ "autumn" })
+        ]));
     limitHarvestBySeason("rye", "autumn");
 }

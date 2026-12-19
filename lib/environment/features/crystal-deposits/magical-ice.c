@@ -45,4 +45,11 @@ public void Setup()
         "A deposit of magical ice runs through the rock here. Some remains.",
         ({ "crystal", "ice", "vein", "deposit" }));
     harvestRequiresTool("magical ice", "pick axe");
+    enableCrewProductionForResourceWithSchedule("magical ice",
+        "magical-ice-deposit", "magical-ice", "miner", ([
+            "reserve": 6,
+            "output per cycle": 1,
+            "capacity": 2,
+            "cycle seconds": 14 * 24 * 60 * 60
+        ]));
 }

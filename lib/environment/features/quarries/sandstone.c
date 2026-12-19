@@ -32,6 +32,11 @@ public void Setup()
         "/lib/instances/items/materials/stone/sandstone.c",
         "Fresh sandstone shows fine grains and iron-colored bands.");
     harvestRequiresTool("sandstone", ([ "blueprint": "pick axe" ]));
-    enableCrewProductionForResource("sandstone", "stone-quarry-sandstone",
-        "sandstone", "stonemason", 120, 4, 24);
+    enableCrewProductionForResourceWithSchedule("sandstone",
+        "stone-quarry-sandstone", "sandstone", "stonemason", ([
+            "reserve": 480,
+            "output per cycle": 12,
+            "capacity": 96,
+            "cycle seconds": 50 * 60
+        ]));
 }

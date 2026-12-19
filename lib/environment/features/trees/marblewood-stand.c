@@ -85,4 +85,21 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/marblewood-seed-pod.c", 0,
         ({ "seed pod", "pod", "seed" }));
     limitHarvestBySeason("marblewood seed pod", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "marblewood", "marblewood-stand",
+        "marblewood-timber", "forester", ([
+            "reserve": 112,
+            "output per cycle": 3,
+            "capacity": 16,
+            "cycle seconds": 158400
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "marblewood seed pod", "marblewood-stand",
+        "marblewood-seed-pod-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
 }

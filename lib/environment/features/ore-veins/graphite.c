@@ -46,4 +46,11 @@ public void Setup()
         "A vein of graphite runs through the rock here. Some graphite remains.",
         ({ "ore", "graphite", "vein", "deposit" }));
     harvestRequiresTool("graphite ore", "pick axe");
+    enableCrewProductionForResourceWithSchedule("graphite ore",
+        "graphite-vein", "graphite-ore", "miner", ([
+            "reserve": 24,
+            "output per cycle": 1,
+            "capacity": 4,
+            "cycle seconds": 24 * 60 * 60
+        ]));
 }

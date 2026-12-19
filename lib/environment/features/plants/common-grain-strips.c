@@ -37,4 +37,28 @@ public void Setup()
             "gleaning strips with most of their remaining heads gathered");
         limitHarvestBySeason(crop, "autumn");
     }
+    enableCrewProductionForResourceWithSchedule("barley",
+        "common-grain-strips", "glean-barley", "farmer", ([
+            "reserve": 72,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 8 * 60 * 60,
+            "seasons": ({ "autumn" })
+        ]));
+    enableCrewProductionForResourceWithSchedule("oat",
+        "common-grain-strips", "glean-oat", "farmer", ([
+            "reserve": 60,
+            "output per cycle": 2,
+            "capacity": 10,
+            "cycle seconds": 10 * 60 * 60,
+            "seasons": ({ "autumn" })
+        ]));
+    enableCrewProductionForResourceWithSchedule("rye",
+        "common-grain-strips", "glean-rye", "farmer", ([
+            "reserve": 48,
+            "output per cycle": 1,
+            "capacity": 8,
+            "cycle seconds": 12 * 60 * 60,
+            "seasons": ({ "autumn" })
+        ]));
 }

@@ -2,6 +2,8 @@
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD, All rights reserved. See
 //                      the accompanying LICENSE file for details.
 //*****************************************************************************
+#define LEGACY_RESOURCE_SITE_CYCLE_SECONDS (60 * 60)
+
 virtual inherit "/lib/core/specification.c";
 
 protected mapping harvestData = ([ ]);
@@ -45,13 +47,41 @@ public nomask void setup(string name, int quantity, string resourceFile,
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public nomask void enableCrewProduction(string siteKey, string resourceId,
-    string workerRole, int reserve, int quantityPerHour, int capacity)
+public nomask void enableCrewProductionWithSchedule(string siteKey,
+    string resourceId, string workerRole, mapping schedule)
 {
+    int validSeasons = 1;
+    if (mappingp(schedule) && member(schedule, "seasons"))
+    {
+        validSeasons = pointerp(schedule["seasons"]);
+        if (validSeasons)
+        {
+            validSeasons = sizeof(schedule["seasons"]) > 0;
+            foreach (mixed season in schedule["seasons"])
+            {
+                validSeasons &&= member(({ "spring", "summer", "autumn",
+                    "winter" }), season) >= 0;
+            }
+        }
+    }
+    if (mappingp(schedule) && member(schedule, "seasons") &&
+        !validSeasons)
+    {
+        raise_error("EnvironmentalElement: Crew production seasons must "
+            "be a non-empty list of valid seasons.\n");
+    }
+
     if (isSetUp && stringp(siteKey) && sizeof(siteKey) &&
         stringp(resourceId) && sizeof(resourceId) &&
         stringp(workerRole) && sizeof(workerRole) &&
-        reserve > 0 && quantityPerHour > 0 && capacity > 0 &&
+        mappingp(schedule) &&
+        intp(schedule["reserve"]) && schedule["reserve"] > 0 &&
+        intp(schedule["output per cycle"]) &&
+            schedule["output per cycle"] > 0 &&
+        intp(schedule["capacity"]) && schedule["capacity"] > 0 &&
+        intp(schedule["cycle seconds"]) &&
+            schedule["cycle seconds"] > 0 &&
+        validSeasons &&
         regreplace(siteKey, "[A-Za-z0-9_-]", "", 1) == "" &&
         regreplace(resourceId, "[A-Za-z0-9_-]", "", 1) == "")
     {
@@ -59,12 +89,35 @@ public nomask void enableCrewProduction(string siteKey, string resourceId,
             "site key": siteKey,
             "resource id": resourceId,
             "worker role": workerRole,
-            "reserve": reserve,
-            "quantity per hour": quantityPerHour,
-            "capacity": capacity,
+            "reserve": schedule["reserve"],
+            "output per cycle": schedule["output per cycle"],
+            "cycle seconds": schedule["cycle seconds"],
+            "capacity": schedule["capacity"],
             "product": harvestData["resource file"]
         ]);
+        if (member(schedule, "seasons"))
+        {
+            crewProduction["seasons"] = schedule["seasons"] + ({});
+        }
+        if (schedule["cycle seconds"] ==
+            LEGACY_RESOURCE_SITE_CYCLE_SECONDS)
+        {
+            crewProduction["quantity per hour"] =
+                schedule["output per cycle"];
+        }
     }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void enableCrewProduction(string siteKey, string resourceId,
+    string workerRole, int reserve, int quantityPerHour, int capacity)
+{
+    enableCrewProductionWithSchedule(siteKey, resourceId, workerRole, ([
+        "reserve": reserve,
+        "output per cycle": quantityPerHour,
+        "cycle seconds": LEGACY_RESOURCE_SITE_CYCLE_SECONDS,
+        "capacity": capacity
+    ]));
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -73,10 +126,23 @@ public nomask int supportsOfflineCrewProduction()
     int ret = 1;
     mapping limiters = mappingp(specificationData["limited by"]) ?
         specificationData["limited by"] : ([]);
+    string *limitedSeasons = pointerp(limiters["season"]) ?
+        limiters["season"] : ({});
+    string *scheduledSeasons = pointerp(crewProduction["seasons"]) ?
+        crewProduction["seasons"] : ({});
     string *unsupportedConditions = ({
-        "season", "time of day", "moon phase", "environment state",
+        "time of day", "moon phase", "environment state",
         "quests", "skill"
     });
+
+    if (sizeof(limitedSeasons) || sizeof(scheduledSeasons))
+    {
+        ret = sizeof(limitedSeasons) == sizeof(scheduledSeasons);
+        foreach (string season in limitedSeasons)
+        {
+            ret &&= member(scheduledSeasons, season) >= 0;
+        }
+    }
 
     foreach (string condition in unsupportedConditions)
     {
@@ -89,11 +155,49 @@ public nomask int supportsOfflineCrewProduction()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////
+private nomask mixed copyHarvestEquipmentValue(mixed value)
+{
+    mixed ret = value;
+
+    if (mappingp(value))
+    {
+        ret = ([]);
+        foreach (mixed key, mixed entry in value)
+        {
+            ret[key] = copyHarvestEquipmentValue(entry);
+        }
+    }
+    else if (pointerp(value))
+    {
+        ret = allocate(sizeof(value));
+        for (int index = 0; index < sizeof(value); index++)
+        {
+            ret[index] = copyHarvestEquipmentValue(value[index]);
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask mapping crewProductionConfiguration()
 {
-    return supportsOfflineCrewProduction() &&
+    mapping ret = supportsOfflineCrewProduction() &&
         mappingp(crewProduction) && sizeof(crewProduction) ?
         crewProduction + ([]) : ([]);
+    mapping limiters = mappingp(specificationData["limited by"]) ?
+        specificationData["limited by"] : ([]);
+
+    if (sizeof(ret))
+    {
+        ret["tool requirement configured"] = 1;
+        if (member(limiters, "equipment"))
+        {
+            ret["required equipment"] =
+                copyHarvestEquipmentValue(limiters["equipment"]);
+        }
+    }
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////

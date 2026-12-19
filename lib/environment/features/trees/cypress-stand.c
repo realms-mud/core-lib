@@ -89,8 +89,42 @@ public void Setup()
         "/lib/instances/items/food/plants/nuts/pine-nut.c", 0,
         ({ "nut", "cypress nut" }));
     limitHarvestBySeason("pine nut", "summer");
-
     harvestableResource("cypress resin", 15,
         "/lib/instances/items/materials/resin/pine-resin.c", 0,
         ({ "resin", "sap", "pine resin" }));
+    enableCrewProductionForResourceWithSchedule(
+        "cypress", "cypress-stand",
+        "cypress-timber", "forester", ([
+            "reserve": 246,
+            "output per cycle": 7,
+            "capacity": 45,
+            "cycle seconds": 72000
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "cypress cone", "cypress-stand",
+        "cypress-cone-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "pine nut", "cypress-stand",
+        "pine-nut-produce", "farmer", ([
+            "reserve": 83,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 72000,
+            "seasons": ({ "summer" })
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "cypress resin", "cypress-stand",
+        "cypress-resin-produce", "farmer", ([
+            "reserve": 60,
+            "output per cycle": 1,
+            "capacity": 7,
+            "cycle seconds": 190800
+        ]));
+
 }

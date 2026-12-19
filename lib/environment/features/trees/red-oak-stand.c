@@ -89,4 +89,21 @@ public void Setup()
         "/lib/instances/items/food/plants/nuts/acorn.c", 0,
         ({ "acorn nut", "nut" }));
     limitHarvestBySeason("acorn", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "red oak", "red-oak-stand",
+        "red-oak-timber", "forester", ([
+            "reserve": 246,
+            "output per cycle": 7,
+            "capacity": 45,
+            "cycle seconds": 72000
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "acorn", "red-oak-stand",
+        "acorn-produce", "farmer", ([
+            "reserve": 83,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 72000,
+            "seasons": ({ "summer" })
+        ]));
 }

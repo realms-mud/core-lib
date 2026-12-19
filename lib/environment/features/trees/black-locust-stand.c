@@ -90,4 +90,21 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/black-locust-seed-pod.c", 0,
         ({ "locust seed pod", "seed pod", "pod", "seed" }));
     limitHarvestBySeason("black locust seed pod", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "black locust", "black-locust-stand",
+        "black-locust-timber", "forester", ([
+            "reserve": 274,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "black locust seed pod", "black-locust-stand",
+        "black-locust-seed-pod-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
 }

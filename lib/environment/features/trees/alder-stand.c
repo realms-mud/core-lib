@@ -85,4 +85,21 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/alder-catkin.c", 0,
         ({ "catkin" }));
     limitHarvestBySeason("alder catkin", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "alder", "alder-stand",
+        "alder-timber", "forester", ([
+            "reserve": 269,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "alder catkin", "alder-stand",
+        "alder-catkin-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
 }

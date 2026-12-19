@@ -45,4 +45,11 @@ public void Setup()
         "A vein of garnet runs through the rock here. Some garnet remains.",
         ({ "crystal", "stone", "deposit", "gem" }));
     harvestRequiresTool("garnet", "pick axe");
+    enableCrewProductionForResourceWithSchedule("garnet",
+        "garnet-deposit", "garnet", "miner", ([
+            "reserve": 48,
+            "output per cycle": 2,
+            "capacity": 8,
+            "cycle seconds": 24 * 60 * 60
+        ]));
 }

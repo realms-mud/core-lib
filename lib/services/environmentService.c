@@ -8,6 +8,13 @@
 #include "/lib/services/environment/moon-phases.h"
 #include "/lib/modules/secure/environment.h"
 
+#define WORLD_MINUTE_INTERVAL_SECONDS 5
+#define WORLD_MINUTES_PER_DAY 1440
+#define WORLD_DAYS_PER_YEAR 365
+#define SPRING_END_DAY 92
+#define SUMMER_END_DAY 183
+#define AUTUMN_END_DAY 274
+
 private string BaseEnvironment = "/lib/environment/environment.c";
 private string BaseElement = "/lib/environment/environmentalElement.c";
 private string currentSeason;
@@ -310,8 +317,90 @@ public nomask int currentYear()
 /////////////////////////////////////////////////////////////////////////////
 public nomask int worldMinute()
 {
-    return (currentYear * 365 * 1440) + (currentDayOfYear * 1440) +
-        currentTime;
+    return (currentYear * WORLD_DAYS_PER_YEAR * WORLD_MINUTES_PER_DAY) +
+        (currentDayOfYear * WORLD_MINUTES_PER_DAY) + currentTime;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int worldMinuteIntervalSeconds()
+{
+    return WORLD_MINUTE_INTERVAL_SECONDS;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask string seasonForWorldMinute(int worldMinute)
+{
+    int dayOfYear = (worldMinute %
+        (WORLD_DAYS_PER_YEAR * WORLD_MINUTES_PER_DAY)) /
+        WORLD_MINUTES_PER_DAY;
+    string ret = 0;
+
+    if (dayOfYear < SPRING_END_DAY)
+    {
+        ret = "spring";
+    }
+    else if (dayOfYear < SUMMER_END_DAY)
+    {
+        ret = "summer";
+    }
+    else if (dayOfYear < AUTUMN_END_DAY)
+    {
+        ret = "autumn";
+    }
+    else
+    {
+        ret = "winter";
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int seasonalMinutesBetween(int startMinute,
+    int endMinute, string *allowedSeasons)
+{
+    int ret = 0;
+    int validSeasons = 1;
+    int yearMinutes = WORLD_DAYS_PER_YEAR * WORLD_MINUTES_PER_DAY;
+    int cursor = startMinute;
+
+    if (!intp(startMinute) || !intp(endMinute) ||
+        endMinute < startMinute || !pointerp(allowedSeasons) ||
+        !sizeof(allowedSeasons))
+    {
+        raise_error("Invalid arguments to seasonalMinutesBetween.\n");
+    }
+    foreach (mixed season in allowedSeasons)
+    {
+        validSeasons &&= stringp(season) &&
+            member(({ "spring", "summer", "autumn", "winter" }),
+                season) >= 0;
+    }
+    if (!validSeasons)
+    {
+        raise_error("Invalid season supplied to seasonalMinutesBetween.\n");
+    }
+
+    while (cursor < endMinute)
+    {
+        int yearStart = (cursor / yearMinutes) * yearMinutes;
+        int minuteOfYear = cursor - yearStart;
+        int dayOfYear = minuteOfYear / WORLD_MINUTES_PER_DAY;
+        int seasonEndDay = dayOfYear < SPRING_END_DAY ?
+            SPRING_END_DAY :
+            (dayOfYear < SUMMER_END_DAY ? SUMMER_END_DAY :
+                (dayOfYear < AUTUMN_END_DAY ? AUTUMN_END_DAY :
+                    WORLD_DAYS_PER_YEAR));
+        int segmentEnd = min(({ endMinute,
+            yearStart + seasonEndDay * WORLD_MINUTES_PER_DAY }));
+        string season = seasonForWorldMinute(cursor);
+
+        if (member(allowedSeasons, season) >= 0)
+        {
+            ret += segmentEnd - cursor;
+        }
+        cursor = segmentEnd;
+    }
+    return ret;
 }
 
 private nomask void calculateTimeOfDay();
@@ -510,7 +599,7 @@ public nomask varargs void advanceTime(int amount)
 
     if (!amount)
     {
-        call_out("advanceTime", 5);
+        call_out("advanceTime", WORLD_MINUTE_INTERVAL_SECONDS);
     }
 }
 

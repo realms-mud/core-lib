@@ -90,5 +90,30 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/maple-samara.c", 0,
         ({ "samara" }));
     limitHarvestBySeason("maple samara", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "sugar maple", "sugar-maple-stand",
+        "sugar-maple-timber", "forester", ([
+            "reserve": 269,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "maple sap", "sugar-maple-stand",
+        "maple-sap-produce", "farmer", ([
+            "reserve": 100,
+            "output per cycle": 3,
+            "capacity": 18,
+            "cycle seconds": 43200
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "maple samara", "sugar-maple-stand",
+        "maple-samara-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
 }
 

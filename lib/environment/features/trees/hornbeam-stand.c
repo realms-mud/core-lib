@@ -87,4 +87,21 @@ public void Setup()
         "/lib/instances/items/food/plants/nuts/hornbeam-nutlet.c", 0,
         ({ "nutlet", "nut" }));
     limitHarvestBySeason("hornbeam nutlet", "autumn");
+    enableCrewProductionForResourceWithSchedule(
+        "hornbeam", "hornbeam-stand",
+        "hornbeam-timber", "forester", ([
+            "reserve": 244,
+            "output per cycle": 7,
+            "capacity": 45,
+            "cycle seconds": 72000
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "hornbeam nutlet", "hornbeam-stand",
+        "hornbeam-nutlet-produce", "farmer", ([
+            "reserve": 68,
+            "output per cycle": 1,
+            "capacity": 9,
+            "cycle seconds": 122400,
+            "seasons": ({ "autumn" })
+        ]));
 }

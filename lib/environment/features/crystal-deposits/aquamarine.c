@@ -46,4 +46,11 @@ public void Setup()
         "A deposit of aquamarine runs through the rock here. Some aquamarine remains.",
         ({ "crystal", "aquamarine crystal", "vein", "deposit" }));
     harvestRequiresTool("aquamarine", "pick axe");
+    enableCrewProductionForResourceWithSchedule("aquamarine",
+        "aquamarine-deposit", "aquamarine", "miner", ([
+            "reserve": 48,
+            "output per cycle": 2,
+            "capacity": 8,
+            "cycle seconds": 24 * 60 * 60
+        ]));
 }

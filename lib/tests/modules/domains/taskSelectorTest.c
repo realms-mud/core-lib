@@ -274,6 +274,8 @@ void ResourceSiteDutiesAreRoleCheckedReachableAndReleasable()
             "stock": 0,
             "capacity": 24,
             "last processed": time(),
+            "tool requirement configured": 1,
+            "required equipment": ({ ([ "blueprint": "axe" ]) }),
             "assigned workers": ([ "forester": 0, "foreman": 0 ])
         ]));
 
@@ -282,6 +284,8 @@ void ResourceSiteDutiesAreRoleCheckedReachableAndReleasable()
     object miner = createFacilityWorker("Mine Worker", "miner", "idle");
     object busyForester =
         createFacilityWorker("Busy Forester", "forester", "building");
+    object axe = clone_object("/lib/instances/items/weapons/axes/axe.c");
+    move_object(axe, Player);
     object service = getService("domain");
 
     Player->removeResearchBySource("domains");
@@ -320,6 +324,15 @@ void ResourceSiteDutiesAreRoleCheckedReachableAndReleasable()
         forester->rosterId());
     command(foresterOption, Player);
     menu = service->getTaskMenu(Player, "argalach castle");
+    string provisionOption = findTaskOption(menu,
+        "provision resource site tool", forester->rosterId());
+    ExpectTrue(stringp(provisionOption),
+        "An assigned worker can be provisioned from owner inventory");
+    command(provisionOption, Player);
+    ExpectTrue(forester->isEquipped(axe));
+    ExpectFalse(member(all_inventory(Player), axe) >= 0);
+
+    menu = service->getTaskMenu(Player, "argalach castle");
     string foremanOption = findTaskOption(menu, "assign resource site",
         foreman->rosterId());
     command(foremanOption, Player);
@@ -342,6 +355,8 @@ void ResourceSiteDutiesAreRoleCheckedReachableAndReleasable()
         siteIdentity);
     ExpectFalse(order["assigned workers"]["forester"]);
     ExpectEq("idle", forester->activity());
+    ExpectTrue(member(all_inventory(Player), axe) >= 0,
+        "Releasing the duty returns the provisioned tool");
 
     menu = service->getTaskMenu(Player, "argalach castle");
     ExpectSubStringMatch("Waiting: assign a forester.",
@@ -761,6 +776,7 @@ void ResourceSiteStatusExplainsFullOutputStock()
             "stock": 24,
             "capacity": 24,
             "last processed": time(),
+            "tool requirement configured": 1,
             "assigned workers": ([ "forester": 0, "foreman": 0 ])
         ]));
 

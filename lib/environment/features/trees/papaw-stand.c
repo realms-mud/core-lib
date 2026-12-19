@@ -89,4 +89,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/pawpaw.c", 0,
         ({ "fruit" }));
     limitHarvestBySeason("pawpaw", "autumn");
+    enableCrewProductionForResourceWithSchedule(
+        "pawpaw tree", "papaw-stand",
+        "pawpaw-tree-timber", "forester", ([
+            "reserve": 254,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "pawpaw", "papaw-stand",
+        "pawpaw-produce", "farmer", ([
+            "reserve": 45,
+            "output per cycle": 1,
+            "capacity": 9,
+            "cycle seconds": 126000,
+            "seasons": ({ "autumn" })
+        ]));
 }

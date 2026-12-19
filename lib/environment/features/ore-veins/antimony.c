@@ -46,4 +46,11 @@ public void Setup()
         "A vein of antimony ore runs through the rock here. Some antimony remains.",
         ({ "ore", "antimony", "vein", "deposit" }));
     harvestRequiresTool("antimony ore", "pick axe");
+    enableCrewProductionForResourceWithSchedule("antimony ore",
+        "antimony-vein", "antimony-ore", "miner", ([
+            "reserve": 12,
+            "output per cycle": 1,
+            "capacity": 3,
+            "cycle seconds": 3 * 24 * 60 * 60
+        ]));
 }

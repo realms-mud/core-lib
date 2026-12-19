@@ -32,6 +32,11 @@ public void Setup()
         "/lib/instances/items/materials/stone/quartzite.c",
         "The quartzite breaks with a hard, bright crystalline edge.");
     harvestRequiresTool("quartzite", ([ "blueprint": "pick axe" ]));
-    enableCrewProductionForResource("quartzite", "stone-quarry-quartzite",
-        "quartzite", "stonemason", 120, 4, 24);
+    enableCrewProductionForResourceWithSchedule("quartzite",
+        "stone-quarry-quartzite", "quartzite", "stonemason", ([
+            "reserve": 120,
+            "output per cycle": 2,
+            "capacity": 20,
+            "cycle seconds": 2 * 60 * 60
+        ]));
 }

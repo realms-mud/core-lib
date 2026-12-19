@@ -46,4 +46,11 @@ public void Setup()
         "A vein of bismuth ore runs through the rock here. Some bismuth remains.",
         ({ "ore", "bismuth", "vein", "deposit" }));
     harvestRequiresTool("bismuth ore", "pick axe");
+    enableCrewProductionForResourceWithSchedule("bismuth ore",
+        "bismuth-vein", "bismuth-ore", "miner", ([
+            "reserve": 80,
+            "output per cycle": 1,
+            "capacity": 8,
+            "cycle seconds": 12 * 60 * 60
+        ]));
 }

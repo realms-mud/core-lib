@@ -84,4 +84,21 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/birch-catkin.c", 0,
         ({ "catkin" }));
     limitHarvestBySeason("birch catkin", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "birch", "birch-stand",
+        "birch-timber", "forester", ([
+            "reserve": 297,
+            "output per cycle": 9,
+            "capacity": 55,
+            "cycle seconds": 43200
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "birch catkin", "birch-stand",
+        "birch-catkin-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
 }

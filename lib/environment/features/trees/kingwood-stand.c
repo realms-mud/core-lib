@@ -84,4 +84,21 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/kingwood-seed-pod.c", 0,
         ({ "seed pod", "pod", "seed" }));
     limitHarvestBySeason("kingwood seed pod", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "kingwood", "kingwood-stand",
+        "kingwood-timber", "forester", ([
+            "reserve": 97,
+            "output per cycle": 1,
+            "capacity": 8,
+            "cycle seconds": 302400
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "kingwood seed pod", "kingwood-stand",
+        "kingwood-seed-pod-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
 }

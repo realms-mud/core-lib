@@ -46,4 +46,11 @@ public void Setup()
         "A deposit of durluin runs through the rock here. Some durluin remains.",
         ({ "crystal", "durluin crystal", "vein", "deposit" }));
     harvestRequiresTool("durluin", "pick axe");
+    enableCrewProductionForResourceWithSchedule("durluin",
+        "durluin-deposit", "durluin", "miner", ([
+            "reserve": 4,
+            "output per cycle": 1,
+            "capacity": 1,
+            "cycle seconds": 14 * 24 * 60 * 60
+        ]));
 }

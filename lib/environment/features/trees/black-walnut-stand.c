@@ -92,4 +92,21 @@ public void Setup()
         "/lib/instances/items/food/plants/nuts/black-walnut.c", 0,
         ({ "walnut", "nut" }));
     limitHarvestBySeason("black walnut", "autumn");
+    enableCrewProductionForResourceWithSchedule(
+        "black walnut tree", "black-walnut-stand",
+        "black-walnut-tree-timber", "forester", ([
+            "reserve": 163,
+            "output per cycle": 4,
+            "capacity": 20,
+            "cycle seconds": 115200
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "black walnut", "black-walnut-stand",
+        "black-walnut-produce", "farmer", ([
+            "reserve": 83,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 115200,
+            "seasons": ({ "autumn" })
+        ]));
 }

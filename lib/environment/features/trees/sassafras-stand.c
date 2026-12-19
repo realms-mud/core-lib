@@ -88,8 +88,33 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/sassafras-berry.c", 0,
         ({ "berry", "fruit" }));
     limitHarvestBySeason("sassafras berry", "autumn");
-
+    enableCrewProductionForResourceWithSchedule(
+        "sassafras tree", "sassafras-stand",
+        "sassafras-tree-timber", "forester", ([
+            "reserve": 269,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "sassafras berry", "sassafras-stand",
+        "sassafras-berry-produce", "farmer", ([
+            "reserve": 45,
+            "output per cycle": 1,
+            "capacity": 9,
+            "cycle seconds": 126000,
+            "seasons": ({ "autumn" })
+        ]));
     harvestableResource("sassafras root", 10,
         "/lib/instances/items/food/plants/roots/sassafras-root.c", 0,
         ({ "root" }));
+    enableCrewProductionForResourceWithSchedule(
+        "sassafras root", "sassafras-stand",
+        "sassafras-root-produce", "farmer", ([
+            "reserve": 30,
+            "output per cycle": 1,
+            "capacity": 8,
+            "cycle seconds": 172800
+        ]));
+
 }

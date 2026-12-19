@@ -38,5 +38,13 @@ public void Setup()
     harvestableResource("oat", 12,
         "/lib/instances/items/food/plants/grains/oat.c",
         "an oat field cut to short stubble");
+    enableCrewProductionForResourceWithSchedule("oat", "tenant-oat-field",
+        "oat-grain", "farmer", ([
+            "reserve": 240,
+            "output per cycle": 5,
+            "capacity": 48,
+            "cycle seconds": 10 * 60 * 60,
+            "seasons": ({ "autumn" })
+        ]));
     limitHarvestBySeason("oat", "autumn");
 }

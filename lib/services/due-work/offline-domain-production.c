@@ -37,6 +37,7 @@ private nomask int savedFacilityWorkerIsAssigned(mapping domainData,
         {
             mapping duty = worker->dutyAssignment();
             ret = worker->rosterId() == rosterId &&
+                !worker->isHirelingExpired() &&
                 worker->type() == role && mappingp(duty) &&
                 duty["duty"] == "facility work order" &&
                 duty["reference"] ==

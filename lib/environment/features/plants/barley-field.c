@@ -38,5 +38,13 @@ public void Setup()
     harvestableResource("barley", 12,
         "/lib/instances/items/food/plants/grains/barley.c",
         "a barley field cut to short stubble");
+    enableCrewProductionForResourceWithSchedule("barley",
+        "tenant-barley-field", "barley-grain", "farmer", ([
+            "reserve": 360,
+            "output per cycle": 6,
+            "capacity": 60,
+            "cycle seconds": 8 * 60 * 60,
+            "seasons": ({ "autumn" })
+        ]));
     limitHarvestBySeason("barley", "autumn");
 }

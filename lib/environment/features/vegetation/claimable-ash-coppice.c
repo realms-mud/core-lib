@@ -8,6 +8,12 @@ public void Setup()
 {
     ::Setup();
     Name("claimable managed ash coppice");
-    enableCrewProductionForResource("ash", "ash-coppice", "ash-wood",
-        "forester", 96, 3, 24);
+    enableCrewProductionForResourceWithSchedule("ash", "ash-coppice",
+        "ash-wood", "forester", ([
+            "reserve": 96,
+            "output per cycle": 3,
+            "capacity": 24,
+            "cycle seconds": 6 * 60 * 60,
+            "seasons": ({ "winter" })
+        ]));
 }

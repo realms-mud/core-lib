@@ -46,4 +46,11 @@ public void Setup()
         "A vein of sapphire runs through the rock here. Some sapphire remains.",
         ({ "sapphire crystal", "stone", "deposit", "gem" }));
     harvestRequiresTool("sapphire", "pick axe");
+    enableCrewProductionForResourceWithSchedule("sapphire",
+        "sapphire-deposit", "sapphire", "miner", ([
+            "reserve": 18,
+            "output per cycle": 1,
+            "capacity": 3,
+            "cycle seconds": 5 * 24 * 60 * 60
+        ]));
 }

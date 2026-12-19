@@ -84,4 +84,21 @@ public void Setup()
         "/lib/instances/items/food/plants/nuts/beech-nut.c", 0,
         ({ "nut" }));
     limitHarvestBySeason("beech nut", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "beech", "beech-stand",
+        "beech-timber", "forester", ([
+            "reserve": 269,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "beech nut", "beech-stand",
+        "beech-nut-produce", "farmer", ([
+            "reserve": 83,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 72000,
+            "seasons": ({ "summer" })
+        ]));
 }

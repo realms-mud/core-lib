@@ -31,6 +31,11 @@ public void Setup()
         "/lib/instances/items/materials/stone/chalk.c",
         "Fresh chalk leaves a pale powder on the fractured face.");
     harvestRequiresTool("chalk", ([ "blueprint": "pick axe" ]));
-    enableCrewProductionForResource("chalk", "stone-quarry-chalk",
-        "chalk", "stonemason", 120, 4, 24);
+    enableCrewProductionForResourceWithSchedule("chalk",
+        "stone-quarry-chalk", "chalk", "stonemason", ([
+            "reserve": 600,
+            "output per cycle": 16,
+            "capacity": 128,
+            "cycle seconds": 30 * 60
+        ]));
 }

@@ -84,4 +84,21 @@ public void Setup()
         "/lib/instances/items/food/plants/nuts/pecan.c", 0,
         ({ "nut" }));
     limitHarvestBySeason("pecan", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "pecan tree", "pecan-stand",
+        "pecan-tree-timber", "forester", ([
+            "reserve": 274,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "pecan", "pecan-stand",
+        "pecan-produce", "farmer", ([
+            "reserve": 38,
+            "output per cycle": 1,
+            "capacity": 9,
+            "cycle seconds": 97200,
+            "seasons": ({ "summer" })
+        ]));
 }

@@ -46,4 +46,11 @@ public void Setup()
         "A vein of topaz runs through the rock here. Some topaz remains.",
         ({ "topaz crystal", "stone", "deposit", "gem" }));
     harvestRequiresTool("topaz", "pick axe");
+    enableCrewProductionForResourceWithSchedule("topaz",
+        "topaz-deposit", "topaz", "miner", ([
+            "reserve": 48,
+            "output per cycle": 2,
+            "capacity": 8,
+            "cycle seconds": 24 * 60 * 60
+        ]));
 }

@@ -91,8 +91,42 @@ public void Setup()
         "/lib/instances/items/food/plants/nuts/pine-nut.c", 0,
         ({ "nut", "white pine nut" }));
     limitHarvestBySeason("pine nut", "summer");
-
+    enableCrewProductionForResourceWithSchedule(
+        "white pine", "white-pine-stand",
+        "white-pine-timber", "forester", ([
+            "reserve": 297,
+            "output per cycle": 9,
+            "capacity": 55,
+            "cycle seconds": 43200
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "white pine cone", "white-pine-stand",
+        "white-pine-cone-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "pine nut", "white-pine-stand",
+        "pine-nut-produce", "farmer", ([
+            "reserve": 83,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 72000,
+            "seasons": ({ "summer" })
+        ]));
     harvestableResource("white pine resin", 15,
         "/lib/instances/items/materials/resin/pine-resin.c", 0,
         ({ "resin", "sap", "pine resin" }));
+    enableCrewProductionForResourceWithSchedule(
+        "white pine resin", "white-pine-stand",
+        "white-pine-resin-produce", "farmer", ([
+            "reserve": 60,
+            "output per cycle": 1,
+            "capacity": 7,
+            "cycle seconds": 190800
+        ]));
+
 }

@@ -32,6 +32,11 @@ public void Setup()
         "/lib/instances/items/materials/stone/bauxite.c",
         "The bauxite face is pitted where fresh pieces were split.");
     harvestRequiresTool("bauxite", ([ "blueprint": "pick axe" ]));
-    enableCrewProductionForResource("bauxite", "stone-quarry-bauxite",
-        "bauxite", "stonemason", 120, 4, 24);
+    enableCrewProductionForResourceWithSchedule("bauxite",
+        "stone-quarry-bauxite", "bauxite", "stonemason", ([
+            "reserve": 90,
+            "output per cycle": 1,
+            "capacity": 12,
+            "cycle seconds": 150 * 60
+        ]));
 }

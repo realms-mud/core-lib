@@ -90,4 +90,30 @@ public void Setup()
         "/lib/instances/items/food/plants/flowers/lilac-flower.c", 0,
         ({ "flower" }));
     limitHarvestBySeason("lilac flower", "spring");
+    enableCrewProductionForResourceWithSchedule(
+        "lilac", "lilac-stand",
+        "lilac-timber", "forester", ([
+            "reserve": 297,
+            "output per cycle": 9,
+            "capacity": 55,
+            "cycle seconds": 43200
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "lilac fruit", "lilac-stand",
+        "lilac-fruit-produce", "farmer", ([
+            "reserve": 75,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 64800,
+            "seasons": ({ "summer" })
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "lilac flower", "lilac-stand",
+        "lilac-flower-produce", "farmer", ([
+            "reserve": 58,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 129600,
+            "seasons": ({ "spring" })
+        ]));
 }

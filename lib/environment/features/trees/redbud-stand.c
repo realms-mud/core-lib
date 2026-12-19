@@ -88,4 +88,21 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/redbud-pod.c", 0,
         ({ "pod", "seed pod", "seed" }));
     limitHarvestBySeason("redbud pod", "autumn");
+    enableCrewProductionForResourceWithSchedule(
+        "redbud tree", "redbud-stand",
+        "redbud-tree-timber", "forester", ([
+            "reserve": 254,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "redbud pod", "redbud-stand",
+        "redbud-pod-produce", "farmer", ([
+            "reserve": 30,
+            "output per cycle": 1,
+            "capacity": 8,
+            "cycle seconds": 104400,
+            "seasons": ({ "autumn" })
+        ]));
 }

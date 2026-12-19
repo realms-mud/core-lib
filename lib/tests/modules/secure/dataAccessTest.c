@@ -278,6 +278,7 @@ private void seedDueWorkTestSite(object owner, string siteIdentity)
             "stock": 0,
             "capacity": 30,
             "last processed": time() - 20 * 3600,
+            "tool requirement configured": 1,
             "assigned workers": ([
                 "forester": forester->rosterId(),
                 "foreman": foreman->rosterId()

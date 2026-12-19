@@ -46,4 +46,11 @@ public void Setup()
         "A vein of tin ore runs through the rock here. Some tin remains.",
         ({ "ore", "tin", "vein", "deposit" }));
     harvestRequiresTool("tin ore", "pick axe");
+    enableCrewProductionForResourceWithSchedule("tin ore", "tin-vein",
+        "tin-ore", "miner", ([
+            "reserve": 600,
+            "output per cycle": 4,
+            "capacity": 24,
+            "cycle seconds": 60 * 60
+        ]));
 }

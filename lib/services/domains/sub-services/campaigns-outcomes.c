@@ -400,6 +400,93 @@ protected nomask int applyPlayerCampaignOutcome(object player,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask mapping playerCampaignCommanderSnapshot(object player,
+    string location)
+{
+    mapping ret = ([
+        "location": location,
+        "roster": 0,
+        "revision": 0,
+        "commander ids": ([])
+    ]);
+    mapping roster = objectp(player) ?
+        player->getDomainUnitRosterForService(location) : 0;
+
+    if (mappingp(roster) && mappingp(roster["units"]))
+    {
+        ret["roster"] = roster;
+        ret["revision"] = roster["revision"];
+        foreach (string unitId, mapping unit in roster["units"])
+        {
+            if (mappingp(unit) && member(unit, "commander id"))
+            {
+                ret["commander ids"][unitId] = unit["commander id"];
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void restorePlayerCampaignCommanderSnapshot(
+    mapping snapshot)
+{
+    mapping roster = snapshot["roster"];
+    if (mappingp(roster) && mappingp(roster["units"]))
+    {
+        foreach (string unitId, mixed commanderId
+            in snapshot["commander ids"])
+        {
+            if (mappingp(roster["units"][unitId]))
+            {
+                roster["units"][unitId]["commander id"] = commanderId;
+            }
+        }
+        roster["revision"] = snapshot["revision"];
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+protected nomask int settlePlayerCampaignCommanderPostings(object player,
+    mapping payload)
+{
+    int ret = 0;
+    object service = getService("domain");
+
+    if (objectp(player) && mappingp(payload) &&
+        stringp(payload["attacker holding"]) &&
+        stringp(payload["defender holding"]) && objectp(service))
+    {
+        mapping attackerSnapshot = playerCampaignCommanderSnapshot(player,
+            payload["attacker holding"]);
+        mapping defenderSnapshot =
+            payload["defender holding"] != payload["attacker holding"] ?
+            playerCampaignCommanderSnapshot(player,
+                payload["defender holding"]) : 0;
+        int changed =
+            service->clearRemovedDomainUnitCommanderReferencesForPlayer(
+                player, payload["attacker holding"]);
+        if (payload["defender holding"] != payload["attacker holding"])
+        {
+            changed |=
+                service->clearRemovedDomainUnitCommanderReferencesForPlayer(
+                    player, payload["defender holding"]);
+        }
+        ret = 1;
+        if (changed && !player->saveDomainCampaignSnapshotForService())
+        {
+            restorePlayerCampaignCommanderSnapshot(attackerSnapshot);
+            if (mappingp(defenderSnapshot))
+            {
+                restorePlayerCampaignCommanderSnapshot(defenderSnapshot);
+            }
+            ret = 0;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask mapping getRepairableDomainEdgesForPlayer(object player,
     string location)
 {
@@ -701,7 +788,11 @@ private nomask int applyCompletedCampaignRecord(object player,
         campaignOutcomeApplied(holdings, campaignId, payload);
     int ret = applyPlayerCampaignOutcome(player, holdings, campaignId,
         payload);
-    if (ret && !previouslyApplied)
+    if (ret && payload["result"]["campaign complete"])
+    {
+        ret = settlePlayerCampaignCommanderPostings(player, payload);
+    }
+    else if (ret && !previouslyApplied)
     {
         ret = player->saveDomainCampaignSnapshotForService();
     }

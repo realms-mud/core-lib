@@ -7,6 +7,6 @@ inherit "/lib/environment/environment.c";
 public void Setup()
 {
     setTerrain("/lib/tests/support/environment/fakeTerrain.c");
-    addFeature("/lib/environment/features/ore-veins/claimable-gold-vein.c",
+    addFeature("/lib/environment/features/ore-veins/gold.c",
         "north");
 }

@@ -46,4 +46,11 @@ public void Setup()
         "A deposit of crystal runs through the rock here. Some crystal remains.",
         ({ "gem", "vein", "deposit" }));
     harvestRequiresTool("crystal", "pick axe");
+    enableCrewProductionForResourceWithSchedule("crystal",
+        "crystal-deposit", "crystal", "miner", ([
+            "reserve": 24,
+            "output per cycle": 2,
+            "capacity": 6,
+            "cycle seconds": 2 * 24 * 60 * 60
+        ]));
 }

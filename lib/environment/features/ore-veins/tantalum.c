@@ -46,4 +46,11 @@ public void Setup()
         "A vein of tantalum ore runs through the rock here. Some tantalum remains.",
         ({ "ore", "tantalum", "vein", "deposit" }));
     harvestRequiresTool("tantalum ore", "pick axe");
+    enableCrewProductionForResourceWithSchedule("tantalum ore",
+        "tantalum-vein", "tantalum-ore", "miner", ([
+            "reserve": 10,
+            "output per cycle": 1,
+            "capacity": 3,
+            "cycle seconds": 4 * 24 * 60 * 60
+        ]));
 }

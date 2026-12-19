@@ -85,4 +85,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/holly-berry.c", 0,
         ({ "berry", "fruit" }));
     limitHarvestBySeason("holly berry", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "holly", "holly-stand",
+        "holly-timber", "forester", ([
+            "reserve": 244,
+            "output per cycle": 7,
+            "capacity": 45,
+            "cycle seconds": 72000
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "holly berry", "holly-stand",
+        "holly-berry-produce", "farmer", ([
+            "reserve": 75,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 64800,
+            "seasons": ({ "summer" })
+        ]));
 }

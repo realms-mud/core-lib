@@ -89,8 +89,33 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/paper-birch-catkin.c", 0,
         ({ "birch catkin", "catkin" }));
     limitHarvestBySeason("paper birch catkin", "summer");
-
+    enableCrewProductionForResourceWithSchedule(
+        "paper birch", "paper-birch-stand",
+        "paper-birch-timber", "forester", ([
+            "reserve": 297,
+            "output per cycle": 9,
+            "capacity": 55,
+            "cycle seconds": 43200
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "paper birch catkin", "paper-birch-stand",
+        "paper-birch-catkin-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
     harvestableResource("paper birch bark", 10,
         "/lib/instances/items/materials/wood/paper-birch-bark.c", 0,
         ({ "birch bark", "bark" }));
+    enableCrewProductionForResourceWithSchedule(
+        "paper birch bark", "paper-birch-stand",
+        "paper-birch-bark", "forester", ([
+            "reserve": 30,
+            "output per cycle": 1,
+            "capacity": 5,
+            "cycle seconds": 172800
+        ]));
+
 }

@@ -46,4 +46,11 @@ public void Setup()
         "A vein of lead ore runs through the rock here. Some lead remains.",
         ({ "ore", "lead", "vein", "deposit" }));
     harvestRequiresTool("lead ore", "pick axe");
+    enableCrewProductionForResourceWithSchedule("lead ore", "lead-vein",
+        "lead-ore", "miner", ([
+            "reserve": 12,
+            "output per cycle": 1,
+            "capacity": 3,
+            "cycle seconds": 2 * 24 * 60 * 60
+        ]));
 }

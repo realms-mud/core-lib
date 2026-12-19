@@ -46,4 +46,11 @@ public void Setup()
         "A vein of kirdarium ore runs through the rock here. Some kirdarium remains.",
         ({ "ore", "kirdarium", "vein", "deposit" }));
     harvestRequiresTool("kirdarium ore", "pick axe");
+    enableCrewProductionForResourceWithSchedule("kirdarium ore",
+        "kirdarium-vein", "kirdarium-ore", "miner", ([
+            "reserve": 4,
+            "output per cycle": 1,
+            "capacity": 2,
+            "cycle seconds": 7 * 24 * 60 * 60
+        ]));
 }

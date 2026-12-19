@@ -46,4 +46,11 @@ public void Setup()
         "A vein of quartz runs through the rock here. Some quartz remains.",
         ({ "quartz crystal", "stone", "deposit", "gem" }));
     harvestRequiresTool("quartz", "pick axe");
+    enableCrewProductionForResourceWithSchedule("quartz", "quartz-deposit",
+        "quartz", "miner", ([
+            "reserve": 72,
+            "output per cycle": 4,
+            "capacity": 12,
+            "cycle seconds": 12 * 60 * 60
+        ]));
 }

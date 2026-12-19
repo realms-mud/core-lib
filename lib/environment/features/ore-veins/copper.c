@@ -46,4 +46,11 @@ public void Setup()
         "A vein of copper ore runs through the rock here. Some copper remains.",
         ({ "ore", "copper", "vein", "deposit" }));
     harvestRequiresTool("copper ore", "pick axe");
+    enableCrewProductionForResourceWithSchedule("copper ore",
+        "copper-vein", "copper-ore", "miner", ([
+            "reserve": 900,
+            "output per cycle": 10,
+            "capacity": 40,
+            "cycle seconds": 60 * 60
+        ]));
 }

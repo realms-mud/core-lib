@@ -87,4 +87,21 @@ public void Setup()
         "/lib/instances/items/food/plants/flowers/linden-flower.c", 0,
         ({ "flower" }));
     limitHarvestBySeason("linden flower", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "linden", "linden-stand",
+        "linden-timber", "forester", ([
+            "reserve": 269,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "linden flower", "linden-stand",
+        "linden-flower-produce", "farmer", ([
+            "reserve": 58,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 129600,
+            "seasons": ({ "summer" })
+        ]));
 }

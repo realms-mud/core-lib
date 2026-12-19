@@ -284,6 +284,14 @@ harvestableResource("rare herbs",
     harvestRequiresTool("copper ore", ([ "blueprint": "pick axe" ]));
 ```
 
+##### Seasonal Crew Production
+Authored harvest features can enable an explicit crew-production schedule for
+each resource. A schedule's optional `seasons` list must match that resource's
+`limitHarvestBySeason` restrictions. Seasonal production accrues only while
+the world clock is in an allowed season; partial cycle progress carries across
+season boundaries, while worker changes and stock transfers reset it.
+
+
 ##### Environmental Bonuses
 Terrain can provide bonuses or penalties to player actions and attributes. These 
 are added using `addBonus(string bonusName, int value, (optional) string state)` 

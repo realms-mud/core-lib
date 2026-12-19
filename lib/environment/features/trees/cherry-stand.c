@@ -85,4 +85,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/cherry.c", 0,
         ({ "fruit" }));
     limitHarvestBySeason("cherry", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "cherry tree", "cherry-stand",
+        "cherry-tree-timber", "forester", ([
+            "reserve": 218,
+            "output per cycle": 6,
+            "capacity": 40,
+            "cycle seconds": 86400
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "cherry", "cherry-stand",
+        "cherry-produce", "farmer", ([
+            "reserve": 60,
+            "output per cycle": 1,
+            "capacity": 9,
+            "cycle seconds": 72000,
+            "seasons": ({ "summer" })
+        ]));
 }

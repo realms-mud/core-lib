@@ -46,4 +46,11 @@ public void Setup()
         "A vein of iron ore runs through the rock here. Some iron remains.",
         ({ "ore", "iron", "vein", "deposit" }));
     harvestRequiresTool("iron ore", "pick axe");
+    enableCrewProductionForResourceWithSchedule("iron ore", "iron-vein",
+        "iron-ore", "miner", ([
+            "reserve": 1200,
+            "output per cycle": 12,
+            "capacity": 48,
+            "cycle seconds": 60 * 60
+        ]));
 }

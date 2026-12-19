@@ -85,4 +85,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/apricot.c", 0,
         ({ "fruit" }));
     limitHarvestBySeason("apricot", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "apricot tree", "apricot-stand",
+        "apricot-tree-timber", "forester", ([
+            "reserve": 274,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "apricot", "apricot-stand",
+        "apricot-produce", "farmer", ([
+            "reserve": 60,
+            "output per cycle": 1,
+            "capacity": 9,
+            "cycle seconds": 72000,
+            "seasons": ({ "summer" })
+        ]));
 }

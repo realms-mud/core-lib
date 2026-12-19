@@ -46,4 +46,11 @@ public void Setup()
         "A vein of iridium ore runs through the rock here. Some iridium remains.",
         ({ "ore", "iridium", "vein", "deposit" }));
     harvestRequiresTool("iridium ore", "pick axe");
+    enableCrewProductionForResourceWithSchedule("iridium ore",
+        "iridium-vein", "iridium-ore", "miner", ([
+            "reserve": 8,
+            "output per cycle": 1,
+            "capacity": 2,
+            "cycle seconds": 5 * 24 * 60 * 60
+        ]));
 }

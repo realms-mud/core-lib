@@ -86,4 +86,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/grape.c", 0,
         ({ "fruit" }));
     limitHarvestBySeason("grape", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "grape tree", "grape-stand",
+        "grape-tree-timber", "forester", ([
+            "reserve": 274,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "grape", "grape-stand",
+        "grape-produce", "farmer", ([
+            "reserve": 30,
+            "output per cycle": 1,
+            "capacity": 9,
+            "cycle seconds": 90000,
+            "seasons": ({ "summer" })
+        ]));
 }

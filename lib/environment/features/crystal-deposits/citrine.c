@@ -46,4 +46,11 @@ public void Setup()
         "A deposit of citrine runs through the rock here. Some citrine remains.",
         ({ "crystal", "citrine crystal", "vein", "deposit" }));
     harvestRequiresTool("citrine", "pick axe");
+    enableCrewProductionForResourceWithSchedule("citrine", "citrine-deposit",
+        "citrine", "miner", ([
+            "reserve": 60,
+            "output per cycle": 3,
+            "capacity": 10,
+            "cycle seconds": 18 * 60 * 60
+        ]));
 }

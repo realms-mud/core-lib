@@ -46,4 +46,11 @@ public void Setup()
         "A deposit of amber runs through the rock here. Some amber remains.",
         ({ "crystal", "amber crystal", "vein", "deposit" }));
     harvestRequiresTool("amber", "pick axe");
+    enableCrewProductionForResourceWithSchedule("amber", "amber-deposit",
+        "amber", "miner", ([
+            "reserve": 36,
+            "output per cycle": 1,
+            "capacity": 6,
+            "cycle seconds": 36 * 60 * 60
+        ]));
 }

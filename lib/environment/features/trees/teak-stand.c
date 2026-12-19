@@ -78,4 +78,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/teak-fruit.c", 0,
         ({ "fruit" }));
     limitHarvestBySeason("teak fruit", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "teak", "teak-stand",
+        "teak-timber", "forester", ([
+            "reserve": 157,
+            "output per cycle": 3,
+            "capacity": 16,
+            "cycle seconds": 129600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "teak fruit", "teak-stand",
+        "teak-fruit-produce", "farmer", ([
+            "reserve": 75,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 64800,
+            "seasons": ({ "summer" })
+        ]));
 }

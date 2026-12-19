@@ -84,4 +84,21 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/mesquite-seed-pod.c", 0,
         ({ "seed pod", "pod", "seed" }));
     limitHarvestBySeason("mesquite seed pod", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "mesquite", "mesquite-stand",
+        "mesquite-timber", "forester", ([
+            "reserve": 246,
+            "output per cycle": 7,
+            "capacity": 45,
+            "cycle seconds": 72000
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "mesquite seed pod", "mesquite-stand",
+        "mesquite-seed-pod-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
 }

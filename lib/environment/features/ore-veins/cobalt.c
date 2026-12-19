@@ -46,4 +46,11 @@ public void Setup()
         "A vein of cobalt ore runs through the rock here. Some cobalt remains.",
         ({ "ore", "cobalt", "vein", "deposit" }));
     harvestRequiresTool("cobalt ore", "pick axe");
+    enableCrewProductionForResourceWithSchedule("cobalt ore",
+        "cobalt-vein", "cobalt-ore", "miner", ([
+            "reserve": 24,
+            "output per cycle": 1,
+            "capacity": 4,
+            "cycle seconds": 2 * 24 * 60 * 60
+        ]));
 }

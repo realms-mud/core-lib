@@ -46,4 +46,11 @@ public void Setup()
         "A deposit of amethyst runs through the rock here. Some amethyst remains.",
         ({ "crystal", "amethyst crystal", "vein", "deposit" }));
     harvestRequiresTool("amethyst", "pick axe");
+    enableCrewProductionForResourceWithSchedule("amethyst",
+        "amethyst-deposit", "amethyst", "miner", ([
+            "reserve": 72,
+            "output per cycle": 3,
+            "capacity": 12,
+            "cycle seconds": 18 * 60 * 60
+        ]));
 }

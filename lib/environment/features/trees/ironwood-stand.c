@@ -85,4 +85,21 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/ironwood-catkin.c", 0,
         ({ "seed pod", "pod", "seed", "catkin"}));
     limitHarvestBySeason("ironwood catkin", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "ironwood", "ironwood-stand",
+        "ironwood-timber", "forester", ([
+            "reserve": 190,
+            "output per cycle": 5,
+            "capacity": 35,
+            "cycle seconds": 100800
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "ironwood catkin", "ironwood-stand",
+        "ironwood-catkin-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
 }

@@ -126,7 +126,8 @@ protected nomask int validTravelEventData(mapping eventData)
             foreach (mixed outcome, mixed delta in
                 eventData["reputation outcomes"])
             {
-                ret &&= member(({ "victory", "defeat", "retreat",
+                ret &&= member(({ "victory", "defeat", "escape",
+                    "retreat",
                     "surrender" }), outcome) >= 0 &&
                     intp(delta) && delta >= -100 && delta <= 100;
             }

@@ -87,4 +87,21 @@ public void Setup()
         "/lib/instances/items/food/plants/nuts/chestnut.c", 0,
         ({ "chestnut", "nut" }));
     limitHarvestBySeason("chestnut nut", "autumn");
+    enableCrewProductionForResourceWithSchedule(
+        "chestnut tree", "chestnut-stand",
+        "chestnut-tree-timber", "forester", ([
+            "reserve": 244,
+            "output per cycle": 7,
+            "capacity": 45,
+            "cycle seconds": 72000
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "chestnut nut", "chestnut-stand",
+        "chestnut-nut-produce", "farmer", ([
+            "reserve": 83,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 115200,
+            "seasons": ({ "autumn" })
+        ]));
 }

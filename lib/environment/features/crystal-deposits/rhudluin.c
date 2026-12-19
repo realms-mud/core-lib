@@ -46,4 +46,11 @@ public void Setup()
         "A vein of rhudluin runs through the rock here. Some rhudluin remains.",
         ({ "rhudluin deposit", "crystal", "deposit", "gem" }));
     harvestRequiresTool("rhudluin", "pick axe");
+    enableCrewProductionForResourceWithSchedule("rhudluin",
+        "rhudluin-deposit", "rhudluin", "miner", ([
+            "reserve": 5,
+            "output per cycle": 1,
+            "capacity": 2,
+            "cycle seconds": 12 * 24 * 60 * 60
+        ]));
 }

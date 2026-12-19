@@ -2246,8 +2246,18 @@ void UnitCommandersPersistAndApplyBonusesToCampaignReplay()
     ExpectTrue(mappingp(result));
     if (mappingp(result))
     {
-        ExpectEq(4, result["attacker attack bonus"]);
-        ExpectEq(4, result["defender defense bonus"]);
+        int ownerAttackBonus = to_int(
+            service->getOwnerCombatBonusForDomainUnit(Retry, "knight",
+                "attack") * 100.0);
+        int ownerDefenseBonus = to_int(
+            service->getOwnerCombatBonusForDomainUnit(Retry, "knight",
+                "defense") * 100.0);
+        ExpectEq(ownerAttackBonus + result["attacker commander bonus"],
+            result["attacker attack bonus"],
+            "Attacker bonus includes owner and commander contributions");
+        ExpectEq(ownerDefenseBonus + result["defender commander bonus"],
+            result["defender defense bonus"],
+            "Defender bonus includes owner and commander contributions");
         ExpectEq(4, result["attacker commander bonus"]);
         ExpectEq(4, result["defender commander bonus"]);
         mapping retryRoster = Retry->getDomainUnitRoster(
@@ -2335,14 +2345,80 @@ void UnavailableUnitCommanderDoesNotBlockOrModifyCampaignResolution()
     ExpectTrue(mappingp(result));
     if (mappingp(result))
     {
+        ExpectTrue(result["campaign complete"]);
+        ExpectEq(commanderId,
+            result["attacker unit"]["commander id"]);
         ExpectEq(0, result["attacker commander bonus"]);
         ExpectEq(0, result["attacker attack bonus"]);
+        ExpectFalse(stringp(Player->getDomainUnitRosterForService(
+            "argalach castle")["units"][attackerId]["commander id"]));
+        ExpectFalse(mappingp(commander->dutyAssignment()));
         mapping replay = service->resolvePlayerDomainCampaign(Player,
             Player->getDomainHoldingsForService(), "argalach castle",
             campaignId, result["round id"]);
         ExpectEq(result["attacker attack bonus"],
             replay["attacker attack bonus"]);
+        ExpectFalse(stringp(Player->getDomainUnitRosterForService(
+            "argalach castle")["units"][attackerId]["commander id"]));
     }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RemovedCommanderIsClearedWhenNpcEnclaveCampaignSettles()
+{
+    object service = getService("domain");
+    mapping provider = ([
+        "type": "domain section",
+        "holding": "argalach castle",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    string unitId = "enclave-commander-removed-" + to_string(time());
+    string campaignId = sprintf("enclave-commander-removed:%d", time());
+
+    service->resetNpcEnclaveForTesting();
+    Player->seedDomainCampaignProviderForTest("argalach castle", "keep",
+        "Tall Square Stone Keep");
+    Player->seedDomainUnitForTest("argalach castle", unitId, "knight",
+        provider, 5);
+    object commander = Player->addHenchman("argalach castle", ([
+        "name": "Removed Enclave Commander",
+        "type": "soldier",
+        "persona": "mage",
+        "level": 10,
+        "activity": "idle"
+    ]));
+    string commanderId = commander->rosterId();
+    mapping roster = Player->getDomainUnitRosterForService(
+        "argalach castle");
+
+    ExpectTrue(service->assignDomainUnitCommanderForPlayer(Player,
+        "argalach castle", unitId, commanderId));
+    ExpectTrue(startNpcEnclaveCampaign(Player, "argalach castle", unitId,
+        campaignId));
+    ExpectTrue(service->removeHenchmanForPlayer(Player, "argalach castle",
+        commanderId));
+    ExpectEq(commanderId, roster["units"][unitId]["commander id"]);
+    ExpectFalse(mappingp(commander->dutyAssignment()));
+
+    mapping campaign = Player->getActiveDomainCampaign("argalach castle");
+    mapping result = 0;
+    for (int round = 0; round < 10 && campaign["status"] == "orders";
+        round++)
+    {
+        ExpectTrue(commitNpcEnclaveCampaignOrder(Player, "argalach castle",
+            campaignId, unitId, "attack"));
+        result = resolveNpcEnclaveCampaign(Player, "argalach castle",
+            campaignId);
+        campaign = Player->getActiveDomainCampaign("argalach castle");
+    }
+
+    ExpectTrue(mappingp(result));
+    ExpectTrue(result["success"]);
+    ExpectEq("resolved", campaign["status"]);
+    ExpectFalse(stringp(roster["units"][unitId]["commander id"]));
+    ExpectFalse(mappingp(commander->dutyAssignment()));
+    ExpectFalse(objectp(Player->getHenchmanById(commanderId)));
 }
 
 /////////////////////////////////////////////////////////////////////////////

@@ -46,4 +46,11 @@ public void Setup()
         "A vein of palladium ore runs through the rock here. Some palladium remains.",
         ({ "ore", "palladium", "vein", "deposit" }));
     harvestRequiresTool("palladium ore", "pick axe");
+    enableCrewProductionForResourceWithSchedule("palladium ore",
+        "palladium-vein", "palladium-ore", "miner", ([
+            "reserve": 60,
+            "output per cycle": 1,
+            "capacity": 8,
+            "cycle seconds": 6 * 60 * 60
+        ]));
 }

@@ -84,4 +84,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/juniper-berry.c", 0,
         ({ "berry", "fruit" }));
     limitHarvestBySeason("juniper berry", "autumn");
+    enableCrewProductionForResourceWithSchedule(
+        "juniper", "juniper-shrubs",
+        "juniper-timber", "forester", ([
+            "reserve": 242,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "juniper berry", "juniper-shrubs",
+        "juniper-berry-produce", "farmer", ([
+            "reserve": 75,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 108000,
+            "seasons": ({ "autumn" })
+        ]));
 }

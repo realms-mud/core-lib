@@ -89,4 +89,21 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/tulip-tree-seed.c", 0,
         ({ "seed" }));
     limitHarvestBySeason("tulip tree seed", "autumn");
+    enableCrewProductionForResourceWithSchedule(
+        "tulip tree", "tulip-tree-stand",
+        "tulip-tree-timber", "forester", ([
+            "reserve": 259,
+            "output per cycle": 7,
+            "capacity": 45,
+            "cycle seconds": 72000
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "tulip tree seed", "tulip-tree-stand",
+        "tulip-tree-seed-produce", "farmer", ([
+            "reserve": 30,
+            "output per cycle": 1,
+            "capacity": 8,
+            "cycle seconds": 104400,
+            "seasons": ({ "autumn" })
+        ]));
 }

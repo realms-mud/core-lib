@@ -88,4 +88,30 @@ public void Setup()
         "/lib/instances/items/food/plants/nuts/pine-nut.c", 0,
         ({ "nut", "redwood nut" }));
     limitHarvestBySeason("pine nut", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "redwood", "redwood-stand",
+        "redwood-timber", "forester", ([
+            "reserve": 195,
+            "output per cycle": 5,
+            "capacity": 35,
+            "cycle seconds": 100800
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "redwood cone", "redwood-stand",
+        "redwood-cone-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "pine nut", "redwood-stand",
+        "pine-nut-produce", "farmer", ([
+            "reserve": 83,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 72000,
+            "seasons": ({ "summer" })
+        ]));
 }

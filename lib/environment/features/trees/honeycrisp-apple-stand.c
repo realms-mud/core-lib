@@ -90,4 +90,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/honeycrisp-apple.c", 0,
         ({ "apple" }));
     limitHarvestBySeason("honeycrisp apple", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "honeycrisp apple tree", "honeycrisp-apple-stand",
+        "honeycrisp-apple-tree-timber", "forester", ([
+            "reserve": 241,
+            "output per cycle": 7,
+            "capacity": 45,
+            "cycle seconds": 72000
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "honeycrisp apple", "honeycrisp-apple-stand",
+        "honeycrisp-apple-produce", "farmer", ([
+            "reserve": 30,
+            "output per cycle": 1,
+            "capacity": 9,
+            "cycle seconds": 90000,
+            "seasons": ({ "summer" })
+        ]));
 }

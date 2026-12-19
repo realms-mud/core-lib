@@ -46,4 +46,11 @@ public void Setup()
         "A vein of agate runs through the rock here. Some agate remains.",
         ({ "crystal", "agate crystal", "vein", "deposit" }));
     harvestRequiresTool("agate", "pick axe");
+    enableCrewProductionForResourceWithSchedule("agate", "agate-deposit",
+        "agate", "miner", ([
+            "reserve": 72,
+            "output per cycle": 3,
+            "capacity": 12,
+            "cycle seconds": 12 * 60 * 60
+        ]));
 }

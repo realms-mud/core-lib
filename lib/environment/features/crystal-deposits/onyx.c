@@ -46,4 +46,11 @@ public void Setup()
         "A vein of onyx runs through the rock here. Some onyx remains.",
         ({ "stone", "deposit", "gem" }));
     harvestRequiresTool("onyx", "pick axe");
+    enableCrewProductionForResourceWithSchedule("onyx", "onyx-deposit",
+        "onyx", "miner", ([
+            "reserve": 24,
+            "output per cycle": 1,
+            "capacity": 4,
+            "cycle seconds": 3 * 24 * 60 * 60
+        ]));
 }

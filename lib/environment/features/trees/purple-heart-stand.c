@@ -84,4 +84,21 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/purple-heart-seed-pod.c", 
         0, ({ "seed", "pod", "seed pod" }));
     limitHarvestBySeason("purple heart seed pod", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "purple heart", "purple-heart-stand",
+        "purple-heart-timber", "forester", ([
+            "reserve": 97,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 230400
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "purple heart seed pod", "purple-heart-stand",
+        "purple-heart-seed-pod-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
 }

@@ -31,6 +31,11 @@ public void Setup()
         "/lib/instances/items/materials/stone/granite.c",
         "The split granite reveals bright grains of quartz.");
     harvestRequiresTool("granite", ([ "blueprint": "pick axe" ]));
-    enableCrewProductionForResource("granite", "stone-quarry-granite",
-        "granite", "stonemason", 120, 4, 24);
+    enableCrewProductionForResourceWithSchedule("granite",
+        "stone-quarry-granite", "granite", "stonemason", ([
+            "reserve": 180,
+            "output per cycle": 4,
+            "capacity": 32,
+            "cycle seconds": 90 * 60
+        ]));
 }

@@ -45,4 +45,11 @@ public void Setup()
         "A vein of florite runs through the rock here. Some florite remains.",
         ({ "crystal", "stone", "deposit", "gem" }));
     harvestRequiresTool("florite", "pick axe");
+    enableCrewProductionForResourceWithSchedule("florite",
+        "florite-deposit", "florite", "miner", ([
+            "reserve": 60,
+            "output per cycle": 3,
+            "capacity": 10,
+            "cycle seconds": 24 * 60 * 60
+        ]));
 }

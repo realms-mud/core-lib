@@ -32,6 +32,11 @@ public void Setup()
         "/lib/instances/items/materials/stone/shale.c",
         "The shale ledge is left with thin plates newly exposed.");
     harvestRequiresTool("shale", ([ "blueprint": "pick axe" ]));
-    enableCrewProductionForResource("shale", "stone-quarry-shale",
-        "shale", "stonemason", 120, 4, 24);
+    enableCrewProductionForResourceWithSchedule("shale",
+        "stone-quarry-shale", "shale", "stonemason", ([
+            "reserve": 360,
+            "output per cycle": 9,
+            "capacity": 72,
+            "cycle seconds": 40 * 60
+        ]));
 }

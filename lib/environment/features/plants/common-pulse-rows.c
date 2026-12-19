@@ -34,9 +34,25 @@ public void Setup()
         "pulse rows with empty pod stalks along the fence",
         ({ "snow peas" }));
     limitHarvestBySeason("snow pea", "summer");
+    enableCrewProductionForResourceWithSchedule("snow pea",
+        "common-pulse-rows", "pulse-snow-pea", "farmer", ([
+            "reserve": 60,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 8 * 60 * 60,
+            "seasons": ({ "summer" })
+        ]));
     harvestableResource("runner bean", 5,
         "/lib/instances/items/food/plants/legumes/runner-bean.c",
         "bean poles with their reachable pods already picked",
         ({ "runner beans" }));
     limitHarvestBySeason("runner bean", "summer");
+    enableCrewProductionForResourceWithSchedule("runner bean",
+        "common-pulse-rows", "pulse-runner-bean", "farmer", ([
+            "reserve": 72,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 10 * 60 * 60,
+            "seasons": ({ "summer" })
+        ]));
 }

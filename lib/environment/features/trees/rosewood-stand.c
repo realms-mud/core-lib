@@ -85,4 +85,21 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/rosewood-seed.c", 0,
         ({ "seed" }));
     limitHarvestBySeason("rosewood seed", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "rosewood", "rosewood-stand",
+        "rosewood-timber", "forester", ([
+            "reserve": 165,
+            "output per cycle": 4,
+            "capacity": 20,
+            "cycle seconds": 122400
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "rosewood seed", "rosewood-stand",
+        "rosewood-seed-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
 }

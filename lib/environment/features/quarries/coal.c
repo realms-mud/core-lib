@@ -32,6 +32,11 @@ public void Setup()
         "/lib/instances/items/materials/stone/coal.c",
         "The freshly exposed coal is black and lightly sooted.");
     harvestRequiresTool("coal", ([ "blueprint": "pick axe" ]));
-    enableCrewProductionForResource("coal", "stone-quarry-coal",
-        "coal", "stonemason", 120, 4, 24);
+    enableCrewProductionForResourceWithSchedule("coal",
+        "stone-quarry-coal", "coal", "stonemason", ([
+            "reserve": 240,
+            "output per cycle": 8,
+            "capacity": 64,
+            "cycle seconds": 65 * 60
+        ]));
 }

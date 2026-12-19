@@ -85,4 +85,21 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/buckeye-globose.c", 0,
         ({ "globose" }));
     limitHarvestBySeason("buckeye globose", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "buckeye", "buckeye-stand",
+        "buckeye-timber", "forester", ([
+            "reserve": 213,
+            "output per cycle": 6,
+            "capacity": 40,
+            "cycle seconds": 86400
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "buckeye globose", "buckeye-stand",
+        "buckeye-globose-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
 }

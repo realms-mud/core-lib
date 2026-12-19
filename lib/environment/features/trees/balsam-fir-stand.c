@@ -95,4 +95,38 @@ public void Setup()
         "/lib/instances/items/food/plants/nuts/pine-nut.c", 0,
         ({ "nut", "fir nut" }));
     limitHarvestBySeason("pine nut", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "balsam fir", "balsam-fir-stand",
+        "balsam-fir-timber", "forester", ([
+            "reserve": 297,
+            "output per cycle": 9,
+            "capacity": 55,
+            "cycle seconds": 43200
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "balsam fir cone", "balsam-fir-stand",
+        "balsam-fir-cone-produce", "farmer", ([
+            "reserve": 40,
+            "output per cycle": 1,
+            "capacity": 8,
+            "cycle seconds": 93600,
+            "seasons": ({ "summer" })
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "balsam resin", "balsam-fir-stand",
+        "balsam-resin-produce", "farmer", ([
+            "reserve": 60,
+            "output per cycle": 1,
+            "capacity": 7,
+            "cycle seconds": 190800
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "pine nut", "balsam-fir-stand",
+        "pine-nut-produce", "farmer", ([
+            "reserve": 83,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 72000,
+            "seasons": ({ "summer" })
+        ]));
 }

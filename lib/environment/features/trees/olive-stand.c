@@ -86,4 +86,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/olive.c", 0,
         ({ "fruit" }));
     limitHarvestBySeason("olive", "autumn");
+    enableCrewProductionForResourceWithSchedule(
+        "olive tree", "olive-stand",
+        "olive-tree-timber", "forester", ([
+            "reserve": 246,
+            "output per cycle": 7,
+            "capacity": 45,
+            "cycle seconds": 72000
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "olive", "olive-stand",
+        "olive-produce", "farmer", ([
+            "reserve": 60,
+            "output per cycle": 1,
+            "capacity": 9,
+            "cycle seconds": 115200,
+            "seasons": ({ "autumn" })
+        ]));
 }

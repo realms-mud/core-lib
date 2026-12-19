@@ -84,4 +84,21 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/cedar-cone.c", 0,
         ({ "cone", "conifer cone" }));
     limitHarvestBySeason("cedar cone", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "cedar", "cedar-stand",
+        "cedar-timber", "forester", ([
+            "reserve": 274,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "cedar cone", "cedar-stand",
+        "cedar-cone-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
 }

@@ -32,6 +32,11 @@ public void Setup()
         "/lib/instances/items/materials/stone/dolomite.c",
         "New fractures expose fine, pale dolomite crystals.");
     harvestRequiresTool("dolomite", ([ "blueprint": "pick axe" ]));
-    enableCrewProductionForResource("dolomite", "stone-quarry-dolomite",
-        "dolomite", "stonemason", 120, 4, 24);
+    enableCrewProductionForResourceWithSchedule("dolomite",
+        "stone-quarry-dolomite", "dolomite", "stonemason", ([
+            "reserve": 270,
+            "output per cycle": 7,
+            "capacity": 56,
+            "cycle seconds": 70 * 60
+        ]));
 }

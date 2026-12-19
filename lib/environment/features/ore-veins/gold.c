@@ -46,4 +46,11 @@ public void Setup()
         "A vein of gold ore runs through the rock here. Some gold remains.",
         ({ "ore", "gold", "vein", "deposit" }));
     harvestRequiresTool("gold ore", ([ "blueprint": "pick axe" ]));
+    enableCrewProductionForResourceWithSchedule("gold ore", "gold-vein",
+        "gold-ore", "miner", ([
+            "reserve": 24,
+            "output per cycle": 1,
+            "capacity": 4,
+            "cycle seconds": 3 * 24 * 60 * 60
+        ]));
 }

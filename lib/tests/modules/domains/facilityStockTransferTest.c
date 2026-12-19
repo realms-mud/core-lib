@@ -281,9 +281,15 @@ void CapturedSiteTransfersItsExactCommodityToAnExistingPortWarehouse()
             "source total": 96,
             "source remaining": 60,
             "quantity per hour": 3,
+            "output per cycle": 1,
+            "cycle seconds": 3600,
             "stock": 12,
             "capacity": 24,
             "last processed": time(),
+            "seasons": ({ "winter" }),
+            "last processed world minute":
+                getService("environment")->worldMinute() - 120,
+            "seasonal cycle progress": 1800,
             "assigned workers": ([ "forester": 0, "foreman": 0 ])
         ]));
     object forester = Player->addHenchman("argalach castle", ([
@@ -307,10 +313,24 @@ void CapturedSiteTransfersItsExactCommodityToAnExistingPortWarehouse()
     mapping preparedOrder = Player->getDomainResourceSiteWorkOrder(
         "argalach castle", siteIdentity);
     preparedOrder["stock"] = 24;
+    preparedOrder["last processed world minute"] =
+        getService("environment")->worldMinute() - 120;
+    preparedOrder["seasonal cycle progress"] = 1800;
     Player->seedDomainResourceSiteWorkOrderForTest("argalach castle",
         siteIdentity, preparedOrder);
     completeDomainStorehouse();
+    int originalWorldMinute = preparedOrder["last processed world minute"];
     int storehouseTransferStarted = time();
+    Player.failDomainSnapshotSaveForTest(1);
+    ExpectFalse(service->transferDomainFacilityStockToStorehouseForPlayer(
+        Player, "argalach castle", AshWood, 5, "ash-site-storehouse-failure",
+        siteIdentity));
+    mapping failedStorehouseOrder = Player->getDomainResourceSiteWorkOrder(
+        "argalach castle", siteIdentity);
+    ExpectEq(originalWorldMinute,
+        failedStorehouseOrder["last processed world minute"]);
+    ExpectEq(1800, failedStorehouseOrder["seasonal cycle progress"]);
+    Player.failDomainSnapshotSaveForTest(0);
     ExpectTrue(service->transferDomainFacilityStockToStorehouseForPlayer(
         Player, "argalach castle", AshWood, 5, "ash-site-storehouse",
         siteIdentity));
@@ -320,6 +340,9 @@ void CapturedSiteTransfersItsExactCommodityToAnExistingPortWarehouse()
     ExpectTrue(storehouseOrder["last processed"] >=
         storehouseTransferStarted,
         "Storehouse transfers restart the resource production clock");
+    ExpectEq(getService("environment")->worldMinute(),
+        storehouseOrder["last processed world minute"]);
+    ExpectEq(0, storehouseOrder["seasonal cycle progress"]);
     ExpectEq(5, service->getDomainStorehouse(Player,
         "argalach castle")["inventory"][AshWood]);
     Player->setDomainResourceSiteProductionTimeForTest("argalach castle",
@@ -348,7 +371,8 @@ void CapturedSiteTransfersItsExactCommodityToAnExistingPortWarehouse()
     ExpectTrue(order["last processed"] >= transferStarted,
         "Transferring stock restarts production from the transfer time");
     mapping warehouse = Player->getWarehouse("Eledhel");
-    ExpectEq(20, order["stock"]);
+    ExpectEq(15, order["stock"],
+        "Port transfer starts a fresh production interval");
     ExpectEq(4, warehouse["inventory"][AshWood]);
     ExpectEq(1, warehouse["inventory"][IronOre]);
 
@@ -363,9 +387,9 @@ void CapturedSiteTransfersItsExactCommodityToAnExistingPortWarehouse()
     mapping due = getService("dueWork")->processDueWorkSnapshotForTesting(
         snapshot, getService("environment")->worldMinute());
     ExpectTrue(due["success"]);
-    ExpectEq(20, due["data"]["holdings"]["argalach castle"]
+    ExpectEq(15, due["data"]["holdings"]["argalach castle"]
         ["resource site work orders"][siteIdentity]["stock"],
-        "A full-stock interval cannot backfill after warehouse transfer");
+        "A port transfer does not immediately backfill production");
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -390,10 +414,14 @@ void QuarryProductionCanBeTransferredToAnExistingPortWarehouse()
         "worker role": site["worker role"],
         "source total": site["reserve"],
         "source remaining": site["reserve"],
-        "quantity per hour": site["quantity per hour"],
+        "output per cycle": site["output per cycle"],
+        "cycle seconds": site["cycle seconds"],
         "stock": 0,
         "capacity": site["capacity"],
         "last processed": time() - 20 * 3600,
+        "tool requirement configured":
+            site["tool requirement configured"],
+        "required equipment": site["required equipment"],
         "assigned workers": ([ "stonemason": 0, "foreman": 0 ])
     ]);
     Player->seedDomainResourceSiteWorkOrderForTest(location, siteIdentity,
@@ -412,30 +440,27 @@ void QuarryProductionCanBeTransferredToAnExistingPortWarehouse()
         "level": 5,
         "activity": "idle"
     ]));
+    object pickaxe = clone_object(
+        "/lib/instances/items/weapons/hammers/pick-axe.c");
+    move_object(pickaxe, Player);
     ExpectTrue(service->assignHenchmanToResourceSiteForPlayer(Player,
         location, siteIdentity, mason->rosterId()));
     ExpectTrue(service->assignHenchmanToResourceSiteForPlayer(Player,
         location, siteIdentity, foreman->rosterId()));
+    ExpectTrue(service->provisionHenchmanForResourceSiteForPlayer(Player,
+        location, siteIdentity, mason->rosterId()));
     Player->setDomainResourceSiteProductionTimeForTest(location, siteIdentity,
         time() - 20 * 3600);
 
-    mapping domains = Player->snapshotDomainsForTest();
-    mapping trader = Player->snapshotTraderForTest();
-    mapping snapshot = ([
-        "holdings": domains["holdings"],
-        "henchmen": domains["henchmen"],
-        "trader": trader["trader"],
-        "runtime domain revision": 0
-    ]);
-    mapping production = getService("dueWork")->
-        processDueWorkSnapshotForTesting(snapshot,
-            getService("environment")->worldMinute());
-    ExpectTrue(production["success"]);
-    mapping producedOrder = production["data"]["holdings"][location]
-        ["resource site work orders"][siteIdentity];
-    ExpectEq(24, producedOrder["stock"],
-        "Offline quarry output respects its configured capacity");
-    ExpectEq(96, producedOrder["source remaining"]);
+    mapping producedOrder = Player->getDomainResourceSiteWorkOrder(location,
+        siteIdentity);
+    int produced = getService("dueWork")->processDomainResourceSiteWorkOrder(
+        producedOrder, time(), 1);
+    ExpectEq(site["capacity"], produced,
+        "Quarry production respects its configured capacity");
+    ExpectEq(site["capacity"], producedOrder["stock"]);
+    ExpectEq(site["reserve"] - site["capacity"],
+        producedOrder["source remaining"]);
 
     Player->seedDomainResourceSiteWorkOrderForTest(location, siteIdentity,
         producedOrder);
@@ -453,7 +478,7 @@ void QuarryProductionCanBeTransferredToAnExistingPortWarehouse()
     mapping transferredOrder =
         Player->getDomainResourceSiteWorkOrder(location, siteIdentity);
     mapping warehouse = Player->getWarehouse("Eledhel");
-    ExpectEq(19, transferredOrder["stock"]);
+    ExpectEq(site["capacity"] - 5, transferredOrder["stock"]);
     ExpectEq(5, warehouse["inventory"][product]);
     ExpectEq(1, warehouse["inventory"][IronOre]);
     destruct(region);

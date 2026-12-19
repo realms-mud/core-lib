@@ -85,4 +85,21 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/ebony-seed-pod.c", 0,
         ({ "seed pod", "pod", "seed" }));
     limitHarvestBySeason("ebony seed pod", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "ebony", "ebony-stand",
+        "ebony-timber", "forester", ([
+            "reserve": 117,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 230400
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "ebony seed pod", "ebony-stand",
+        "ebony-seed-pod-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
 }

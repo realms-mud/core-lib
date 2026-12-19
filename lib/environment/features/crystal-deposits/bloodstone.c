@@ -46,4 +46,11 @@ public void Setup()
         "A deposit of bloodstone runs through the rock here. Some bloodstone remains.",
         ({ "crystal", "bloodstone crystal", "vein", "deposit" }));
     harvestRequiresTool("bloodstone", "pick axe");
+    enableCrewProductionForResourceWithSchedule("bloodstone",
+        "bloodstone-deposit", "bloodstone", "miner", ([
+            "reserve": 18,
+            "output per cycle": 1,
+            "capacity": 3,
+            "cycle seconds": 5 * 24 * 60 * 60
+        ]));
 }

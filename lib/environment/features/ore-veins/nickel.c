@@ -46,4 +46,11 @@ public void Setup()
         "A vein of nickel ore runs through the rock here. Some nickel remains.",
         ({ "ore", "nickel", "vein", "deposit" }));
     harvestRequiresTool("nickel ore", "pick axe");
+    enableCrewProductionForResourceWithSchedule("nickel ore",
+        "nickel-vein", "nickel-ore", "miner", ([
+            "reserve": 24,
+            "output per cycle": 1,
+            "capacity": 4,
+            "cycle seconds": 24 * 60 * 60
+        ]));
 }

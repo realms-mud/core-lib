@@ -84,4 +84,21 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/koa-seed-pod.c", 0,
         ({ "seed pod", "pod", "seed" }));
     limitHarvestBySeason("koa seed pod", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "koa", "koa-stand",
+        "koa-timber", "forester", ([
+            "reserve": 112,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 230400
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "koa seed pod", "koa-stand",
+        "koa-seed-pod-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
 }

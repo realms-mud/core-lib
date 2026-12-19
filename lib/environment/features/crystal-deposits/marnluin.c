@@ -45,4 +45,11 @@ public void Setup()
         "A vein of marnluin runs through the rock here. Some marnluin remains.",
         ({ "crystal", "deposit", "gem" }));
     harvestRequiresTool("marnluin", "pick axe");
+    enableCrewProductionForResourceWithSchedule("marnluin",
+        "marnluin-deposit", "marnluin", "miner", ([
+            "reserve": 5,
+            "output per cycle": 1,
+            "capacity": 2,
+            "cycle seconds": 12 * 24 * 60 * 60
+        ]));
 }

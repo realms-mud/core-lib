@@ -85,6 +85,23 @@ protected nomask void enableCrewProductionForResource(string name,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+protected nomask void enableCrewProductionForResourceWithSchedule(
+    string name, string siteKey, string resourceId, string workerRole,
+    mapping schedule)
+{
+    if (member(harvestData, name) && objectp(harvestData[name]))
+    {
+        harvestData[name]->enableCrewProductionWithSchedule(siteKey,
+            resourceId, workerRole, schedule);
+    }
+    else
+    {
+        raise_error(sprintf("EnvironmentalElement: Unknown resource (%O). "
+            "It must be added via harvestableResource(...) first.\n", name));
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask mapping getCrewProductionConfiguration(string name)
 {
     mapping ret = ([]);

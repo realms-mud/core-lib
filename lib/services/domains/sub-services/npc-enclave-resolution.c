@@ -105,6 +105,12 @@ private nomask mapping finishNpcCampaignCompletion(object player,
     {
         holdings[location]["last npc enclave campaign"] = campaignId;
         m_delete(holdings[location], "active npc enclave campaign");
+        object service = getService("domain");
+        if (objectp(service))
+        {
+            service->clearRemovedDomainUnitCommanderReferencesForPlayer(
+                player, location);
+        }
         if (player->saveDomainCampaignSnapshotForService())
         {
             ret = result;

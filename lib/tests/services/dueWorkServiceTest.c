@@ -1,6 +1,8 @@
 //*****************************************************************************
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
+#define RESOURCE_SITE_WEEK_SECONDS (7 * 24 * 60 * 60)
+
 inherit "/lib/tests/framework/testFixture.c";
 
 object Player;
@@ -66,6 +68,7 @@ private mapping resourceSiteOrder(string siteIdentity, int reserve,
         "stock": 0,
         "capacity": capacity,
         "last processed": time() - 20 * 3600,
+        "tool requirement configured": 1,
         "assigned workers": ([ "forester": 0, "foreman": 0 ])
     ]);
 }
@@ -236,6 +239,12 @@ void OfflineResourceSiteProductionIsBoundedFiniteAndReplaySafe()
     ExpectTrue(getService("domain")->assignHenchmanToResourceSiteForPlayer(
         Player, "eledhel trading post", siteIdentity,
         foreman->rosterId()));
+    mapping assignedOrder = Player->getDomainResourceSiteWorkOrder(
+        "eledhel trading post", siteIdentity);
+    ExpectTrue(getService("dueWork")->domainResourceSiteWorkOrderIsStaffed(
+        "eledhel trading post", siteIdentity, assignedOrder,
+        Player->getDomainHenchmenForService(), Player),
+        "A site without an equipment limiter needs no tool");
     Player->setDomainResourceSiteProductionTimeForTest(
         "eledhel trading post", siteIdentity, time() - 20 * 3600);
 
@@ -272,6 +281,143 @@ void OfflineResourceSiteProductionIsBoundedFiniteAndReplaySafe()
     ExpectEq(4, cappedOrder["stock"]);
     ExpectEq(4, cappedOrder["capacity"]);
     ExpectTrue(capped["changed"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ExpiredResourceSiteHirelingCannotProduceOffline()
+{
+    string siteIdentity =
+        "/areas/test-resource-sites/region.c|2x5|test-coppice|test-wood";
+    Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    Player->initiateResearch(
+        "/lib/instances/research/domains/tasks/basicTasks.c");
+    object forester = Player->addHenchman("eledhel trading post", ([
+        "name": "Expired Coppice Worker",
+        "type": "forester",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle",
+        "cost": 1,
+        "duration": 0
+    ]));
+    object foreman = Player->addHenchman("eledhel trading post", ([
+        "name": "Coppice Foreman",
+        "type": "foreman",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    Player->seedDomainResourceSiteWorkOrderForTest("eledhel trading post",
+        siteIdentity, resourceSiteOrder(siteIdentity, 50, 50));
+    ExpectTrue(getService("domain")->assignHenchmanToResourceSiteForPlayer(
+        Player, "eledhel trading post", siteIdentity,
+        forester->rosterId()));
+    ExpectTrue(getService("domain")->assignHenchmanToResourceSiteForPlayer(
+        Player, "eledhel trading post", siteIdentity,
+        foreman->rosterId()));
+    ExpectTrue(forester->isHirelingExpired(),
+        "The test worker's zero-duration retainer has expired");
+
+    mapping workOrder = Player->getDomainResourceSiteWorkOrder(
+        "eledhel trading post", siteIdentity);
+    ExpectFalse(getService("dueWork")->domainResourceSiteWorkOrderIsStaffed(
+        "eledhel trading post", siteIdentity, workOrder,
+        Player->getDomainHenchmenForService(), Player),
+        "An expired hireling cannot staff resource-site production");
+
+    mapping taskMenu = getService("domain")->getTaskMenu(Player,
+        "eledhel trading post");
+    string statusDescriptions = "";
+    foreach (string key, mapping option in taskMenu)
+    {
+        if (option["type"] == "status" &&
+            stringp(option["description"]))
+        {
+            statusDescriptions += option["description"];
+        }
+    }
+    ExpectSubStringMatch("assigned staff have an expired retainer",
+        statusDescriptions);
+
+    Player->setDomainResourceSiteProductionTimeForTest(
+        "eledhel trading post", siteIdentity, time() - 20 * 3600);
+    mapping result = getService("dueWork")->
+        processDueWorkSnapshotForTesting(playerSnapshot(),
+            getService("environment")->worldMinute());
+    mapping processedOrder = result["data"]["holdings"]
+        ["eledhel trading post"]["resource site work orders"][siteIdentity];
+    ExpectEq(0, processedOrder["stock"],
+        "Offline processing does not produce with an expired worker");
+    ExpectEq(50, processedOrder["source remaining"],
+        "Blocked offline processing preserves the source reserve");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ExpiredMiningCompanyHirelingCannotProduceOffline()
+{
+    Player->seedDomainUpgradeForTest("eledhel trading post", "trading",
+        "mining company");
+    Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    Player->initiateResearch(
+        "/lib/instances/research/domains/tasks/basicTasks.c");
+    object dueWork = getService("dueWork");
+    dueWork->reconcileDomainProductionForPlayer(Player, 0);
+
+    object miner = Player->addHenchman("eledhel trading post", ([
+        "name": "Expired Mine Worker",
+        "type": "miner",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle",
+        "cost": 1,
+        "duration": 0
+    ]));
+    object foreman = Player->addHenchman("eledhel trading post", ([
+        "name": "Mine Foreman",
+        "type": "foreman",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    object domainService = getService("domain");
+    ExpectTrue(domainService->assignHenchmanToFacilityWorkOrderForPlayer(
+        Player, "eledhel trading post", miner->rosterId()));
+    ExpectTrue(domainService->assignHenchmanToFacilityWorkOrderForPlayer(
+        Player, "eledhel trading post", foreman->rosterId()));
+    mapping workOrder = Player->getDomainHoldingsForService()
+        ["eledhel trading post"]["facility work orders"]
+        ["mining company"];
+    ExpectFalse(dueWork->domainFacilityWorkOrderIsStaffed(
+        "eledhel trading post", workOrder,
+        Player->getDomainHenchmenForService(), Player),
+        "An expired hireling cannot staff mining-company production");
+    mapping taskMenu = domainService->getTaskMenu(Player,
+        "eledhel trading post");
+    string statusDescriptions = "";
+    foreach (string key, mapping option in taskMenu)
+    {
+        if (option["type"] == "status" &&
+            stringp(option["description"]))
+        {
+            statusDescriptions += option["description"];
+        }
+    }
+    ExpectSubStringMatch("assigned staff have an expired retainer",
+        statusDescriptions);
+
+    int now = time();
+    Player->setDomainFacilityProductionTimeForTest(
+        "eledhel trading post", now - 20 * 3600);
+    mapping result = dueWork->processDueWorkSnapshotForTesting(
+        playerSnapshot(), getService("environment")->worldMinute());
+    mapping processedOrder = result["data"]["holdings"]
+        ["eledhel trading post"]["facility work orders"]["mining company"];
+    ExpectEq(0, processedOrder["stock"],
+        "Offline mining does not produce with an expired worker");
+    ExpectEq(12, processedOrder["source remaining"],
+        "Blocked offline mining preserves the source reserve");
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -707,6 +853,128 @@ void DomainProductionUsesFiniteStockCapacityAndBoundedCatchup()
         site, now, 1));
     ExpectFalse(service->domainResourceSiteWorkOrderHasBacklog(
         site, now, 0));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void WeeklyResourceSiteProductionWaitsForItsConfiguredCycle()
+{
+    object service = getService("dueWork");
+    int now = time();
+    mapping site = ([
+        "last processed": now - (RESOURCE_SITE_WEEK_SECONDS - 1),
+        "source remaining": 4,
+        "output per cycle": 1,
+        "cycle seconds": RESOURCE_SITE_WEEK_SECONDS,
+        "stock": 0,
+        "capacity": 2
+    ]);
+
+    ExpectEq(0, service->processDomainResourceSiteWorkOrder(site, now, 1));
+    ExpectFalse(service->domainResourceSiteWorkOrderHasBacklog(
+        site, now, 1));
+
+    site["last processed"] = now - RESOURCE_SITE_WEEK_SECONDS;
+    ExpectTrue(service->domainResourceSiteWorkOrderHasBacklog(site, now, 1));
+    ExpectEq(1, service->processDomainResourceSiteWorkOrder(site, now, 1));
+    ExpectEq(3, site["source remaining"]);
+    ExpectEq(1, site["stock"]);
+    ExpectEq(RESOURCE_SITE_WEEK_SECONDS,
+        site["last processed"] - (now - RESOURCE_SITE_WEEK_SECONDS));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void SeasonalResourceSiteProductionExcludesOffSeasonAndKeepsProgress()
+{
+    object service = getService("dueWork");
+    object calendar = getService("environment");
+    int originalYear = calendar->currentYear();
+    int originalDay = calendar->currentDay();
+    int expectedProgress = 0;
+    int previousWorldMinute = 0;
+    int currentWorldMinute = 0;
+    int secondsPerWorldMinute = calendar->worldMinuteIntervalSeconds();
+    calendar->setYear(100);
+    calendar->setDay(182);
+
+    mapping site = ([
+        "last processed": time(),
+        "last processed world minute": calendar->worldMinute(),
+        "seasonal cycle progress": 0,
+        "seasons": ({ "summer" }),
+        "source remaining": 10,
+        "output per cycle": 1,
+        "cycle seconds": 15000,
+        "stock": 0,
+        "capacity": 10
+    ]);
+
+    previousWorldMinute = site["last processed world minute"];
+    calendar->setDay(183);
+    currentWorldMinute = calendar->worldMinute();
+    expectedProgress += calendar->seasonalMinutesBetween(
+        previousWorldMinute, currentWorldMinute, site["seasons"]) *
+        secondsPerWorldMinute;
+    ExpectEq(0, service->processDomainResourceSiteWorkOrder(
+        site, time(), 1));
+    ExpectEq(expectedProgress, site["seasonal cycle progress"]);
+
+    previousWorldMinute = site["last processed world minute"];
+    calendar->setYear(101);
+    calendar->setDay(92);
+    currentWorldMinute = calendar->worldMinute();
+    expectedProgress += calendar->seasonalMinutesBetween(
+        previousWorldMinute, currentWorldMinute, site["seasons"]) *
+        secondsPerWorldMinute;
+    ExpectEq(0, service->processDomainResourceSiteWorkOrder(
+        site, time(), 1));
+    ExpectEq(expectedProgress, site["seasonal cycle progress"],
+        "Autumn, winter, and spring do not contribute to summer work");
+
+    previousWorldMinute = site["last processed world minute"];
+    calendar->setDay(93);
+    currentWorldMinute = calendar->worldMinute();
+    expectedProgress += calendar->seasonalMinutesBetween(
+        previousWorldMinute, currentWorldMinute, site["seasons"]) *
+        secondsPerWorldMinute;
+    ExpectEq(0, service->processDomainResourceSiteWorkOrder(
+        site, time(), 1));
+    ExpectEq(expectedProgress, site["seasonal cycle progress"]);
+
+    previousWorldMinute = site["last processed world minute"];
+    calendar->setDay(94);
+    currentWorldMinute = calendar->worldMinute();
+    expectedProgress += calendar->seasonalMinutesBetween(
+        previousWorldMinute, currentWorldMinute, site["seasons"]) *
+        secondsPerWorldMinute;
+    int expectedProduction = expectedProgress / 15000;
+    expectedProgress -= expectedProduction * 15000;
+    ExpectEq(1, expectedProduction);
+    ExpectEq(expectedProduction, service->processDomainResourceSiteWorkOrder(
+        site, time(), 1));
+    ExpectEq(1, site["stock"]);
+    ExpectEq(expectedProgress, site["seasonal cycle progress"]);
+
+    calendar->setDay(182);
+    mapping cappedSite = ([
+        "last processed": time(),
+        "last processed world minute": calendar->worldMinute(),
+        "seasonal cycle progress": 0,
+        "seasons": ({ "summer" }),
+        "source remaining": 50,
+        "output per cycle": 1,
+        "cycle seconds": 60,
+        "stock": 0,
+        "capacity": 50
+    ]);
+    calendar->setDay(183);
+    ExpectEq(8, service->processDomainResourceSiteWorkOrder(
+        cappedSite, time(), 1));
+    ExpectEq(8, cappedSite["stock"]);
+    ExpectTrue(service->domainResourceSiteWorkOrderHasBacklog(
+        cappedSite, time(), 1));
+
+    calendar->setYear(originalYear);
+    calendar->setDay(originalDay);
 }
 
 /////////////////////////////////////////////////////////////////////////////

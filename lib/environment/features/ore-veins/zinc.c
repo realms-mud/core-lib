@@ -46,4 +46,11 @@ public void Setup()
         "A vein of zinc ore runs through the rock here. Some zinc remains.",
         ({ "ore", "zinc", "vein", "deposit" }));
     harvestRequiresTool("zinc ore", "pick axe");
+    enableCrewProductionForResourceWithSchedule("zinc ore", "zinc-vein",
+        "zinc-ore", "miner", ([
+            "reserve": 600,
+            "output per cycle": 4,
+            "capacity": 24,
+            "cycle seconds": 60 * 60
+        ]));
 }

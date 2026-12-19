@@ -94,4 +94,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/choke-cherry.c", 0,
         ({ "chokecherry", "cherry", "fruit" }));
     limitHarvestBySeason("choke cherry", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "choke cherry tree", "chokecherry-stand",
+        "choke-cherry-tree-timber", "forester", ([
+            "reserve": 218,
+            "output per cycle": 6,
+            "capacity": 40,
+            "cycle seconds": 86400
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "choke cherry", "chokecherry-stand",
+        "choke-cherry-produce", "farmer", ([
+            "reserve": 30,
+            "output per cycle": 1,
+            "capacity": 9,
+            "cycle seconds": 90000,
+            "seasons": ({ "summer" })
+        ]));
 }

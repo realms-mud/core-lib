@@ -32,6 +32,11 @@ public void Setup()
         "/lib/instances/items/materials/stone/stone.c",
         "Fresh chips expose the outcrop's mixed grey layers.");
     harvestRequiresTool("stone", ([ "blueprint": "pick axe" ]));
-    enableCrewProductionForResource("stone", "stone-quarry-stone",
-        "stone", "stonemason", 120, 4, 24);
+    enableCrewProductionForResourceWithSchedule("stone",
+        "stone-quarry-stone", "stone", "stonemason", ([
+            "reserve": 300,
+            "output per cycle": 6,
+            "capacity": 48,
+            "cycle seconds": 60 * 60
+        ]));
 }

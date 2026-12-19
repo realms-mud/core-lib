@@ -45,4 +45,11 @@ public void Setup()
         "A vein of emerald runs through the rock here. Some emerald remains.",
         ({ "crystal", "stone", "deposit", "gem" }));
     harvestRequiresTool("emerald", "pick axe");
+    enableCrewProductionForResourceWithSchedule("emerald",
+        "emerald-deposit", "emerald", "miner", ([
+            "reserve": 16,
+            "output per cycle": 1,
+            "capacity": 3,
+            "cycle seconds": 5 * 24 * 60 * 60
+        ]));
 }

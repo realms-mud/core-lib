@@ -89,4 +89,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/cortland-apple.c", 0,
         ({ "apple" }));
     limitHarvestBySeason("cortland apple", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "cortland apple tree", "cortland-apple-stand",
+        "cortland-apple-tree-timber", "forester", ([
+            "reserve": 241,
+            "output per cycle": 7,
+            "capacity": 45,
+            "cycle seconds": 72000
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "cortland apple", "cortland-apple-stand",
+        "cortland-apple-produce", "farmer", ([
+            "reserve": 30,
+            "output per cycle": 1,
+            "capacity": 9,
+            "cycle seconds": 90000,
+            "seasons": ({ "summer" })
+        ]));
 }

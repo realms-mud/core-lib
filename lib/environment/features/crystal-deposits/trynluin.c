@@ -46,4 +46,11 @@ public void Setup()
         "A vein of trynluin runs through the rock here. Some trynluin remains.",
         ({ "trynluin deposit", "crystal", "deposit", "gem" }));
     harvestRequiresTool("trynluin", "pick axe");
+    enableCrewProductionForResourceWithSchedule("trynluin",
+        "trynluin-deposit", "trynluin", "miner", ([
+            "reserve": 4,
+            "output per cycle": 1,
+            "capacity": 1,
+            "cycle seconds": 14 * 24 * 60 * 60
+        ]));
 }

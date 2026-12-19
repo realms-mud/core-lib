@@ -89,4 +89,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/golden-apple.c", 0,
         ({ "apple" }));
     limitHarvestBySeason("golden apple", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "golden apple tree", "golden-apple-stand",
+        "golden-apple-tree-timber", "forester", ([
+            "reserve": 241,
+            "output per cycle": 7,
+            "capacity": 45,
+            "cycle seconds": 72000
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "golden apple", "golden-apple-stand",
+        "golden-apple-produce", "farmer", ([
+            "reserve": 30,
+            "output per cycle": 1,
+            "capacity": 9,
+            "cycle seconds": 90000,
+            "seasons": ({ "summer" })
+        ]));
 }

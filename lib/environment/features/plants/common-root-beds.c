@@ -38,4 +38,36 @@ public void Setup()
             ({ crop + "s" }));
         limitHarvestBySeason(crop, "autumn");
     }
+    enableCrewProductionForResourceWithSchedule("carrot", "common-root-beds",
+        "root-carrot", "farmer", ([
+            "reserve": 60,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 8 * 60 * 60,
+            "seasons": ({ "autumn" })
+        ]));
+    enableCrewProductionForResourceWithSchedule("beet", "common-root-beds",
+        "root-beet", "farmer", ([
+            "reserve": 48,
+            "output per cycle": 1,
+            "capacity": 10,
+            "cycle seconds": 12 * 60 * 60,
+            "seasons": ({ "autumn" })
+        ]));
+    enableCrewProductionForResourceWithSchedule("turnip", "common-root-beds",
+        "root-turnip", "farmer", ([
+            "reserve": 72,
+            "output per cycle": 3,
+            "capacity": 15,
+            "cycle seconds": 6 * 60 * 60,
+            "seasons": ({ "autumn" })
+        ]));
+    enableCrewProductionForResourceWithSchedule("parsnip",
+        "common-root-beds", "root-parsnip", "farmer", ([
+            "reserve": 36,
+            "output per cycle": 1,
+            "capacity": 8,
+            "cycle seconds": 18 * 60 * 60,
+            "seasons": ({ "autumn" })
+        ]));
 }

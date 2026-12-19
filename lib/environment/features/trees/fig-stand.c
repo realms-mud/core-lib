@@ -84,4 +84,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/fig.c", 0,
         ({ "fruit" }));
     limitHarvestBySeason("fig", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "fig tree", "fig-stand",
+        "fig-tree-timber", "forester", ([
+            "reserve": 269,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "fig", "fig-stand",
+        "fig-produce", "farmer", ([
+            "reserve": 60,
+            "output per cycle": 1,
+            "capacity": 9,
+            "cycle seconds": 72000,
+            "seasons": ({ "summer" })
+        ]));
 }

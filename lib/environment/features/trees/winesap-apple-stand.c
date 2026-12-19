@@ -77,4 +77,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/winesap-apple.c", 0,
         ({ "apple" }));
     limitHarvestBySeason("winesap apple", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "winesap apple tree", "winesap-apple-stand",
+        "winesap-apple-tree-timber", "forester", ([
+            "reserve": 241,
+            "output per cycle": 7,
+            "capacity": 45,
+            "cycle seconds": 72000
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "winesap apple", "winesap-apple-stand",
+        "winesap-apple-produce", "farmer", ([
+            "reserve": 40,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 43200,
+            "seasons": ({ "summer" })
+        ]));
 }

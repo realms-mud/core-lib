@@ -86,4 +86,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/mulberry.c", 0,
         ({ "berry", "fruit" }));
     limitHarvestBySeason("mulberry", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "mulberry tree", "mulberry-stand",
+        "mulberry-tree-timber", "forester", ([
+            "reserve": 269,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "mulberry", "mulberry-stand",
+        "mulberry-produce", "farmer", ([
+            "reserve": 30,
+            "output per cycle": 1,
+            "capacity": 9,
+            "cycle seconds": 90000,
+            "seasons": ({ "summer" })
+        ]));
 }

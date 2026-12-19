@@ -89,4 +89,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/green-apple.c", 0,
         ({ "apple" }));
     limitHarvestBySeason("green apple", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "green apple tree", "green-apple-stand",
+        "green-apple-tree-timber", "forester", ([
+            "reserve": 241,
+            "output per cycle": 7,
+            "capacity": 45,
+            "cycle seconds": 72000
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "green apple", "green-apple-stand",
+        "green-apple-produce", "farmer", ([
+            "reserve": 30,
+            "output per cycle": 1,
+            "capacity": 9,
+            "cycle seconds": 90000,
+            "seasons": ({ "summer" })
+        ]));
 }

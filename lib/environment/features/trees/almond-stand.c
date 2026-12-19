@@ -84,4 +84,21 @@ public void Setup()
         "/lib/instances/items/food/plants/nuts/almond.c", 0,
         ({ "nut" }));
     limitHarvestBySeason("almond", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "almond tree", "almond-stand",
+        "almond-tree-timber", "forester", ([
+            "reserve": 274,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "almond", "almond-stand",
+        "almond-produce", "farmer", ([
+            "reserve": 38,
+            "output per cycle": 1,
+            "capacity": 9,
+            "cycle seconds": 97200,
+            "seasons": ({ "summer" })
+        ]));
 }

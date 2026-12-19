@@ -84,4 +84,21 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/hickory-globose.c", 0,
         ({ "globose" }));
     limitHarvestBySeason("hickory globose", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "hickory", "hickory-stand",
+        "hickory-timber", "forester", ([
+            "reserve": 274,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "hickory globose", "hickory-stand",
+        "hickory-globose-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
 }

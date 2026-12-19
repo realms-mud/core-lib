@@ -134,31 +134,33 @@ private string factionPatrolReputationMessage(int resolved, mapping result)
             string outcome = travelService->
                 factionPatrolReputationOutcome(result);
             int delta = intp(outcomes[outcome]) ? outcomes[outcome] : 0;
+            if (outcome == "escape" && !intp(outcomes[outcome]))
+            {
+                delta = intp(outcomes["retreat"]) ?
+                    outcomes["retreat"] : 0;
+            }
 
             if (sizeof(outcome) && delta)
             {
-                string label = outcome == "retreat" ? "escape" : outcome;
                 string verb = delta > 0 ? "improves" : "reduces";
                 int amount = delta > 0 ? delta : -delta;
 
                 ret = sprintf("Your %s %s your standing with %s by %d "
-                    "reputation.", label, verb, encounterLabel(), amount);
+                    "reputation.", outcome, verb, encounterLabel(), amount);
             }
         }
         else
         {
             string *entries = ({});
-            string *outcomeNames = ({ "victory", "defeat", "retreat",
+            string *outcomeNames = ({ "victory", "defeat", "escape",
                 "surrender" });
 
             foreach (string outcome in outcomeNames)
             {
                 if (intp(outcomes[outcome]) && outcomes[outcome] != 0)
                 {
-                    string label = outcome == "retreat" ?
-                        "escape" : outcome;
                     string sign = outcomes[outcome] > 0 ? "+" : "";
-                    entries += ({ sprintf("%s %s%d", label, sign,
+                    entries += ({ sprintf("%s %s%d", outcome, sign,
                         outcomes[outcome]) });
                 }
             }

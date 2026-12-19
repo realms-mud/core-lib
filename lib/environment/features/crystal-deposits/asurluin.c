@@ -46,4 +46,11 @@ public void Setup()
         "A deposit of asurluin runs through the rock here. Some asurluin remains.",
         ({ "crystal", "asurluin crystal", "vein", "deposit" }));
     harvestRequiresTool("asurluin", "pick axe");
+    enableCrewProductionForResourceWithSchedule("asurluin",
+        "asurluin-deposit", "asurluin", "miner", ([
+            "reserve": 6,
+            "output per cycle": 1,
+            "capacity": 2,
+            "cycle seconds": 14 * 24 * 60 * 60
+        ]));
 }

@@ -93,4 +93,30 @@ public void Setup()
         "/lib/instances/items/food/plants/flowers/elderflower.c", 0,
         ({ "flower" }));
     limitHarvestBySeason("elderflower", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "elder", "elder-stand",
+        "elder-timber", "forester", ([
+            "reserve": 254,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "elderberry", "elder-stand",
+        "elderberry-produce", "farmer", ([
+            "reserve": 75,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 108000,
+            "seasons": ({ "autumn" })
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "elderflower", "elder-stand",
+        "elderflower-produce", "farmer", ([
+            "reserve": 58,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 129600,
+            "seasons": ({ "summer" })
+        ]));
 }

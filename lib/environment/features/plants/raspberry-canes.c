@@ -34,5 +34,13 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/raspberry.c",
         "raspberry canes with empty fruit stalks among their leaves",
         ({ "raspberries" }));
+    enableCrewProductionForResourceWithSchedule("raspberry",
+        "raspberry-canes", "raspberry-fruit", "farmer", ([
+            "reserve": 72,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 12 * 60 * 60,
+            "seasons": ({ "summer" })
+        ]));
     limitHarvestBySeason("raspberry", "summer");
 }

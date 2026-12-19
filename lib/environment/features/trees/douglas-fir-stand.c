@@ -93,8 +93,42 @@ public void Setup()
         "/lib/instances/items/food/plants/nuts/pine-nut.c", 0,
         ({ "nut", "fir nut" }));
     limitHarvestBySeason("pine nut", "summer");
-
     harvestableResource("fir resin", 15,
         "/lib/instances/items/materials/resin/pine-resin.c", 0,
         ({ "resin", "sap", "pine resin", "douglas fir resin" }));
+    enableCrewProductionForResourceWithSchedule(
+        "douglas fir", "douglas-fir-stand",
+        "douglas-fir-timber", "forester", ([
+            "reserve": 284,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "douglas fir cone", "douglas-fir-stand",
+        "douglas-fir-cone-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "pine nut", "douglas-fir-stand",
+        "pine-nut-produce", "farmer", ([
+            "reserve": 83,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 72000,
+            "seasons": ({ "summer" })
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "fir resin", "douglas-fir-stand",
+        "fir-resin-produce", "farmer", ([
+            "reserve": 60,
+            "output per cycle": 1,
+            "capacity": 7,
+            "cycle seconds": 190800
+        ]));
+
 }

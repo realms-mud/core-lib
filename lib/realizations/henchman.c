@@ -315,6 +315,12 @@ public nomask int cost()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask int isHirelingExpired()
+{
+    return Cost > 0 && Age() >= RemovalTime;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask void setHenchmanData(mapping data, object leader)
 {
     Name(data["name"]);
@@ -366,7 +372,7 @@ public nomask void setHenchmanData(mapping data, object leader)
 /////////////////////////////////////////////////////////////////////////////
 static nomask varargs void henchmanHeartBeat()
 {
-    if (Leader && Cost && (Age() >= RemovalTime))
+    if (Leader && isHirelingExpired())
     {
         getService("domain")->removeHenchmanForPlayer(Leader, Location,
             RosterId);

@@ -86,4 +86,21 @@ public void Setup()
         "/lib/instances/items/food/plants/nuts/basswood-nut.c", 0,
         ({ "nut" }));
     limitHarvestBySeason("basswood nut", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "basswood", "basswood-stand",
+        "basswood-timber", "forester", ([
+            "reserve": 297,
+            "output per cycle": 9,
+            "capacity": 55,
+            "cycle seconds": 43200
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "basswood nut", "basswood-stand",
+        "basswood-nut-produce", "farmer", ([
+            "reserve": 83,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 72000,
+            "seasons": ({ "summer" })
+        ]));
 }

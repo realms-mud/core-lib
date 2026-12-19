@@ -32,6 +32,11 @@ public void Setup()
         "/lib/instances/items/materials/stone/limestone.c",
         "The limestone face is chipped along its bedding planes.");
     harvestRequiresTool("limestone", ([ "blueprint": "pick axe" ]));
-    enableCrewProductionForResource("limestone", "stone-quarry-limestone",
-        "limestone", "stonemason", 120, 4, 24);
+    enableCrewProductionForResourceWithSchedule("limestone",
+        "stone-quarry-limestone", "limestone", "stonemason", ([
+            "reserve": 450,
+            "output per cycle": 11,
+            "capacity": 88,
+            "cycle seconds": 55 * 60
+        ]));
 }

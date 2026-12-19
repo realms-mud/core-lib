@@ -89,4 +89,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/serviceberry.c", 0,
         ({ "berry", "fruit" }));
     limitHarvestBySeason("serviceberry fruit", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "serviceberry", "serviceberry-stand",
+        "serviceberry-timber", "forester", ([
+            "reserve": 254,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "serviceberry fruit", "serviceberry-stand",
+        "serviceberry-fruit-produce", "farmer", ([
+            "reserve": 60,
+            "output per cycle": 1,
+            "capacity": 9,
+            "cycle seconds": 72000,
+            "seasons": ({ "summer" })
+        ]));
 }

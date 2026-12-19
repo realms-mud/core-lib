@@ -74,6 +74,65 @@ void CanLimitHarvestableResourceBySeason()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void CrewProductionScheduleMatchesTheResourcesSeasonLimit()
+{
+    Resource.setup("ash", 25, "/lib/instances/items/materials/wood/ash.c",
+        "ash wood", ({ "ash" }));
+    Resource.limitHarvestBySeason("winter");
+    Resource.enableCrewProductionWithSchedule("ash-coppice", "ash",
+        "forester", ([
+            "reserve": 25,
+            "output per cycle": 1,
+            "capacity": 4,
+            "cycle seconds": 3600,
+            "seasons": ({ "winter" })
+        ]));
+
+    mapping production = Resource.crewProductionConfiguration();
+    ExpectTrue(mappingp(production) && sizeof(production));
+    ExpectEq(({ "winter" }), production["seasons"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void CrewProductionScheduleMustMatchTheResourcesSeasonLimit()
+{
+    Resource.setup("ash", 25, "/lib/instances/items/materials/wood/ash.c",
+        "ash wood", ({ "ash" }));
+    Resource.limitHarvestBySeason("winter");
+    Resource.enableCrewProductionWithSchedule("ash-coppice", "ash",
+        "forester", ([
+            "reserve": 25,
+            "output per cycle": 1,
+            "capacity": 4,
+            "cycle seconds": 3600,
+            "seasons": ({ "summer" })
+        ]));
+
+    ExpectFalse(sizeof(Resource.crewProductionConfiguration()),
+        "A schedule cannot automate a season the resource cannot be "
+        "harvested in");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void CrewProductionScheduleRejectsInvalidSeasons()
+{
+    string error = 0;
+    Resource.setup("ash", 25, "/lib/instances/items/materials/wood/ash.c",
+        "ash wood", ({ "ash" }));
+    error = catch(Resource.enableCrewProductionWithSchedule(
+        "ash-coppice", "ash", "forester", ([
+            "reserve": 25,
+            "output per cycle": 1,
+            "capacity": 4,
+            "cycle seconds": 3600,
+            "seasons": ({ "harvest" })
+        ])); nolog);
+
+    ExpectSubStringMatch("Crew production seasons must be a non-empty list",
+        error);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void CanLimitHarvestableResourceByMoonPhase()
 {
     Resource.setup("yew", 25, "/lib/instances/items/materials/wood/yew.c",

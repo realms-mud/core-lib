@@ -84,4 +84,21 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/ash-samara.c", 0,
         ({ "samara" }));
     limitHarvestBySeason("ash samara", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "ash", "ash-stand",
+        "ash-timber", "forester", ([
+            "reserve": 269,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "ash samara", "ash-stand",
+        "ash-samara-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
 }

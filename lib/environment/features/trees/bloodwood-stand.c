@@ -86,4 +86,21 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/bloodwood-seed.c", 0,
         ({ "seed" }));
     limitHarvestBySeason("bloodwood seed", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "bloodwood", "bloodwood-stand",
+        "bloodwood-timber", "forester", ([
+            "reserve": 165,
+            "output per cycle": 4,
+            "capacity": 20,
+            "cycle seconds": 122400
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "bloodwood seed", "bloodwood-stand",
+        "bloodwood-seed-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
 }

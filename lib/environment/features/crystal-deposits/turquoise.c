@@ -46,4 +46,11 @@ public void Setup()
         "A vein of turquoise runs through the rock here. Some turquoise remains.",
         ({ "turquoise crystal", "stone", "deposit", "gem" }));
     harvestRequiresTool("turquoise", "pick axe");
+    enableCrewProductionForResourceWithSchedule("turquoise",
+        "turquoise-deposit", "turquoise", "miner", ([
+            "reserve": 48,
+            "output per cycle": 2,
+            "capacity": 8,
+            "cycle seconds": 24 * 60 * 60
+        ]));
 }

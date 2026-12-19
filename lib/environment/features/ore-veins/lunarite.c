@@ -46,4 +46,11 @@ public void Setup()
         "A vein of lunarite ore runs through the rock here. Some lunarite remains.",
         ({ "ore", "lunarite", "vein", "deposit" }));
     harvestRequiresTool("lunarite ore", "pick axe");
+    enableCrewProductionForResourceWithSchedule("lunarite ore",
+        "lunarite-vein", "lunarite-ore", "miner", ([
+            "reserve": 8,
+            "output per cycle": 1,
+            "capacity": 2,
+            "cycle seconds": 5 * 24 * 60 * 60
+        ]));
 }

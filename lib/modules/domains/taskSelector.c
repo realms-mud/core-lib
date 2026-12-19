@@ -69,6 +69,29 @@ private nomask int isDutyActionAvailable(string type, string rosterId,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int isResourceSiteToolProvisionAvailable(
+    string siteIdentity, string rosterId)
+{
+    int ret = 0;
+    object Service = getService("domain");
+
+    if (Service)
+    {
+        mapping currentMenu = Service->getTaskMenu(User, Location);
+        foreach (string key, mapping option in currentMenu)
+        {
+            if (option["type"] == "provision resource site tool" &&
+                option["site identity"] == siteIdentity &&
+                option["roster id"] == rosterId)
+            {
+                ret = 1;
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask int isTaskActionAvailable(string type)
 {
     int ret = 0;
@@ -334,6 +357,29 @@ protected nomask int processSelection(string selection)
                 tell_object(User, "Could not assign that worker. The site "
                     "may be full, the worker may be busy, or their role may "
                     "not match this site.\n");
+            }
+            setUpUserForSelection();
+            ret = 0;
+        }
+        else if (Data[selection]["type"] ==
+            "provision resource site tool")
+        {
+            if (isResourceSiteToolProvisionAvailable(
+                Data[selection]["site identity"],
+                Data[selection]["roster id"]) &&
+                domainService->provisionHenchmanForResourceSiteForPlayer(
+                    User, Location, Data[selection]["site identity"],
+                    Data[selection]["roster id"]))
+            {
+                tell_object(User, "A matching tool was equipped on the "
+                    "assigned worker and will be returned when the duty "
+                    "ends.\n");
+            }
+            else
+            {
+                tell_object(User, "No matching tool could be provisioned. "
+                    "The matching equipment must be in your inventory and "
+                    "usable by the assigned worker.\n");
             }
             setUpUserForSelection();
             ret = 0;

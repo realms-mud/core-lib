@@ -86,4 +86,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/dogwood-fruit.c", 0,
         ({ "fruit" }));
     limitHarvestBySeason("dogwood fruit", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "dogwood", "dogwood-stand",
+        "dogwood-timber", "forester", ([
+            "reserve": 297,
+            "output per cycle": 9,
+            "capacity": 55,
+            "cycle seconds": 43200
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "dogwood fruit", "dogwood-stand",
+        "dogwood-fruit-produce", "farmer", ([
+            "reserve": 75,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 64800,
+            "seasons": ({ "summer" })
+        ]));
 }

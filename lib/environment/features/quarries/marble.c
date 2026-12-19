@@ -32,6 +32,11 @@ public void Setup()
         "/lib/instances/items/materials/stone/marble.c",
         "The new marble fracture follows a bright calcite vein.");
     harvestRequiresTool("marble", ([ "blueprint": "pick axe" ]));
-    enableCrewProductionForResource("marble", "stone-quarry-marble",
-        "marble", "stonemason", 120, 4, 24);
+    enableCrewProductionForResourceWithSchedule("marble",
+        "stone-quarry-marble", "marble", "stonemason", ([
+            "reserve": 150,
+            "output per cycle": 3,
+            "capacity": 24,
+            "cycle seconds": 100 * 60
+        ]));
 }

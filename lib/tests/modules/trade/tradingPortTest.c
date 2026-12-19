@@ -782,6 +782,69 @@ void LocalMarketMidpointPricesAreSymmetricAndBulkMatchesSequential()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void LocalMarketBulkSalesMatchSequentialAndPreventRoundTripProfit()
+{
+    string oakPath = "/lib/instances/items/materials/wood/oak.c";
+    MarketPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    SecondMarketPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    MarketPort->setPortName("Bulk Sale Test Market");
+    SecondMarketPort->setPortName("Sequential Sale Test Market");
+    MarketPort->configureLocalMarketItemWithBudget(oakPath, 1.0, 3, 25, 0,
+        1000000);
+    SecondMarketPort->configureLocalMarketItemWithBudget(oakPath, 1.0, 3,
+        25, 0, 1000000);
+
+    mapping bulkQuote = MarketPort->quoteLocalMarketOrder(oakPath, 10,
+        "sell");
+    int sequentialTotal = 0;
+    int firstUnitPrice = 0;
+    int lastUnitPrice = 0;
+    for (int i = 0; i < 10; i++)
+    {
+        mapping unitQuote = SecondMarketPort->quoteLocalMarketOrder(oakPath,
+            1, "sell");
+        sequentialTotal += unitQuote["total"];
+        if (i == 0)
+        {
+            firstUnitPrice = unitQuote["total"];
+        }
+        lastUnitPrice = unitQuote["total"];
+        ExpectTrue(SecondMarketPort->settleLocalMarketQuoteForTest(
+            unitQuote["id"]),
+            "Each sequential sale should settle before the next");
+    }
+
+    ExpectEq(bulkQuote["total"], sequentialTotal,
+        "A bulk sale equals sequential fills across the same stock steps");
+    ExpectEq(firstUnitPrice, bulkQuote["first unit price"]);
+    ExpectEq(lastUnitPrice, bulkQuote["last unit price"]);
+    ExpectEq(to_float(bulkQuote["total"]) / 10,
+        bulkQuote["average unit price"]);
+    ExpectTrue(firstUnitPrice > lastUnitPrice,
+        "The shortage premium declines as deliveries raise stock");
+    mapping nextQuote = SecondMarketPort->quoteLocalMarketOrder(oakPath, 1,
+        "sell");
+    ExpectTrue(nextQuote["last unit price"] < lastUnitPrice,
+        "The next marginal unit is cheaper after the bulk delivery");
+
+    destruct(MarketPort);
+    MarketPort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    MarketPort->setPortName("Round Trip Test Market");
+    MarketPort->configureLocalMarketItemWithBudget(oakPath, 1.0, 10, 25, 0,
+        1000000);
+    mapping buyQuote = MarketPort->quoteLocalMarketOrder(oakPath, 10, "buy");
+    ExpectTrue(MarketPort->settleLocalMarketQuoteForTest(buyQuote["id"]));
+    mapping sellQuote = MarketPort->quoteLocalMarketOrder(oakPath, 10,
+        "sell");
+    ExpectTrue(MarketPort->settleLocalMarketQuoteForTest(sellQuote["id"]));
+    ExpectTrue(sellQuote["total"] <= buyQuote["total"],
+        "An immediate buy-back cannot create a market arbitrage profit");
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void LocalMarketSpreadWidensTheBuySellPriceDifference()
 {
     string oakPath = "/lib/instances/items/materials/wood/oak.c";

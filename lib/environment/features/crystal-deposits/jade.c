@@ -45,4 +45,11 @@ public void Setup()
         "A vein of jade runs through the rock here. Some jade remains.",
         ({ "stone", "deposit", "gem" }));
     harvestRequiresTool("jade", "pick axe");
+    enableCrewProductionForResourceWithSchedule("jade", "jade-deposit",
+        "jade", "miner", ([
+            "reserve": 30,
+            "output per cycle": 2,
+            "capacity": 6,
+            "cycle seconds": 3 * 24 * 60 * 60
+        ]));
 }

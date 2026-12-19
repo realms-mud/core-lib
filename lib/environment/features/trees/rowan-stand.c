@@ -88,4 +88,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/rowan-berry.c", 0,
         ({ "berry", "fruit" }));
     limitHarvestBySeason("rowan berry", "autumn");
+    enableCrewProductionForResourceWithSchedule(
+        "rowan", "rowan-stand",
+        "rowan-timber", "forester", ([
+            "reserve": 269,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "rowan berry", "rowan-stand",
+        "rowan-berry-produce", "farmer", ([
+            "reserve": 75,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 108000,
+            "seasons": ({ "autumn" })
+        ]));
 }

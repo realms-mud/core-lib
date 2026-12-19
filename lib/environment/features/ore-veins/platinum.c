@@ -46,4 +46,11 @@ public void Setup()
         "A vein of platinum ore runs through the rock here. Some platinum remains.",
         ({ "ore", "platinum", "vein", "deposit" }));
     harvestRequiresTool("platinum ore", "pick axe");
+    enableCrewProductionForResourceWithSchedule("platinum ore",
+        "platinum-vein", "platinum-ore", "miner", ([
+            "reserve": 12,
+            "output per cycle": 1,
+            "capacity": 3,
+            "cycle seconds": 3 * 24 * 60 * 60
+        ]));
 }

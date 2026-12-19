@@ -31,6 +31,11 @@ public void Setup()
         "/lib/instances/items/materials/stone/flint.c",
         "The flint bed shows fresh, curved fracture scars.");
     harvestRequiresTool("flint", ([ "blueprint": "pick axe" ]));
-    enableCrewProductionForResource("flint", "stone-quarry-flint",
-        "flint", "stonemason", 120, 4, 24);
+    enableCrewProductionForResourceWithSchedule("flint",
+        "stone-quarry-flint", "flint", "stonemason", ([
+            "reserve": 210,
+            "output per cycle": 5,
+            "capacity": 40,
+            "cycle seconds": 80 * 60
+        ]));
 }

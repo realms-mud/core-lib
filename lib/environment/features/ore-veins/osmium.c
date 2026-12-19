@@ -46,4 +46,11 @@ public void Setup()
         "A vein of osmium ore runs through the rock here. Some osmium remains.",
         ({ "ore", "osmium", "vein", "deposit" }));
     harvestRequiresTool("osmium ore", "pick axe");
+    enableCrewProductionForResourceWithSchedule("osmium ore",
+        "osmium-vein", "osmium-ore", "miner", ([
+            "reserve": 6,
+            "output per cycle": 1,
+            "capacity": 2,
+            "cycle seconds": 6 * 24 * 60 * 60
+        ]));
 }

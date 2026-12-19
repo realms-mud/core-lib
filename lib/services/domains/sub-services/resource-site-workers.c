@@ -246,8 +246,67 @@ private nomask int removeWorkerFromFacilityWorkOrders(mapping holdings,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int removeWorkerFromResourceSiteWorkOrders(
+    mapping holdings, string rosterId)
+{
+    int ret = 0;
+    foreach (string location, mapping holding in holdings)
+    {
+        mapping workOrders = holding["resource site work orders"];
+        if (mappingp(workOrders))
+        {
+            foreach (string siteIdentity, mapping workOrder
+                in workOrders)
+            {
+                if (mappingp(workOrder))
+                {
+                    mapping assignedWorkers =
+                        workOrder["assigned workers"];
+                    int removed = 0;
+                    if (mappingp(assignedWorkers))
+                    {
+                        foreach (string role, mixed assignedId
+                            in assignedWorkers)
+                        {
+                            if (assignedId == rosterId)
+                            {
+                                assignedWorkers[role] = 0;
+                                removed = 1;
+                            }
+                        }
+                    }
+                    if (removed)
+                    {
+                        workOrder["last processed"] = time();
+                        if (pointerp(workOrder["seasons"]) &&
+                            sizeof(workOrder["seasons"]))
+                        {
+                            object environmentService =
+                                getService("environment");
+                            if (!objectp(environmentService) ||
+                                !function_exists("worldMinute",
+                                    environmentService))
+                            {
+                                raise_error("Could not reset seasonal "
+                                    "resource site clock after worker "
+                                    "removal.\n");
+                            }
+                            workOrder["last processed world minute"] =
+                                environmentService->worldMinute();
+                            workOrder["seasonal cycle progress"] = 0;
+                        }
+                        ret = 1;
+                    }
+                }
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask int removeWorkerFromFixedEmplacementCrews(
-    mapping holdings, string rosterId, object worker)
+    mapping holdings, string rosterId)
 {
     int ret = 0;
     foreach (string location, mapping holding in holdings)
@@ -271,11 +330,6 @@ private nomask int removeWorkerFromFixedEmplacementCrews(
                         }
                     }
                     assigned[role] = remaining;
-                    if (objectp(worker))
-                    {
-                        worker->releaseDuty("fixed emplacement crew",
-                            "fixed emplacement crew:" + providerKey);
-                    }
                     ret = 1;
                 }
             }
@@ -382,14 +436,17 @@ public nomask int removeHenchmanForPlayer(object player, string location,
     string rosterId = resolvePlayerHenchmanRosterId(henchmen, location, key);
     object worker = stringp(rosterId) ? henchmen[location][rosterId] : 0;
 
-    if (objectp(worker))
+    if (objectp(worker) &&
+        getService("domain")->returnResourceSiteToolsForWorker(player,
+            rosterId, worker))
     {
         getService("domain")->removeHenchmanCommanderAssignmentsForPlayer(
             player, rosterId, worker);
         worker->detachFromLeader();
         m_delete(henchmen[location], rosterId);
         removeWorkerFromFacilityWorkOrders(holdings, rosterId);
-        removeWorkerFromFixedEmplacementCrews(holdings, rosterId, worker);
+        removeWorkerFromResourceSiteWorkOrders(holdings, rosterId);
+        removeWorkerFromFixedEmplacementCrews(holdings, rosterId);
         removeWorkerVehicleAssignments(player, rosterId);
         removeWorkerFromPendingProjects(holdings, rosterId);
         ret = 1;

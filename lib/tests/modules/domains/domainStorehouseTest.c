@@ -803,20 +803,25 @@ void ArgalenStorehouseCargoCanSailToMinlach()
 
     object argalenPort = getService("trading")->getPort("argalach castle");
     mapping routeInfo = argalenPort->getTradeRoutes()["Minlach"] + ([]);
-    routeInfo["days"] = 0;
     routeInfo["danger"] = 0;
+    int departureMinute = getService("environment")->worldMinute();
     string journeyId = operationId(122);
     object travelService = getService("travel");
     ExpectTrue(travelService->beginJourney(Player, journeyId,
         "argalach castle", "Minlach", routeInfo, 0, caravel, ([])));
+    mapping journey = Player->getTravelJourneyState();
+    ExpectEq(departureMinute + (3 * 1440), journey["arrival minute"],
+        "The authored Argalen-Minlach route keeps its three-day duration");
 
     Player->setCurrentLocation("Minlach");
     caravel->setLocation("Minlach");
-    ExpectTrue(travelService->completeJourney(Player, journeyId, 1));
-    mapping journey = Player->getTravelJourneyState();
-    ExpectEq("arrived", journey["status"]);
+    ExpectFalse(travelService->completeJourney(Player, journeyId, 1),
+        "Cargo cannot arrive before the authored route duration elapses");
+    journey = Player->getTravelJourneyState();
+    ExpectEq("departed", journey["status"],
+        "An early arrival attempt must leave the journey in transit");
     ExpectEq(1, caravel->getCargoQuantity(oak),
-        "The loaded holding cargo arrives aboard the caravel");
+        "An early arrival attempt must preserve the loaded cargo");
 }
 
 /////////////////////////////////////////////////////////////////////////////

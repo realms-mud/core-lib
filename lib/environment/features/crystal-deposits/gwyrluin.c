@@ -45,4 +45,11 @@ public void Setup()
         "A vein of gwyrluin runs through the rock here. Some gwyrluin remains.",
         ({ "crystal", "deposit", "gem" }));
     harvestRequiresTool("gwyrluin", "pick axe");
+    enableCrewProductionForResourceWithSchedule("gwyrluin",
+        "gwyrluin-deposit", "gwyrluin", "miner", ([
+            "reserve": 5,
+            "output per cycle": 1,
+            "capacity": 2,
+            "cycle seconds": 12 * 24 * 60 * 60
+        ]));
 }

@@ -92,4 +92,21 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/tamarack-cone.c", 0,
         ({ "cone", "conifer cone" }));
     limitHarvestBySeason("tamarack cone", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "tamarack", "tamarack-stand",
+        "tamarack-timber", "forester", ([
+            "reserve": 269,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "tamarack cone", "tamarack-stand",
+        "tamarack-cone-produce", "farmer", ([
+            "reserve": 40,
+            "output per cycle": 1,
+            "capacity": 8,
+            "cycle seconds": 93600,
+            "seasons": ({ "summer" })
+        ]));
 }

@@ -2,6 +2,8 @@
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD, All rights reserved. See
 //                      the accompanying LICENSE file for details.
 //*****************************************************************************
+#define LEGACY_RESOURCE_SITE_CYCLE_SECONDS (60 * 60)
+
 virtual inherit "/lib/services/domains/sub-services/core.c";
 
 /////////////////////////////////////////////////////////////////////////////
@@ -30,6 +32,65 @@ private nomask int taskWorkerIsProjectBound(mapping projects,
         }
     }
 
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask string resourceSiteToolRequirementDescription(
+    mapping workOrder)
+{
+    string ret = "the required harvesting tool";
+    mixed requirement = workOrder["required equipment"];
+    object limitor = getService("limitor");
+
+    if (mappingp(requirement) && objectp(limitor))
+    {
+        ret = limitor->describeEquipmentRequirement(requirement);
+    }
+    else if (pointerp(requirement) && sizeof(requirement))
+    {
+        if (mappingp(requirement[0]) && objectp(limitor))
+        {
+            string *descriptions = ({});
+            foreach (mapping subRequirement in requirement)
+            {
+                descriptions += ({
+                    limitor->describeEquipmentRequirement(subRequirement)
+                });
+            }
+            ret = implode(descriptions, " and ");
+        }
+        else
+        {
+            ret = implode(requirement, " or ");
+        }
+    }
+    else if (stringp(requirement))
+    {
+        ret = requirement;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int workOrderHasExpiredHireling(object user,
+    mapping workOrder)
+{
+    int ret = 0;
+    mapping assignedWorkers = mappingp(workOrder["assigned workers"]) ?
+        workOrder["assigned workers"] : ([]);
+    string workerRole = stringp(workOrder["worker role"]) ?
+        workOrder["worker role"] : "miner";
+    string *roles = ({ workerRole, "foreman" });
+
+    foreach (string role in roles)
+    {
+        string rosterId = stringp(role) ?
+            assignedWorkers[role] : 0;
+        object worker = stringp(rosterId) ?
+            user->getHenchmanById(rosterId) : 0;
+        ret ||= objectp(worker) && worker->isHirelingExpired();
+    }
     return ret;
 }
 
@@ -69,6 +130,31 @@ private nomask string workOrderProductionStatus(object user, string location,
         {
             ret = "Waiting: output stock is full; transfer stock to resume.";
         }
+        else if (stringp(siteIdentity) &&
+            workOrder["tool requirement configured"] != 1)
+        {
+            ret = "Waiting: the resource-site tool requirement is unknown; "
+                "re-tag the site to refresh its work order.";
+        }
+        else if (workOrderHasExpiredHireling(user, workOrder))
+        {
+            ret = "Waiting: assigned staff have an expired retainer; "
+                "replace the worker.";
+        }
+        else if (stringp(siteIdentity) &&
+            member(workOrder, "required equipment") &&
+            stringp(workOrder["assigned workers"]
+                [workOrder["worker role"]]) &&
+            objectp(user->getHenchmanById(workOrder["assigned workers"]
+                [workOrder["worker role"]])) &&
+            !dueWorkService->domainResourceSiteWorkerHasRequiredEquipment(
+                workOrder, user->getHenchmanById(workOrder["assigned workers"]
+                    [workOrder["worker role"]])))
+        {
+            ret = sprintf("Waiting: equip the assigned worker with %s; "
+                "choose the resource-site tool provision option.",
+                resourceSiteToolRequirementDescription(workOrder));
+        }
         else if (!staffed)
         {
             string role = stringp(siteIdentity) && sizeof(siteIdentity) ?
@@ -89,6 +175,70 @@ private nomask string workOrderProductionStatus(object user, string location,
             outputPerCycle)
         {
             ret = "Waiting: remaining capacity is below one output cycle.";
+        }
+        else if (member(workOrder, "seasons"))
+        {
+            object environmentService = getService("environment");
+            int secondsPerWorldMinute = 0;
+            if (!pointerp(workOrder["seasons"]) ||
+                !sizeof(workOrder["seasons"]))
+            {
+                raise_error("Seasonal resource site work order has an "
+                    "invalid season schedule.\n");
+            }
+            if (!objectp(environmentService) ||
+                !function_exists("worldMinute", environmentService) ||
+                !function_exists("worldMinuteIntervalSeconds",
+                    environmentService) ||
+                !function_exists("seasonalMinutesBetween",
+                    environmentService))
+            {
+                raise_error("Could not check seasonal resource site "
+                    "production status.\n");
+            }
+
+            secondsPerWorldMinute =
+                environmentService->worldMinuteIntervalSeconds();
+            if (secondsPerWorldMinute <= 0)
+            {
+                raise_error("The environment service returned an invalid "
+                    "world minute interval.\n");
+            }
+
+            if (intp(workOrder["last processed world minute"]) &&
+                intp(workOrder["seasonal cycle progress"]))
+            {
+                int currentWorldMinute = environmentService->worldMinute();
+                int lastWorldMinute =
+                    workOrder["last processed world minute"];
+                int elapsedEligibleSeconds =
+                    workOrder["seasonal cycle progress"];
+
+                if (currentWorldMinute >= lastWorldMinute)
+                {
+                    int elapsedSeasonalMinutes =
+                        environmentService->seasonalMinutesBetween(
+                            lastWorldMinute, currentWorldMinute,
+                            workOrder["seasons"]);
+                    elapsedEligibleSeconds +=
+                        elapsedSeasonalMinutes *
+                        secondsPerWorldMinute;
+                }
+
+                int remainingEligibleMinutes =
+                    (cycleSeconds - elapsedEligibleSeconds +
+                        secondsPerWorldMinute - 1) /
+                    secondsPerWorldMinute;
+                ret = elapsedEligibleSeconds >= cycleSeconds ?
+                    "Production catch-up is pending." :
+                    sprintf("Waiting: next production cycle after %d "
+                        "eligible world-minute(s).",
+                        remainingEligibleMinutes);
+            }
+            else
+            {
+                ret = "Waiting: seasonal production clock is initializing.";
+            }
         }
         else
         {
@@ -172,8 +322,16 @@ private void addResourceSiteWorkOrderOptions(object user, string location,
         string foremanName = objectp(assignedForeman) ?
             this_object()->getHenchmanDisplayName(assignedForeman) :
             "unassigned";
+        int cycleSeconds = member(siteOrder, "cycle seconds") &&
+            intp(siteOrder["cycle seconds"]) ?
+            siteOrder["cycle seconds"] :
+            LEGACY_RESOURCE_SITE_CYCLE_SECONDS;
+        int outputPerCycle = member(siteOrder, "output per cycle") &&
+            intp(siteOrder["output per cycle"]) ?
+            siteOrder["output per cycle"] :
+            siteOrder["quantity per hour"];
         string productionStatus = workOrderProductionStatus(user, location,
-            siteIdentity, siteOrder, 3600, siteOrder["quantity per hour"]);
+            siteIdentity, siteOrder, cycleSeconds, outputPerCycle);
 
         state["menu"][to_string(state["next choice"])] = ([
             "name": sprintf("Review Resource Site: %s",
@@ -193,6 +351,26 @@ private void addResourceSiteWorkOrderOptions(object user, string location,
             "canShow": 1
         ]);
         state["next choice"] = state["next choice"] + 1;
+        if (siteOrder["tool requirement configured"] == 1 &&
+            member(siteOrder, "required equipment") &&
+            stringp(workerId) && objectp(assignedWorker) &&
+            !getService("dueWork")->
+                domainResourceSiteWorkerHasRequiredEquipment(siteOrder,
+                    assignedWorker))
+        {
+            state["menu"][to_string(state["next choice"])] = ([
+                "name": sprintf("Provision %s with a matching tool",
+                    workerName),
+                "type": "provision resource site tool",
+                "site identity": siteIdentity,
+                "roster id": workerId,
+                "description": sprintf("Move a matching equipped tool from "
+                    "your inventory to %s for this resource site. It will "
+                    "be returned when the assignment ends.\n", workerName),
+                "canShow": 1
+            ]);
+            state["next choice"] = state["next choice"] + 1;
+        }
         state["menu"][to_string(state["next choice"])] = ([
             "name": sprintf("Manage %s Site Stock and Port Link",
                 siteOrder["resource name"]),

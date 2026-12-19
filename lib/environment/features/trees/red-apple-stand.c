@@ -89,4 +89,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/red-apple.c", 0,
         ({ "apple" }));
     limitHarvestBySeason("red apple", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "red apple tree", "red-apple-stand",
+        "red-apple-tree-timber", "forester", ([
+            "reserve": 241,
+            "output per cycle": 7,
+            "capacity": 45,
+            "cycle seconds": 72000
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "red apple", "red-apple-stand",
+        "red-apple-produce", "farmer", ([
+            "reserve": 30,
+            "output per cycle": 1,
+            "capacity": 9,
+            "cycle seconds": 90000,
+            "seasons": ({ "summer" })
+        ]));
 }

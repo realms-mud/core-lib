@@ -46,4 +46,11 @@ public void Setup()
         "A vein of nurilium ore runs through the rock here. Some nurilium remains.",
         ({ "ore", "nurilium", "vein", "deposit" }));
     harvestRequiresTool("nurilium ore", "pick axe");
+    enableCrewProductionForResourceWithSchedule("nurilium ore",
+        "nurilium-vein", "nurilium-ore", "miner", ([
+            "reserve": 4,
+            "output per cycle": 1,
+            "capacity": 2,
+            "cycle seconds": 6 * 24 * 60 * 60
+        ]));
 }

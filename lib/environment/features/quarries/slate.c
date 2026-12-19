@@ -32,6 +32,11 @@ public void Setup()
         "/lib/instances/items/materials/stone/slate.c",
         "The slate face is scored with a fresh, straight cleavage.");
     harvestRequiresTool("slate", ([ "blueprint": "pick axe" ]));
-    enableCrewProductionForResource("slate", "stone-quarry-slate",
-        "slate", "stonemason", 120, 4, 24);
+    enableCrewProductionForResourceWithSchedule("slate",
+        "stone-quarry-slate", "slate", "stonemason", ([
+            "reserve": 420,
+            "output per cycle": 10,
+            "capacity": 80,
+            "cycle seconds": 45 * 60
+        ]));
 }

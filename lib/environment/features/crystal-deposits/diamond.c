@@ -46,4 +46,11 @@ public void Setup()
         "A deposit of diamond runs through the rock here. Some diamond remains.",
         ({ "crystal", "diamond crystal", "vein", "deposit" }));
     harvestRequiresTool("diamond", "pick axe");
+    enableCrewProductionForResourceWithSchedule("diamond",
+        "diamond-deposit", "diamond", "miner", ([
+            "reserve": 12,
+            "output per cycle": 1,
+            "capacity": 2,
+            "cycle seconds": 7 * 24 * 60 * 60
+        ]));
 }

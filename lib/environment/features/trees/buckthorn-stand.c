@@ -85,4 +85,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/buckthorn-fruit.c", 0,
         ({ "fruit" }));
     limitHarvestBySeason("buckthorn fruit", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "buckthorn", "buckthorn-stand",
+        "buckthorn-timber", "forester", ([
+            "reserve": 213,
+            "output per cycle": 6,
+            "capacity": 40,
+            "cycle seconds": 86400
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "buckthorn fruit", "buckthorn-stand",
+        "buckthorn-fruit-produce", "farmer", ([
+            "reserve": 75,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 64800,
+            "seasons": ({ "summer" })
+        ]));
 }

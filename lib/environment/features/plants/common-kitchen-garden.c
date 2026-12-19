@@ -34,16 +34,40 @@ public void Setup()
         "/lib/instances/items/food/plants/greens/cabbage.c",
         "garden beds with cut cabbage stalks and picked leaves",
         ({ "cabbages" }));
+    enableCrewProductionForResourceWithSchedule("cabbage",
+        "common-kitchen-garden", "garden-cabbage", "farmer", ([
+            "reserve": 48,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 8 * 60 * 60,
+            "seasons": ({ "summer", "autumn" })
+        ]));
     limitHarvestBySeason("cabbage", "summer");
     limitHarvestBySeason("cabbage", "autumn");
     harvestableResource("kale", 6,
         "/lib/instances/items/food/plants/greens/kale.c",
         "garden beds with cut cabbage stalks and picked leaves");
+    enableCrewProductionForResourceWithSchedule("kale",
+        "common-kitchen-garden", "garden-kale", "farmer", ([
+            "reserve": 84,
+            "output per cycle": 3,
+            "capacity": 18,
+            "cycle seconds": 6 * 60 * 60,
+            "seasons": ({ "summer", "autumn" })
+        ]));
     limitHarvestBySeason("kale", "summer");
     limitHarvestBySeason("kale", "autumn");
     harvestableResource("pumpkin", 3,
         "/lib/instances/items/food/plants/fruit/pumpkin.c",
         "a pumpkin bed with severed stalks between the trailing vines",
         ({ "pumpkins" }));
+    enableCrewProductionForResourceWithSchedule("pumpkin",
+        "common-kitchen-garden", "garden-pumpkin", "farmer", ([
+            "reserve": 36,
+            "output per cycle": 1,
+            "capacity": 9,
+            "cycle seconds": 16 * 60 * 60,
+            "seasons": ({ "autumn" })
+        ]));
     limitHarvestBySeason("pumpkin", "autumn");
 }

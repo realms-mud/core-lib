@@ -78,4 +78,21 @@ public void Setup()
         "/lib/instances/items/food/plants/nuts/walnut.c", 0,
         ({ "nut" }));
     limitHarvestBySeason("walnut", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "walnut tree", "walnut-stand",
+        "walnut-tree-timber", "forester", ([
+            "reserve": 274,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "walnut", "walnut-stand",
+        "walnut-produce", "farmer", ([
+            "reserve": 83,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 72000,
+            "seasons": ({ "summer" })
+        ]));
 }

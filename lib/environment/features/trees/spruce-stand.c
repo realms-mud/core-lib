@@ -87,8 +87,42 @@ public void Setup()
         "/lib/instances/items/food/plants/nuts/pine-nut.c", 0,
         ({ "nut", "spruce nut" }));
     limitHarvestBySeason("pine nut", "summer");
-
+    enableCrewProductionForResourceWithSchedule(
+        "spruce", "spruce-stand",
+        "spruce-timber", "forester", ([
+            "reserve": 269,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "spruce cone", "spruce-stand",
+        "spruce-cone-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "pine nut", "spruce-stand",
+        "pine-nut-produce", "farmer", ([
+            "reserve": 83,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 72000,
+            "seasons": ({ "summer" })
+        ]));
     harvestableResource("spruce resin", 15,
         "/lib/instances/items/materials/resin/pine-resin.c", 0,
         ({ "resin", "sap", "pine resin" }));
+    enableCrewProductionForResourceWithSchedule(
+        "spruce resin", "spruce-stand",
+        "spruce-resin-produce", "farmer", ([
+            "reserve": 60,
+            "output per cycle": 1,
+            "capacity": 7,
+            "cycle seconds": 190800
+        ]));
+
 }

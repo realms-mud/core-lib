@@ -38,6 +38,14 @@ public void Setup()
     harvestableResource("ash", 10,
         "/lib/instances/items/materials/wood/ash.c",
         "a managed ash coppice with its winter stems cut");
+    enableCrewProductionForResourceWithSchedule("ash", "ash-coppice",
+        "ash-wood", "forester", ([
+            "reserve": 96,
+            "output per cycle": 3,
+            "capacity": 24,
+            "cycle seconds": 6 * 60 * 60,
+            "seasons": ({ "winter" })
+        ]));
     harvestRequiresTool("ash", "axe");
     limitHarvestBySeason("ash", "winter");
 }

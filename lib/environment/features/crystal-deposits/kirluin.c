@@ -45,4 +45,11 @@ public void Setup()
         "A vein of kirluin runs through the rock here. Some kirluin remains.",
         ({ "crystal", "deposit", "gem" }));
     harvestRequiresTool("kirluin", "pick axe");
+    enableCrewProductionForResourceWithSchedule("kirluin",
+        "kirluin-deposit", "kirluin", "miner", ([
+            "reserve": 4,
+            "output per cycle": 1,
+            "capacity": 1,
+            "cycle seconds": 14 * 24 * 60 * 60
+        ]));
 }

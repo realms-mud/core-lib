@@ -1,14 +1,72 @@
 //*****************************************************************************
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
+#include "/lib/include/inventory.h"
+
 virtual inherit "/lib/services/due-work/domain-production.c";
 
 #define MAX_RESOURCE_SITE_ORDERS_PER_OWNER 64
 #define RUN_INTERVAL 5
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int restoreSavedWorkerEquipment(object worker,
+    mapping record)
+{
+    int ret = mappingp(record["inventory data"]) &&
+        mappingp(record["inventory data"]["inventory"]);
+
+    if (ret)
+    {
+        mapping inventory = record["inventory data"]["inventory"];
+        foreach (string item, mapping itemData in inventory)
+        {
+            if (mappingp(itemData) && itemData["isEquipped"])
+            {
+                object itemObject;
+                mixed errors = catch(itemObject = clone_object(
+                    regreplace(item, "#[0-9]+$", ".c", 1)); nolog);
+                if (!errors && objectp(itemObject))
+                {
+                    itemObject->set("all", itemData["data"]);
+                    errors = catch(move_object(itemObject, worker); nolog);
+                    if (!errors &&
+                        ((member(inherit_list(itemObject),
+                            "/lib/items/armor.c") > -1) ||
+                        (member(inherit_list(itemObject),
+                            "/lib/items/weapon.c") > -1)))
+                    {
+                        string equipString = itemObject->query("name");
+                        if (itemObject->query("equipment locations") ==
+                            Ring2)
+                        {
+                            equipString = "second " + equipString;
+                        }
+                        else if (itemObject->query("blueprint") == "ring")
+                        {
+                            equipString = "first " + equipString;
+                        }
+                        errors = catch(itemObject->equip(equipString);
+                            nolog);
+                    }
+                }
+                if (errors || !objectp(itemObject))
+                {
+                    ret = 0;
+                    if (objectp(itemObject))
+                    {
+                        destruct(itemObject);
+                    }
+                }
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask int savedResourceSiteWorkerIsAssigned(mapping domainData,
-    string location, string rosterId, string role, string siteIdentity)
+    string location, string rosterId, string role, string siteIdentity,
+    mapping workOrder)
 {
     int ret = 0;
     mapping henchmen = mappingp(domainData["henchmen"]) ?
@@ -36,12 +94,28 @@ private nomask int savedResourceSiteWorkerIsAssigned(mapping domainData,
         {
             mapping duty = worker->dutyAssignment();
             ret = worker->rosterId() == rosterId &&
+                !worker->isHirelingExpired() &&
                 worker->type() == role && mappingp(duty) &&
                 duty["duty"] == "harvest site" &&
                 duty["reference"] == "resource site:" + siteIdentity;
+            if (ret && role == workOrder["worker role"])
+            {
+                ret = domainResourceSiteToolRequirementIsConfigured(
+                    workOrder);
+                if (ret && member(workOrder, "required equipment"))
+                {
+                    ret = restoreSavedWorkerEquipment(worker, record) &&
+                        domainResourceSiteWorkerHasRequiredEquipment(
+                            workOrder, worker);
+                }
+            }
         }
         if (objectp(worker))
         {
+            foreach (object item in all_inventory(worker))
+            {
+                destruct(item);
+            }
             destruct(worker);
         }
     }
@@ -64,9 +138,9 @@ private nomask int savedResourceSiteIsStaffed(mapping domainData,
             stringp(foremanId) && sizeof(foremanId) &&
             workerId != foremanId &&
             savedResourceSiteWorkerIsAssigned(domainData, location,
-                workerId, role, siteIdentity) &&
+                workerId, role, siteIdentity, workOrder) &&
             savedResourceSiteWorkerIsAssigned(domainData, location,
-                foremanId, "foreman", siteIdentity);
+                foremanId, "foreman", siteIdentity, workOrder);
     }
     return ret;
 }

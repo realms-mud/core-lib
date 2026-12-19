@@ -46,4 +46,11 @@ public void Setup()
         "A vein of titanium ore runs through the rock here. Some titanium remains.",
         ({ "ore", "titanium", "vein", "deposit" }));
     harvestRequiresTool("titanium ore", "pick axe");
+    enableCrewProductionForResourceWithSchedule("titanium ore",
+        "titanium-vein", "titanium-ore", "miner", ([
+            "reserve": 12,
+            "output per cycle": 1,
+            "capacity": 3,
+            "cycle seconds": 4 * 24 * 60 * 60
+        ]));
 }

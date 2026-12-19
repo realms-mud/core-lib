@@ -86,4 +86,21 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/lacewood-seed-pod.c", 0,
         ({ "seed pod", "pod", "seed" }));
     limitHarvestBySeason("lacewood seed pod", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "lacewood", "lacewood-stand",
+        "lacewood-timber", "forester", ([
+            "reserve": 112,
+            "output per cycle": 3,
+            "capacity": 16,
+            "cycle seconds": 158400
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "lacewood seed pod", "lacewood-stand",
+        "lacewood-seed-pod-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
 }

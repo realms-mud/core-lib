@@ -46,4 +46,11 @@ public void Setup()
         "A vein of magnesium ore runs through the rock here. Some magnesium remains.",
         ({ "ore", "magnesium", "vein", "deposit" }));
     harvestRequiresTool("magnesium ore", "pick axe");
+    enableCrewProductionForResourceWithSchedule("magnesium ore",
+        "magnesium-vein", "magnesium-ore", "miner", ([
+            "reserve": 240,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 60 * 60
+        ]));
 }

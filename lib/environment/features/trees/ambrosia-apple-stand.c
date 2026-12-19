@@ -89,4 +89,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/ambrosia-apple.c", 0,
         ({ "apple" }));
     limitHarvestBySeason("ambrosia apple", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "ambrosia apple tree", "ambrosia-apple-stand",
+        "ambrosia-apple-tree-timber", "forester", ([
+            "reserve": 241,
+            "output per cycle": 7,
+            "capacity": 45,
+            "cycle seconds": 72000
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "ambrosia apple", "ambrosia-apple-stand",
+        "ambrosia-apple-produce", "farmer", ([
+            "reserve": 30,
+            "output per cycle": 1,
+            "capacity": 9,
+            "cycle seconds": 90000,
+            "seasons": ({ "summer" })
+        ]));
 }

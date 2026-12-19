@@ -187,6 +187,39 @@ public nomask int removeHenchmanCommanderAssignmentsForPlayer(object player,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask int clearRemovedDomainUnitCommanderReferencesForPlayer(
+    object player, string location)
+{
+    int ret = 0;
+    mapping holdings = objectp(player) ?
+        player->getDomainHoldingsForService() : 0;
+    mapping roster = objectp(player) ?
+        player->getDomainUnitRosterForService(location) : 0;
+
+    if (mappingp(holdings) && member(holdings, location) &&
+        !stringp(holdings[location]["active domain campaign"]) &&
+        !stringp(holdings[location]["defending domain campaign"]) &&
+        !stringp(holdings[location]["active npc enclave campaign"]) &&
+        mappingp(roster) && mappingp(roster["units"]))
+    {
+        foreach (string unitId, mapping unit in roster["units"])
+        {
+            if (mappingp(unit) && stringp(unit["commander id"]) &&
+                !objectp(player->getHenchmanById(unit["commander id"])))
+            {
+                unit["commander id"] = 0;
+                ret = 1;
+            }
+        }
+        if (ret)
+        {
+            roster["revision"]++;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask int assignDomainUnitCommanderForPlayer(object player,
     string location, string unitId, string rosterId)
 {

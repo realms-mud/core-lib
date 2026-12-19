@@ -593,7 +593,7 @@ void FactionPatrolVictoryUsesItsConfiguredReputationDelta()
         eventData, "victory"));
     ExpectEq(5, eventData["reputation outcomes"]["victory"]);
     ExpectEq(-5, eventData["reputation outcomes"]["defeat"]);
-    ExpectEq(-1, eventData["reputation outcomes"]["retreat"]);
+    ExpectEq(-1, eventData["reputation outcomes"]["escape"]);
     ExpectEq(-1, eventData["reputation outcomes"]["surrender"]);
     ExpectEq(1, getService("travel")->commitJourneyEncounterResult(Player,
         JourneyId, "pirates", "engage", result));
@@ -609,6 +609,26 @@ void FactionPatrolVictoryUsesItsConfiguredReputationDelta()
         "A committed victory cannot award reputation a second time");
     ExpectEq(reputationBefore + 5,
         Player->factionReputationToward(factionPath));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void FactionPatrolAcceptsLegacyRetreatOutcomeSnapshots()
+{
+    string factionPath = "/lib/modules/factions/portAuthorities.c";
+    mapping eventData = ([
+        "provider": "faction patrol",
+        "faction path": factionPath,
+        "reputation outcomes": ([
+            "victory": 5,
+            "defeat": -5,
+            "retreat": -1,
+            "surrender": -1
+        ])
+    ]);
+
+    ExpectEq(-1, getService("travel")->factionPatrolReputationDelta(
+        eventData, "escape"),
+        "Previously saved retreat deltas remain readable as escape");
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -704,6 +724,11 @@ void FactionPatrolEscapeReducesReputation()
     ExpectEq(-1, journey["encounter result"]["faction reputation delta"]);
     ExpectEq(reputationBefore - 1,
         Player->factionReputationToward(factionPath));
+    ExpectEq(0, getService("travel")->commitJourneyEncounterResult(Player,
+        JourneyId, "pirates", "retreat", result),
+        "A committed escape cannot reduce reputation twice");
+    ExpectEq(reputationBefore - 1,
+        Player->factionReputationToward(factionPath));
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -734,6 +759,11 @@ void FactionPatrolSurrenderReducesReputation()
         JourneyId, "pirates", "surrender", result));
     mapping journey = getService("travel")->getPendingJourney(Player);
     ExpectEq(-1, journey["encounter result"]["faction reputation delta"]);
+    ExpectEq(reputationBefore - 1,
+        Player->factionReputationToward(factionPath));
+    ExpectEq(0, getService("travel")->commitJourneyEncounterResult(Player,
+        JourneyId, "pirates", "surrender", result),
+        "A committed surrender cannot reduce reputation twice");
     ExpectEq(reputationBefore - 1,
         Player->factionReputationToward(factionPath));
 }

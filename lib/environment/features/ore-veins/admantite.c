@@ -46,4 +46,11 @@ public void Setup()
         "A vein of admantite ore runs through the rock here. Some admantite remains.",
         ({ "ore", "vein", "deposit", "admantite", "admantite vein", "admantite deposit" }));
     harvestRequiresTool("admantite ore", "pick axe");
+    enableCrewProductionForResourceWithSchedule("admantite ore",
+        "admantite-vein", "admantite-ore", "miner", ([
+            "reserve": 12,
+            "output per cycle": 1,
+            "capacity": 3,
+            "cycle seconds": 4 * 24 * 60 * 60
+        ]));
 }

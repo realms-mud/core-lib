@@ -91,4 +91,30 @@ public void Setup()
         "/lib/instances/items/food/plants/flowers/magnolia-flower.c", 0,
         ({ "flower" }));
     limitHarvestBySeason("magnolia flower", "spring");
+    enableCrewProductionForResourceWithSchedule(
+        "magnolia", "magnolia-stand",
+        "magnolia-timber", "forester", ([
+            "reserve": 297,
+            "output per cycle": 9,
+            "capacity": 55,
+            "cycle seconds": 43200
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "magnolia fruit", "magnolia-stand",
+        "magnolia-fruit-produce", "farmer", ([
+            "reserve": 75,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 64800,
+            "seasons": ({ "summer" })
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "magnolia flower", "magnolia-stand",
+        "magnolia-flower-produce", "farmer", ([
+            "reserve": 58,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 129600,
+            "seasons": ({ "spring" })
+        ]));
 }

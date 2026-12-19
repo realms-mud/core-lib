@@ -306,6 +306,11 @@ private nomask mapping persistPlayerCampaignResolution(object player,
     if (mappingp(updated))
     {
         ret = result;
+        if (result["campaign complete"] &&
+            !settlePlayerCampaignCommanderPostings(player, payload))
+        {
+            ret = 0;
+        }
     }
     else
     {
@@ -316,6 +321,10 @@ private nomask mapping persistPlayerCampaignResolution(object player,
                 result["round id"] &&
             mappingp(refreshed["payload"]["last round result"]) &&
             applyPlayerCampaignOutcome(player, holdings, campaignId,
+                payload + ([
+                    "result": refreshed["payload"]["last round result"]
+                ])) &&
+            settlePlayerCampaignCommanderPostings(player,
                 payload + ([
                     "result": refreshed["payload"]["last round result"]
                 ])) &&
@@ -430,6 +439,7 @@ private nomask mapping resolveCompletedPlayerCampaign(object player,
     mapping ret = 0;
     if (mappingp(payload["result"]) &&
         applyPlayerCampaignOutcome(player, holdings, campaignId, payload) &&
+        settlePlayerCampaignCommanderPostings(player, payload) &&
         player->saveDomainCampaignSnapshotForService())
     {
         ret = payload["result"];

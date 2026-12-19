@@ -35,6 +35,14 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/blackberry.c",
         "a blackberry bramble with picked stems among the thorns",
         ({ "blackberries" }));
+    enableCrewProductionForResourceWithSchedule("blackberry",
+        "blackberry-bramble", "blackberry-fruit", "farmer", ([
+            "reserve": 96,
+            "output per cycle": 2,
+            "capacity": 16,
+            "cycle seconds": 16 * 60 * 60,
+            "seasons": ({ "summer", "autumn" })
+        ]));
     limitHarvestBySeason("blackberry", "summer");
     limitHarvestBySeason("blackberry", "autumn");
 }

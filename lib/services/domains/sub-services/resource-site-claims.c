@@ -1,6 +1,10 @@
 //*****************************************************************************
 // Copyright (c) 2017-2026 - Allen Cummings, RealmsMUD. All rights reserved.
 //*****************************************************************************
+#include "/lib/include/inventory.h"
+
+#define LEGACY_RESOURCE_SITE_CYCLE_SECONDS (60 * 60)
+
 virtual inherit "/lib/services/domains/sub-services/core.c";
 
 private nosave object resourceSiteDataAccess;
@@ -41,6 +45,22 @@ private nomask mixed copyResourceSiteValue(mixed value)
         }
     }
     return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void setResourceSiteToolRequirement(mapping workOrder,
+    mapping site)
+{
+    workOrder["tool requirement configured"] = 1;
+    if (member(site, "required equipment"))
+    {
+        workOrder["required equipment"] =
+            copyResourceSiteValue(site["required equipment"]);
+    }
+    else
+    {
+        m_delete(workOrder, "required equipment");
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -166,6 +186,24 @@ public nomask int consumeManualHarvestReserveForPlayer(object harvester,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int validResourceSiteSeasons(mapping site)
+{
+    int ret = !member(site, "seasons");
+
+    if (!ret && pointerp(site["seasons"]) && sizeof(site["seasons"]))
+    {
+        ret = 1;
+        foreach (mixed season in site["seasons"])
+        {
+            ret &&= stringp(season) &&
+                member(({ "spring", "summer", "autumn", "winter" }),
+                    season) >= 0;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask int validResourceSiteClaim(mapping holdings, object player,
     string location, mapping site)
 {
@@ -184,8 +222,14 @@ private nomask int validResourceSiteClaim(mapping holdings, object player,
         stringp(site["product"]) && sizeof(site["product"]) &&
         stringp(site["worker role"]) && sizeof(site["worker role"]) &&
         intp(site["reserve"]) && site["reserve"] > 0 &&
-        intp(site["quantity per hour"]) && site["quantity per hour"] > 0 &&
+        (intp(site["output per cycle"]) &&
+            site["output per cycle"] > 0 ||
+            intp(site["quantity per hour"]) &&
+            site["quantity per hour"] > 0) &&
+        (!member(site, "cycle seconds") ||
+            intp(site["cycle seconds"]) && site["cycle seconds"] > 0) &&
         intp(site["capacity"]) && site["capacity"] > 0 &&
+        validResourceSiteSeasons(site) &&
         stringp(player->RealName()) &&
         function_exists("snapshotDomainDataForService", player) &&
         function_exists("claimPlayerResourceSite", player);
@@ -194,7 +238,8 @@ private nomask int validResourceSiteClaim(mapping holdings, object player,
 /////////////////////////////////////////////////////////////////////////////
 private nomask mapping createResourceSiteWorkOrder(mapping site)
 {
-    return ([
+    object environmentService = getService("environment");
+    mapping ret = ([
         "version": 1,
         "site identity": site["site identity"],
         "site key": site["site key"],
@@ -206,7 +251,13 @@ private nomask mapping createResourceSiteWorkOrder(mapping site)
         "worker role": site["worker role"],
         "source total": site["reserve"],
         "source remaining": site["reserve"],
-        "quantity per hour": site["quantity per hour"],
+        "output per cycle": member(site, "output per cycle") &&
+            intp(site["output per cycle"]) ?
+            site["output per cycle"] : site["quantity per hour"],
+        "cycle seconds": member(site, "cycle seconds") &&
+            intp(site["cycle seconds"]) ?
+            site["cycle seconds"] :
+            LEGACY_RESOURCE_SITE_CYCLE_SECONDS,
         "stock": 0,
         "capacity": site["capacity"],
         "last processed": time(),
@@ -215,6 +266,42 @@ private nomask mapping createResourceSiteWorkOrder(mapping site)
             "foreman": 0
         ])
     ]);
+    setResourceSiteToolRequirement(ret, site);
+    if (pointerp(site["seasons"]) && sizeof(site["seasons"]))
+    {
+        if (!objectp(environmentService) ||
+            !function_exists("worldMinute", environmentService))
+        {
+            raise_error("Could not initialize seasonal resource site clock.\n");
+        }
+        ret["seasons"] = site["seasons"] + ({});
+        ret["last processed world minute"] =
+            environmentService->worldMinute();
+        ret["seasonal cycle progress"] = 0;
+    }
+    if (intp(site["quantity per hour"]))
+    {
+        ret["quantity per hour"] = site["quantity per hour"];
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void resetResourceSiteProductionClock(mapping workOrder)
+{
+    workOrder["last processed"] = time();
+    if (pointerp(workOrder["seasons"]) && sizeof(workOrder["seasons"]))
+    {
+        object environmentService = getService("environment");
+        if (!objectp(environmentService) ||
+            !function_exists("worldMinute", environmentService))
+        {
+            raise_error("Could not reset seasonal resource site clock.\n");
+        }
+        workOrder["last processed world minute"] =
+            environmentService->worldMinute();
+        workOrder["seasonal cycle progress"] = 0;
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -234,8 +321,9 @@ public nomask int claimResourceSite(mapping holdings, object player,
         mapping previous = member(orders, identity) ?
             copyResourceSiteValue(orders[identity]) : 0;
         int existed = mappingp(previous);
-        mapping order = existed ? previous :
+        mapping order = existed ? copyResourceSiteValue(previous) :
             createResourceSiteWorkOrder(site);
+        setResourceSiteToolRequirement(order, site);
         orders[identity] = order;
         mapping snapshot = player->snapshotDomainDataForService();
         if (player->claimPlayerResourceSite(player->RealName(), identity,
@@ -251,6 +339,10 @@ public nomask int claimResourceSite(mapping holdings, object player,
                 m_delete(holdings[location],
                     "resource site work orders");
             }
+        }
+        else
+        {
+            orders[identity] = previous;
         }
     }
     return ret;
@@ -316,6 +408,193 @@ private nomask int resourceSiteWorkerCanBeAssigned(mapping holdings,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int resourceSiteItemIsEquipment(object item)
+{
+    return objectp(item) &&
+        member(inherit_list(item), "/lib/items/equipment.c") >= 0;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int resourceSiteEquipmentMatchesType(object item,
+    string type)
+{
+    int ret = objectp(item) &&
+        (item->query("weapon type") == type ||
+            item->query("armor type") == type ||
+            item->query("instrument type") == type ||
+            item->query("crafting tool") == type);
+
+    if (objectp(item) && !ret)
+    {
+        object materials = getService("materials");
+        ret = objectp(materials) &&
+            member(materials->slotsUsedByItemMask(
+                item->query("equipment locations")), type) >= 0;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int resourceSiteEquipmentMatchesRequirement(object item,
+    mapping requirement)
+{
+    int ret = objectp(item) && mappingp(requirement);
+    object materials = getService("materials");
+
+    if (ret && member(requirement, "slot"))
+    {
+        ret = objectp(materials) &&
+            member(materials->slotsUsedByItemMask(
+                item->query("equipment locations")),
+                requirement["slot"]) >= 0;
+    }
+    foreach (string field in ({ "blueprint", "type" }))
+    {
+        if (ret && member(requirement, field))
+        {
+            mixed configured = requirement[field];
+            string *values = pointerp(configured) ? configured :
+                ({ configured });
+            int matches = 0;
+            foreach (string value in values)
+            {
+                matches ||= field == "blueprint" ?
+                    item->query("blueprint") == value :
+                    resourceSiteEquipmentMatchesType(item, value);
+            }
+            ret &&= matches;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int resourceSiteEquipmentMatches(object item,
+    mixed requirement)
+{
+    int ret = 0;
+
+    if (mappingp(requirement))
+    {
+        ret = resourceSiteEquipmentMatchesRequirement(item, requirement);
+    }
+    else if (pointerp(requirement) && sizeof(requirement))
+    {
+        if (mappingp(requirement[0]))
+        {
+            ret = 1;
+            foreach (mapping subRequirement in requirement)
+            {
+                ret &&= resourceSiteEquipmentMatchesRequirement(item,
+                    subRequirement);
+            }
+        }
+        else
+        {
+            foreach (string type in requirement)
+            {
+                ret ||= resourceSiteEquipmentMatchesType(item, type);
+            }
+        }
+    }
+    else if (stringp(requirement))
+    {
+        ret = resourceSiteEquipmentMatchesType(item, requirement);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int resourceSiteWorkerHasRequiredEquipment(
+    mapping workOrder, object worker)
+{
+    int ret = mappingp(workOrder) &&
+        workOrder["tool requirement configured"] == 1 &&
+        objectp(worker);
+
+    if (ret && member(workOrder, "required equipment"))
+    {
+        mixed requirement = workOrder["required equipment"];
+        if (mappingp(requirement))
+        {
+            ret = worker->usingEquipmentMatching(requirement);
+        }
+        else if (pointerp(requirement) && sizeof(requirement) &&
+            mappingp(requirement[0]))
+        {
+            foreach (mapping subRequirement in requirement)
+            {
+                ret &&= worker->usingEquipmentMatching(subRequirement);
+            }
+        }
+        else if (pointerp(requirement))
+        {
+            ret = 0;
+            foreach (string type in requirement)
+            {
+                ret ||= worker->usingEquipmentOfType(type);
+            }
+        }
+        else if (stringp(requirement))
+        {
+            ret = worker->usingEquipmentOfType(requirement);
+        }
+        else
+        {
+            ret = 0;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int persistResourceSiteToolState(object player)
+{
+    int ret = 0;
+    if (objectp(player) &&
+        function_exists("persistPlayerState", player))
+    {
+        mixed saveError = catch(ret = player->persistPlayerState(({}));
+            nolog);
+        if (saveError)
+        {
+            ret = 0;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask mapping resourceSiteWorkOrderSnapshot(mapping holdings,
+    string location, string siteIdentity)
+{
+    mapping ret = 0;
+    if (mappingp(holdings[location]
+        ["resource site work orders"]))
+    {
+        mapping workOrders = holdings[location]
+            ["resource site work orders"];
+        if (mappingp(workOrders[siteIdentity]))
+        {
+            ret = copyResourceSiteValue(workOrders[siteIdentity]);
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void restoreResourceSiteWorkOrder(mapping holdings,
+    string location, string siteIdentity, mapping snapshot)
+{
+    if (mappingp(holdings[location]
+        ["resource site work orders"]) && mappingp(snapshot))
+    {
+        holdings[location]["resource site work orders"][siteIdentity] =
+            copyResourceSiteValue(snapshot);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask mapping assignResourceSiteWorker(mapping holdings,
     mapping henchmen, object player, string location, string siteIdentity,
     string rosterId)
@@ -348,7 +627,7 @@ public nomask mapping assignResourceSiteWorker(mapping holdings,
                 worker->assignDuty("harvest site", reference))
             {
                 workOrder["assigned workers"][slot] = rosterId;
-                workOrder["last processed"] = time();
+                resetResourceSiteProductionClock(workOrder);
                 ret["success"] = 1;
                 ret["changed"] = 1;
             }
@@ -388,7 +667,7 @@ public nomask int releaseResourceSiteWorker(mapping holdings,
                 resourceSiteDutyReference(siteIdentity)))
         {
             workOrder["assigned workers"][slot] = 0;
-            workOrder["last processed"] = time();
+            resetResourceSiteProductionClock(workOrder);
             ret = 1;
         }
     }
@@ -428,18 +707,292 @@ public nomask int assignHenchmanToResourceSiteForPlayer(object player,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int resourceSiteToolTransferNeedsReconnect(object player)
+{
+    int ret = objectp(player) &&
+        function_exists("domainStorehouseTransferNeedsReconnect", player) &&
+        player->domainStorehouseTransferNeedsReconnect();
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void restoreResourceSiteToolToOwner(object player,
+    object worker, object item, int wasEquipped, mixed originalMarker,
+    object *previouslyEquipped)
+{
+    if (objectp(item))
+    {
+        if (objectp(worker) && worker->isEquipped(item))
+        {
+            worker->unequip(item, Silently);
+        }
+        if (stringp(originalMarker))
+        {
+            item->set("resource site provision id", originalMarker);
+        }
+        else
+        {
+            item->unset("resource site provision id");
+        }
+        move_object(item, player);
+        if (wasEquipped && !player->isEquipped(item))
+        {
+            player->equip(item);
+        }
+        foreach (object previousItem in previouslyEquipped)
+        {
+            if (objectp(previousItem) && !worker->isEquipped(previousItem))
+            {
+                worker->equip(previousItem);
+            }
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int provisionHenchmanForResourceSiteForPlayer(
+    object player, string location, string siteIdentity, string rosterId)
+{
+    int ret = 0;
+    mapping holdings = objectp(player) ?
+        player->getDomainHoldingsForService() : 0;
+
+    if (playerOwnsResourceSiteHolding(player, location) &&
+        !resourceSiteToolTransferNeedsReconnect(player) &&
+        stringp(siteIdentity) && stringp(rosterId) &&
+        mappingp(holdings[location]["resource site work orders"]) &&
+        mappingp(holdings[location]["resource site work orders"]
+            [siteIdentity]))
+    {
+        mapping workOrder = holdings[location]
+            ["resource site work orders"][siteIdentity];
+        object worker = player->getHenchmanById(rosterId);
+        string role = workOrder["worker role"];
+        mapping duty = objectp(worker) ? worker->dutyAssignment() : 0;
+        if (objectp(worker))
+        {
+            getService("dueWork")->
+                domainResourceSiteWorkerHasRequiredEquipment(workOrder,
+                    worker);
+        }
+        mixed requirement = workOrder["required equipment"];
+
+        if (workOrder["tool requirement configured"] == 1 &&
+            member(workOrder, "required equipment") &&
+            workOrder["assigned workers"][role] == rosterId &&
+            objectp(worker) && worker->type() == role &&
+            mappingp(duty) && duty["duty"] == "harvest site" &&
+            duty["reference"] == resourceSiteDutyReference(siteIdentity) &&
+            (!mappingp(workOrder["provisioned tools"]) ||
+                !member(workOrder["provisioned tools"], rosterId)) &&
+            !resourceSiteWorkerHasRequiredEquipment(workOrder, worker) &&
+            getService("limitor")->validLimitor(
+                ([ "equipment": requirement ])))
+        {
+            object item = 0;
+            foreach (object inventoryItem in all_inventory(player))
+            {
+                if (!objectp(item) &&
+                    resourceSiteItemIsEquipment(inventoryItem) &&
+                    !stringp(inventoryItem->query(
+                        "resource site provision id")) &&
+                    resourceSiteEquipmentMatches(inventoryItem,
+                        requirement))
+                {
+                    item = inventoryItem;
+                }
+            }
+
+            if (objectp(item))
+            {
+                mapping original = resourceSiteWorkOrderSnapshot(holdings,
+                    location, siteIdentity);
+                int wasEquipped = player->isEquipped(item);
+                mixed originalMarker =
+                    item->query("resource site provision id");
+                object *previouslyEquipped = ({});
+                foreach (object workerItem in all_inventory(worker))
+                {
+                    if (worker->isEquipped(workerItem))
+                    {
+                        previouslyEquipped += ({ workerItem });
+                    }
+                }
+                int canTransfer = !wasEquipped || player->unequip(item);
+
+                if (canTransfer)
+                {
+                    move_object(item, worker);
+                    item->set("resource site provision id",
+                        sprintf("%s|%s|%d|%d", siteIdentity, rosterId,
+                            time(), random(1000000000)));
+                    if (worker->equip(item) &&
+                        resourceSiteWorkerHasRequiredEquipment(workOrder,
+                            worker))
+                    {
+                        string token =
+                            item->query("resource site provision id");
+                        if (!mappingp(workOrder["provisioned tools"]))
+                        {
+                            workOrder["provisioned tools"] = ([]);
+                        }
+                        workOrder["provisioned tools"][rosterId] = token;
+                        if (persistResourceSiteToolState(player))
+                        {
+                            ret = 1;
+                        }
+                    }
+
+                    if (!ret)
+                    {
+                        restoreResourceSiteWorkOrder(holdings, location,
+                            siteIdentity, original);
+                        restoreResourceSiteToolToOwner(player, worker, item,
+                            wasEquipped, originalMarker,
+                            previouslyEquipped);
+                    }
+                }
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask mapping returnProvisionedResourceSiteTool(object player,
+    object worker, mapping workOrder, string rosterId)
+{
+    mapping ret = ([ "success": 1, "had tool": 0 ]);
+    mapping provisioned = mappingp(workOrder["provisioned tools"]) ?
+        workOrder["provisioned tools"] : ([]);
+    string token = provisioned[rosterId];
+
+    if (stringp(token))
+    {
+        foreach (object item in all_inventory(worker))
+        {
+            if (!ret["had tool"] &&
+                item->query("resource site provision id") == token)
+            {
+                ret["had tool"] = 1;
+                ret["item"] = item;
+                ret["was equipped"] = worker->isEquipped(item);
+                ret["marker"] = token;
+
+                if (ret["was equipped"] && !worker->unequip(item))
+                {
+                    ret["success"] = 0;
+                }
+                else
+                {
+                    item->unset("resource site provision id");
+                    move_object(item, player);
+                }
+            }
+        }
+        if (ret["success"])
+        {
+            m_delete(provisioned, rosterId);
+            if (!sizeof(provisioned))
+            {
+                m_delete(workOrder, "provisioned tools");
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void restoreProvisionedResourceSiteTool(object player,
+    object worker, mapping state)
+{
+    if (mappingp(state) && state["had tool"] &&
+        objectp(state["item"]))
+    {
+        object item = state["item"];
+        move_object(item, worker);
+        item->set("resource site provision id", state["marker"]);
+        if (state["was equipped"] && !worker->isEquipped(item))
+        {
+            worker->equip(item);
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int returnResourceSiteToolsForWorker(object player,
+    string rosterId, object worker)
+{
+    int ret = objectp(player) && objectp(worker) &&
+        stringp(rosterId) && sizeof(rosterId);
+    mapping holdings = objectp(player) ?
+        player->getDomainHoldingsForService() : 0;
+
+    if (ret && mappingp(holdings))
+    {
+        foreach (string location, mapping holding in holdings)
+        {
+            mapping orders = holding["resource site work orders"];
+            if (mappingp(orders))
+            {
+                foreach (string siteIdentity, mapping workOrder in orders)
+                {
+                    if (mappingp(workOrder) &&
+                        mappingp(workOrder["provisioned tools"]) &&
+                        member(workOrder["provisioned tools"], rosterId))
+                    {
+                        mapping state = returnProvisionedResourceSiteTool(
+                            player, worker, workOrder, rosterId);
+                        ret &&= state["success"];
+                    }
+                }
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask int releaseHenchmanFromResourceSiteForPlayer(object player,
     string location, string siteIdentity, string rosterId)
 {
     int ret = 0;
     if (playerOwnsResourceSiteHolding(player, location))
     {
-        ret = releaseResourceSiteWorker(player->getDomainHoldingsForService(),
-            player->getDomainHenchmenForService(), player, location,
-            siteIdentity, rosterId);
-        if (ret)
+        mapping holdings = player->getDomainHoldingsForService();
+        mapping snapshot = resourceSiteWorkOrderSnapshot(holdings,
+            location, siteIdentity);
+        mapping workOrder = mappingp(snapshot) ?
+            holdings[location]["resource site work orders"][siteIdentity] :
+            0;
+        object worker = objectp(player) ?
+            player->getHenchmanById(rosterId) : 0;
+        mapping toolState = mappingp(workOrder) && objectp(worker) ?
+            returnProvisionedResourceSiteTool(player, worker, workOrder,
+                rosterId) : ([ "success": 1, "had tool": 0 ]);
+
+        if (mappingp(workOrder) && toolState["success"])
         {
-            player->persistDomainFacilityStateForService();
+            ret = releaseResourceSiteWorker(holdings,
+                player->getDomainHenchmenForService(), player, location,
+                siteIdentity, rosterId);
+            if (ret)
+            {
+                ret = persistResourceSiteToolState(player);
+            }
+            if (!ret)
+            {
+                restoreResourceSiteWorkOrder(holdings, location,
+                    siteIdentity, snapshot);
+                if (objectp(worker) &&
+                    !mappingp(worker->dutyAssignment()))
+                {
+                    worker->assignDuty("harvest site",
+                        resourceSiteDutyReference(siteIdentity));
+                }
+                restoreProvisionedResourceSiteTool(player, worker,
+                    toolState);
+            }
         }
     }
     return ret;

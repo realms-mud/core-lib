@@ -85,4 +85,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/pear.c", 0,
         ({ "fruit" }));
     limitHarvestBySeason("pear", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "pear tree", "pear-stand",
+        "pear-tree-timber", "forester", ([
+            "reserve": 274,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "pear", "pear-stand",
+        "pear-produce", "farmer", ([
+            "reserve": 30,
+            "output per cycle": 1,
+            "capacity": 9,
+            "cycle seconds": 90000,
+            "seasons": ({ "summer" })
+        ]));
 }

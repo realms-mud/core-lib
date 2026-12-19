@@ -82,8 +82,33 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/willow-catkin.c", 0,
         ({ "catkin" }));
     limitHarvestBySeason("willow catkin", "summer");
-
+    enableCrewProductionForResourceWithSchedule(
+        "willow", "willow-stand",
+        "willow-timber", "forester", ([
+            "reserve": 297,
+            "output per cycle": 9,
+            "capacity": 55,
+            "cycle seconds": 43200
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "willow catkin", "willow-stand",
+        "willow-catkin-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
     harvestableResource("willow bark", 25,
         "/lib/instances/items/food/plants/bark/willow-bark.c", 0,
         ({ "bark" }));
+    enableCrewProductionForResourceWithSchedule(
+        "willow bark", "willow-stand",
+        "willow-bark-produce", "farmer", ([
+            "reserve": 75,
+            "output per cycle": 1,
+            "capacity": 12,
+            "cycle seconds": 172800
+        ]));
+
 }

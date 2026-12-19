@@ -87,4 +87,21 @@ public void Setup()
         "/lib/instances/items/food/plants/nuts/hazelnut.c", 0,
         ({ "nut" }));
     limitHarvestBySeason("hazelnut", "autumn");
+    enableCrewProductionForResourceWithSchedule(
+        "hazel", "hazel-stand",
+        "hazel-timber", "forester", ([
+            "reserve": 269,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "hazelnut", "hazel-stand",
+        "hazelnut-produce", "farmer", ([
+            "reserve": 83,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 115200,
+            "seasons": ({ "autumn" })
+        ]));
 }

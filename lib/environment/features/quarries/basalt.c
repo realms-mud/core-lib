@@ -32,6 +32,11 @@ public void Setup()
         "/lib/instances/items/materials/stone/basalt.c",
         "Freshly split basalt shows a dark, glassy edge.");
     harvestRequiresTool("basalt", ([ "blueprint": "pick axe" ]));
-    enableCrewProductionForResource("basalt", "stone-quarry-basalt",
-        "basalt", "stonemason", 120, 4, 24);
+    enableCrewProductionForResourceWithSchedule("basalt",
+        "stone-quarry-basalt", "basalt", "stonemason", ([
+            "reserve": 330,
+            "output per cycle": 13,
+            "capacity": 104,
+            "cycle seconds": 75 * 60
+        ]));
 }

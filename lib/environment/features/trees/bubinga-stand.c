@@ -85,4 +85,21 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/bubinga-seed-pod.c", 0,
         ({ "seed pod", "pod", "seed" }));
     limitHarvestBySeason("bubinga seed pod", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "bubinga", "bubinga-stand",
+        "bubinga-timber", "forester", ([
+            "reserve": 102,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 230400
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "bubinga seed pod", "bubinga-stand",
+        "bubinga-seed-pod-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
 }

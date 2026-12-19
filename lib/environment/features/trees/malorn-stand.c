@@ -90,4 +90,30 @@ public void Setup()
         "/lib/instances/items/food/plants/flowers/malorn-flower.c", 0,
         ({ "flower" }));
     limitHarvestBySeason("malorn flower", "spring");
+    enableCrewProductionForResourceWithSchedule(
+        "malorn", "malorn-stand",
+        "malorn-timber", "forester", ([
+            "reserve": 19,
+            "output per cycle": 1,
+            "capacity": 8,
+            "cycle seconds": 604800
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "malorn fruit", "malorn-stand",
+        "malorn-fruit-produce", "farmer", ([
+            "reserve": 75,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 64800,
+            "seasons": ({ "summer" })
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "malorn flower", "malorn-stand",
+        "malorn-flower-produce", "farmer", ([
+            "reserve": 58,
+            "output per cycle": 2,
+            "capacity": 14,
+            "cycle seconds": 129600,
+            "seasons": ({ "spring" })
+        ]));
 }

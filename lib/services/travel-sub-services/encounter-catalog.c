@@ -88,7 +88,7 @@ private nomask mapping encounterDefinitions()
             "reputation outcomes": ([
                 "victory": 5,
                 "defeat": -5,
-                "retreat": -1,
+                "escape": -1,
                 "surrender": -1
             ]),
             "peaceful options": ({ "bribe", "retreat" })
@@ -466,7 +466,7 @@ public nomask string factionPatrolReputationOutcome(mapping result)
                     intp(result["continues"]) &&
                     result["continues"] == 1)
                 {
-                    ret = "retreat";
+                    ret = "escape";
                 }
                 break;
             }
@@ -496,18 +496,25 @@ public nomask int factionPatrolReputationDelta(mapping eventData,
         definition["reputation outcomes"] : 0;
     mapping eventOutcomes = mappingp(eventData) ?
         eventData["reputation outcomes"] : 0;
+    int configuredDelta = mappingp(configuredOutcomes) &&
+        stringp(outcome) ? configuredOutcomes[outcome] : 0;
+    int eventDelta = mappingp(eventOutcomes) &&
+        stringp(outcome) ? eventOutcomes[outcome] : 0;
+
+    if (outcome == "escape" && mappingp(eventOutcomes) &&
+        !member(eventOutcomes, outcome))
+    {
+        eventDelta = eventOutcomes["retreat"];
+    }
 
     if (mappingp(eventData) &&
         eventData["provider"] == "faction patrol" &&
         stringp(eventData["faction path"]) &&
         sizeof(eventData["faction path"]) &&
-        stringp(outcome) && mappingp(configuredOutcomes) &&
-        mappingp(eventOutcomes) &&
-        intp(configuredOutcomes[outcome]) &&
-        intp(eventOutcomes[outcome]) &&
-        configuredOutcomes[outcome] == eventOutcomes[outcome])
+        stringp(outcome) && intp(configuredDelta) &&
+        intp(eventDelta) && configuredDelta == eventDelta)
     {
-        ret = configuredOutcomes[outcome];
+        ret = configuredDelta;
     }
     return ret;
 }

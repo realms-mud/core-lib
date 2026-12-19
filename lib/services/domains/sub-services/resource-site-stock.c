@@ -52,6 +52,57 @@ private nomask mapping getFacilityStockWorkOrder(mapping holdings,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask mapping seasonalProductionClockState(mapping workOrder)
+{
+    return ([
+        "had world minute": member(workOrder,
+            "last processed world minute"),
+        "world minute": workOrder["last processed world minute"],
+        "had progress": member(workOrder, "seasonal cycle progress"),
+        "progress": workOrder["seasonal cycle progress"]
+    ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void resetSeasonalProductionClock(mapping workOrder)
+{
+    if (pointerp(workOrder["seasons"]) && sizeof(workOrder["seasons"]))
+    {
+        object environmentService = getService("environment");
+        if (!objectp(environmentService) ||
+            !function_exists("worldMinute", environmentService))
+        {
+            raise_error("Could not reset seasonal resource site clock.\n");
+        }
+        workOrder["last processed world minute"] =
+            environmentService->worldMinute();
+        workOrder["seasonal cycle progress"] = 0;
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void restoreSeasonalProductionClock(mapping workOrder,
+    mapping state)
+{
+    if (state["had world minute"])
+    {
+        workOrder["last processed world minute"] = state["world minute"];
+    }
+    else
+    {
+        m_delete(workOrder, "last processed world minute");
+    }
+    if (state["had progress"])
+    {
+        workOrder["seasonal cycle progress"] = state["progress"];
+    }
+    else
+    {
+        m_delete(workOrder, "seasonal cycle progress");
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask int validFacilityPortConfiguration(object player,
     string location, string portName, object warehouseService)
 {
@@ -86,7 +137,7 @@ private nomask int rollbackFacilityStockTransfer(object player,
     mapping workOrder, object warehouseService, string itemBlueprint,
     int quantity, string portName, int originalStock,
     int resetProductionClock, mixed originalLastProcessed, mapping receipts,
-    string transferId, int hadReceipts)
+    string transferId, int hadReceipts, mapping seasonalClock)
 {
     int rolledBack = 0;
     workOrder["stock"] = originalStock;
@@ -94,6 +145,7 @@ private nomask int rollbackFacilityStockTransfer(object player,
     {
         workOrder["last processed"] = originalLastProcessed;
     }
+    restoreSeasonalProductionClock(workOrder, seasonalClock);
     m_delete(receipts, transferId);
     if (!hadReceipts && !sizeof(receipts))
     {
@@ -120,7 +172,8 @@ private nomask mapping applyFacilityStockTransfer(mapping workOrder,
         "reset production clock": intp(workOrder["last processed"]),
         "last processed": intp(workOrder["last processed"]) ?
             workOrder["last processed"] : 0,
-        "had receipts": mappingp(workOrder["stock transfer receipts"])
+        "had receipts": mappingp(workOrder["stock transfer receipts"]),
+        "seasonal clock": seasonalProductionClockState(workOrder)
     ]);
 
     workOrder["stock"] -= quantity;
@@ -128,6 +181,7 @@ private nomask mapping applyFacilityStockTransfer(mapping workOrder,
     {
         workOrder["last processed"] = time();
     }
+    resetSeasonalProductionClock(workOrder);
     if (!ret["had receipts"])
     {
         workOrder["stock transfer receipts"] = ret["receipts"];
@@ -162,7 +216,8 @@ private nomask int commitFacilityStockTransfer(object player,
             rollbackFacilityStockTransfer(player, workOrder, warehouseService,
                 itemBlueprint, quantity, portName, state["stock"],
                 state["reset production clock"], state["last processed"],
-                state["receipts"], transferId, state["had receipts"]);
+                state["receipts"], transferId, state["had receipts"],
+                state["seasonal clock"]);
         }
     }
     return ret;
@@ -339,7 +394,7 @@ private nomask int rollbackFacilityStorehouseTransfer(object player,
     string location, mapping originalStorehouse, mapping workOrder,
     int originalStock, int hadLastProcessed, mixed originalLastProcessed,
     int hadReceipts, mapping originalReceipts, int hadReceiptOrder,
-    string *originalReceiptOrder)
+    string *originalReceiptOrder, mapping seasonalClock)
 {
     int ret = player->setDomainStorehouseInventoryForService(location,
         originalStorehouse);
@@ -352,6 +407,7 @@ private nomask int rollbackFacilityStorehouseTransfer(object player,
     {
         m_delete(workOrder, "last processed");
     }
+    restoreSeasonalProductionClock(workOrder, seasonalClock);
     if (hadReceipts)
     {
         workOrder["storehouse transfer receipts"] = originalReceipts;
@@ -413,6 +469,8 @@ private nomask int commitFacilityStorehouseTransfer(object player,
             pointerp(workOrder["storehouse transfer receipt order"]);
         int hadLastProcessed = member(workOrder, "last processed");
         mixed originalLastProcessed = workOrder["last processed"];
+        mapping originalSeasonalClock =
+            seasonalProductionClockState(workOrder);
         int originalStock = workOrder["stock"];
 
         inventory[itemBlueprint] = member(inventory, itemBlueprint) ?
@@ -428,6 +486,7 @@ private nomask int commitFacilityStorehouseTransfer(object player,
             {
                 workOrder["last processed"] = time();
             }
+            resetSeasonalProductionClock(workOrder);
             recordFacilityStorehouseTransfer(workOrder, transferId,
                 itemBlueprint, quantity, location);
             ret = player->persistDomainStockStateForService();
@@ -437,7 +496,7 @@ private nomask int commitFacilityStorehouseTransfer(object player,
                     originalStorehouse, workOrder, originalStock,
                     hadLastProcessed, originalLastProcessed, hadReceipts,
                     originalReceipts, hadReceiptOrder,
-                    originalReceiptOrder);
+                    originalReceiptOrder, originalSeasonalClock);
             }
         }
     }

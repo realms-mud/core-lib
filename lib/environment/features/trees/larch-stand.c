@@ -86,4 +86,21 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/larch-cone.c", 0,
         ({ "cone", "conifer cone" }));
     limitHarvestBySeason("larch cone", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "larch", "larch-stand",
+        "larch-timber", "forester", ([
+            "reserve": 269,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "larch cone", "larch-stand",
+        "larch-cone-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
 }

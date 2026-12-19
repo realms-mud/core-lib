@@ -85,4 +85,21 @@ public void Setup()
         "/lib/instances/items/food/plants/seeds/poplar-catkin.c", 0,
         ({ "catkin" }));
     limitHarvestBySeason("poplar catkin", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "poplar", "poplar-stand",
+        "poplar-timber", "forester", ([
+            "reserve": 297,
+            "output per cycle": 9,
+            "capacity": 55,
+            "cycle seconds": 43200
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "poplar catkin", "poplar-stand",
+        "poplar-catkin-produce", "farmer", ([
+            "reserve": 50,
+            "output per cycle": 2,
+            "capacity": 12,
+            "cycle seconds": 86400,
+            "seasons": ({ "summer" })
+        ]));
 }

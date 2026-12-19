@@ -46,4 +46,11 @@ public void Setup()
         "A vein of melynuin runs through the rock here. Some melynuin remains.",
         ({ "crystal", "deposit", "gem" }));
     harvestRequiresTool("melynuin", "pick axe");
+    enableCrewProductionForResourceWithSchedule("melynuin",
+        "melynuin-deposit", "melynuin", "miner", ([
+            "reserve": 5,
+            "output per cycle": 1,
+            "capacity": 2,
+            "cycle seconds": 12 * 24 * 60 * 60
+        ]));
 }

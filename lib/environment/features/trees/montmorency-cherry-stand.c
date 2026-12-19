@@ -90,4 +90,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/montmorency-cherry.c", 0,
         ({ "cherry", "fruit" }));
     limitHarvestBySeason("montmorency cherry", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "montmorency cherry tree", "montmorency-cherry-stand",
+        "montmorency-cherry-tree-timber", "forester", ([
+            "reserve": 218,
+            "output per cycle": 6,
+            "capacity": 40,
+            "cycle seconds": 86400
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "montmorency cherry", "montmorency-cherry-stand",
+        "montmorency-cherry-produce", "farmer", ([
+            "reserve": 60,
+            "output per cycle": 1,
+            "capacity": 9,
+            "cycle seconds": 72000,
+            "seasons": ({ "summer" })
+        ]));
 }

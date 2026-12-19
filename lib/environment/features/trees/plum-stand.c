@@ -85,4 +85,21 @@ public void Setup()
         "/lib/instances/items/food/plants/fruit/plum.c", 0,
         ({ "fruit" }));
     limitHarvestBySeason("plum", "summer");
+    enableCrewProductionForResourceWithSchedule(
+        "plum tree", "plum-stand",
+        "plum-tree-timber", "forester", ([
+            "reserve": 274,
+            "output per cycle": 8,
+            "capacity": 50,
+            "cycle seconds": 57600
+        ]));
+    enableCrewProductionForResourceWithSchedule(
+        "plum", "plum-stand",
+        "plum-produce", "farmer", ([
+            "reserve": 30,
+            "output per cycle": 1,
+            "capacity": 9,
+            "cycle seconds": 90000,
+            "seasons": ({ "summer" })
+        ]));
 }
