@@ -872,36 +872,92 @@ public nomask object getExistingDomainRegion(string location)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public nomask int canUseDomainEntryKey(string location)
+private nomask mapping domainEntryKeyProjection(string location)
 {
-    int ret = 0;
+    mapping ret = 0;
+    object selectedRegion = 0;
+    string selectedOwner = 0;
+    int ambiguous = 0;
     object *items = deep_inventory(this_object());
-    foreach (object item in items)
+
+    if (location == "argalen keep")
     {
-        if (objectp(item) &&
-            member(inherit_list(item), "/lib/items/domainEntryKey.c") >= 0 &&
-            function_exists("domainEntryKeyHolding", item) &&
-            item->domainEntryKeyHolding() == location)
+        foreach (object item in items)
         {
-            string keyOwner = item->domainEntryKeyOwner();
-            if (stringp(keyOwner) &&
-                keyOwner == this_object()->RealName() &&
-                member(holdings, location))
+            if (objectp(item) &&
+                member(inherit_list(item),
+                    "/lib/items/domainEntryKey.c") >= 0 &&
+                function_exists("domainEntryKeyHolding", item) &&
+                item->domainEntryKeyHolding() == location)
             {
-                ret = objectp(getDomainRegion(location));
-            }
-            else if (stringp(keyOwner))
-            {
-                object domainOwner = findOnlineDomainOwner(keyOwner);
-                if (objectp(domainOwner) &&
-                    function_exists("getExistingDomainRegion", domainOwner))
+                string keyOwner = item->domainEntryKeyOwner();
+                object domainOwner = 0;
+                object candidateRegion = 0;
+
+                if (stringp(keyOwner) && sizeof(keyOwner))
                 {
-                    ret = objectp(
-                        domainOwner->getExistingDomainRegion(location));
+                    if (keyOwner == this_object()->RealName() &&
+                        member(holdings, location))
+                    {
+                        domainOwner = this_object();
+                    }
+                    else
+                    {
+                        domainOwner = findOnlineDomainOwner(keyOwner);
+                    }
+                }
+
+                if (objectp(domainOwner))
+                {
+                    if (domainOwner == this_object())
+                    {
+                        candidateRegion = getDomainRegion(location);
+                    }
+                    else if (function_exists("getExistingDomainRegion",
+                        domainOwner))
+                    {
+                        candidateRegion =
+                            domainOwner->getExistingDomainRegion(location);
+                    }
+                }
+
+                if (objectp(candidateRegion) &&
+                    function_exists("isDomainRegion", candidateRegion) &&
+                    candidateRegion->isDomainRegion() &&
+                    function_exists("domainProjectionOwner",
+                        candidateRegion) &&
+                    candidateRegion->domainProjectionOwner() == keyOwner &&
+                    objectp(candidateRegion->getEnvironment("5x6")))
+                {
+                    if (!objectp(selectedRegion))
+                    {
+                        selectedRegion = candidateRegion;
+                        selectedOwner = keyOwner;
+                    }
+                    else if (selectedRegion != candidateRegion)
+                    {
+                        ambiguous = 1;
+                    }
                 }
             }
         }
     }
+
+    if (!ambiguous && objectp(selectedRegion))
+    {
+        ret = ([
+            "destination": "5x6",
+            "region": selectedRegion
+        ]);
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int canUseDomainEntryKey(string location)
+{
+    int ret = mappingp(domainEntryKeyProjection(location));
     return ret;
 }
 
@@ -950,39 +1006,9 @@ public nomask mapping getDomainProjectionEntry(string destination)
     }
 
     if (!mappingp(ret) &&
-        destination ==
-            "/areas/argalen-keep/keep-interior/5x6.c")
+        destination == "/areas/argalen-keep/keep-interior/5x6.c")
     {
-        object key = findDomainEntryKey("argalen keep", 0);
-        if (objectp(key))
-        {
-            string keyOwner = key->domainEntryKeyOwner();
-            object domainOwner = 0;
-            if (keyOwner == this_object()->RealName() &&
-                member(holdings, "argalen keep"))
-            {
-                domainOwner = this_object();
-            }
-            else
-            {
-                domainOwner = findOnlineDomainOwner(keyOwner);
-            }
-
-            if (objectp(domainOwner) &&
-                function_exists("getExistingDomainRegion", domainOwner))
-            {
-                object region =
-                    domainOwner->getExistingDomainRegion("argalen keep");
-                if (objectp(region) &&
-                    objectp(region->getEnvironment("5x6")))
-                {
-                    ret = ([
-                        "destination": "5x6",
-                        "region": region
-                    ]);
-                }
-            }
-        }
+        ret = domainEntryKeyProjection("argalen keep");
     }
 
     return ret;

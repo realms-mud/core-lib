@@ -6,7 +6,7 @@ inherit "/lib/environment/doors/baseDoor.c";
 /////////////////////////////////////////////////////////////////////////////
 public void Setup()
 {
-    Name("door");
+    Name("private domain door");
 
     addDescriptionTemplate("a locked door");
 }

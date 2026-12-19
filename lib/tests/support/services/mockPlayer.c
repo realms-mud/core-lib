@@ -30,16 +30,18 @@ private int loseTravelEncounterSaveResponse = 0;
 private mapping travelEncounterSnapshot = ([]);
 private int skipDomainSnapshotSave = 0;
 private string domainSnapshotSaveFailure = "";
-private object OnlineDomainOwnerForTest = 0;
+private object *OnlineDomainOwnersForTest = ({});
 
 /////////////////////////////////////////////////////////////////////////////
 protected object findOnlineDomainOwner(string ownerName)
 {
     object ret = 0;
-    if (objectp(OnlineDomainOwnerForTest) &&
-        OnlineDomainOwnerForTest->RealName() == ownerName)
+    foreach (object owner in OnlineDomainOwnersForTest)
     {
-        ret = OnlineDomainOwnerForTest;
+        if (objectp(owner) && owner->RealName() == ownerName)
+        {
+            ret = owner;
+        }
     }
     return ret;
 }
@@ -47,7 +49,17 @@ protected object findOnlineDomainOwner(string ownerName)
 /////////////////////////////////////////////////////////////////////////////
 public void setOnlineDomainOwnerForTest(object owner)
 {
-    OnlineDomainOwnerForTest = owner;
+    OnlineDomainOwnersForTest = objectp(owner) ? ({ owner }) : ({});
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public void addOnlineDomainOwnerForTest(object owner)
+{
+    if (objectp(owner) &&
+        member(OnlineDomainOwnersForTest, owner) < 0)
+    {
+        OnlineDomainOwnersForTest += ({ owner });
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////

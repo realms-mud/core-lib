@@ -3,16 +3,13 @@
 //*****************************************************************************
 inherit "/lib/items/key.c";
 
-private string KeyOwner;
-private string KeyHolding;
-
 /////////////////////////////////////////////////////////////////////////////
 protected void Setup()
 {
     set("name", "domain entry key");
     set("short", "a domain entry key");
     set("long", "A key bound to its owner's private domain entrance.");
-    set("value", 0);
+    set("value", 1);
     set("no sell", 1);
 }
 
@@ -22,19 +19,19 @@ public nomask void configureDomainEntryKey(string owner, string holding)
     if (stringp(owner) && sizeof(owner) && stringp(holding) &&
         sizeof(holding))
     {
-        KeyOwner = owner;
-        KeyHolding = holding;
+        set("domain key owner", owner);
+        set("domain key holding", holding);
     }
 }
 
 /////////////////////////////////////////////////////////////////////////////
 public nomask string domainEntryKeyOwner()
 {
-    return KeyOwner;
+    return query("domain key owner");
 }
 
 /////////////////////////////////////////////////////////////////////////////
 public nomask string domainEntryKeyHolding()
 {
-    return KeyHolding;
+    return query("domain key holding");
 }

@@ -3,11 +3,13 @@
 //*****************************************************************************
 inherit "/lib/tests/environment/eledhelCountrysideTest.c";
 
+/////////////////////////////////////////////////////////////////////////////
 void Init()
 {
     selectTestMethods(({ "RunSelectedTests" }));
 }
 
+/////////////////////////////////////////////////////////////////////////////
 void RunSelectedTests()
 {
     runSelectedTests(({
@@ -39,7 +41,8 @@ void LockedAuthoredDoorBlocksProjectedDomainSegment()
         "/lib/tests/support/environment/lockedDomainRoom.c");
 
     room->configureAuthoredDomainSegment(region, 4, 6,
-        room->getExitDirections(), ([ targetPath: "5x6" ]));
+        room->getExitDirections(), ([ targetPath: "5x6" ]),
+        region->domainProjectionOwner());
     move_object(Player, room);
     command("east", Player);
 

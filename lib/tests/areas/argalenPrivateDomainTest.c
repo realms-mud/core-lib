@@ -7,6 +7,15 @@ object Owner;
 object Guest;
 object OtherGuest;
 object OwnerRegion;
+object NorthEntrance;
+object EastEntrance;
+
+/////////////////////////////////////////////////////////////////////////////
+void Init()
+{
+    ignoreList += ({ "findDomainKey", "countDomainKeys",
+        "createOwnerProjection", "makeWrongDomainKey", "chamberDoor" });
+}
 
 /////////////////////////////////////////////////////////////////////////////
 void Setup()
@@ -29,6 +38,9 @@ void Setup()
     OtherGuest->addCommands();
     OtherGuest->colorConfiguration("none");
     OtherGuest->charsetConfiguration("ascii");
+
+    NorthEntrance = 0;
+    EastEntrance = 0;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -49,6 +61,14 @@ void CleanUp()
     if (objectp(OwnerRegion))
     {
         destruct(OwnerRegion);
+    }
+    if (objectp(NorthEntrance))
+    {
+        destruct(NorthEntrance);
+    }
+    if (objectp(EastEntrance))
+    {
+        destruct(EastEntrance);
     }
 }
 
@@ -100,7 +120,7 @@ private void createOwnerProjection()
 private object makeWrongDomainKey()
 {
     object ret = clone_object("/lib/items/domainEntryKey.c");
-    ret->configureDomainEntryKey("nobody", "argalach castle");
+    ret->configureDomainEntryKey("nobody", "argalen keep");
     move_object(ret, Guest);
     return ret;
 }
@@ -112,7 +132,7 @@ private object chamberDoor(object room, string direction)
     mapping exits = room->getExitDirections()["default"];
     if (member(exits, direction))
     {
-        ret = room->getEnvironmentalElement("door");
+        ret = room->getEnvironmentalElement("private domain door");
     }
     return ret;
 }
@@ -132,6 +152,30 @@ void OwnerReceivesOneBoundKeyWhenProjectionIsCreated()
     Owner->getDomainRegion("argalen keep");
     ExpectEq(1, countDomainKeys(Owner, Owner->RealName(),
         "argalen keep"));
+
+    NorthEntrance = clone_object(
+        "/areas/argalen-keep/keep-interior/5x5.c");
+    EastEntrance = clone_object(
+        "/areas/argalen-keep/keep-interior/4x6.c");
+    ExpectFalse(chamberDoor(NorthEntrance,
+        "north")->isLockedFor(Owner));
+    ExpectFalse(chamberDoor(EastEntrance, "east")->isLockedFor(Owner));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DomainKeyIdentitySurvivesInventorySerialization()
+{
+    object key = clone_object("/lib/items/domainEntryKey.c");
+    key->configureDomainEntryKey("bob", "argalen keep");
+
+    object restored = clone_object("/lib/items/domainEntryKey.c");
+    restored->set("all", key->query("all"));
+
+    ExpectEq("bob", restored->domainEntryKeyOwner());
+    ExpectEq("argalen keep", restored->domainEntryKeyHolding());
+
+    destruct(key);
+    destruct(restored);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -170,14 +214,14 @@ void GuestWithCopiedKeyUsesNorthAuthoredEntranceToOwnerProjection()
 
     object chamber = OwnerRegion->getEnvironment("5x6");
     object chamberStateMachine = 0;
-    object entrance = clone_object(
+    NorthEntrance = clone_object(
         "/areas/argalen-keep/keep-interior/5x5.c");
-    object authoredDoor = chamberDoor(entrance, "north");
+    object authoredDoor = chamberDoor(NorthEntrance, "north");
     chamber->setupStateMachine(Owner->RealName(), Owner);
     chamberStateMachine = chamber->stateMachine();
     string ownerState = chamber->currentState();
 
-    entrance->enterEnvironment(Guest);
+    NorthEntrance->enterEnvironment(Guest);
     command("north", Guest);
 
     ExpectEq(chamber, environment(Guest));
@@ -201,9 +245,9 @@ void GuestWithCopiedKeyUsesEastAuthoredEntranceToOwnerProjection()
     OtherGuest->setOnlineDomainOwnerForTest(Owner);
 
     object chamber = OwnerRegion->getEnvironment("5x6");
-    object entrance = clone_object(
+    EastEntrance = clone_object(
         "/areas/argalen-keep/keep-interior/4x6.c");
-    entrance->enterEnvironment(OtherGuest);
+    EastEntrance->enterEnvironment(OtherGuest);
     command("east", OtherGuest);
 
     ExpectEq(chamber, environment(OtherGuest));
@@ -214,17 +258,35 @@ void BothChamberEntrancesRejectMissingAndWrongKeys()
 {
     createOwnerProjection();
     Guest->setOnlineDomainOwnerForTest(Owner);
-    object northEntrance = clone_object(
+    NorthEntrance = clone_object(
         "/areas/argalen-keep/keep-interior/5x5.c");
-    object eastEntrance = clone_object(
+    EastEntrance = clone_object(
         "/areas/argalen-keep/keep-interior/4x6.c");
 
-    ExpectTrue(chamberDoor(northEntrance, "north")->isLockedFor(Guest));
-    ExpectTrue(chamberDoor(eastEntrance, "east")->isLockedFor(Guest));
+    NorthEntrance->enterEnvironment(Guest);
+    ExpectTrue(chamberDoor(NorthEntrance, "north")->isLockedFor(Guest));
+    ExpectTrue(chamberDoor(EastEntrance, "east")->isLockedFor(Guest));
+    command("north", Guest);
+    ExpectEq(program_name(NorthEntrance),
+        program_name(environment(Guest)));
+
+    EastEntrance->enterEnvironment(Guest);
+    command("east", Guest);
+    ExpectEq(program_name(EastEntrance),
+        program_name(environment(Guest)));
 
     makeWrongDomainKey();
-    ExpectTrue(chamberDoor(northEntrance, "north")->isLockedFor(Guest));
-    ExpectTrue(chamberDoor(eastEntrance, "east")->isLockedFor(Guest));
+    ExpectTrue(chamberDoor(NorthEntrance, "north")->isLockedFor(Guest));
+    ExpectTrue(chamberDoor(EastEntrance, "east")->isLockedFor(Guest));
+    NorthEntrance->enterEnvironment(Guest);
+    command("north", Guest);
+    ExpectEq(program_name(NorthEntrance),
+        program_name(environment(Guest)));
+
+    EastEntrance->enterEnvironment(Guest);
+    command("east", Guest);
+    ExpectEq(program_name(EastEntrance),
+        program_name(environment(Guest)));
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -238,11 +300,47 @@ void CopiedKeyCannotRouteWhenOwnerIsOffline()
         "argalen keep", original);
     move_object(copy, Guest);
 
-    object entrance = clone_object(
+    NorthEntrance = clone_object(
         "/areas/argalen-keep/keep-interior/5x5.c");
-    ExpectTrue(chamberDoor(entrance, "north")->isLockedFor(Guest));
+    NorthEntrance->enterEnvironment(Guest);
+    ExpectTrue(chamberDoor(NorthEntrance, "north")->isLockedFor(Guest));
+    command("north", Guest);
+    ExpectEq(program_name(NorthEntrance),
+        program_name(environment(Guest)));
     ExpectFalse(mappingp(Guest->getDomainProjectionEntry(
         "/areas/argalen-keep/keep-interior/5x6.c")));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void KeysForTwoOnlineOwnersFailClosed()
+{
+    createOwnerProjection();
+    OtherGuest->addPlayerHolding("argalen keep");
+    OtherGuest->getDomainRegion("argalen keep");
+
+    object firstKey = clone_object("/lib/items/domainEntryKey.c");
+    firstKey->configureDomainEntryKey(Owner->RealName(), "argalen keep");
+    move_object(firstKey, Guest);
+
+    object secondKey = clone_object("/lib/items/domainEntryKey.c");
+    secondKey->configureDomainEntryKey(
+        OtherGuest->RealName(), "argalen keep");
+    move_object(secondKey, Guest);
+
+    Guest->setOnlineDomainOwnerForTest(Owner);
+    Guest->addOnlineDomainOwnerForTest(OtherGuest);
+
+    NorthEntrance = clone_object(
+        "/areas/argalen-keep/keep-interior/5x5.c");
+    NorthEntrance->enterEnvironment(Guest);
+
+    ExpectFalse(Guest->canUseDomainEntryKey("argalen keep"));
+    ExpectTrue(chamberDoor(NorthEntrance, "north")->isLockedFor(Guest));
+    ExpectFalse(mappingp(Guest->getDomainProjectionEntry(
+        "/areas/argalen-keep/keep-interior/5x6.c")));
+    command("north", Guest);
+    ExpectEq(program_name(NorthEntrance),
+        program_name(environment(Guest)));
 }
 
 /////////////////////////////////////////////////////////////////////////////
