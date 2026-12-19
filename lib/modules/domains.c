@@ -98,9 +98,9 @@ public nomask mapping getDomainUpgrades(string location)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public nomask int hasCompletedDomainStorehouseForService(string location)
+private nomask string completedDomainStorageFloorplan(string location)
 {
-    int ret = 0;
+    string ret = 0;
     if (member(holdings, location) &&
         mappingp(holdings[location]["upgrades"]) &&
         mappingp(holdings[location]["upgrades"]
@@ -110,16 +110,39 @@ public nomask int hasCompletedDomainStorehouseForService(string location)
             ["storage northwest castle building"];
         mapping sections = mappingp(project["selected sections"]) ?
             project["selected sections"] : ([]);
-        ret = intp(project["construction completion"]) &&
+        mapping floorplan = mappingp(sections["storage floorplan"]) ?
+            sections["storage floorplan"] : ([]);
+        string selection = floorplan["selection"];
+        if (intp(project["construction completion"]) &&
             project["construction completion"] <= time() &&
             (!member(project, "condition") ||
                 (intp(project["condition"]) &&
                     project["condition"] > 0 &&
                     project["condition"] <= 100)) &&
-            mappingp(sections["storage floorplan"]) &&
-            sections["storage floorplan"]["selection"] == "warehouse";
+            member(({ "warehouse", "lumber yard" }), selection) >= 0)
+        {
+            ret = selection;
+        }
     }
     return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int hasCompletedDomainStorageForService(string location)
+{
+    return stringp(completedDomainStorageFloorplan(location));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask string getDomainStorageFloorplanForService(string location)
+{
+    return completedDomainStorageFloorplan(location);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int hasCompletedDomainStorehouseForService(string location)
+{
+    return getDomainStorageFloorplanForService(location) == "warehouse";
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -143,7 +166,7 @@ public nomask mapping getDomainStorehouseForService(string location)
 {
     mapping ret = ([]);
     if (program_name(previous_object()) == "/lib/services/domainService.c" &&
-        (hasCompletedDomainStorehouseForService(location) ||
+        (hasCompletedDomainStorageForService(location) ||
             hasDomainStorehouseLedger(location)) &&
         mappingp(holdings[location]["storehouse"]))
     {
@@ -159,7 +182,7 @@ public nomask int setDomainStorehouseInventoryForService(string location,
     int ret = 0;
     if (program_name(previous_object()) ==
         "/lib/services/domainService.c" &&
-        (hasCompletedDomainStorehouseForService(location) ||
+        (hasCompletedDomainStorageForService(location) ||
             hasDomainStorehouseLedger(location)) &&
         mappingp(storehouse))
     {
@@ -609,10 +632,10 @@ public nomask int stationDomainUnit(string location, string unitId,
         call_other(this_object(), "canApplyResearchBonus",
             requiredResearch) &&
         objectp(service) && mappingp(roster) &&
-        !domainCampaignLocksHolding(location) &&
-        service->isCommittedDomainUnitProvider(holdings, location, station))
+        !domainCampaignLocksHolding(location))
     {
-        ret = service->stationDomainUnit(roster, unitId, station);
+        ret = service->stationDomainUnitForPlayer(this_object(), location,
+            unitId, station);
     }
     return ret;
 }
@@ -761,7 +784,7 @@ public nomask int removePlayerHolding(string location)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask void discardStaleDomainRegion(string location,
+private nomask void refreshStaleDomainRegion(string location,
     int topologyRevision)
 {
     if (member(domainRegions, location) &&
@@ -770,10 +793,10 @@ private nomask void discardStaleDomainRegion(string location,
             domainRegionRevisions[location] != topologyRevision))
     {
         object region = domainRegions[location];
-        if (function_exists("hasDomainPlayerOccupants", region) &&
-            !region->hasDomainPlayerOccupants())
+        if (function_exists("refreshDomainProjection", region))
         {
-            clearDomainRegion(location);
+            region->refreshDomainProjection(this_object(), location);
+            domainRegionRevisions[location] = topologyRevision;
         }
     }
 }
@@ -830,7 +853,7 @@ private nomask object getOrCreateDomainRegion(string location,
     mapping holding, int topologyRevision)
 {
     object ret = 0;
-    discardStaleDomainRegion(location, topologyRevision);
+    refreshStaleDomainRegion(location, topologyRevision);
 
     if (!member(domainRegions, location) ||
         !objectp(domainRegions[location]))
@@ -872,15 +895,16 @@ public nomask object getExistingDomainRegion(string location)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask mapping domainEntryKeyProjection(string location)
+private nomask mapping domainEntryKeyProjection(string location,
+    string segment, string expectedOwner)
 {
     mapping ret = 0;
     object selectedRegion = 0;
-    string selectedOwner = 0;
     int ambiguous = 0;
     object *items = deep_inventory(this_object());
 
-    if (location == "argalen keep")
+    if (location == "argalen keep" && stringp(segment) &&
+        sizeof(segment))
     {
         foreach (object item in items)
         {
@@ -894,7 +918,8 @@ private nomask mapping domainEntryKeyProjection(string location)
                 object domainOwner = 0;
                 object candidateRegion = 0;
 
-                if (stringp(keyOwner) && sizeof(keyOwner))
+                if (stringp(keyOwner) && sizeof(keyOwner) &&
+                    (!stringp(expectedOwner) || keyOwner == expectedOwner))
                 {
                     if (keyOwner == this_object()->RealName() &&
                         member(holdings, location))
@@ -927,12 +952,11 @@ private nomask mapping domainEntryKeyProjection(string location)
                     function_exists("domainProjectionOwner",
                         candidateRegion) &&
                     candidateRegion->domainProjectionOwner() == keyOwner &&
-                    objectp(candidateRegion->getEnvironment("5x6")))
+                    objectp(candidateRegion->getEnvironment(segment)))
                 {
                     if (!objectp(selectedRegion))
                     {
                         selectedRegion = candidateRegion;
-                        selectedOwner = keyOwner;
                     }
                     else if (selectedRegion != candidateRegion)
                     {
@@ -946,7 +970,7 @@ private nomask mapping domainEntryKeyProjection(string location)
     if (!ambiguous && objectp(selectedRegion))
     {
         ret = ([
-            "destination": "5x6",
+            "destination": segment,
             "region": selectedRegion
         ]);
     }
@@ -957,7 +981,140 @@ private nomask mapping domainEntryKeyProjection(string location)
 /////////////////////////////////////////////////////////////////////////////
 public nomask int canUseDomainEntryKey(string location)
 {
-    int ret = mappingp(domainEntryKeyProjection(location));
+    int ret = mappingp(domainEntryKeyProjection(location, "5x6", 0));
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping resolveSavedDomainLocation(string ownerName,
+    string location, string segment)
+{
+    mapping ret = 0;
+    object region = 0;
+
+    if (stringp(ownerName) && sizeof(ownerName) &&
+        stringp(location) && sizeof(location) &&
+        stringp(segment) && sizeof(segment))
+    {
+        if (ownerName == this_object()->RealName())
+        {
+            region = getDomainRegion(location);
+        }
+        else
+        {
+            mapping projection = 0;
+            if (canUseDomainEntryKey(location))
+            {
+                projection = domainEntryKeyProjection(location, segment,
+                    ownerName);
+            }
+            if (mappingp(projection))
+            {
+                region = projection["region"];
+            }
+        }
+
+        if (objectp(region) && region->isDomainRegion() &&
+            region->domainProjectionOwner() == ownerName &&
+            region->isDomainSegment(segment) &&
+            objectp(region->getEnvironment(segment)))
+        {
+            ret = ([
+                "destination": segment,
+                "region": region,
+                "room": region->getEnvironment(segment)
+            ]);
+        }
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getDomainLocationForPersistence()
+{
+    mapping ret = 0;
+    object room = environment(this_object());
+
+    if (objectp(room) && function_exists("getRegion", room) &&
+        objectp(room->getRegion()))
+    {
+        object region = room->getRegion();
+        if (function_exists("isDomainRegion", region) &&
+            region->isDomainRegion() &&
+            function_exists("domainProjectionOwner", region) &&
+            function_exists("getCoordinates", room))
+        {
+            string ownerName = region->domainProjectionOwner();
+            string segment = room->getCoordinates();
+            object owner = ownerName == this_object()->RealName() ?
+                this_object() : findOnlineDomainOwner(ownerName);
+            object domainService = getService("domain");
+
+            if (objectp(owner) && stringp(ownerName) &&
+                sizeof(ownerName) && function_exists(
+                    "getExistingDomainRegion", owner) &&
+                function_exists("getPlayerHoldingLocations", owner) &&
+                objectp(domainService))
+            {
+                foreach (string location in owner->getPlayerHoldingLocations())
+                {
+                    if (owner->getExistingDomainRegion(location) == region &&
+                        region->isDomainSegment(segment))
+                    {
+                        mapping holding =
+                            domainService->getPlayerHolding(owner, location);
+                        int canPersist = owner == this_object() ||
+                            canUseDomainEntryKey(location);
+
+                        if (mappingp(holding) && canPersist)
+                        {
+                            string fallback = StartLocation();
+                            if (stringp(holding["authored region"]))
+                            {
+                                object authoredRegion = 0;
+                                mixed loadFailure = catch(authoredRegion =
+                                    load_object(
+                                        holding["authored region"]));
+                                if (!loadFailure &&
+                                    objectp(authoredRegion))
+                                {
+                                    int x = to_int(regreplace(segment,
+                                        "x[0-9]+$", "", 1));
+                                    int y = to_int(regreplace(segment,
+                                        "^[0-9]+x", "", 1));
+                                    mapping authoredCell =
+                                        authoredRegion->coordinateToMapping(
+                                            x, y);
+                                    if (mappingp(authoredCell) &&
+                                        objectp(
+                                            authoredCell["environment"]))
+                                    {
+                                        object authoredRoom =
+                                            authoredCell["environment"];
+                                        string authoredFallback =
+                                            authoredRoom->environmentName();
+                                        if (stringp(authoredFallback) &&
+                                            sizeof(authoredFallback))
+                                        {
+                                            fallback = authoredFallback;
+                                        }
+                                    }
+                                }
+                            }
+                            ret = ([
+                                "owner": ownerName,
+                                "holding": location,
+                                "segment": segment,
+                                "fallback": fallback
+                            ]);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     return ret;
 }
 
@@ -1008,7 +1165,7 @@ public nomask mapping getDomainProjectionEntry(string destination)
     if (!mappingp(ret) &&
         destination == "/areas/argalen-keep/keep-interior/5x6.c")
     {
-        ret = domainEntryKeyProjection("argalen keep");
+        ret = domainEntryKeyProjection("argalen keep", "5x6", 0);
     }
 
     return ret;

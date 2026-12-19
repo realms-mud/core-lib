@@ -6,8 +6,8 @@
 /////////////////////////////////////////////////////////////////////////////
 private nomask void movePlayerToStart(object player)
 {
-    object startingLocation = 0;
-    catch (startingLocation = load_object(player->savedLocation()));
+    mapping resolution = player->resolveSavedLocation();
+    object startingLocation = resolution["room"];
 
     if (startingLocation)
     {
@@ -17,10 +17,13 @@ private nomask void movePlayerToStart(object player)
     {
         startingLocation = load_object(StartLocation());
         startingLocation->enterEnvironment(player);
+    }
 
+    if (resolution["used fallback"])
+    {
         tell_object(player, "Doh! The room you were last in during your "
-            "previous session is broken.\nYou have been moved to a different "
-            "location.\n");
+            "previous session is unavailable.\nYou have been moved to a "
+            "safe location.\n");
     }
 
     say(sprintf("%s has arrived.\n", player->Name()));

@@ -15,8 +15,8 @@ public nomask int playerCanCommandDomainForces(object player)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public nomask mapping getCampaignDefenseUnit(object player,
-    mapping holdings, string location)
+private nomask mapping campaignDefenseUnitAtSegment(object player,
+    mapping holdings, string location, string segment)
 {
     mapping ret = 0;
     mapping sourceRoster =
@@ -35,12 +35,24 @@ public nomask mapping getCampaignDefenseUnit(object player,
             mapping unit = roster[unitIds[index]];
             if (campaignUnitIsValid(holdings, location, unit, "stationed"))
             {
-                ret = unit + ([]);
-                ret["unit id"] = unitIds[index];
+                if (!stringp(segment) ||
+                    campaignUnitCanDefendAtSegment(player, location, unit,
+                        segment))
+                {
+                    ret = unit + ([]);
+                    ret["unit id"] = unitIds[index];
+                }
             }
         }
     }
     return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getCampaignDefenseUnit(object player,
+    mapping holdings, string location)
+{
+    return campaignDefenseUnitAtSegment(player, holdings, location, 0);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -223,10 +235,29 @@ public nomask mapping getPlayerDomainCampaignTargets(object player,
                 member(holdings, defenderLocation) &&
                 !campaignHasPendingProjects(holdings, defenderLocation))
             {
-                mapping defender = getCampaignDefenseUnit(player, holdings,
-                    defenderLocation);
-                mapping *edges = mappingp(defender) ?
+                mapping defender = 0;
+                object defenderRegion =
+                    player->getDomainRegion(defenderLocation);
+                mapping *allEdges = objectp(defenderRegion) ?
                     getPlayerCampaignEdges(player, defenderLocation) : ({});
+                mapping *edges = ({});
+
+                foreach (mapping edge in allEdges)
+                {
+                    mapping edgeDefender = campaignDefenseUnitAtSegment(
+                        player, holdings, defenderLocation, edge["segment"]);
+
+                    if (mappingp(edgeDefender))
+                    {
+                        edge["defender unit id"] =
+                            edgeDefender["unit id"];
+                        edges += ({ edge });
+                        if (!mappingp(defender))
+                        {
+                            defender = edgeDefender;
+                        }
+                    }
+                }
 
                 if (mappingp(defender) && sizeof(edges))
                 {
@@ -260,15 +291,21 @@ public nomask int startPlayerDomainCampaign(object player,
         mappingp(attackerRoster["units"]) &&
         member(attackerRoster["units"], attackerUnitId) ?
         attackerRoster["units"][attackerUnitId] : 0;
-    mapping defender = getCampaignDefenseUnit(player, holdings,
-        defenderLocation);
+    mapping defender = mappingp(targetEdge) ?
+        campaignDefenseUnitAtSegment(player, holdings, defenderLocation,
+            targetEdge["segment"]) : 0;
     mapping attackerNpcCampaign = mappingp(attackerRoster) ?
         player->getActiveDomainCampaign(attackerLocation) : 0;
     object region = member(holdings, defenderLocation) ?
         player->getDomainRegion(defenderLocation) : 0;
     string deploymentId = stringp(campaignId) ?
         "campaign:" + campaignId : "";
+    int defenderSelectionMatches = mappingp(defender) &&
+        (!mappingp(targetEdge) ||
+            !stringp(targetEdge["defender unit id"]) ||
+            targetEdge["defender unit id"] == defender["unit id"]);
     int eligible = playerCanCommandDomainForces(player) &&
+        defenderSelectionMatches &&
         playerCampaignStartIsValid(holdings, attackerLocation,
             defenderLocation, campaignId, targetEdge, attackerRoster,
             defenderRoster, attacker, defender, attackerNpcCampaign, region);

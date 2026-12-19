@@ -295,6 +295,7 @@ public varargs string long(string item, object viewer)
         weatherService->weatherNowForEnvironment(this_object()) : 0;
     if (mappingp(weatherContext))
     {
+        weatherContext["outdoors"] = isWeatherOutdoors();
         weatherContext["sense"] = "summary";
         weatherContext["reactionBudget"] = ([ "remaining": 2 ]);
     }
@@ -319,12 +320,14 @@ public varargs string long(string item, object viewer)
         }
     }
 
-    string ret = getBaseDescriptionForType("terrain", illuminationLevel);
+    string ret = getBaseDescriptionForType("terrain", illuminationLevel,
+        weatherContext);
     int isOutside = member(environmentalElements["terrain"], "legacy") ? 0 : 1;
 
     if (!ret)
     {
-        ret = getBaseDescriptionForType("interior", illuminationLevel);
+        ret = getBaseDescriptionForType("interior", illuminationLevel,
+            weatherContext);
         isOutside = 0;
     }
 

@@ -254,6 +254,87 @@ void GuestWithCopiedKeyUsesEastAuthoredEntranceToOwnerProjection()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void DomainLocationPersistsAsOwnerHoldingAndSegment()
+{
+    createOwnerProjection();
+    object room = OwnerRegion->getEnvironment("5x6");
+    move_object(Owner, room);
+
+    mapping savedData = Owner->snapshotMaterialAttributesForTest();
+    ExpectEq("domain-location|bob:argalen keep|5x6|"
+        "/areas/argalen-keep/keep-interior/5x6.c",
+        savedData["location"]);
+
+    Owner->restoreMaterialAttributesForTest(savedData);
+    mapping resolution = Owner->resolveSavedLocation();
+    ExpectEq(room, resolution["room"]);
+    ExpectFalse(resolution["used fallback"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void LegacySavedRoomPathStillResolves()
+{
+    mapping savedData = Owner->snapshotMaterialAttributesForTest();
+    savedData["location"] = "/lib/tests/support/environment/startingRoom";
+    Owner->restoreMaterialAttributesForTest(savedData);
+
+    mapping resolution = Owner->resolveSavedLocation();
+    ExpectEq("/lib/tests/support/environment/startingRoom",
+        program_name(resolution["room"]));
+    ExpectFalse(resolution["used fallback"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void MissingDomainHoldingFallsBackToAuthoredRoom()
+{
+    createOwnerProjection();
+    object room = OwnerRegion->getEnvironment("5x6");
+    move_object(Owner, room);
+    mapping savedData = Owner->snapshotMaterialAttributesForTest();
+
+    move_object(Owner, "/areas/argalen-keep/keep-interior/5x6.c");
+    ExpectTrue(Owner->removePlayerHolding("argalen keep"));
+    Owner->restoreMaterialAttributesForTest(savedData);
+
+    mapping resolution = Owner->resolveSavedLocation();
+    ExpectTrue(resolution["used fallback"]);
+    ExpectEq("/areas/argalen-keep/keep-interior/5x6",
+        program_name(resolution["room"]));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RevokedDomainLocationFallsBackToAuthoredRoom()
+{
+    createOwnerProjection();
+    object key = findDomainKey(Owner, Owner->RealName(),
+        "argalen keep", 0);
+    command("copy domain key", Owner);
+    object copy = findDomainKey(Owner, Owner->RealName(),
+        "argalen keep", key);
+    move_object(copy, Guest);
+    Guest->setOnlineDomainOwnerForTest(Owner);
+
+    object chamber = OwnerRegion->getEnvironment("5x6");
+    move_object(Guest, chamber);
+    mapping savedData = Guest->snapshotMaterialAttributesForTest();
+    ExpectEq("domain-location|bob:argalen keep|5x6|"
+        "/areas/argalen-keep/keep-interior/5x6.c",
+        savedData["location"]);
+
+    Guest->restoreMaterialAttributesForTest(savedData);
+    mapping resolution = Guest->resolveSavedLocation();
+    ExpectEq(chamber, resolution["room"]);
+    ExpectFalse(resolution["used fallback"]);
+
+    destruct(copy);
+    resolution = Guest->resolveSavedLocation();
+    ExpectTrue(resolution["used fallback"]);
+    ExpectEq("/areas/argalen-keep/keep-interior/5x6",
+        program_name(resolution["room"]));
+    ExpectNotEq(chamber, resolution["room"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void BothChamberEntrancesRejectMissingAndWrongKeys()
 {
     createOwnerProjection();
@@ -335,6 +416,8 @@ void KeysForTwoOnlineOwnersFailClosed()
     NorthEntrance->enterEnvironment(Guest);
 
     ExpectFalse(Guest->canUseDomainEntryKey("argalen keep"));
+    ExpectFalse(mappingp(Guest->resolveSavedDomainLocation(
+        Owner->RealName(), "argalen keep", "5x6")));
     ExpectTrue(chamberDoor(NorthEntrance, "north")->isLockedFor(Guest));
     ExpectFalse(mappingp(Guest->getDomainProjectionEntry(
         "/areas/argalen-keep/keep-interior/5x6.c")));

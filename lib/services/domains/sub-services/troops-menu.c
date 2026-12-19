@@ -302,6 +302,35 @@ private nomask int addUnitCommanderOptions(mapping ret, object user,
     return counter;
 }
 
+/////////////////////////////////////////////////////////////////////////////
+private nomask int addUnitStationOptions(mapping ret, object user,
+    object service, string location, mapping unit, string unitId,
+    string troopName, int counter)
+{
+    mapping *stations = service->getDomainUnitStationChoicesForPlayer(user,
+        location, unitId);
+
+    foreach (mapping choice in stations)
+    {
+        mapping station = choice["station"];
+        string stationName = sprintf("%s (%s)", station["blueprint"],
+            station["section"]);
+        counter = appendMenuEntry(ret, ([
+            "name": sprintf("Station %s at %s", troopName, stationName),
+            "type": "station-unit",
+            "unit id": unitId,
+            "station": station,
+            "description": sprintf(
+                "Assign %s (strength %d) to %s. Available capacity before "
+                "assignment: %d of %d.\n", troopName, unit["strength"],
+                stationName, choice["remaining capacity"],
+                choice["capacity"]),
+            "canShow": 1
+        ]), counter);
+    }
+    return counter;
+}
+
 private nomask int addCampaignOrderOption(mapping ret, string campaignId,
     string unitId, string troopName, string order, string description,
     int counter)
@@ -533,6 +562,8 @@ private nomask int addUnitMenuEntry(mapping ret, object user,
         counter = addUnitStateOptions(ret, user, campaignService, location,
             campaign, campaignId, campaignActive, domainCampaignActive, unit,
             unitId, troopName, stationName, counter);
+        counter = addUnitStationOptions(ret, user, campaignService, location,
+            unit, unitId, troopName, counter);
         counter = addUnitCommanderOptions(ret, user, location, unit, unitId,
             troopName, counter);
     }
@@ -693,7 +724,9 @@ private nomask int addCampaignInvitationOptions(mapping ret, object user,
         foreach (string unitId in unitIds)
         {
             if (campaignService->validDomainCampaignUnit(holdings,
-                location, roster[unitId], "stationed"))
+                location, roster[unitId], "stationed") &&
+                (!stringp(invitation["defender unit id"]) ||
+                    invitation["defender unit id"] == unitId))
             {
                 counter = appendMenuEntry(ret, ([
                     "name": sprintf("Accept with %s (%d)",

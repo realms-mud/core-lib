@@ -60,6 +60,25 @@ private int hasItems(mapping inventory)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private int hasEligibleDomainStorehouseMaterials(mapping inventory)
+{
+    int ret = 0;
+    if (mappingp(inventory))
+    {
+        foreach (string blueprint, mixed quantity in inventory)
+        {
+            if (intp(quantity) && quantity > 0 &&
+                getService("domain")->isDomainStorehouseMaterialAllowed(
+                    User, Location, blueprint))
+            {
+                ret = 1;
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private void addCancelOption(int counter)
 {
     Data[to_string(counter)] = ([
@@ -246,6 +265,7 @@ private void setupDirectionChoices()
     int space = state["capacity"] - storehouseUsedSpace(inventory);
     int uncertain = getService("domain")->
         domainStorehouseTransferNeedsReconnect(User);
+    int counter = 1;
     mapping pending = mappingp(state["pending selector action"]) ?
         state["pending selector action"] : ([]);
 
@@ -273,52 +293,59 @@ private void setupDirectionChoices()
                 "be withdrawn, but new deposits are unavailable.",
                 Location, storehouseUsedSpace(inventory),
                 storehouseUsedSpace(inventory) == 1 ? "" : "s");
-        Description += sprintf(" Linked port warehouse: %s.",
-            stringp(state["port link"]) ? state["port link"] : "none");
+        if (state["floorplan"] == "warehouse")
+        {
+            Description += sprintf(" Linked port warehouse: %s.",
+                stringp(state["port link"]) ? state["port link"] : "none");
+        }
         if (uncertain)
         {
             Description += " Save outcome is uncertain; reconnect before "
                 "retrying transfers.";
         }
-        Data["1"] = ([
+        Data[to_string(counter++)] = ([
             "name": "Deposit Personal Materials",
             "type": "deposit",
             "description": "Store eligible registered material stacks.",
             "canShow": state["active"] && !uncertain && space > 0 &&
-                hasItems(personalItems)
+                hasEligibleDomainStorehouseMaterials(personalItems)
         ]);
-        Data["2"] = ([
+        Data[to_string(counter++)] = ([
             "name": "Withdraw Materials",
             "type": "withdraw",
             "description": "Move stored materials into personal inventory.",
             "canShow": !uncertain && hasItems(inventory)
         ]);
-        Data["3"] = ([
-            "name": "Configure Port Warehouse Link",
-            "type": "configure port",
-            "description": "Link this storehouse to an existing, leased "
-                "warehouse at an authored port.",
-            "canShow": state["active"] && !uncertain
-        ]);
-        Data["4"] = ([
-            "name": "Transfer Materials to Port Warehouse",
-            "type": "port transfer",
-            "description": "Transfer ledger stock to the linked port "
-                "warehouse; no cargo is hauled.",
-            "canShow": state["active"] && !uncertain &&
-                stringp(state["port link"]) &&
-                availablePortCapacity(state["port link"]) > 0 &&
-                hasItems(inventory)
-        ]);
-        Data["5"] = ([
+        if (state["floorplan"] == "warehouse")
+        {
+            Data[to_string(counter++)] = ([
+                "name": "Configure Port Warehouse Link",
+                "type": "configure port",
+                "description": "Link this storehouse to an existing, leased "
+                    "warehouse at an authored port.",
+                "canShow": state["active"] && !uncertain
+            ]);
+            Data[to_string(counter++)] = ([
+                "name": "Transfer Materials to Port Warehouse",
+                "type": "port transfer",
+                "description": "Transfer ledger stock to the linked port "
+                    "warehouse; no cargo is hauled.",
+                "canShow": state["active"] && !uncertain &&
+                    stringp(state["port link"]) &&
+                    availablePortCapacity(state["port link"]) > 0 &&
+                    hasItems(inventory)
+            ]);
+        }
+        Data[to_string(counter++)] = ([
             "name": "Load Materials into Vehicle",
             "type": "load vehicle",
             "description": "Load stored materials into an overland vehicle "
                 "based at this holding.",
             "canShow": state["active"] && !uncertain &&
-                hasItems(inventory) && sizeof(availableHoldingVehicles())
+                hasEligibleDomainStorehouseMaterials(inventory) &&
+                sizeof(availableHoldingVehicles())
         ]);
-        addCancelOption(6);
+        addCancelOption(counter);
     }
 }
 
@@ -344,6 +371,11 @@ private void setupItemChoices()
     foreach (string blueprint, mixed available in items)
     {
         int maxQuantity = intp(available) ? available : 0;
+        int registeredMaterial = getService("warehouse")->
+            isRegisteredWarehouseCommodity(User, blueprint);
+        int domainStorehouseMaterial =
+            getService("domain")->isDomainStorehouseMaterialAllowed(User,
+                Location, blueprint);
         if (direction == "deposit" && space < maxQuantity)
         {
             maxQuantity = space;
@@ -354,8 +386,10 @@ private void setupItemChoices()
             maxQuantity = objectp(vehicle) ? vehicle->getFreeSpace() : 0;
         }
         if (intp(available) && available > 0 && maxQuantity > 0 &&
-            getService("warehouse")->isRegisteredWarehouseCommodity(User,
-                blueprint))
+            (direction == "deposit" ?
+                domainStorehouseMaterial :
+                direction == "vehicle transfer" ?
+                    domainStorehouseMaterial : registeredMaterial))
         {
             object item = load_object(blueprint);
             string itemName = objectp(item) ?

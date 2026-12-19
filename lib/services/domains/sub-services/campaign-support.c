@@ -55,6 +55,38 @@ protected nomask int campaignUnitIsValid(mapping holdings, string location,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+protected nomask int campaignUnitCanDefendAtSegment(object player,
+    string location, mapping unit, string segment)
+{
+    int ret = 1;
+    mapping station = mappingp(unit) ? unit["station"] : 0;
+    mapping locationData = member(Locations, location) ?
+        Locations[location] : 0;
+    mapping anchors = mappingp(locationData) &&
+        mappingp(locationData["unit station segment anchors"]) ?
+        locationData["unit station segment anchors"] : 0;
+
+    if (mappingp(station) && mappingp(anchors) &&
+        member(anchors, station["section"]))
+    {
+        ret = 0;
+        object region = objectp(player) ?
+            player->getDomainRegion(location) : 0;
+        string *segments = pointerp(anchors[station["section"]]) ?
+            anchors[station["section"]] : ({});
+
+        if (objectp(region) && stringp(segment) &&
+            member(segments, segment) >= 0 &&
+            region->isDomainSegment(segment) &&
+            objectp(region->getEnvironment(segment)))
+        {
+            ret = 1;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 protected nomask int campaignEdgeIsMapped(object region, string segment,
     string direction, string destination)
 {

@@ -113,6 +113,48 @@ private nomask int isTaskActionAvailable(string type)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int isResourceSiteProductionActionAvailable(string type,
+    string siteIdentity)
+{
+    int ret = 0;
+    object Service = getService("domain");
+
+    if (Service)
+    {
+        mapping currentMenu = Service->getTaskMenu(User, Location);
+        foreach (string key, mapping option in currentMenu)
+        {
+            if (option["type"] == type &&
+                option["site identity"] == siteIdentity)
+            {
+                ret = 1;
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int isMiningCompanyProductionActionAvailable(string type)
+{
+    int ret = 0;
+    object Service = getService("domain");
+
+    if (Service)
+    {
+        mapping currentMenu = Service->getTaskMenu(User, Location);
+        foreach (string key, mapping option in currentMenu)
+        {
+            if (option["type"] == type)
+            {
+                ret = 1;
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask int isFixedEmplacementRepairAvailable(string providerKey)
 {
     int ret = 0;
@@ -371,14 +413,15 @@ protected nomask int processSelection(string selection)
                     User, Location, Data[selection]["site identity"],
                     Data[selection]["roster id"]))
             {
-                tell_object(User, "A matching tool was equipped on the "
-                    "assigned worker and will be returned when the duty "
+                tell_object(User, "The required equipment was equipped on "
+                    "the assigned worker and will be returned when the duty "
                     "ends.\n");
             }
             else
             {
-                tell_object(User, "No matching tool could be provisioned. "
-                    "The matching equipment must be in your inventory and "
+                tell_object(User, "The required tools could not be "
+                    "provisioned. Matching equipment must be in your "
+                    "inventory and "
                     "usable by the assigned worker.\n");
             }
             setUpUserForSelection();
@@ -401,6 +444,58 @@ protected nomask int processSelection(string selection)
             else
             {
                 tell_object(User, "Could not release that site duty.\n");
+            }
+            setUpUserForSelection();
+            ret = 0;
+        }
+        else if (Data[selection]["type"] ==
+            "pause resource site production" ||
+            Data[selection]["type"] ==
+            "resume resource site production")
+        {
+            int paused = Data[selection]["type"] ==
+                "pause resource site production";
+            string action = paused ? "Pause" : "Resume";
+            int changed = isResourceSiteProductionActionAvailable(
+                Data[selection]["type"], Data[selection]["site identity"]) &&
+                domainService->setResourceSiteProductionPausedForPlayer(
+                    User, Location, Data[selection]["site identity"], paused);
+            if (changed)
+            {
+                tell_object(User, sprintf("Resource-site production %s.\n",
+                    paused ? "paused" : "resumed"));
+            }
+            else
+            {
+                tell_object(User, sprintf("Could not %s resource-site "
+                    "production. No change was saved.\n",
+                    lower_case(action)));
+            }
+            setUpUserForSelection();
+            ret = 0;
+        }
+        else if (Data[selection]["type"] ==
+            "pause mining company production" ||
+            Data[selection]["type"] ==
+            "resume mining company production")
+        {
+            int paused = Data[selection]["type"] ==
+                "pause mining company production";
+            string action = paused ? "Pause" : "Resume";
+            int changed = isMiningCompanyProductionActionAvailable(
+                Data[selection]["type"]) &&
+                domainService->setMiningCompanyProductionPausedForPlayer(
+                    User, Location, paused);
+            if (changed)
+            {
+                tell_object(User, sprintf("Mining-company production %s.\n",
+                    paused ? "paused" : "resumed"));
+            }
+            else
+            {
+                tell_object(User, sprintf("Could not %s mining-company "
+                    "production. No change was saved.\n",
+                    lower_case(action)));
             }
             setUpUserForSelection();
             ret = 0;

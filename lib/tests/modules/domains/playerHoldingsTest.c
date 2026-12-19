@@ -197,6 +197,80 @@ void DisplaysPlayerHoldingInRegionMap()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void GenericDomainLocationPersistsOwnerHoldingAndSegment()
+{
+    getService("environment");
+    Player.addPlayerHolding("durthan castle");
+    object region = Player.getDomainRegion("durthan castle");
+    string *segments = objectp(region) ?
+        region->getDomainSegmentKeys() : ({});
+    object room = sizeof(segments) ?
+        region->getEnvironment(segments[0]) : 0;
+
+    ExpectTrue(objectp(room),
+        "A generic holding must expose a projected room");
+    if (objectp(room))
+    {
+        move_object(Player, room);
+        mapping savedData = Player->snapshotMaterialAttributesForTest();
+        mapping savedLocation = Player->savedDomainLocation();
+
+        ExpectTrue(mappingp(savedLocation),
+            "Generic projected rooms use stable domain location data");
+        if (mappingp(savedLocation))
+        {
+            ExpectEq(Player->RealName(), savedLocation["owner"]);
+            ExpectEq("durthan castle", savedLocation["holding"]);
+            ExpectEq(segments[0], savedLocation["segment"]);
+            ExpectEq(StartLocation(), savedLocation["fallback"]);
+        }
+
+        Player->restoreMaterialAttributesForTest(savedData);
+        mapping resolution = Player->resolveSavedLocation();
+        ExpectEq(room, resolution["room"]);
+        ExpectFalse(resolution["used fallback"]);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void GeneratedDomainProjectionPatchesComponentLayoutInPlace()
+{
+    ToggleCallOutBypass();
+    Player.addPlayerHolding("durthan castle");
+    Region.loadDomain(Player, "durthan castle");
+
+    string *segments = Region.getDomainSegmentKeys();
+    mapping previousIcons = ([]);
+    mapping previousRooms = ([]);
+    foreach (string segment in segments)
+    {
+        previousIcons[segment] =
+            sprintf("%O", Region->getDomainMapIcon(segment));
+        previousRooms[segment] = Region->getEnvironment(segment);
+    }
+
+    Player.seedDomainUpgradeForTest("durthan castle", "keep", "stone keep");
+    Region->refreshDomainProjection(Player, "durthan castle");
+
+    int changedIcons = 0;
+    foreach (string segment in segments)
+    {
+        if (previousIcons[segment] !=
+            sprintf("%O", Region->getDomainMapIcon(segment)))
+        {
+            changedIcons++;
+        }
+        ExpectEq(previousRooms[segment], Region->getEnvironment(segment),
+            "Component layout refreshes must preserve stable room objects");
+    }
+    ExpectTrue(changedIcons > 0,
+        "The committed keep component updates its projected map tiles");
+    ExpectEq(sizeof(segments), sizeof(Region->getDomainSegmentKeys()));
+
+    ToggleCallOutBypass();
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void DomainSegmentsAreAddressableAndOnlyExitToMappedNeighbors()
 {
     ToggleCallOutBypass();
@@ -287,7 +361,7 @@ void DomainSegmentsAreAddressableAndOnlyExitToMappedNeighbors()
     ToggleCallOutBypass();
 }
 
-void DomainRegionRefreshesAfterCommittedConstructionRevision()
+void DomainRegionConstructionRevisionPreservesLiveProjection()
 {
     ToggleCallOutBypass();
     Player.addPlayerHolding("argalen keep");
@@ -311,10 +385,12 @@ void DomainRegionRefreshesAfterCommittedConstructionRevision()
     ExpectFalse(originalRegion->hasDomainPlayerOccupants());
     object refreshedRegion = Player.getDomainRegion("argalen keep");
 
-    ExpectTrue(refreshedRegion != originalRegion);
+    ExpectEq(originalRegion, refreshedRegion,
+        "A revision refresh must patch the existing region");
     ExpectEq(29, sizeof(refreshedRegion->getDomainSegmentKeys()));
     ExpectTrue(objectp(refreshedRegion->getEnvironment("5x3")));
-    ExpectTrue(refreshedRegion->getEnvironment("5x3") != originalRoom);
+    ExpectEq(originalRoom, refreshedRegion->getEnvironment("5x3"),
+        "An empty room must not be replaced during a revision refresh");
     ExpectTrue(Player.removePlayerHolding("argalen keep"));
 
     ToggleCallOutBypass();
@@ -378,7 +454,7 @@ void SealedDomainSegmentRetainsSafeReturnExit()
 }
 
 /////////////////////////////////////////////////////////////////////////////
-void DomainRegionRefreshWaitsForEveryPlayerOccupantToLeave()
+void DomainRegionRevisionRefreshPreservesEveryPlayerOccupant()
 {
     ToggleCallOutBypass();
     Player.addPlayerHolding("argalen keep");
@@ -402,8 +478,11 @@ void DomainRegionRefreshWaitsForEveryPlayerOccupantToLeave()
 
     command("out", SecondPlayer);
     object refreshedRegion = Player.getDomainRegion("argalen keep");
-    ExpectTrue(refreshedRegion != originalRegion);
+    ExpectEq(originalRegion, refreshedRegion,
+        "The region stays live after its last occupant leaves");
     ExpectTrue(objectp(refreshedRegion->getEnvironment("5x3")));
+    ExpectEq(originalRoom, refreshedRegion->getEnvironment("5x3"),
+        "The last occupant leaving must not replace the room");
 
     ToggleCallOutBypass();
 }

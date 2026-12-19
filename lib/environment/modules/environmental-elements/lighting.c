@@ -106,7 +106,8 @@ protected nomask varargs string getSourceOfLightTemplate(string state,
     }
     return canActivateLightSource(state) ?
         parseTemplate(descriptionTemplate,
-            descriptionData[state], illuminationLevel, weatherContext) : 0;
+            descriptionData[state], illuminationLevel, weatherContext,
+            state) : 0;
 }
 
 /////////////////////////////////////////////////////////////////////////////

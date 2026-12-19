@@ -78,6 +78,20 @@ private nomask int domainUnitCommanderAssignmentIsOpen(object player,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int domainUnitStationingIsOpen(object player,
+    mapping holdings, string location, mapping unit)
+{
+    return objectp(player) && mappingp(holdings) &&
+        member(holdings, location) &&
+        member(player->getPlayerHoldingLocations(), location) >= 0 &&
+        mappingp(unit) && unit["status"] == "stationed" &&
+        (!member(unit, "provider active") || unit["provider active"]) &&
+        !stringp(holdings[location]["active domain campaign"]) &&
+        !stringp(holdings[location]["defending domain campaign"]) &&
+        !stringp(holdings[location]["active npc enclave campaign"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask int canAssignDomainUnitCommanderForPlayer(object player,
     string location, string unitId, string rosterId)
 {
@@ -103,6 +117,68 @@ public nomask int canAssignDomainUnitCommanderForPlayer(object player,
         ret = objectp(domain) &&
             !domain->domainPendingProjectReferencesWorker(holdings,
                 rosterId);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping *getDomainUnitStationChoicesForPlayer(object player,
+    string location, string unitId)
+{
+    mapping *ret = ({});
+    mapping holdings = objectp(player) ?
+        player->getDomainHoldingsForService() : 0;
+    mapping roster = objectp(player) ?
+        player->getDomainUnitRosterForService(location) : 0;
+    mapping unit = mappingp(roster) && mappingp(roster["units"]) &&
+        member(roster["units"], unitId) ? roster["units"][unitId] : 0;
+    object service = getService("domain");
+
+    if (playerCanCommandDomainForces(player) &&
+        domainUnitStationingIsOpen(player, holdings, location, unit) &&
+        objectp(service) &&
+        service->isCompletedDomainUnitProvider(holdings, location,
+            unit["home provider"]))
+    {
+        ret = service->getAvailableDomainUnitStations(holdings, roster,
+            location, unitId);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int stationDomainUnitForPlayer(object player, string location,
+    string unitId, mapping station)
+{
+    int ret = 0;
+    mapping holdings = objectp(player) ?
+        player->getDomainHoldingsForService() : 0;
+    mapping roster = objectp(player) ?
+        player->getDomainUnitRosterForService(location) : 0;
+    mapping unit = mappingp(roster) && mappingp(roster["units"]) &&
+        member(roster["units"], unitId) ? roster["units"][unitId] : 0;
+    mapping previousStation = mappingp(unit) &&
+        mappingp(unit["station"]) ? unit["station"] + ([]) : 0;
+    int previousRevision = mappingp(roster) &&
+        intp(roster["revision"]) ? roster["revision"] : 0;
+    object service = getService("domain");
+
+    if (playerCanCommandDomainForces(player) &&
+        domainUnitStationingIsOpen(player, holdings, location, unit) &&
+        objectp(service) &&
+        service->isCompletedDomainUnitProvider(holdings, location,
+            unit["home provider"]) &&
+        service->isCompletedDomainUnitProvider(holdings, location,
+            station) &&
+        service->canStationDomainUnit(roster, unitId, station) &&
+        service->stationDomainUnit(roster, unitId, station))
+    {
+        ret = player->saveDomainCampaignSnapshotForService();
+        if (!ret)
+        {
+            unit["station"] = previousStation;
+            roster["revision"] = previousRevision;
+        }
     }
     return ret;
 }

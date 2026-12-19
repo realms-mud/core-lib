@@ -253,6 +253,23 @@ void AddsUnitsWithTypedHomeProviderAndBoundedGrantStrength()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void AddDomainUnitRespectsCurrentStationCapacity()
+{
+    mapping originatingProvider = HomeProvider + ([
+        "section": "west tower"
+    ]);
+
+    ExpectTrue(DomainService->addDomainUnit(Roster, "posted-knights",
+        "knight", originatingProvider, 3));
+    ExpectTrue(DomainService->stationDomainUnit(Roster, "posted-knights",
+        HomeProvider));
+    ExpectFalse(DomainService->addDomainUnit(Roster, "keep-knights",
+        "knight", HomeProvider, 3));
+    ExpectEq(2, Roster["revision"]);
+    ExpectFalse(member(Roster["units"], "keep-knights"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void EmptyUnknownAndNonGrantingProvidersAreRejected()
 {
     mapping invalidProvider = HomeProvider + ([]);
@@ -331,6 +348,149 @@ void StationCannotMoveAUnitToAnotherHolding()
     unit = DomainService->getDomainUnit(Roster, "keep-knights");
     ExpectEq(HomeProvider, unit["station"]);
     ExpectEq(1, Roster["revision"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void StationsEnforceTroopSpecificDefaultUnitCapacity()
+{
+    mapping secondProvider = HomeProvider + ([
+        "section": "west tower"
+    ]);
+    mapping secondStation = Station + ([
+        "section": "south tower"
+    ]);
+
+    ExpectTrue(DomainService->addDomainUnit(Roster, "first-knights",
+        "knight", HomeProvider, 3));
+    ExpectTrue(DomainService->addDomainUnit(Roster, "second-knights",
+        "knight", secondProvider, 3));
+    ExpectTrue(DomainService->stationDomainUnit(Roster, "first-knights",
+        Station));
+
+    ExpectFalse(DomainService->stationDomainUnit(Roster, "second-knights",
+        Station));
+    ExpectTrue(DomainService->stationDomainUnit(Roster, "second-knights",
+        secondStation));
+    ExpectEq(4, Roster["revision"]);
+    ExpectEq(secondProvider,
+        DomainService->getDomainUnit(Roster, "second-knights")
+            ["home provider"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void AvailableStationsExcludeIncompleteAndOverCapacityBuildings()
+{
+    mapping secondProvider = HomeProvider + ([
+        "section": "west tower"
+    ]);
+    mapping holdings = ([
+        "argalach castle": ([
+            "upgrades": ([
+                "keep": ([
+                    "construction completion": time() - 1,
+                    "selected sections": ([
+                        "keep": ([
+                            "selection": "Tall Square Stone Keep"
+                        ])
+                    ])
+                ]),
+                "east tower": ([
+                    "construction completion": time() - 1,
+                    "selected sections": ([
+                        "tower": ([
+                            "selection": "Tall Square Stone Keep"
+                        ])
+                    ])
+                ]),
+                "south tower": ([
+                    "construction completion": time() - 1,
+                    "selected sections": ([
+                        "tower": ([
+                            "selection": "Tall Square Stone Keep"
+                        ])
+                    ])
+                ]),
+                "unfinished tower": ([
+                    "construction completion": time() + 60,
+                    "selected sections": ([
+                        "tower": ([
+                            "selection": "Tall Square Stone Keep"
+                        ])
+                    ])
+                ]),
+                "damaged tower": ([
+                    "construction completion": time() - 1,
+                    "condition": 0,
+                    "selected sections": ([
+                        "tower": ([
+                            "selection": "Tall Square Stone Keep"
+                        ])
+                    ])
+                ])
+            ])
+        ])
+    ]);
+
+    DomainService->addDomainUnit(Roster, "first-knights", "knight",
+        HomeProvider, 3);
+    DomainService->addDomainUnit(Roster, "second-knights", "knight",
+        secondProvider, 3);
+    DomainService->stationDomainUnit(Roster, "first-knights", Station);
+
+    mapping *choices = DomainService->getAvailableDomainUnitStations(
+        holdings, Roster, "argalach castle", "second-knights");
+    string *sections = ({});
+    foreach (mapping choice in choices)
+    {
+        sections += ({ choice["station"]["section"] });
+    }
+
+    ExpectTrue(member(sections, "keep") >= 0);
+    ExpectTrue(member(sections, "south tower") >= 0);
+    ExpectFalse(member(sections, "east tower") >= 0);
+    ExpectFalse(member(sections, "unfinished tower") >= 0);
+    ExpectFalse(member(sections, "damaged tower") >= 0);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void RecallCannotOverfillAStationThatFilledDuringDeployment()
+{
+    mapping secondProvider = HomeProvider + ([
+        "section": "west tower"
+    ]);
+    mapping thirdProvider = HomeProvider + ([
+        "section": "north tower"
+    ]);
+    mapping replacementStation = Station + ([
+        "section": "east tower"
+    ]);
+
+    ExpectTrue(DomainService->addDomainUnit(Roster, "deployed-knights",
+        "knight", HomeProvider, 3));
+    ExpectTrue(DomainService->addDomainUnit(Roster, "posted-knights",
+        "knight", secondProvider, 2));
+    ExpectTrue(DomainService->addDomainUnit(Roster, "reinforcement-knights",
+        "knight", thirdProvider, 3));
+    ExpectTrue(DomainService->stationDomainUnit(Roster, "posted-knights",
+        HomeProvider));
+    ExpectTrue(DomainService->musterDomainUnit(Roster, "deployed-knights",
+        "expedition-capacity"));
+    ExpectTrue(DomainService->stationDomainUnit(Roster,
+        "reinforcement-knights", HomeProvider));
+
+    int revisionBeforeBlockedRecall = Roster["revision"];
+    ExpectFalse(DomainService->recallDomainUnit(Roster, "deployed-knights",
+        "expedition-capacity"));
+    ExpectEq("mustered",
+        DomainService->getDomainUnit(Roster, "deployed-knights")["status"]);
+    ExpectEq(revisionBeforeBlockedRecall, Roster["revision"]);
+
+    ExpectTrue(DomainService->stationDomainUnit(Roster,
+        "reinforcement-knights", replacementStation));
+    ExpectTrue(DomainService->recallDomainUnit(Roster, "deployed-knights",
+        "expedition-capacity"));
+    ExpectEq(HomeProvider,
+        DomainService->getDomainUnit(Roster, "deployed-knights")["station"]);
 }
 
 /////////////////////////////////////////////////////////////////////////////

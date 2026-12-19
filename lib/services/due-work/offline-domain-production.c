@@ -118,7 +118,8 @@ private nomask mapping processOfflineFacilityOrderBatch(
             ret["processed"] += processDomainFacilityWorkOrder(workOrder,
                 now, staffed);
         }
-        else if (workOrder["last processed"] < now)
+        else if (workOrder["paused"] != 1 &&
+            workOrder["last processed"] < now)
         {
             workOrder["last processed"] = now;
         }

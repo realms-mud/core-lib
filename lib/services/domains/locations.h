@@ -13,6 +13,10 @@ protected mapping Locations = ([
         "fixed emplacement segment anchors": ([
             "northwest castle tower": "0x2"
         ]),
+        "unit station segment anchors": ([
+            "northwest castle tower": ({ "0x2" }),
+            "keep": ({ "2x0" })
+        ]),
         "structural component segment anchors": ([
             "northwest castle tower": ({ "0x2" }),
             "wall": ({ "1x2" }),

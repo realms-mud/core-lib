@@ -305,6 +305,24 @@ private nomask void resetResourceSiteProductionClock(mapping workOrder)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask void restartPausedResourceSiteProductionClock(
+    mapping workOrder)
+{
+    workOrder["last processed"] = time();
+    if (pointerp(workOrder["seasons"]) && sizeof(workOrder["seasons"]))
+    {
+        object environmentService = getService("environment");
+        if (!objectp(environmentService) ||
+            !function_exists("worldMinute", environmentService))
+        {
+            raise_error("Could not restart seasonal resource site clock.\n");
+        }
+        workOrder["last processed world minute"] =
+            environmentService->worldMinute();
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask int claimResourceSite(mapping holdings, object player,
     string location, mapping site)
 {
@@ -348,7 +366,6 @@ public nomask int claimResourceSite(mapping holdings, object player,
     return ret;
 }
 
-/////////////////////////////////////////////////////////////////////////////
 private nomask string resourceSiteDutyReference(string siteIdentity)
 {
     return "resource site:" + siteIdentity;
@@ -683,6 +700,55 @@ private nomask int playerOwnsResourceSiteHolding(object player,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask int setResourceSiteProductionPausedForPlayer(object player,
+    string location, string siteIdentity, int paused)
+{
+    int ret = 0;
+    mapping holdings = objectp(player) &&
+        function_exists("getDomainHoldingsForService", player) ?
+        player->getDomainHoldingsForService() : 0;
+
+    if (playerOwnsResourceSiteHolding(player, location) &&
+        mappingp(holdings) && member(holdings, location) &&
+        stringp(siteIdentity) && sizeof(siteIdentity) &&
+        (paused == 0 || paused == 1) &&
+        mappingp(holdings[location]["resource site work orders"]) &&
+        mappingp(holdings[location]["resource site work orders"]
+            [siteIdentity]) &&
+        function_exists("persistDomainStockStateForService", player))
+    {
+        mapping workOrder = holdings[location]
+            ["resource site work orders"][siteIdentity];
+        int isPaused = workOrder["paused"] == 1;
+        if (isPaused != paused)
+        {
+            mapping previous = copyResourceSiteValue(workOrder);
+            mixed clockError = catch(
+                restartPausedResourceSiteProductionClock(workOrder); nolog);
+            if (!clockError)
+            {
+                workOrder["paused"] = paused;
+                if (player->persistDomainStockStateForService())
+                {
+                    ret = 1;
+                }
+                else
+                {
+                    holdings[location]["resource site work orders"]
+                        [siteIdentity] = previous;
+                }
+            }
+            else
+            {
+                holdings[location]["resource site work orders"]
+                    [siteIdentity] = previous;
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask int assignHenchmanToResourceSiteForPlayer(object player,
     string location, string siteIdentity, string rosterId)
 {
@@ -716,29 +782,35 @@ private nomask int resourceSiteToolTransferNeedsReconnect(object player)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask void restoreResourceSiteToolToOwner(object player,
-    object worker, object item, int wasEquipped, mixed originalMarker,
-    object *previouslyEquipped)
+private nomask void restoreResourceSiteToolsToOwner(object player,
+    object worker, mapping *toolStates, object *previouslyEquipped)
 {
-    if (objectp(item))
+    foreach (mapping state in toolStates)
     {
-        if (objectp(worker) && worker->isEquipped(item))
+        object item = state["item"];
+        if (objectp(item))
         {
-            worker->unequip(item, Silently);
+            if (objectp(worker) && worker->isEquipped(item))
+            {
+                worker->unequip(item, Silently);
+            }
+            if (stringp(state["marker"]))
+            {
+                item->set("resource site provision id", state["marker"]);
+            }
+            else
+            {
+                item->unset("resource site provision id");
+            }
+            move_object(item, player);
+            if (state["was equipped"] && !player->isEquipped(item))
+            {
+                player->equip(item);
+            }
         }
-        if (stringp(originalMarker))
-        {
-            item->set("resource site provision id", originalMarker);
-        }
-        else
-        {
-            item->unset("resource site provision id");
-        }
-        move_object(item, player);
-        if (wasEquipped && !player->isEquipped(item))
-        {
-            player->equip(item);
-        }
+    }
+    if (objectp(worker))
+    {
         foreach (object previousItem in previouslyEquipped)
         {
             if (objectp(previousItem) && !worker->isEquipped(previousItem))
@@ -783,33 +855,111 @@ public nomask int provisionHenchmanForResourceSiteForPlayer(
             objectp(worker) && worker->type() == role &&
             mappingp(duty) && duty["duty"] == "harvest site" &&
             duty["reference"] == resourceSiteDutyReference(siteIdentity) &&
-            (!mappingp(workOrder["provisioned tools"]) ||
-                !member(workOrder["provisioned tools"], rosterId)) &&
             !resourceSiteWorkerHasRequiredEquipment(workOrder, worker) &&
             getService("limitor")->validLimitor(
                 ([ "equipment": requirement ])))
         {
-            object item = 0;
-            foreach (object inventoryItem in all_inventory(player))
+            object *items = ({});
+            mapping *toolStates = ({});
+            string *tokens = ({});
+            mapping provisioned = mappingp(workOrder["provisioned tools"]) ?
+                workOrder["provisioned tools"] : ([]);
+            mixed existingTokens = provisioned[rosterId];
+            int validTokens = 1;
+
+            if (stringp(existingTokens))
             {
-                if (!objectp(item) &&
-                    resourceSiteItemIsEquipment(inventoryItem) &&
-                    !stringp(inventoryItem->query(
-                        "resource site provision id")) &&
-                    resourceSiteEquipmentMatches(inventoryItem,
-                        requirement))
+                tokens += ({ existingTokens });
+            }
+            else if (member(provisioned, rosterId))
+            {
+                if (pointerp(existingTokens) && sizeof(existingTokens))
                 {
-                    item = inventoryItem;
+                    foreach (mixed token in existingTokens)
+                    {
+                        if (stringp(token))
+                        {
+                            tokens += ({ token });
+                        }
+                        else
+                        {
+                            validTokens = 0;
+                        }
+                    }
+                }
+                else
+                {
+                    validTokens = 0;
                 }
             }
 
-            if (objectp(item))
+            if (validTokens && mappingp(requirement))
+            {
+                if (!worker->usingEquipmentMatching(requirement))
+                {
+                    foreach (object inventoryItem in all_inventory(player))
+                    {
+                        if (!sizeof(items) &&
+                            resourceSiteItemIsEquipment(inventoryItem) &&
+                            !stringp(inventoryItem->query(
+                                "resource site provision id")) &&
+                            resourceSiteEquipmentMatches(inventoryItem,
+                                requirement))
+                        {
+                            items += ({ inventoryItem });
+                        }
+                    }
+                }
+            }
+            else if (validTokens && pointerp(requirement) &&
+                sizeof(requirement) && mappingp(requirement[0]))
+            {
+                foreach (mapping subRequirement in requirement)
+                {
+                    if (!worker->usingEquipmentMatching(subRequirement))
+                    {
+                        object matchingItem = 0;
+                        foreach (object inventoryItem in all_inventory(player))
+                        {
+                            if (!objectp(matchingItem) &&
+                                member(items, inventoryItem) < 0 &&
+                                resourceSiteItemIsEquipment(inventoryItem) &&
+                                !stringp(inventoryItem->query(
+                                    "resource site provision id")) &&
+                                resourceSiteEquipmentMatches(inventoryItem,
+                                    subRequirement))
+                            {
+                                matchingItem = inventoryItem;
+                            }
+                        }
+                        if (objectp(matchingItem))
+                        {
+                            items += ({ matchingItem });
+                        }
+                    }
+                }
+            }
+            else if (validTokens &&
+                !resourceSiteWorkerHasRequiredEquipment(workOrder, worker))
+            {
+                foreach (object inventoryItem in all_inventory(player))
+                {
+                    if (!sizeof(items) &&
+                        resourceSiteItemIsEquipment(inventoryItem) &&
+                        !stringp(inventoryItem->query(
+                            "resource site provision id")) &&
+                        resourceSiteEquipmentMatches(inventoryItem,
+                            requirement))
+                    {
+                        items += ({ inventoryItem });
+                    }
+                }
+            }
+
+            if (validTokens && sizeof(items))
             {
                 mapping original = resourceSiteWorkOrderSnapshot(holdings,
                     location, siteIdentity);
-                int wasEquipped = player->isEquipped(item);
-                mixed originalMarker =
-                    item->query("resource site provision id");
                 object *previouslyEquipped = ({});
                 foreach (object workerItem in all_inventory(worker))
                 {
@@ -818,84 +968,142 @@ public nomask int provisionHenchmanForResourceSiteForPlayer(
                         previouslyEquipped += ({ workerItem });
                     }
                 }
-                int canTransfer = !wasEquipped || player->unequip(item);
 
-                if (canTransfer)
+                int canTransfer = 1;
+                foreach (object item in items)
                 {
-                    move_object(item, worker);
-                    item->set("resource site provision id",
-                        sprintf("%s|%s|%d|%d", siteIdentity, rosterId,
-                            time(), random(1000000000)));
-                    if (worker->equip(item) &&
-                        resourceSiteWorkerHasRequiredEquipment(workOrder,
-                            worker))
+                    if (canTransfer)
                     {
-                        string token =
-                            item->query("resource site provision id");
-                        if (!mappingp(workOrder["provisioned tools"]))
+                        mapping state = ([
+                            "item": item,
+                            "was equipped": player->isEquipped(item),
+                            "marker": item->query(
+                                "resource site provision id")
+                        ]);
+                        toolStates += ({ state });
+                        if (state["was equipped"] &&
+                            !player->unequip(item))
                         {
-                            workOrder["provisioned tools"] = ([]);
+                            canTransfer = 0;
                         }
-                        workOrder["provisioned tools"][rosterId] = token;
-                        if (persistResourceSiteToolState(player))
+                        if (canTransfer)
                         {
-                            ret = 1;
+                            move_object(item, worker);
+                            string token = sprintf("%s|%s|%d|%d",
+                                siteIdentity, rosterId, time(),
+                                random(1000000000));
+                            item->set("resource site provision id", token);
+                            canTransfer = worker->equip(item);
+                            if (canTransfer)
+                            {
+                                tokens += ({ token });
+                            }
                         }
                     }
+                }
 
-                    if (!ret)
-                    {
-                        restoreResourceSiteWorkOrder(holdings, location,
-                            siteIdentity, original);
-                        restoreResourceSiteToolToOwner(player, worker, item,
-                            wasEquipped, originalMarker,
-                            previouslyEquipped);
-                    }
+                if (canTransfer &&
+                    resourceSiteWorkerHasRequiredEquipment(workOrder, worker))
+                {
+                    provisioned[rosterId] = tokens;
+                    workOrder["provisioned tools"] = provisioned;
+                    ret = persistResourceSiteToolState(player);
+                }
+                if (!ret)
+                {
+                    restoreResourceSiteWorkOrder(holdings, location,
+                        siteIdentity, original);
+                    restoreResourceSiteToolsToOwner(player, worker,
+                        toolStates, previouslyEquipped);
                 }
             }
         }
     }
     return ret;
 }
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void restoreProvisionedResourceSiteTools(object worker,
+    mapping *toolStates);
 
 /////////////////////////////////////////////////////////////////////////////
 private nomask mapping returnProvisionedResourceSiteTool(object player,
     object worker, mapping workOrder, string rosterId)
 {
-    mapping ret = ([ "success": 1, "had tool": 0 ]);
+    mapping ret = ([ "success": 1, "had tools": 0, "tools": ({}) ]);
     mapping provisioned = mappingp(workOrder["provisioned tools"]) ?
         workOrder["provisioned tools"] : ([]);
-    string token = provisioned[rosterId];
+    mixed savedTokens = provisioned[rosterId];
+    string *tokens = stringp(savedTokens) ? ({ savedTokens }) :
+        (pointerp(savedTokens) ? savedTokens : ({}));
+    object *items = ({});
 
-    if (stringp(token))
+    if (member(provisioned, rosterId))
     {
-        foreach (object item in all_inventory(worker))
+        if (!sizeof(tokens))
         {
-            if (!ret["had tool"] &&
-                item->query("resource site provision id") == token)
+            ret["success"] = 0;
+        }
+        else
+        {
+            foreach (mixed token in tokens)
             {
-                ret["had tool"] = 1;
-                ret["item"] = item;
-                ret["was equipped"] = worker->isEquipped(item);
-                ret["marker"] = token;
-
-                if (ret["was equipped"] && !worker->unequip(item))
+                object item = 0;
+                if (stringp(token))
                 {
-                    ret["success"] = 0;
+                    foreach (object workerItem in all_inventory(worker))
+                    {
+                        if (!objectp(item) &&
+                            workerItem->query(
+                                "resource site provision id") == token)
+                        {
+                            item = workerItem;
+                        }
+                    }
+                }
+                if (objectp(item) && member(items, item) < 0)
+                {
+                    items += ({ item });
                 }
                 else
                 {
-                    item->unset("resource site provision id");
-                    move_object(item, player);
+                    ret["success"] = 0;
                 }
             }
-        }
-        if (ret["success"])
-        {
-            m_delete(provisioned, rosterId);
-            if (!sizeof(provisioned))
+
+            if (ret["success"])
             {
-                m_delete(workOrder, "provisioned tools");
+                foreach (object item in items)
+                {
+                    mapping state = ([
+                        "item": item,
+                        "was equipped": worker->isEquipped(item),
+                        "marker": item->query("resource site provision id")
+                    ]);
+                    ret["tools"] += ({ state });
+                    if (state["was equipped"] && !worker->unequip(item))
+                    {
+                        ret["success"] = 0;
+                    }
+                    if (ret["success"])
+                    {
+                        item->unset("resource site provision id");
+                        move_object(item, player);
+                    }
+                }
+            }
+            if (ret["success"])
+            {
+                ret["had tools"] = sizeof(items) > 0;
+                m_delete(provisioned, rosterId);
+                if (!sizeof(provisioned))
+                {
+                    m_delete(workOrder, "provisioned tools");
+                }
+            }
+            else
+            {
+                restoreProvisionedResourceSiteTools(worker, ret["tools"]);
             }
         }
     }
@@ -903,18 +1111,20 @@ private nomask mapping returnProvisionedResourceSiteTool(object player,
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask void restoreProvisionedResourceSiteTool(object player,
-    object worker, mapping state)
+private nomask void restoreProvisionedResourceSiteTools(object worker,
+    mapping *toolStates)
 {
-    if (mappingp(state) && state["had tool"] &&
-        objectp(state["item"]))
+    foreach (mapping state in toolStates)
     {
         object item = state["item"];
-        move_object(item, worker);
-        item->set("resource site provision id", state["marker"]);
-        if (state["was equipped"] && !worker->isEquipped(item))
+        if (objectp(item))
         {
-            worker->equip(item);
+            move_object(item, worker);
+            item->set("resource site provision id", state["marker"]);
+            if (state["was equipped"] && !worker->isEquipped(item))
+            {
+                worker->equip(item);
+            }
         }
     }
 }
@@ -969,7 +1179,7 @@ public nomask int releaseHenchmanFromResourceSiteForPlayer(object player,
             player->getHenchmanById(rosterId) : 0;
         mapping toolState = mappingp(workOrder) && objectp(worker) ?
             returnProvisionedResourceSiteTool(player, worker, workOrder,
-                rosterId) : ([ "success": 1, "had tool": 0 ]);
+                rosterId) : ([ "success": 1, "had tools": 0, "tools": ({}) ]);
 
         if (mappingp(workOrder) && toolState["success"])
         {
@@ -990,8 +1200,8 @@ public nomask int releaseHenchmanFromResourceSiteForPlayer(object player,
                     worker->assignDuty("harvest site",
                         resourceSiteDutyReference(siteIdentity));
                 }
-                restoreProvisionedResourceSiteTool(player, worker,
-                    toolState);
+                restoreProvisionedResourceSiteTools(worker,
+                    toolState["tools"]);
             }
         }
     }

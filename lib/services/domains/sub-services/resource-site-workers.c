@@ -179,6 +179,57 @@ public nomask int releaseHenchmanFromFacilityWorkOrderForPlayer(
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask int setMiningCompanyProductionPausedForPlayer(object player,
+    string location, int paused)
+{
+    int ret = 0;
+    mapping holdings = objectp(player) &&
+        function_exists("getDomainHoldingsForService", player) ?
+        player->getDomainHoldingsForService() : 0;
+
+    if (objectp(player) &&
+        member(player->getPlayerHoldingLocations(), location) > -1 &&
+        mappingp(holdings) && member(holdings, location) &&
+        mappingp(holdings[location]["facility work orders"]) &&
+        mappingp(holdings[location]["facility work orders"]
+            ["mining company"]) &&
+        (paused == 0 || paused == 1) &&
+        function_exists("persistDomainStockStateForService", player))
+    {
+        mapping workOrder = holdings[location]["facility work orders"]
+            ["mining company"];
+        int isPaused = workOrder["paused"] == 1;
+
+        if (isPaused != paused && intp(workOrder["last processed"]))
+        {
+            int previousLastProcessed = workOrder["last processed"];
+            int hadPaused = member(workOrder, "paused");
+            mixed previousPaused = workOrder["paused"];
+
+            workOrder["paused"] = paused;
+            workOrder["last processed"] = time();
+            if (player->persistDomainStockStateForService())
+            {
+                ret = 1;
+            }
+            else
+            {
+                workOrder["last processed"] = previousLastProcessed;
+                if (hadPaused)
+                {
+                    workOrder["paused"] = previousPaused;
+                }
+                else
+                {
+                    m_delete(workOrder, "paused");
+                }
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask int assignHenchmanToDutyForPlayer(object player,
     string rosterId, string duty, string reference)
 {

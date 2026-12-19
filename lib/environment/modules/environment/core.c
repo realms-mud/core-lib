@@ -81,6 +81,13 @@ public nomask string weatherExposure()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask int isWeatherOutdoors()
+{
+    return sizeof(environmentalElements["terrain"]) &&
+        !member(environmentalElements["terrain"], "legacy");
+}
+
+/////////////////////////////////////////////////////////////////////////////
 protected nomask string capitalizeSentences(string message)
 {
     string ret = regreplace(message, "^[a-z]", #'upper_case, 1);

@@ -407,6 +407,198 @@ private nomask int validStoredCampaignEdge(mapping edge)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int domainSegmentKeysMatch(mapping oldIcons)
+{
+    int ret = mappingp(oldIcons) && sizeof(oldIcons) == sizeof(mapIcons);
+
+    foreach (string segment in m_indices(mapIcons))
+    {
+        ret &&= member(oldIcons, segment);
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int domainExitMappingsMatch(mapping first, mapping second)
+{
+    int ret = mappingp(first) && mappingp(second) &&
+        sizeof(first) == sizeof(second);
+
+    foreach (string direction in m_indices(first))
+    {
+        ret &&= member(second, direction) &&
+            first[direction] == second[direction];
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void setDomainEdge(string segment, string direction,
+    int isOpen);
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping *getCampaignBreachableEdges();
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int isCampaignBreachableEdge(mapping edge);
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask void applyStoredDomainEdgeChanges(object user,
+    string domainName)
+{
+    mapping campaignDamagedEdges =
+        user->getDomainCampaignDamagedEdges(domainName);
+    mapping campaignBreachedEdges =
+        user->getDomainCampaignBreachedEdges(domainName);
+
+    mapping *breachableEdges = getCampaignBreachableEdges();
+    foreach (mapping edge in breachableEdges)
+    {
+        if (validStoredCampaignEdge(edge))
+        {
+            object room = this_object()->getEnvironment(edge["segment"]);
+            mapping directions = objectp(room) ?
+                room->getExitDirections() : 0;
+            mapping exits = mappingp(directions) &&
+                mappingp(directions["default"]) ?
+                directions["default"] : 0;
+            mapping currentExit = mappingp(exits) &&
+                member(exits, edge["direction"]) ?
+                exits[edge["direction"]] : 0;
+
+            if (mappingp(currentExit) &&
+                currentExit["region"] == this_object() &&
+                currentExit["destination"] == edge["destination"])
+            {
+                setDomainEdge(edge["segment"], edge["direction"], 0);
+            }
+        }
+    }
+
+    if (mappingp(campaignDamagedEdges))
+    {
+        foreach (string edgeId, mapping edge in campaignDamagedEdges)
+        {
+            if (validStoredCampaignEdge(edge) &&
+                isDomainSegment(edge["segment"]) &&
+                isDomainSegment(edge["destination"]))
+            {
+                object room =
+                    this_object()->getEnvironment(edge["segment"]);
+                mapping directions = objectp(room) ?
+                    room->getExitDirections() : 0;
+                mapping exits = mappingp(directions) &&
+                    mappingp(directions["default"]) ?
+                    directions["default"] : 0;
+                mapping currentExit = mappingp(exits) &&
+                    member(exits, edge["direction"]) ?
+                    exits[edge["direction"]] : 0;
+
+                if (mappingp(currentExit) &&
+                    currentExit["region"] == this_object() &&
+                    currentExit["destination"] == edge["destination"])
+                {
+                    setDomainEdge(edge["segment"], edge["direction"], 0);
+                }
+            }
+        }
+    }
+
+    if (mappingp(campaignBreachedEdges))
+    {
+        foreach (string edgeId, mapping edge in campaignBreachedEdges)
+        {
+            if (validStoredCampaignEdge(edge) &&
+                isCampaignBreachableEdge(edge) &&
+                isDomainSegment(edge["segment"]) &&
+                isDomainSegment(edge["destination"]))
+            {
+                setDomainEdge(edge["segment"], edge["direction"], 1);
+            }
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void refreshDomainProjection(object user, string domainName)
+{
+    object domainService = getService("domain");
+    string domainType = objectp(user) ?
+        user->getDomainType(domainName) : 0;
+    mapping holding = objectp(domainService) && objectp(user) ?
+        domainService->getPlayerHolding(user, domainName) : 0;
+    mapping domainInfo = objectp(domainService) && objectp(user) ?
+        domainService->getPlayerDomain(user, domainName,
+            domainType) : 0;
+
+    if (!objectp(user) || !mappingp(holding) || !mappingp(domainInfo))
+    {
+        raise_error("Domain region: refreshed projection data is invalid.\n");
+    }
+
+    if (!stringp(holding["authored region"]))
+    {
+        mapping previousIcons = mapIcons + ([]);
+        mapping previousEdges = authoredEdges + ([]);
+        mapping previousBreachableEdges =
+            campaignBreachableEdges + ([]);
+
+        generateIconsForDomain(domainInfo);
+        if (!domainSegmentKeysMatch(previousIcons))
+        {
+            mapIcons = previousIcons;
+            authoredEdges = previousEdges;
+            campaignBreachableEdges = previousBreachableEdges;
+            raise_error("Domain region: component layout changed its "
+                "segment coordinates without room projection data.\n");
+        }
+
+        string *segments = getDomainSegmentKeys();
+        foreach (string segment in segments)
+        {
+            int x = to_int(regreplace(segment, "x[0-9]+$", "", 1));
+            int y = to_int(regreplace(segment, "^[0-9]+x", "", 1));
+            mapping cell = member(grid, x) && member(grid[x], y) ?
+                grid[x][y] : 0;
+            object room = mappingp(cell) ? cell["environment"] : 0;
+
+            if (!objectp(room) ||
+                !function_exists("setDomainSegmentExits", room))
+            {
+                mapIcons = previousIcons;
+                authoredEdges = previousEdges;
+                campaignBreachableEdges = previousBreachableEdges;
+                raise_error(sprintf("Domain region: component layout has "
+                    "no projected room for segment '%s'.\n", segment));
+            }
+        }
+
+        foreach (string segment in segments)
+        {
+            int x = to_int(regreplace(segment, "x[0-9]+$", "", 1));
+            int y = to_int(regreplace(segment, "^[0-9]+x", "", 1));
+            mapping cell = grid[x][y];
+            object room = cell["environment"];
+            mapping exits = getDomainExits(x, y);
+            mapping roomDirections = room->getExitDirections();
+            mapping currentExits = copyDomainExitDirections(
+                mappingp(roomDirections) ?
+                    roomDirections["default"] : 0);
+
+            if (!domainExitMappingsMatch(currentExits, exits))
+            {
+                room->setDomainSegmentExits(exits);
+                cell["state exits"] = room->getExitDirections();
+            }
+        }
+    }
+
+    applyStoredDomainEdgeChanges(user, domainName);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask void setDomainEdge(string segment, string direction, int isOpen)
 {
     mapping directionOffsets = ([
@@ -540,10 +732,6 @@ public nomask void loadDomain(object user, string domainName)
     object domainService = getService("domain");
 
     mapping holding = domainService->getPlayerHolding(user, domainName);
-    mapping campaignDamagedEdges =
-        user->getDomainCampaignDamagedEdges(domainName);
-    mapping campaignBreachedEdges =
-        user->getDomainCampaignBreachedEdges(domainName);
     mapping domainInfo = domainService->getPlayerDomain(
         user, domainName, user->getDomainType(domainName));
 
@@ -604,74 +792,7 @@ public nomask void loadDomain(object user, string domainName)
         }
 
     }
-
-    mapping *breachableEdges = getCampaignBreachableEdges();
-    foreach (mapping edge in breachableEdges)
-    {
-        if (validStoredCampaignEdge(edge))
-        {
-            object room = this_object()->getEnvironment(edge["segment"]);
-            mapping directions = objectp(room) ?
-                room->getExitDirections() : 0;
-            mapping exits = mappingp(directions) &&
-                mappingp(directions["default"]) ?
-                directions["default"] : 0;
-            mapping currentExit = mappingp(exits) &&
-                member(exits, edge["direction"]) ?
-                exits[edge["direction"]] : 0;
-
-            if (mappingp(currentExit) &&
-                currentExit["region"] == this_object() &&
-                currentExit["destination"] == edge["destination"])
-            {
-                setDomainEdge(edge["segment"], edge["direction"], 0);
-            }
-        }
-    }
-
-    if (mappingp(campaignDamagedEdges))
-    {
-        foreach (string edgeId, mapping edge in campaignDamagedEdges)
-        {
-            if (validStoredCampaignEdge(edge) &&
-                isDomainSegment(edge["segment"]) &&
-                isDomainSegment(edge["destination"]))
-            {
-                object room =
-                    this_object()->getEnvironment(edge["segment"]);
-                mapping directions = objectp(room) ?
-                    room->getExitDirections() : 0;
-                mapping exits = mappingp(directions) &&
-                    mappingp(directions["default"]) ?
-                    directions["default"] : 0;
-                mapping currentExit = mappingp(exits) &&
-                    member(exits, edge["direction"]) ?
-                    exits[edge["direction"]] : 0;
-
-                if (mappingp(currentExit) &&
-                    currentExit["region"] == this_object() &&
-                    currentExit["destination"] == edge["destination"])
-                {
-                    setDomainEdge(edge["segment"], edge["direction"], 0);
-                }
-            }
-        }
-
-    }
-
-    if (mappingp(campaignBreachedEdges))
-    {
-        foreach (string edgeId, mapping edge in campaignBreachedEdges)
-        {
-            if (validStoredCampaignEdge(edge) &&
-                isCampaignBreachableEdge(edge) &&
-                isDomainSegment(edge["segment"]) &&
-                isDomainSegment(edge["destination"]))
-            {
-                setDomainEdge(edge["segment"], edge["direction"], 1);
-            }
-        }
-    }
+    applyStoredDomainEdgeChanges(user, domainName);
 }
 
 /////////////////////////////////////////////////////////////////////////////

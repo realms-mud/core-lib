@@ -187,32 +187,78 @@ void EveryOreVeinHasAWorkerProductionProfile()
 }
 
 /////////////////////////////////////////////////////////////////////////////
-void RepresentativeHarvestableFeatureResourcesHaveProductionProfiles()
+void EveryHarvestableFeatureResourceHasProductionProfile()
 {
     mapping categoryFeatures = ([
         "crystal-deposits": ({
-            "/lib/environment/features/crystal-deposits/amethyst.c",
-            "/lib/environment/features/crystal-deposits/diamond.c"
+            "agate.c", "amber.c", "amethyst.c", "aquamarine.c",
+            "asurluin.c", "bloodstone.c", "citrine.c", "crystal.c",
+            "diamond.c", "durluin.c", "emerald.c", "florite.c",
+            "garnet.c", "gwyrluin.c", "jade.c", "kirluin.c",
+            "magical-crystal.c", "magical-ice.c", "marnluin.c",
+            "melynuin.c", "onyx.c", "opal.c", "quartz.c",
+            "rhudluin.c", "ruby.c", "sapphire.c", "topaz.c",
+            "trynluin.c", "turquoise.c"
         }),
         "ore-veins": ({
-            "/lib/environment/features/ore-veins/gold.c",
-            "/lib/environment/features/ore-veins/kirdarium.c"
+            "admantite.c", "aluminum.c", "antimony.c", "bismuth.c",
+            "cobalt.c", "copper.c", "gold.c", "graphite.c", "iridium.c",
+            "iron.c", "kirdarium.c", "lead.c", "lunarite.c",
+            "magnesium.c", "nickel.c", "nightiron.c", "nurilium.c",
+            "osmium.c", "palladium.c", "platinum.c", "silver.c",
+            "tantalum.c", "tin.c", "titanium.c", "tungsten.c", "zinc.c"
         }),
         "plants": ({
-            "/lib/environment/features/plants/common-grain-strips.c",
-            "/lib/environment/features/plants/common-root-beds.c"
+            "barley-field.c", "blackberry-bramble.c",
+            "common-grain-strips.c", "common-kitchen-garden.c",
+            "common-pulse-rows.c", "common-root-beds.c", "oat-field.c",
+            "raspberry-canes.c", "rye-field.c"
         }),
         "quarries": ({
-            "/lib/environment/features/quarries/chalk.c",
-            "/lib/environment/features/quarries/granite.c"
+            "basalt.c", "bauxite.c", "chalk.c", "coal.c", "dolomite.c",
+            "flint.c", "granite.c", "limestone.c", "marble.c",
+            "quartzite.c", "sandstone.c", "shale.c", "slate.c", "stone.c"
         }),
         "trees": ({
-            "/lib/environment/features/trees/sugar-maple-stand.c",
-            "/lib/environment/features/trees/yew-stand.c"
+            "McIntosh-apple-stand.c", "alder-stand.c", "almond-stand.c",
+            "ambrosia-apple-stand.c", "apple-stand.c", "apricot-stand.c",
+            "ash-stand.c", "aspen-stand.c", "balsam-fir-stand.c",
+            "basswood-stand.c", "beech-stand.c", "bing-cherry-stand.c",
+            "birch-stand.c", "black-cherry-stand.c",
+            "black-locust-stand.c", "black-walnut-stand.c",
+            "bloodwood-stand.c", "bubinga-stand.c", "buckeye-stand.c",
+            "buckthorn-stand.c", "cedar-stand.c", "cherry-stand.c",
+            "chestnut-stand.c", "chokecherry-stand.c",
+            "cortland-apple-stand.c", "cottonwood-stand.c",
+            "crabapple-stand.c", "cypress-stand.c", "dogwood-stand.c",
+            "douglas-fir-stand.c", "ebony-stand.c", "elder-stand.c",
+            "elm-stand.c", "fig-stand.c", "fir-stand.c",
+            "golden-apple-stand.c", "grape-stand.c",
+            "green-apple-stand.c", "hazel-stand.c", "hemlock-stand.c",
+            "hickory-stand.c", "holly-stand.c",
+            "honeycrisp-apple-stand.c", "hornbeam-stand.c",
+            "ironwood-stand.c", "juniper-shrubs.c", "kingwood-stand.c",
+            "koa-stand.c", "lacewood-stand.c", "larch-stand.c",
+            "lilac-stand.c", "linden-stand.c", "magnolia-stand.c",
+            "mahogany-stand.c", "malorn-stand.c", "maple-stand.c",
+            "marblewood-stand.c", "mesquite-stand.c",
+            "montmorency-cherry-stand.c", "mulberry-stand.c",
+            "nectarine-stand.c", "oak-stand.c", "olive-stand.c",
+            "papaw-stand.c", "paper-birch-stand.c", "peach-stand.c",
+            "pear-stand.c", "pecan-stand.c", "persimmon-stand.c",
+            "pine-stand.c", "plum-stand.c", "poplar-stand.c",
+            "purple-heart-stand.c", "red-apple-stand.c",
+            "red-oak-stand.c", "redbud-stand.c", "redwood-stand.c",
+            "rosewood-stand.c", "rowan-stand.c", "sassafras-stand.c",
+            "scots-pine-stand.c", "serviceberry-stand.c",
+            "spruce-stand.c", "sugar-maple-stand.c", "swamp-ash-stand.c",
+            "sycamore-stand.c", "tamarack-stand.c", "teak-stand.c",
+            "tulip-tree-stand.c", "walnut-stand.c", "white-pine-stand.c",
+            "willow-stand.c", "winesap-apple-stand.c", "yew-stand.c"
         }),
         "vegetation": ({
-            "/lib/environment/features/vegetation/ash-coppice.c",
-            "/lib/environment/features/vegetation/peat-bog.c"
+            "ash-coppice.c", "charcoal-clamp.c",
+            "claimable-ash-coppice.c", "marked-timber.c", "peat-bog.c"
         })
     ]);
     int resourcesChecked = 0;
@@ -220,36 +266,50 @@ void RepresentativeHarvestableFeatureResourcesHaveProductionProfiles()
     foreach (string category, string *features in categoryFeatures)
     {
         mapping profileSignatures = ([]);
-        foreach (string featurePath in features)
+        int categoryResourcesChecked = 0;
+        foreach (string featureFile in features)
         {
+            string featurePath = "/lib/environment/features/" + category +
+                "/" + featureFile;
             object feature = clone_object(featurePath);
             ExpectTrue(objectp(feature), sprintf("%s loads", featurePath));
             if (objectp(feature) &&
-                function_exists("harvestableResources", feature) &&
-                function_exists("getCrewProductionConfiguration", feature))
+                function_exists("harvestableResources", feature))
             {
                 string *resources = feature->harvestableResources(1);
                 foreach (string resource in resources)
                 {
-                    mapping profile =
-                        feature->getCrewProductionConfiguration(resource);
-                    ExpectTrue(mappingp(profile) && sizeof(profile),
-                        sprintf("%s in %s has a crew schedule", resource,
-                            featurePath));
-                    if (mappingp(profile) && sizeof(profile))
+                    categoryResourcesChecked++;
+                    if (function_exists("getCrewProductionConfiguration",
+                        feature))
                     {
-                        string signature = sprintf("%d:%d:%d:%d",
-                            profile["reserve"], profile["output per cycle"],
-                            profile["capacity"], profile["cycle seconds"]);
-                        ExpectTrue(intp(profile["reserve"]) &&
-                            profile["reserve"] > 0);
-                        ExpectTrue(intp(profile["output per cycle"]) &&
-                            profile["output per cycle"] > 0);
-                        ExpectTrue(intp(profile["capacity"]) &&
-                            profile["capacity"] > 0);
-                        ExpectTrue(intp(profile["cycle seconds"]) &&
-                            profile["cycle seconds"] > 0);
-                        profileSignatures[signature] = 1;
+                        mapping profile =
+                            feature->getCrewProductionConfiguration(resource);
+                        ExpectTrue(mappingp(profile) && sizeof(profile),
+                            sprintf("%s in %s has a crew schedule", resource,
+                                featurePath));
+                        if (mappingp(profile) && sizeof(profile))
+                        {
+                            string signature = sprintf("%d:%d:%d:%d",
+                                profile["reserve"],
+                                profile["output per cycle"],
+                                profile["capacity"],
+                                profile["cycle seconds"]);
+                            ExpectTrue(intp(profile["reserve"]) &&
+                                profile["reserve"] > 0);
+                            ExpectTrue(intp(profile["output per cycle"]) &&
+                                profile["output per cycle"] > 0);
+                            ExpectTrue(intp(profile["capacity"]) &&
+                                profile["capacity"] > 0);
+                            ExpectTrue(intp(profile["cycle seconds"]) &&
+                                profile["cycle seconds"] > 0);
+                            profileSignatures[signature] = 1;
+                        }
+                    }
+                    else
+                    {
+                        ExpectTrue(0, sprintf("%s supports crew production",
+                            featurePath));
                     }
                     resourcesChecked++;
                 }
@@ -259,6 +319,8 @@ void RepresentativeHarvestableFeatureResourcesHaveProductionProfiles()
                 destruct(feature);
             }
         }
+        ExpectTrue(categoryResourcesChecked > 0,
+            sprintf("%s contains harvestable resources", category));
         if (category != "vegetation")
         {
             ExpectTrue(sizeof(profileSignatures) > 1,
@@ -857,6 +919,12 @@ void ResourceSiteToolProvisioningMatchesTheSiteAndReturnsOnRelease()
         location, site["site identity"], foreman->rosterId()),
         "The foreman can be assigned to the resource site");
 
+    mapping orders = owner->getDomainHoldingsForService()[location]
+        ["resource site work orders"];
+    orders[site["site identity"]]["required equipment"] = ({
+        ([ "blueprint": "pick axe" ]),
+        ([ "blueprint": "helmet" ])
+    });
     mapping order = owner->getDomainResourceSiteWorkOrder(location,
         site["site identity"]);
     mixed requiredEquipment = order["required equipment"];
@@ -864,7 +932,10 @@ void ResourceSiteToolProvisioningMatchesTheSiteAndReturnsOnRelease()
         sizeof(requiredEquipment) > 0 &&
         mappingp(requiredEquipment[0]),
         "The work order has an equipment blueprint requirement");
+    ExpectEq(2, sizeof(requiredEquipment),
+        "The work order retains every distinct equipment requirement");
     ExpectEq("pick axe", requiredEquipment[0]["blueprint"]);
+    ExpectEq("helmet", requiredEquipment[1]["blueprint"]);
     ExpectFalse(dueWork->domainResourceSiteWorkOrderIsStaffed(location,
         site["site identity"], order, owner->getDomainHenchmenForService(),
         owner), "An assigned worker without the required tool cannot work");
@@ -911,25 +982,36 @@ void ResourceSiteToolProvisioningMatchesTheSiteAndReturnsOnRelease()
 
     object pickaxe = clone_object(
         "/lib/instances/items/weapons/hammers/pick-axe.c");
+    object helmet = clone_object(
+        "/lib/instances/items/armor/accessories/helmet.c");
     move_object(pickaxe, owner);
+    move_object(helmet, owner);
     ExpectEq("pick axe", pickaxe->query("blueprint"));
     ExpectTrue(mason->canEquip(pickaxe),
         "The assigned worker can equip the required pick axe");
+    ExpectTrue(mason->canEquip(helmet),
+        "The assigned worker can equip the additional required helmet");
     owner->failDomainProjectPersistenceForTest(1);
     ExpectFalse(service->provisionHenchmanForResourceSiteForPlayer(owner,
         location, site["site identity"], mason->rosterId()),
         "A failed worker-inventory save rejects provisioning");
     ExpectTrue(member(all_inventory(owner), pickaxe) >= 0,
         "A failed provision restores the tool to the owner");
+    ExpectTrue(member(all_inventory(owner), helmet) >= 0,
+        "A failed provision restores every selected tool");
     ExpectFalse(mason->isEquipped(pickaxe),
         "A failed provision leaves the tool unequipped");
+    ExpectFalse(mason->isEquipped(helmet),
+        "A failed provision leaves the entire tool set unequipped");
     owner->resetPlayerSaveOutcomeForTest();
 
     ExpectTrue(service->provisionHenchmanForResourceSiteForPlayer(owner,
         location, site["site identity"], mason->rosterId()),
-        "The owner can provision a matching pick axe");
+        "The owner can provision the complete matching tool set");
     ExpectTrue(mason->isEquipped(pickaxe),
         "The provisioned pick axe is equipped on the worker");
+    ExpectTrue(mason->isEquipped(helmet),
+        "The additional required equipment is equipped on the worker");
     ExpectTrue(dueWork->domainResourceSiteWorkOrderIsStaffed(location,
         site["site identity"],
         owner->getDomainResourceSiteWorkOrder(location,
@@ -942,21 +1024,30 @@ void ResourceSiteToolProvisioningMatchesTheSiteAndReturnsOnRelease()
         [mason->rosterId()];
     mapping inventory = workerRecord["inventory data"]["inventory"];
     int savedEquippedPickaxe = 0;
+    int savedEquippedHelmet = 0;
     foreach (string itemName, mapping itemData in inventory)
     {
         savedEquippedPickaxe ||= itemData["isEquipped"] &&
             stringp(itemData["data"]) &&
             strstr(itemData["data"], "pick axe") >= 0;
+        savedEquippedHelmet ||= itemData["isEquipped"] &&
+            stringp(itemData["data"]) &&
+            strstr(itemData["data"], "helmet") >= 0;
     }
     ExpectTrue(savedEquippedPickaxe,
-        "The equipped tool is included in persisted henchman inventory");
+        "The equipped pick axe is included in persisted henchman inventory");
+    ExpectTrue(savedEquippedHelmet,
+        "Every equipped tool is included in persisted henchman inventory");
 
     ExpectTrue(service->releaseHenchmanFromResourceSiteForPlayer(owner,
         location, site["site identity"], mason->rosterId()),
         "The mason can be released from the resource site");
     ExpectFalse(mason->isEquipped(pickaxe));
+    ExpectFalse(mason->isEquipped(helmet));
     ExpectTrue(member(all_inventory(owner), pickaxe) >= 0,
-        "Releasing the assigned worker returns the provisioned tool");
+        "Releasing the assigned worker returns the provisioned pick axe");
+    ExpectTrue(member(all_inventory(owner), helmet) >= 0,
+        "Releasing the assigned worker returns every provisioned tool");
     ExpectTrue(service->assignHenchmanToResourceSiteForPlayer(owner,
         location, site["site identity"], mason->rosterId()),
         "The released mason can be reassigned to the site");
@@ -967,7 +1058,9 @@ void ResourceSiteToolProvisioningMatchesTheSiteAndReturnsOnRelease()
         mason->rosterId()),
         "The mason can be removed after releasing the site assignment");
     ExpectTrue(member(all_inventory(owner), pickaxe) >= 0,
-        "Removing the worker returns the provisioned tool");
+        "Removing the worker returns the provisioned pick axe");
+    ExpectTrue(member(all_inventory(owner), helmet) >= 0,
+        "Removing the worker returns every provisioned tool");
     destruct(owner);
     destruct(region);
 }

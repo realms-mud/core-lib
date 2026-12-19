@@ -18,22 +18,22 @@ private nomask int storehouseOwner(object user, string location)
 {
     int ret = objectp(user) &&
         function_exists("getPlayerHoldingLocations", user) &&
-        function_exists("hasCompletedDomainStorehouseForService", user) &&
+        function_exists("hasCompletedDomainStorageForService", user) &&
         function_exists("hasDomainStorehouseLedgerForService", user);
 
     if (ret)
     {
         ret = member(user->getPlayerHoldingLocations(), location) > -1 &&
-            (user->hasCompletedDomainStorehouseForService(location) ||
+            (user->hasCompletedDomainStorageForService(location) ||
                 user->hasDomainStorehouseLedgerForService(location));
     }
     return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private nomask int domainStorehouseCapacity()
+private nomask int domainStorehouseCapacity(string floorplan)
 {
-    return this_object()->getDomainStorageCapacity("warehouse");
+    return this_object()->getDomainStorageCapacity(floorplan);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -99,14 +99,32 @@ private nomask mapping storehouseState(object user, string location)
     mapping ret = ([]);
     if (storehouseOwner(user, location))
     {
-        int active =
-            user->hasCompletedDomainStorehouseForService(location);
+        string floorplan =
+            user->getDomainStorageFloorplanForService(location);
+        int active = stringp(floorplan);
         mapping stored = user->getDomainStorehouseForService(location);
         ret = mappingp(stored) ? stored + ([]) : ([]);
         ret["active"] = active;
-        ret["capacity"] = active ? domainStorehouseCapacity() : 0;
+        ret["capacity"] = active ?
+            domainStorehouseCapacity(floorplan) : 0;
+        ret["floorplan"] = floorplan;
         ret["inventory"] = mappingp(stored["inventory"]) ?
             stored["inventory"] : ([]);
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int validStorehouseDepositMaterial(object user,
+    mapping state, string blueprint)
+{
+    int ret = objectp(user) && mappingp(state) && state["active"] &&
+        getService("warehouse")->isRegisteredWarehouseCommodity(user,
+            blueprint);
+    if (ret && state["floorplan"] == "lumber yard")
+    {
+        ret = strstr(blueprint,
+            "/lib/instances/items/materials/wood/") == 0;
     }
     return ret;
 }
@@ -149,6 +167,7 @@ private nomask mapping storehouseRecord(mapping state)
     mapping ret = mappingp(state) ? state + ([]) : ([]);
     m_delete(ret, "capacity");
     m_delete(ret, "active");
+    m_delete(ret, "floorplan");
     return ret;
 }
 
@@ -596,8 +615,7 @@ public nomask int transferDomainStorehouseToVehicleForPlayer(object user,
             "vehicle transfer", blueprint, quantity, location, 0,
             vehicleId) &&
         intp(quantity) && quantity > 0 &&
-        getService("warehouse")->isRegisteredWarehouseCommodity(user,
-            blueprint) &&
+        validStorehouseDepositMaterial(user, state, blueprint) &&
         mappingp(state["inventory"]) &&
         member(state["inventory"], blueprint) &&
         intp(state["inventory"][blueprint]) &&
@@ -682,6 +700,14 @@ public nomask mapping getDomainStorehouse(object user, string location)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask int isDomainStorehouseMaterialAllowed(object user,
+    string location, string blueprint)
+{
+    mapping state = storehouseState(user, location);
+    return validStorehouseDepositMaterial(user, state, blueprint);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////////
 public nomask int transferPersonalInventoryToDomainStorehouse(object user,
     string blueprint, mixed quantity, string location, string operationId)
@@ -706,8 +732,7 @@ public nomask int transferPersonalInventoryToDomainStorehouse(object user,
         !playerStorehouseOperationStatus(user, state, operationId,
             "deposit", blueprint, quantity, location, 0, 0) &&
         intp(quantity) && quantity > 0 &&
-        getService("warehouse")->isRegisteredWarehouseCommodity(user,
-            blueprint) &&
+        validStorehouseDepositMaterial(user, state, blueprint) &&
         member(personalItems, blueprint) &&
         personalItems[blueprint] >= quantity)
     {

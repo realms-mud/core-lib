@@ -88,6 +88,22 @@ protected nomask int processSelection(string selection)
             }
             ret = -1;
         }
+        else if (type == "station-unit")
+        {
+            mapping station = Data[selection]["station"];
+            if (service->stationDomainUnitForPlayer(User, Location, unitId,
+                station))
+            {
+                tell_object(User, sprintf("%s is now stationed at %s.\n",
+                    Data[selection]["name"], station["section"]));
+            }
+            else
+            {
+                tell_object(User, "That station is no longer available "
+                    "for this unit.\n");
+            }
+            ret = -1;
+        }
         else if (type == "campaign")
         {
             tell_object(User,
@@ -425,7 +441,9 @@ protected nomask int processSelection(string selection)
             }
             else
             {
-                tell_object(User, "That unit can no longer be recalled.\n");
+                tell_object(User, "That unit cannot be recalled right now; "
+                    "its return station may be full or unavailable, or the "
+                    "holding may be locked. It remains deployed.\n");
             }
             ret = -1;
         }

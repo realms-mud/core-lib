@@ -456,6 +456,38 @@ private varargs string campaignOption(string type, string unitId,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask varargs void completeUnitStation(string location,
+    string section,
+    string blueprint)
+{
+    Player->seedDomainCampaignProviderForTest(location, section, blueprint);
+    mapping project = Player->getDomainHoldingsForService()[location]
+        ["upgrades"][section];
+    project["construction completion"] = time() - 1;
+    project["condition"] = 100;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask varargs string stationOption(string unitId, string section)
+{
+    string ret = 0;
+    mapping menu = getService("domain")->getTroopsMenu(Player,
+        "argalach castle");
+
+    foreach (string option in m_indices(menu))
+    {
+        mapping station = menu[option]["station"];
+        if (menu[option]["type"] == "station-unit" &&
+            menu[option]["unit id"] == unitId &&
+            mappingp(station) && station["section"] == section)
+        {
+            ret = option;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void NpcEnclaveRequiresAnOwnedHoldingAndCommittedTroopProvider()
 {
     mapping provider = ([
@@ -809,6 +841,8 @@ void CrossHoldingCampaignReplaysAfterOutcomeSnapshotInterruption()
     mapping targets = playerDomainCampaignTargets(Player,
         "argalach castle", attackerId);
     ExpectTrue(member(targets, "argalen keep"));
+    ExpectTrue(sizeof(targets["argalen keep"]["target edges"]) > 1,
+        "holdings without station anchors keep legacy edge targeting");
     ExpectTrue(startPlayerDomainCampaign(Player, "argalach castle",
         "argalen keep", attackerId, campaignId,
         targets["argalen keep"]["target edge"]));
@@ -1461,8 +1495,8 @@ void PlayerCampaignAgainstArgalachAddsAnchoredDefenseOnce()
     mapping defenderProvider = ([
         "type": "domain section",
         "holding": "argalach castle",
-        "section": "keep",
-        "blueprint": "Tall Square Stone Keep"
+        "section": "northwest castle tower",
+        "blueprint": "Large Square Stone Tower"
     ]);
     string attackerId = "argalen:knight:argalach-defense";
     string defenderId = "argalach:knight:argalach-defense";
@@ -1485,6 +1519,7 @@ void PlayerCampaignAgainstArgalachAddsAnchoredDefenseOnce()
     towerProject["name"] = "trebuchet northwest castle tower";
     towerProject["construction completion"] = time();
     towerProject["selected sections"] = ([
+        "stone tower": ([ "selection": "Large Square Stone Tower" ]),
         "trebuchet platform": ([ "selection": "Trebuchet Platform" ])
     ]);
     towerProject["condition"] = 100;
@@ -1516,6 +1551,9 @@ void PlayerCampaignAgainstArgalachAddsAnchoredDefenseOnce()
     int compatibilityEdgePresent = 0;
     foreach (mapping candidate in target["target edges"])
     {
+        ExpectEq("0x2", candidate["segment"],
+            "anchored tower troops defend only their mapped segment");
+        ExpectEq(defenderId, candidate["defender unit id"]);
         if (candidate["segment"] == target["target edge"]["segment"] &&
             candidate["direction"] == target["target edge"]["direction"] &&
             candidate["destination"] ==
@@ -1640,8 +1678,8 @@ void FailedAssaultAndWithdrawalDoNotDamageFixedEmplacement()
     mapping defenderProvider = ([
         "type": "domain section",
         "holding": "argalach castle",
-        "section": "keep",
-        "blueprint": "Tall Square Stone Keep"
+        "section": "northwest castle tower",
+        "blueprint": "Large Square Stone Tower"
     ]);
     string attackerId = "argalen:knight:failed-emplacement";
     string defenderId = "argalach:knight:failed-emplacement";
@@ -1658,6 +1696,7 @@ void FailedAssaultAndWithdrawalDoNotDamageFixedEmplacement()
     towerProject["name"] = "trebuchet northwest castle tower";
     towerProject["construction completion"] = time();
     towerProject["selected sections"] = ([
+        "stone tower": ([ "selection": "Large Square Stone Tower" ]),
         "trebuchet platform": ([ "selection": "Trebuchet Platform" ])
     ]);
 
@@ -2553,6 +2592,112 @@ void TroopManagementDisplaysProviderAndStation()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void TroopManagementReassignsUnitsToCompletedStations()
+{
+    mapping provider = ([
+        "type": "domain section",
+        "holding": "argalach castle",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    string unitId = "argalach:keep:knight:station-selector";
+    completeUnitStation("argalach castle", "keep",
+        "Tall Square Stone Keep");
+    completeUnitStation("argalach castle", "east tower",
+        "Tall Square Stone Keep");
+    Player->seedDomainUnitForTest("argalach castle", unitId, "knight",
+        provider, 5);
+    Selector->initiateSelector(Player);
+
+    string option = stationOption(unitId, "east tower");
+    ExpectTrue(stringp(option));
+    ExpectSubStringMatch("Available capacity before assignment: 5 of 5",
+        getService("domain")->getTroopsMenu(Player,
+            "argalach castle")[option]["description"]);
+
+    int originalRevision =
+        Player->getDomainUnitRosterForService("argalach castle")["revision"];
+    command(option, Player);
+
+    mapping unit = Player->getDomainUnitRoster("argalach castle")[unitId];
+    ExpectEq("keep", unit["home provider"]["section"]);
+    ExpectEq("east tower", unit["station"]["section"]);
+    ExpectEq(originalRevision + 1,
+        Player->getDomainUnitRosterForService("argalach castle")["revision"]);
+    ExpectSubStringMatch("is now stationed at east tower",
+        implode(Player->caughtMessages(), "\n"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void StationAssignmentRollsBackWhenSnapshotSaveFails()
+{
+    mapping provider = ([
+        "type": "domain section",
+        "holding": "argalach castle",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    string unitId = "argalach:keep:knight:station-save";
+    string secondUnitId = "argalach:west-tower:knight:station-save";
+    completeUnitStation("argalach castle", "keep",
+        "Tall Square Stone Keep");
+    completeUnitStation("argalach castle", "east tower",
+        "Tall Square Stone Keep");
+    completeUnitStation("argalach castle", "south tower",
+        "Tall Square Stone Keep");
+    completeUnitStation("argalach castle", "west tower",
+        "Tall Square Stone Keep");
+    Player->seedDomainUnitForTest("argalach castle", unitId, "knight",
+        provider, 5);
+    mapping secondProvider = provider + (["section": "west tower"]);
+    Player->seedDomainUnitForTest("argalach castle", secondUnitId, "knight",
+        secondProvider, 3);
+    mapping roster = Player->getDomainUnitRosterForService(
+        "argalach castle");
+    int originalRevision = roster["revision"];
+    object service = getService("domain");
+    mapping station = ([
+        "type": "domain section",
+        "holding": "argalach castle",
+        "section": "east tower",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+
+    mapping targetProject = Player->getDomainHoldingsForService()
+        ["argalach castle"]["upgrades"]["east tower"];
+    targetProject["construction completion"] = time() + 60;
+    ExpectFalse(service->stationDomainUnitForPlayer(Player,
+        "argalach castle", unitId, station));
+    ExpectEq(originalRevision, roster["revision"]);
+    targetProject["construction completion"] = time() - 1;
+
+    Player->failDomainSnapshotSaveForTest(1);
+    ExpectFalse(service->stationDomainUnitForPlayer(Player,
+        "argalach castle", unitId, station));
+    ExpectEq("keep", roster["units"][unitId]["station"]["section"]);
+    ExpectEq(originalRevision, roster["revision"]);
+
+    Player->failDomainSnapshotSaveForTest(0);
+    ExpectTrue(service->stationDomainUnitForPlayer(Player,
+        "argalach castle", unitId, station));
+    ExpectEq("east tower", roster["units"][unitId]["station"]["section"]);
+    ExpectEq(originalRevision + 1, roster["revision"]);
+    ExpectFalse(service->stationDomainUnitForPlayer(Player,
+        "argalach castle", secondUnitId, station));
+    ExpectEq("west tower",
+        roster["units"][secondUnitId]["station"]["section"]);
+    ExpectEq(originalRevision + 1, roster["revision"]);
+
+    Player->getDomainHoldingsForService()
+        ["argalach castle"]["active domain campaign"] = "campaign:locked";
+    station["section"] = "south tower";
+    ExpectFalse(service->stationDomainUnitForPlayer(Player,
+        "argalach castle", unitId, station));
+    ExpectEq("east tower", roster["units"][unitId]["station"]["section"]);
+    ExpectEq(originalRevision + 1, roster["revision"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void TroopMenuUsesRosterAttributionInsteadOfInventoryUnits()
 {
     mapping provider = ([
@@ -2985,4 +3130,109 @@ void ConsentingPlayerCampaignReservesOrdersAndSettlesOnce()
             Opponent->domainSnapshotSaveFailureForTest());
 
     destruct(access);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ConsentingCampaignUsesTheDefenderAtTheMappedSegment()
+{
+    mapping attackerProvider = ([
+        "type": "domain section",
+        "holding": "argalen keep",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    mapping keepProvider = ([
+        "type": "domain section",
+        "holding": "argalach castle",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    mapping towerProvider = ([
+        "type": "domain section",
+        "holding": "argalach castle",
+        "section": "northwest castle tower",
+        "blueprint": "Large Square Stone Tower"
+    ]);
+    string attackerId = "argalen:knight:anchored-pvp";
+    string keepDefenderId = "argalach:keep:anchored-pvp";
+    string towerDefenderId = "argalach:tower:anchored-pvp";
+    string campaignId = sprintf("anchored-pvp:%d:%d", time(),
+        random(1000000000));
+    mapping *edges = ({});
+    mapping edge = 0;
+    mapping menu = ([]);
+    object service = getService("domain");
+    object access = clone_object("/lib/modules/secure/dataAccess.c");
+
+    Player->addPlayerHolding("argalen keep");
+    Player->seedDomainCampaignProviderForTest("argalen keep", "keep",
+        "Tall Square Stone Keep");
+    Player->seedDomainUnitForTest("argalen keep", attackerId, "knight",
+        attackerProvider, 5);
+
+    createTestPlayerAccount("pvp-station-opponent");
+    Opponent = clone_object("/lib/tests/support/services/mockPlayer.c");
+    Opponent->Name("pvp-station-opponent");
+    Opponent->Race("human");
+    Opponent->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    Opponent->initiateResearch(
+        "/lib/instances/research/domains/troops/troops/basicTroops.c");
+    Opponent->addPlayerHolding("argalach castle");
+    Opponent->seedDomainCampaignProviderForTest("argalach castle", "keep",
+        "Tall Square Stone Keep");
+    Opponent->seedDomainCampaignProviderForTest("argalach castle",
+        "northwest castle tower", "Trebuchet Platform");
+    mapping towerProject = Opponent->getDomainHoldingsForService()
+        ["argalach castle"]["upgrades"]["northwest castle tower"];
+    towerProject["name"] = "trebuchet northwest castle tower";
+    towerProject["construction completion"] = time();
+    towerProject["selected sections"] = ([
+        "stone tower": ([ "selection": "Large Square Stone Tower" ]),
+        "trebuchet platform": ([ "selection": "Trebuchet Platform" ])
+    ]);
+    Opponent->seedDomainUnitForTest("argalach castle", keepDefenderId,
+        "knight", keepProvider, 5);
+    Opponent->seedDomainUnitForTest("argalach castle", towerDefenderId,
+        "knight", towerProvider, 5);
+
+    edges = service->getPlayerCampaignEdges(Opponent, "argalach castle");
+    foreach (mapping candidate in edges)
+    {
+        if (candidate["segment"] == "0x2" &&
+            candidate["direction"] == "east")
+        {
+            edge = candidate;
+        }
+    }
+    ExpectTrue(mappingp(edge), "the anchored tower edge is targetable");
+    ExpectTrue(service->proposePlayerDomainCampaign(Player, Opponent,
+        "argalen keep", "argalach castle", attackerId, campaignId, edge));
+    mapping record = access->loadSharedCampaign(campaignId);
+    ExpectEq(towerDefenderId,
+        record["payload"]["defender unit id"]);
+    menu = service->getTroopsMenu(Opponent, "argalach castle");
+    int eligibleAcceptanceOptions = 0;
+    foreach (string option in m_indices(menu))
+    {
+        if (menu[option]["type"] == "campaign-domain-accept" &&
+            menu[option]["campaign"] == campaignId)
+        {
+            eligibleAcceptanceOptions++;
+            ExpectEq(towerDefenderId, menu[option]["unit id"]);
+        }
+    }
+    ExpectEq(1, eligibleAcceptanceOptions);
+    ExpectFalse(service->acceptPlayerDomainCampaign(Opponent,
+        "argalach castle", campaignId, keepDefenderId),
+        "a troop at another anchored station cannot accept");
+    ExpectEq("proposed",
+        access->loadSharedCampaign(campaignId)["payload"]["phase"]);
+    ExpectTrue(service->acceptPlayerDomainCampaign(Opponent,
+        "argalach castle", campaignId, towerDefenderId),
+        "the posted tower troop can accept");
+
+    destruct(access);
+    destruct(Opponent);
+    Opponent = 0;
 }

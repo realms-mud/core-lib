@@ -38,8 +38,10 @@ public nomask int getDomainStorageCapacity(string floorplan)
         BuildingBlueprints[floorplan] : ([]);
     mapping effects = mappingp(blueprint["effects"]) ?
         blueprint["effects"] : ([]);
-    mapping storage = mappingp(effects["material storage"]) ?
-        effects["material storage"] : ([]);
+    string effect = floorplan == "lumber yard" ?
+        "wood storage" : "material storage";
+    mapping storage = mappingp(effects[effect]) ?
+        effects[effect] : ([]);
 
     if (intp(storage["capacity"]) && storage["capacity"] > 0)
     {

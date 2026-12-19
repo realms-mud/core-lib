@@ -56,7 +56,7 @@ private nomask int playerCanUseDomainCampaigns(object player)
 
 /////////////////////////////////////////////////////////////////////////////
 private nomask mapping pvpCampaignDefenseUnit(object player,
-    mapping holdings, string location)
+    mapping holdings, string location, string segment)
 {
     mapping ret = 0;
     mapping roster = player->getDomainUnitRoster(location);
@@ -71,7 +71,12 @@ private nomask mapping pvpCampaignDefenseUnit(object player,
             mapping unit = roster[unitIds[index]];
             if (campaignUnitIsValid(holdings, location, unit, "stationed"))
             {
-                ret = unit + ([ "unit id": unitIds[index] ]);
+                if (!stringp(segment) ||
+                    campaignUnitCanDefendAtSegment(player, location, unit,
+                        segment))
+                {
+                    ret = unit + ([ "unit id": unitIds[index] ]);
+                }
             }
         }
     }
@@ -298,25 +303,35 @@ public nomask mapping getConsentingDomainCampaignTargets(object attacker,
                     defender->getPlayerHoldingLocations())
                 {
                     if (campaignOwnerIsEligible(defender,
-                        defenderHoldings, location) &&
-                        mappingp(pvpCampaignDefenseUnit(defender,
-                            defenderHoldings, location)))
+                        defenderHoldings, location))
                     {
                         mapping *edges = pvpCampaignEdges(defender,
                             location);
                         foreach (mapping edge in edges)
                         {
-                            string targetKey = sprintf("%s|%s|%s|%s",
-                                lower_case(defender->RealName()), location,
-                                edge["segment"], edge["direction"]);
-                            ret[targetKey] = ([
-                                "defender owner":
+                            mapping defenderUnit =
+                                pvpCampaignDefenseUnit(defender,
+                                    defenderHoldings, location,
+                                    edge["segment"]);
+                            if (mappingp(defenderUnit))
+                            {
+                                edge["defender unit id"] =
+                                    defenderUnit["unit id"];
+                                string targetKey = sprintf("%s|%s|%s|%s",
                                     lower_case(defender->RealName()),
-                                "defender holding": location,
-                                "attacker holding": attackerLocation,
-                                "attacker unit id": attackerUnitId,
-                                "target edge": edge + ([])
-                            ]);
+                                    location, edge["segment"],
+                                    edge["direction"]);
+                                ret[targetKey] = ([
+                                    "defender owner":
+                                        lower_case(defender->RealName()),
+                                    "defender holding": location,
+                                    "attacker holding": attackerLocation,
+                                    "attacker unit id": attackerUnitId,
+                                    "defender unit id":
+                                        defenderUnit["unit id"],
+                                    "target edge": edge + ([])
+                                ]);
+                            }
                         }
                     }
                 }
@@ -341,7 +356,12 @@ public nomask int proposePlayerDomainCampaign(object attacker,
     mapping defenderUnit = objectp(defender) &&
         campaignOwnerHasHolding(defender, defenderLocation) ?
         pvpCampaignDefenseUnit(defender, defenderHoldings,
-            defenderLocation) : 0;
+            defenderLocation,
+            mappingp(targetEdge) ? targetEdge["segment"] : 0) : 0;
+    int defenderSelectionMatches = mappingp(defenderUnit) &&
+        (!mappingp(targetEdge) ||
+            !stringp(targetEdge["defender unit id"]) ||
+            targetEdge["defender unit id"] == defenderUnit["unit id"]);
     object region = objectp(defender) ?
         defender->getDomainRegion(defenderLocation) : 0;
     string attackerIdentity = campaignOwnerIdentity(attacker);
@@ -351,7 +371,7 @@ public nomask int proposePlayerDomainCampaign(object attacker,
             attackerLocation) &&
         campaignOwnerIsEligible(defender, defenderHoldings,
             defenderLocation) &&
-        mappingp(attackerUnit) && mappingp(defenderUnit) &&
+        mappingp(attackerUnit) && defenderSelectionMatches &&
         campaignUnitIsValid(attackerHoldings, attackerLocation,
             attackerUnit, "stationed") &&
         campaignEdgeIsTargetable(region, targetEdge) &&
@@ -369,6 +389,7 @@ public nomask int proposePlayerDomainCampaign(object attacker,
             "attacker holding": attackerLocation,
             "defender holding": defenderLocation,
             "attacker unit id": attackerUnitId,
+            "defender unit id": defenderUnit["unit id"],
             "attacker unit": attackerUnit + ([]),
             "target edge": targetEdge + ([]),
             "proposed at": time()
@@ -738,6 +759,7 @@ public nomask int acceptPlayerDomainCampaign(object defender,
             payload["attacker unit id"]) : 0;
     mapping defenderUnit = campaignUnit(defender, location,
         defenderUnitId);
+    mapping targetEdge = mappingp(payload) ? payload["target edge"] : 0;
     object service = getService("domain");
     object region = objectp(defender) ?
         defender->getDomainRegion(location) : 0;
@@ -753,7 +775,11 @@ public nomask int acceptPlayerDomainCampaign(object defender,
             attackerUnit, "stationed") &&
         campaignUnitIsValid(defenderHoldings, location, defenderUnit,
             "stationed") &&
-        campaignEdgeIsTargetable(region, payload["target edge"]) &&
+        (!stringp(payload["defender unit id"]) ||
+            payload["defender unit id"] == defenderUnitId) &&
+        campaignUnitCanDefendAtSegment(defender, location, defenderUnit,
+            mappingp(targetEdge) ? targetEdge["segment"] : 0) &&
+        campaignEdgeIsTargetable(region, targetEdge) &&
         objectp(service);
 
     if (eligible && service->musterDomainUnit(

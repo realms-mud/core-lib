@@ -286,15 +286,18 @@ public nomask string inspectEnvironmentalElement(string item, object viewer,
 
     if (element)
     {
+        int outdoors = isWeatherOutdoors();
         mapping weatherContext = weatherService ?
             weatherService->weatherNowForEnvironment(this_object()) : 0;
         if (mappingp(weatherContext))
         {
+            weatherContext["outdoors"] = outdoors;
             weatherContext["sense"] = "inspection";
         }
 
         string exposure = 0;
         int ambiguousExposure = 0;
+        int exteriorView = 0;
         string elementName = element->Name();
 
         foreach(string type in ({ "feature", "item", "building", "door" }))
@@ -306,7 +309,16 @@ public nomask string inspectEnvironmentalElement(string item, object viewer,
                 {
                     string placementExposure =
                         member(location, "weather exposure") ?
-                        location["weather exposure"] : weatherExposure();
+                        location["weather exposure"] :
+                        (outdoors ? weatherExposure() :
+                            (element->weatherProfile() == "glass-pane" &&
+                                weatherExposure() == "window" ? "window" :
+                                "sheltered"));
+                    if (member(location, "weather exposure") &&
+                        placementExposure == "window")
+                    {
+                        exteriorView = 1;
+                    }
 
                     if (!exposure)
                     {
@@ -322,15 +334,24 @@ public nomask string inspectEnvironmentalElement(string item, object viewer,
 
         if (!exposure)
         {
-            exposure = weatherExposure();
+            exposure = outdoors ? weatherExposure() :
+                (element->weatherProfile() == "glass-pane" &&
+                    weatherExposure() == "window" ? "window" :
+                    "sheltered");
+            exteriorView = !outdoors && exposure == "window";
         }
 
         if (weatherContext && weatherContext["available"] &&
-            element->weatherProfile() && !ambiguousExposure)
+            element->hasWeatherResponses() && !ambiguousExposure)
         {
             weatherContext["exposure"] = exposure;
-            weatherContext["visible"] = exposure == "open" ||
-                exposure == "window";
+            weatherContext["visible"] = outdoors ?
+                (exposure == "open" || exposure == "window") :
+                (exposure == "window" && (exteriorView ||
+                    (element->weatherProfile() == "glass-pane" &&
+                        weatherExposure() == "window")));
+            weatherContext["exteriorView"] = !outdoors &&
+                weatherContext["visible"];
             ret = element->long(brief, this_object(), weatherContext);
         }
         else
@@ -368,27 +389,39 @@ protected string getElementDescriptions(string type, int illuminationLevel,
                 (!this_player() || elementObj->elementIsAvailable(this_player())))
             {
                 mapping placementGroups = ([]);
+                mapping windowExposures = ([]);
                 mapping *placements = environmentalElements[type][element];
-                int useWeatherProfiles = elementObj->weatherProfile() &&
+                int outdoors = isWeatherOutdoors();
+                int roomHasWindow = weatherExposure() == "window";
+                int useWeather = elementObj->hasWeatherResponses() &&
                     mappingp(weatherContext) && weatherContext["available"];
 
-                if (useWeatherProfiles && sizeof(placements))
+                if (useWeather && sizeof(placements))
                 {
                     foreach(mapping placement in placements)
                     {
                         string exposure =
                             member(placement, "weather exposure") ?
-                            placement["weather exposure"] : weatherExposure();
+                            placement["weather exposure"] :
+                            (outdoors ? weatherExposure() :
+                                (elementObj->weatherProfile() ==
+                                    "glass-pane" && roomHasWindow ?
+                                    "window" : "sheltered"));
                         if (!member(placementGroups, exposure))
                         {
                             placementGroups[exposure] = ({});
                         }
                         placementGroups[exposure] += ({ placement });
+                        if (member(placement, "weather exposure") &&
+                            placement["weather exposure"] == "window")
+                        {
+                            windowExposures[exposure] = 1;
+                        }
                     }
                 }
                 else
                 {
-                    string exposure = useWeatherProfiles ?
+                    string exposure = useWeather ?
                         weatherContext["exposure"] : "";
                     placementGroups[exposure] = placements;
                 }
@@ -415,16 +448,22 @@ protected string getElementDescriptions(string type, int illuminationLevel,
                     }
 
                     mapping elementWeather = weatherContext;
-                    if (useWeatherProfiles)
+                    if (useWeather)
                     {
                         elementWeather = weatherContext + ([]);
                         elementWeather["sense"] = "summary";
+                        elementWeather["outdoors"] = outdoors;
                         elementWeather["exposure"] =
                             exposure != "" ? exposure :
                             weatherContext["exposure"];
-                        elementWeather["visible"] =
+                        elementWeather["exteriorView"] = !outdoors &&
+                            elementWeather["exposure"] == "window" &&
+                            (elementObj->weatherProfile() == "glass-pane" ||
+                                member(windowExposures, exposure));
+                        elementWeather["visible"] = outdoors ?
                             member(({ "open", "window" }),
-                                elementWeather["exposure"]) > -1;
+                                elementWeather["exposure"]) > -1 :
+                            elementWeather["exteriorView"];
                     }
 
                     string elementDescription =
@@ -456,7 +495,7 @@ public void resetData()
 
 /////////////////////////////////////////////////////////////////////////////
 protected varargs string getBaseDescriptionForType(string type,
-    int illuminationLevel, int doNotRecurse)
+    int illuminationLevel, mapping weatherContext, int doNotRecurse)
 {
     string ret = 0;
     if (member(environmentalElements, type) && sizeof(environmentalElements[type]))
@@ -467,14 +506,16 @@ protected varargs string getBaseDescriptionForType(string type,
         if (base)
         {
             ret = base->description(currentState(), illuminationLevel,
-                this_object());
+                this_object(), base->hasWeatherResponses() &&
+                    mappingp(weatherContext) ? weatherContext + ([]) : 0);
         }
         else if (!doNotRecurse)
         {
             // This will re-load the environment's data in the event that
             // the service has been reset.
             resetData();
-            ret = getBaseDescriptionForType(type, illuminationLevel, 1);
+            ret = getBaseDescriptionForType(type, illuminationLevel,
+                weatherContext, 1);
         }
         else
         {

@@ -50,6 +50,89 @@ public nomask string savedLocation()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask mapping savedDomainLocation()
+{
+    mapping ret = 0;
+    string *parts = stringp(location) ? explode(location, "|") : ({});
+    string *holdingId = sizeof(parts) > 1 ?
+        explode(parts[1], ":") : ({});
+
+    if (sizeof(parts) == 4 && parts[0] == "domain-location" &&
+        sizeof(holdingId) == 2 && sizeof(holdingId[0]) &&
+        sizeof(holdingId[1]) && sizeof(parts[2]) && sizeof(parts[3]))
+    {
+        ret = ([
+            "owner": holdingId[0],
+            "holding": holdingId[1],
+            "segment": parts[2],
+            "fallback": parts[3]
+        ]);
+    }
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping resolveSavedLocation()
+{
+    mapping ret = ([]);
+    mapping domainLocation = savedDomainLocation();
+    object room = 0;
+    int usedFallback = 0;
+
+    if (mappingp(domainLocation))
+    {
+        if (function_exists("resolveSavedDomainLocation", this_object()))
+        {
+            mapping projection = 0;
+            mixed resolveFailure = catch(projection =
+                this_object()->resolveSavedDomainLocation(
+                    domainLocation["owner"], domainLocation["holding"],
+                    domainLocation["segment"]); nolog);
+            if (!resolveFailure && mappingp(projection))
+            {
+                room = projection["room"];
+            }
+        }
+
+        if (!objectp(room))
+        {
+            mixed loadFailure = catch(room =
+                load_object(domainLocation["fallback"]); nolog);
+            if (loadFailure)
+            {
+                room = 0;
+            }
+            usedFallback = 1;
+        }
+    }
+    else if (stringp(location) && sizeof(location))
+    {
+        mixed loadFailure = catch(room = load_object(location); nolog);
+        if (loadFailure)
+        {
+            room = 0;
+        }
+    }
+
+    if (!objectp(room))
+    {
+        mixed loadFailure = catch(
+            room = load_object(StartLocation()); nolog);
+        if (loadFailure)
+        {
+            room = 0;
+        }
+        usedFallback = 1;
+    }
+
+    ret["room"] = room;
+    ret["used fallback"] = usedFallback;
+
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public varargs string Gender(string newGender)
 {
     if(newGender)

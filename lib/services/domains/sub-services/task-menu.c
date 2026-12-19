@@ -122,7 +122,11 @@ private nomask string workOrderProductionStatus(object user, string location,
                 location, workOrder, workers, user);
         }
 
-        if (workOrder["source remaining"] <= 0)
+        if (workOrder["paused"] == 1)
+        {
+            ret = "Paused by owner; production clock stopped.";
+        }
+        else if (workOrder["source remaining"] <= 0)
         {
             ret = "Waiting: the source reserve is depleted.";
         }
@@ -300,6 +304,28 @@ private void addMiningCompanyWorkOrderOptions(object user, string location,
             "canShow": 1
         ]);
         state["next choice"] = state["next choice"] + 1;
+        if (workOrder["paused"] == 1)
+        {
+            state["menu"][to_string(state["next choice"])] = ([
+                "name": "Resume Mining Company Production",
+                "type": "resume mining company production",
+                "description": "Resume mining-company production. Its "
+                    "production clock restarts now; no paused time is "
+                    "backfilled.\n",
+                "canShow": 1
+            ]);
+        }
+        else
+        {
+            state["menu"][to_string(state["next choice"])] = ([
+                "name": "Pause Mining Company Production",
+                "type": "pause mining company production",
+                "description": "Pause mining-company production. No output "
+                    "will accrue until you resume it.\n",
+                "canShow": 1
+            ]);
+        }
+        state["next choice"] = state["next choice"] + 1;
     }
 }
 
@@ -351,6 +377,34 @@ private void addResourceSiteWorkOrderOptions(object user, string location,
             "canShow": 1
         ]);
         state["next choice"] = state["next choice"] + 1;
+        if (siteOrder["paused"] == 1)
+        {
+            state["menu"][to_string(state["next choice"])] = ([
+                "name": sprintf("Resume %s Site Production",
+                    siteOrder["resource name"]),
+                "type": "resume resource site production",
+                "site identity": siteIdentity,
+                "description": sprintf("Resume production at the %s "
+                    "resource site. Its clock restarts now; seasonal "
+                    "progress already earned is retained.\n",
+                    siteOrder["resource name"]),
+                "canShow": 1
+            ]);
+        }
+        else
+        {
+            state["menu"][to_string(state["next choice"])] = ([
+                "name": sprintf("Pause %s Site Production",
+                    siteOrder["resource name"]),
+                "type": "pause resource site production",
+                "site identity": siteIdentity,
+                "description": sprintf("Pause production at the %s "
+                    "resource site. No production will accrue until you "
+                    "resume it.\n", siteOrder["resource name"]),
+                "canShow": 1
+            ]);
+        }
+        state["next choice"] = state["next choice"] + 1;
         if (siteOrder["tool requirement configured"] == 1 &&
             member(siteOrder, "required equipment") &&
             stringp(workerId) && objectp(assignedWorker) &&
@@ -359,14 +413,15 @@ private void addResourceSiteWorkOrderOptions(object user, string location,
                     assignedWorker))
         {
             state["menu"][to_string(state["next choice"])] = ([
-                "name": sprintf("Provision %s with a matching tool",
+                "name": sprintf("Provision %s with matching tools",
                     workerName),
                 "type": "provision resource site tool",
                 "site identity": siteIdentity,
                 "roster id": workerId,
-                "description": sprintf("Move a matching equipped tool from "
-                    "your inventory to %s for this resource site. It will "
-                    "be returned when the assignment ends.\n", workerName),
+                "description": sprintf("Move the required matching equipment "
+                    "from your inventory to %s for this resource site. It "
+                    "will be returned when the assignment ends.\n",
+                    workerName),
                 "canShow": 1
             ]);
             state["next choice"] = state["next choice"] + 1;
@@ -863,15 +918,21 @@ public nomask mapping getTaskMenu(object user, string location)
         addMiningCompanyWorkOrderOptions(user, location, workOrder, state);
         addResourceSiteWorkOrderOptions(user, location, resourceOrders,
             state);
-        if (this_object()->hasDomainStorehouse(user, location))
+        mapping domainStorehouse =
+            this_object()->getDomainStorehouse(user, location);
+        if (domainStorehouse["active"])
         {
             state["menu"][to_string(state["next choice"])] = ([
-                "name": "Manage Domain Storehouse",
+                "name": domainStorehouse["floorplan"] == "lumber yard" ?
+                    "Manage Lumber Yard" : "Manage Domain Storehouse",
                 "type": "domain storehouse",
-                "description": "Deposit or withdraw eligible materials "
-                    "from this completed holding storehouse, link an "
-                    "existing leased port warehouse, or transfer ledger "
-                    "stock there. This does not dispatch cargo.\n",
+                "description": domainStorehouse["floorplan"] == "lumber yard" ?
+                    "Deposit or withdraw registered wood materials from "
+                    "this completed lumber yard.\n" :
+                    "Deposit or withdraw eligible materials from this "
+                    "completed holding storehouse, link an existing leased "
+                    "port warehouse, or transfer ledger stock there. This "
+                    "does not dispatch cargo.\n",
                 "canShow": 1
             ]);
             state["next choice"] = state["next choice"] + 1;

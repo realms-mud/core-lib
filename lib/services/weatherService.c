@@ -884,6 +884,22 @@ public nomask string describeWeather(mapping sample)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask int consumeElementReaction(mapping sample, string sense)
+{
+    int ret = 1;
+    if (sense == "summary" && mappingp(sample["reactionBudget"]))
+    {
+        mapping budget = sample["reactionBudget"];
+        ret = budget["remaining"] > 0;
+        if (ret)
+        {
+            budget["remaining"]--;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask string elementWeatherResponse(string profile,
     mapping sample, string sense)
 {
@@ -986,17 +1002,9 @@ public nomask string elementWeatherResponse(string profile,
             ret = "The glass looks out on the same weather beyond the room";
         }
 
-        if (ret != "" && sense == "summary" &&
-            mappingp(sample["reactionBudget"]))
+        if (ret != "" && !consumeElementReaction(sample, sense))
         {
-            if (sample["reactionBudget"]["remaining"] > 0)
-            {
-                sample["reactionBudget"]["remaining"]--;
-            }
-            else
-            {
-                ret = "";
-            }
+            ret = "";
         }
     }
     return ret;

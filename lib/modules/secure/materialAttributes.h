@@ -94,6 +94,7 @@ static nomask void loadMaterialAttributes(mapping data, object persistence)
 static nomask mapping sendMaterialAttributes()
 {
     mapping ret = ([]);
+    mapping domainLocation = 0;
 
     ret["name"] = name;
     ret["shortDescription"] = shortDescription;
@@ -112,11 +113,29 @@ static nomask mapping sendMaterialAttributes()
     ret["invisible"] = invisibility;
     ret["is guest"] = isGuest;
 
-    ret["location"] = (environment() && environment()->environmentName() && 
-        (member(({ "/lib/environment/environment.c",
-            "/lib/environment/generatedEnvironment.c" }), 
-            program_name(environment())) == -1)) ?
-        environment()->environmentName() : lastStartLocation;
+    if (function_exists("getDomainLocationForPersistence", this_object()))
+    {
+        domainLocation = this_object()->getDomainLocationForPersistence();
+    }
+
+    if (mappingp(domainLocation) && stringp(domainLocation["owner"]) &&
+        stringp(domainLocation["holding"]) &&
+        stringp(domainLocation["segment"]) &&
+        stringp(domainLocation["fallback"]))
+    {
+        ret["location"] = sprintf("domain-location|%s:%s|%s|%s",
+            domainLocation["owner"], domainLocation["holding"],
+            domainLocation["segment"], domainLocation["fallback"]);
+    }
+    else
+    {
+        ret["location"] = (environment() && environment()->environmentName() &&
+            (member(({ "/lib/environment/environment.c",
+                "/lib/environment/generatedEnvironment.c" }),
+                program_name(environment())) == -1)) ?
+            environment()->environmentName() : lastStartLocation;
+    }
+
     lastStartLocation = ret["location"];
     return ret;
 }

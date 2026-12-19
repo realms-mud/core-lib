@@ -255,6 +255,79 @@ void MiningCompanyWorkOrderRequiresOwnedHoldingAndEligibleStaff()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void MiningCompanyProductionPauseResumeIsOwnerAuthorizedAndPersisted()
+{
+    Player.seedDomainUpgradeForTest("argalach castle", "trading",
+        "mining company");
+    getService("dueWork")->reconcileDomainProductionForPlayer(Player, 0);
+    object miner = createFacilityWorker("Pause Test Miner", "miner", "idle");
+    object foreman = createFacilityWorker("Pause Test Foreman", "foreman",
+        "idle");
+    object service = getService("domain");
+
+    ExpectTrue(service->assignHenchmanToFacilityWorkOrderForPlayer(Player,
+        "argalach castle", miner->rosterId()));
+    ExpectTrue(service->assignHenchmanToFacilityWorkOrderForPlayer(Player,
+        "argalach castle", foreman->rosterId()));
+    ExpectFalse(service->setMiningCompanyProductionPausedForPlayer(Player,
+        "hillgarath trading post", 1),
+        "Only the owner can change a work order at their holding");
+
+    mapping menu = service->getTaskMenu(Player, "argalach castle");
+    string pause = findTaskOption(menu,
+        "pause mining company production", 0);
+    ExpectTrue(stringp(pause),
+        "The task selector exposes pause for the mining-company order");
+
+    mapping workOrder = Player->getDomainFacilityWorkOrder(
+        "argalach castle");
+    int previousLastProcessed = workOrder["last processed"];
+    Selector->initiateSelector(Player);
+    Player->resetCatchList();
+    Player->failDomainSnapshotSaveForTest(1);
+    command(pause, Player);
+    ExpectSubStringMatch("Could not pause mining-company production",
+        implode(Player->caughtMessages(), "\n"));
+    workOrder = Player->getDomainFacilityWorkOrder("argalach castle");
+    ExpectFalse(workOrder["paused"],
+        "A failed save rolls back the pause state");
+    ExpectEq(previousLastProcessed, workOrder["last processed"],
+        "A failed save restores the production clock");
+
+    Player->failDomainSnapshotSaveForTest(0);
+    Player->skipDomainSnapshotSaveForTest(1);
+    menu = service->getTaskMenu(Player, "argalach castle");
+    pause = findTaskOption(menu, "pause mining company production", 0);
+    Selector->initiateSelector(Player);
+    command(pause, Player);
+    workOrder = Player->getDomainFacilityWorkOrder("argalach castle");
+    ExpectEq(1, workOrder["paused"]);
+    ExpectTrue(workOrder["last processed"] >= previousLastProcessed);
+    ExpectSubStringMatch("Paused by owner; production clock stopped.",
+        menuStatusDescriptions(service->getTaskMenu(Player,
+            "argalach castle")));
+    ExpectEq(1, Player->snapshotDomainDataForService()["holdings"]
+        ["argalach castle"]["facility work orders"]["mining company"]
+        ["paused"],
+        "The pause is part of the persisted work-order snapshot");
+
+    menu = service->getTaskMenu(Player, "argalach castle");
+    ExpectFalse(findTaskOption(menu,
+        "pause mining company production", 0));
+    string resume = findTaskOption(menu,
+        "resume mining company production", 0);
+    ExpectTrue(stringp(resume));
+    int pausedLastProcessed = workOrder["last processed"];
+    Selector->initiateSelector(Player);
+    command(resume, Player);
+    workOrder = Player->getDomainFacilityWorkOrder("argalach castle");
+    ExpectEq(0, workOrder["paused"]);
+    ExpectTrue(workOrder["last processed"] >= pausedLastProcessed);
+    ExpectFalse(findTaskOption(service->getTaskMenu(Player,
+        "argalach castle"), "resume mining company production", 0));
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void ResourceSiteDutiesAreRoleCheckedReachableAndReleasable()
 {
     string siteIdentity =
@@ -275,7 +348,10 @@ void ResourceSiteDutiesAreRoleCheckedReachableAndReleasable()
             "capacity": 24,
             "last processed": time(),
             "tool requirement configured": 1,
-            "required equipment": ({ ([ "blueprint": "axe" ]) }),
+            "required equipment": ({
+                ([ "blueprint": "axe" ]),
+                ([ "blueprint": "helmet" ])
+            }),
             "assigned workers": ([ "forester": 0, "foreman": 0 ])
         ]));
 
@@ -285,7 +361,10 @@ void ResourceSiteDutiesAreRoleCheckedReachableAndReleasable()
     object busyForester =
         createFacilityWorker("Busy Forester", "forester", "building");
     object axe = clone_object("/lib/instances/items/weapons/axes/axe.c");
+    object helmet = clone_object(
+        "/lib/instances/items/armor/accessories/helmet.c");
     move_object(axe, Player);
+    move_object(helmet, Player);
     object service = getService("domain");
 
     Player->removeResearchBySource("domains");
@@ -330,7 +409,9 @@ void ResourceSiteDutiesAreRoleCheckedReachableAndReleasable()
         "An assigned worker can be provisioned from owner inventory");
     command(provisionOption, Player);
     ExpectTrue(forester->isEquipped(axe));
+    ExpectTrue(forester->isEquipped(helmet));
     ExpectFalse(member(all_inventory(Player), axe) >= 0);
+    ExpectFalse(member(all_inventory(Player), helmet) >= 0);
 
     menu = service->getTaskMenu(Player, "argalach castle");
     string foremanOption = findTaskOption(menu, "assign resource site",
@@ -356,7 +437,9 @@ void ResourceSiteDutiesAreRoleCheckedReachableAndReleasable()
     ExpectFalse(order["assigned workers"]["forester"]);
     ExpectEq("idle", forester->activity());
     ExpectTrue(member(all_inventory(Player), axe) >= 0,
-        "Releasing the duty returns the provisioned tool");
+        "Releasing the duty returns the provisioned axe");
+    ExpectTrue(member(all_inventory(Player), helmet) >= 0,
+        "Releasing the duty returns every provisioned item");
 
     menu = service->getTaskMenu(Player, "argalach castle");
     ExpectSubStringMatch("Waiting: assign a forester.",
@@ -374,6 +457,118 @@ void ResourceSiteDutiesAreRoleCheckedReachableAndReleasable()
             destruct(item);
         }
     }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void ResourceSiteProductionPauseResumeIsOwnerAuthorizedAndPersisted()
+{
+    string siteIdentity =
+        "/areas/test-resource-sites/region.c|4x2|ash-coppice|ash-wood";
+    object calendar = getService("environment");
+    int startTime = time() - 600;
+    object forester = createFacilityWorker("Pause Test Forester", "forester",
+        "idle");
+    object foreman = createFacilityWorker("Pause Test Foreman", "foreman",
+        "idle");
+    Player->seedDomainResourceSiteWorkOrderForTest("argalach castle",
+        siteIdentity, ([
+            "version": 1,
+            "site identity": siteIdentity,
+            "site key": "ash-coppice",
+            "resource id": "ash-wood",
+            "resource name": "ash",
+            "product": "/lib/instances/items/materials/wood/ash.c",
+            "worker role": "forester",
+            "source total": 96,
+            "source remaining": 96,
+            "output per cycle": 1,
+            "cycle seconds": 3600,
+            "seasons": ({ "winter" }),
+            "last processed": startTime,
+            "last processed world minute": calendar->worldMinute(),
+            "seasonal cycle progress": 375,
+            "stock": 0,
+            "capacity": 24,
+            "tool requirement configured": 1,
+            "assigned workers": ([ "forester": 0, "foreman": 0 ])
+        ]));
+
+    object service = getService("domain");
+    ExpectTrue(service->assignHenchmanToResourceSiteForPlayer(Player,
+        "argalach castle", siteIdentity, forester->rosterId()));
+    ExpectTrue(service->assignHenchmanToResourceSiteForPlayer(Player,
+        "argalach castle", siteIdentity, foreman->rosterId()));
+    mapping liveOrder = Player->getDomainHoldingsForService()
+        ["argalach castle"]["resource site work orders"][siteIdentity];
+    liveOrder["seasonal cycle progress"] = 375;
+    liveOrder["last processed world minute"] = calendar->worldMinute();
+    ExpectFalse(service->setResourceSiteProductionPausedForPlayer(Player,
+        "hillgarath trading post", siteIdentity, 1),
+        "Only the owner can change a work order at their holding");
+
+    mapping menu = service->getTaskMenu(Player, "argalach castle");
+    string pause = findTaskOption(menu, "pause resource site production", 0);
+    ExpectTrue(stringp(pause),
+        "The holding task selector exposes pause for an active site order");
+
+    Selector->initiateSelector(Player);
+    Player->resetCatchList();
+    Player->failDomainSnapshotSaveForTest(1);
+    command(pause, Player);
+    ExpectSubStringMatch("Could not pause resource-site production",
+        implode(Player->caughtMessages(), "\n"));
+    mapping order = Player->getDomainResourceSiteWorkOrder(
+        "argalach castle", siteIdentity);
+    ExpectFalse(order["paused"],
+        "A failed save rolls back the pause state");
+    ExpectEq(375, order["seasonal cycle progress"],
+        "A failed save retains earned seasonal progress");
+
+    Player->failDomainSnapshotSaveForTest(0);
+    Player->skipDomainSnapshotSaveForTest(1);
+    ExpectTrue(service->setResourceSiteProductionPausedForPlayer(Player,
+        "argalach castle", siteIdentity, 1),
+        "The owner can pause and persist a resource-site work order");
+    order = Player->getDomainResourceSiteWorkOrder(
+        "argalach castle", siteIdentity);
+    ExpectEq(1, order["paused"]);
+    ExpectEq(375, order["seasonal cycle progress"]);
+    ExpectTrue(order["last processed"] >= startTime);
+    ExpectSubStringMatch("Paused by owner; production clock stopped.",
+        menuStatusDescriptions(service->getTaskMenu(Player,
+            "argalach castle")));
+
+    mapping savedData = Player->snapshotDomainDataForService();
+    ExpectEq(1, savedData["holdings"]["argalach castle"]
+        ["resource site work orders"][siteIdentity]["paused"],
+        "The pause is part of the persisted work-order snapshot");
+
+    menu = service->getTaskMenu(Player, "argalach castle");
+    ExpectFalse(findTaskOption(menu, "pause resource site production", 0));
+    string resume = findTaskOption(menu,
+        "resume resource site production", 0);
+    ExpectTrue(stringp(resume),
+        "The task selector exposes resume only for a paused order");
+    int pausedClock = order["last processed"];
+    Selector->initiateSelector(Player);
+    command(resume, Player);
+    order = Player->getDomainResourceSiteWorkOrder(
+        "argalach castle", siteIdentity);
+    ExpectEq(0, order["paused"]);
+    ExpectEq(375, order["seasonal cycle progress"],
+        "Resume retains eligible seasonal progress");
+    ExpectTrue(order["last processed"] >= pausedClock,
+        "Resume starts a fresh production clock");
+    ExpectEq(calendar->worldMinute(), order["last processed world minute"]);
+    menu = service->getTaskMenu(Player, "argalach castle");
+    pause = findTaskOption(menu, "pause resource site production", 0);
+    ExpectTrue(stringp(pause));
+    Selector->initiateSelector(Player);
+    command(pause, Player);
+    order = Player->getDomainResourceSiteWorkOrder(
+        "argalach castle", siteIdentity);
+    ExpectEq(1, order["paused"],
+        "The task selector commits the pause operation");
 }
 
 /////////////////////////////////////////////////////////////////////////////

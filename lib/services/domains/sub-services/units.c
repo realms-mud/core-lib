@@ -106,6 +106,26 @@ public nomask int isCommittedDomainUnitProvider(mapping holdings,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask int isCompletedDomainUnitProvider(mapping holdings,
+    string location, mapping provider)
+{
+    int ret = isCommittedDomainUnitProvider(holdings, location, provider);
+
+    if (ret)
+    {
+        mapping project =
+            holdings[location]["upgrades"][provider["section"]];
+        ret = intp(project["construction completion"]) &&
+            project["construction completion"] <= time() &&
+            (!member(project, "condition") ||
+                (intp(project["condition"]) &&
+                    project["condition"] > 0 &&
+                    project["condition"] <= 100));
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask int validDomainCampaignUnit(mapping holdings, string location,
     mapping unit, string requiredStatus)
 {
@@ -124,6 +144,143 @@ public nomask int validDomainCampaignUnit(mapping holdings, string location,
         isCommittedDomainUnitProvider(holdings, location, station) &&
         mappingp(getTroopBlueprint(unit["troop type"]));
 
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int sameSectionReference(mapping left, mapping right)
+{
+    return validSectionReference(left) && validSectionReference(right) &&
+        left["holding"] == right["holding"] &&
+        left["section"] == right["section"] &&
+        left["blueprint"] == right["blueprint"];
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int stationedStrengthAt(mapping roster, mapping station,
+    string troopType, string excludedUnitId)
+{
+    int ret = 0;
+
+    if (mappingp(roster) && mappingp(roster["units"]) &&
+        mappingp(station))
+    {
+        foreach(string unitId, mapping unit in roster["units"])
+        {
+            if (mappingp(unit) && unitId != excludedUnitId &&
+                unit["status"] == "stationed" &&
+                unit["troop type"] == troopType &&
+                mappingp(unit["station"]) &&
+                sameSectionReference(unit["station"], station) &&
+                intp(unit["strength"]) && unit["strength"] > 0)
+            {
+                ret += unit["strength"];
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int domainUnitStationCapacity(mapping station,
+    string troopType)
+{
+    int ret = 0;
+
+    if (validSectionReference(station) &&
+        stringp(troopType) &&
+        mappingp(BuildingComponents[station["blueprint"]]
+            ["default units"]) &&
+        intp(BuildingComponents[station["blueprint"]]
+            ["default units"][troopType]))
+    {
+        ret = BuildingComponents[station["blueprint"]]
+            ["default units"][troopType];
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int canStationDomainUnit(mapping roster, string unitId,
+    mapping station)
+{
+    int ret = 0;
+    mapping unit = mappingp(roster) && mappingp(roster["units"]) &&
+        stringp(unitId) && member(roster["units"], unitId) ?
+        roster["units"][unitId] : 0;
+
+    if (mappingp(unit) && unit["status"] == "stationed" &&
+        (!member(unit, "provider active") || unit["provider active"]) &&
+        mappingp(unit["home provider"]) &&
+        validSectionReference(unit["home provider"]) &&
+        validSectionReference(station) &&
+        station["holding"] == unit["home provider"]["holding"] &&
+        intp(unit["strength"]) && unit["strength"] > 0)
+    {
+        int capacity = domainUnitStationCapacity(station,
+            unit["troop type"]);
+        int occupied = stationedStrengthAt(roster, station,
+            unit["troop type"], unitId);
+        ret = capacity > 0 && occupied + unit["strength"] <= capacity;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping *getAvailableDomainUnitStations(mapping holdings,
+    mapping roster, string location, string unitId)
+{
+    mapping *ret = ({});
+    mapping unit = mappingp(roster) && mappingp(roster["units"]) &&
+        stringp(unitId) && member(roster["units"], unitId) ?
+        roster["units"][unitId] : 0;
+
+    if (mappingp(holdings) && member(holdings, location) &&
+        mappingp(holdings[location]["upgrades"]) &&
+        mappingp(unit) && mappingp(unit["home provider"]) &&
+        unit["home provider"]["holding"] == location &&
+        unit["status"] == "stationed" &&
+        (!member(unit, "provider active") || unit["provider active"]))
+    {
+        string *sections = sort_array(
+            m_indices(holdings[location]["upgrades"]), (: $1 < $2 :));
+        foreach (string section in sections)
+        {
+            mapping project = holdings[location]["upgrades"][section];
+            mapping selections = mappingp(project) &&
+                mappingp(project["selected sections"]) ?
+                project["selected sections"] : ([]);
+
+            foreach (string key, mapping selection in selections)
+            {
+                string blueprint = mappingp(selection) ?
+                    selection["selection"] : 0;
+                mapping station = ([
+                    "type": "domain section",
+                    "holding": location,
+                    "section": section,
+                    "blueprint": blueprint
+                ]);
+                int occupied = stationedStrengthAt(roster, station,
+                    unit["troop type"], unitId);
+                int capacity = domainUnitStationCapacity(station,
+                    unit["troop type"]);
+
+                if (isCompletedDomainUnitProvider(holdings, location,
+                    station) && !sameSectionReference(unit["station"],
+                        station) &&
+                    canStationDomainUnit(roster, unitId, station))
+                {
+                    ret += ({ ([
+                        "station": station + ([]),
+                        "capacity": capacity,
+                        "occupied": occupied,
+                        "remaining capacity": capacity - occupied
+                    ]) });
+                }
+            }
+        }
+    }
     return ret;
 }
 
@@ -319,9 +476,15 @@ public nomask int addDomainUnit(mapping roster, string unitId,
             BuildingComponents[provider["blueprint"]]["default units"]
                 [troopType];
         string key = providerKey(provider, troopType);
+        int stationedStrength = stationedStrengthAt(roster, provider,
+            troopType, 0);
+        int stationCapacity = domainUnitStationCapacity(provider,
+            troopType);
 
         if (strength <= blueprint["maximum strength"] &&
-            (providerStrength(roster, key) + strength <= grantedStrength))
+            providerStrength(roster, key) + strength <= grantedStrength &&
+            stationCapacity > 0 &&
+            stationedStrength + strength <= stationCapacity)
         {
             roster["units"][unitId] = ([
                 "unit id": unitId,
@@ -347,17 +510,8 @@ public nomask int stationDomainUnit(mapping roster, string unitId,
 {
     int ret = 0;
 
-    if (mappingp(roster) && mappingp(roster["units"]) &&
-        stringp(unitId) && member(roster["units"], unitId) &&
-        mappingp(roster["units"][unitId]) &&
-        roster["units"][unitId]["status"] == "stationed" &&
-        (!member(roster["units"][unitId], "provider active") ||
-            roster["units"][unitId]["provider active"]) &&
-        mappingp(roster["units"][unitId]["home provider"]) &&
-        validSectionReference(roster["units"][unitId]["home provider"]) &&
-        validSectionReference(station) &&
-        station["holding"] ==
-            roster["units"][unitId]["home provider"]["holding"])
+    if (canStationDomainUnit(roster, unitId, station) &&
+        !sameSectionReference(roster["units"][unitId]["station"], station))
     {
         roster["units"][unitId]["station"] =
             copySectionReference(station);
@@ -437,6 +591,22 @@ public nomask int recallDomainUnit(mapping roster, string unitId,
 {
     int ret = 0;
     mapping campaign;
+    mapping unit = mappingp(roster) && mappingp(roster["units"]) &&
+        stringp(unitId) && member(roster["units"], unitId) ?
+        roster["units"][unitId] : 0;
+    mapping returnStation = mappingp(unit) ? unit["return station"] : 0;
+    string troopType = mappingp(unit) ? unit["troop type"] : 0;
+    int strength = mappingp(unit) && intp(unit["strength"]) ?
+        unit["strength"] : 0;
+    int providerActive = mappingp(unit) &&
+        (!member(unit, "provider active") || unit["provider active"]);
+    int stationCapacity = domainUnitStationCapacity(returnStation,
+        troopType);
+    int occupied = stationedStrengthAt(roster, returnStation, troopType,
+        unitId);
+    int stationAvailable = !providerActive ||
+        (strength > 0 && stationCapacity > 0 &&
+            occupied + strength <= stationCapacity);
     int campaignCanRecall = 1;
 
     if (mappingp(roster) && mappingp(roster["campaigns"]) &&
@@ -449,22 +619,16 @@ public nomask int recallDomainUnit(mapping roster, string unitId,
 
     if (campaignCanRecall && mappingp(roster) &&
         mappingp(roster["units"]) &&
-        stringp(unitId) && member(roster["units"], unitId) &&
-        mappingp(roster["units"][unitId]) &&
-        roster["units"][unitId]["status"] == "mustered" &&
+        mappingp(unit) && unit["status"] == "mustered" &&
         stringp(deploymentId) &&
-        roster["units"][unitId]["deployment"] == deploymentId &&
-        validSectionReference(roster["units"][unitId]["return station"]))
+        unit["deployment"] == deploymentId &&
+        validSectionReference(returnStation) && stationAvailable)
     {
-        int providerActive =
-            !member(roster["units"][unitId], "provider active") ||
-            roster["units"][unitId]["provider active"];
-        roster["units"][unitId]["station"] = providerActive ?
-            copySectionReference(
-                roster["units"][unitId]["return station"]) : 0;
-        roster["units"][unitId]["return station"] = 0;
-        roster["units"][unitId]["deployment"] = 0;
-        roster["units"][unitId]["status"] = providerActive ?
+        unit["station"] = providerActive ?
+            copySectionReference(returnStation) : 0;
+        unit["return station"] = 0;
+        unit["deployment"] = 0;
+        unit["status"] = providerActive ?
             "stationed" : "unavailable";
         roster["revision"]++;
         ret = 1;

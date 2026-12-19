@@ -883,6 +883,181 @@ void WeeklyResourceSiteProductionWaitsForItsConfiguredCycle()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void PausedResourceSiteProductionDoesNotAccrueOrBackfill()
+{
+    object service = getService("dueWork");
+    object calendar = getService("environment");
+    int now = time();
+    mapping site = ([
+        "paused": 1,
+        "last processed": now - 20 * RESOURCE_SITE_WEEK_SECONDS,
+        "last processed world minute": calendar->worldMinute() - 100,
+        "seasonal cycle progress": 321,
+        "seasons": ({ "winter" }),
+        "source remaining": 40,
+        "output per cycle": 1,
+        "cycle seconds": RESOURCE_SITE_WEEK_SECONDS,
+        "stock": 0,
+        "capacity": 20
+    ]);
+    int lastProcessed = site["last processed"];
+    int lastWorldMinute = site["last processed world minute"];
+
+    ExpectEq(0, service->processDomainResourceSiteWorkOrder(site, now, 1));
+    ExpectEq(0, site["stock"]);
+    ExpectEq(40, site["source remaining"]);
+    ExpectEq(lastProcessed, site["last processed"]);
+    ExpectEq(lastWorldMinute, site["last processed world minute"]);
+    ExpectEq(321, site["seasonal cycle progress"]);
+    ExpectFalse(service->domainResourceSiteWorkOrderHasBacklog(
+        site, now, 1),
+        "A paused order cannot schedule offline catch-up");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void PausedMiningCompanyProductionDoesNotAccrueOrBackfill()
+{
+    object service = getService("dueWork");
+    int now = time();
+    mapping workOrder = ([
+        "paused": 1,
+        "last processed": now - 20 * 3600,
+        "cycle seconds": 3600,
+        "source remaining": 40,
+        "output per cycle": 2,
+        "stock": 0,
+        "capacity": 24
+    ]);
+    int lastProcessed = workOrder["last processed"];
+
+    ExpectEq(0, service->processDomainFacilityWorkOrder(workOrder, now, 1));
+    ExpectEq(0, workOrder["stock"]);
+    ExpectEq(40, workOrder["source remaining"]);
+    ExpectEq(lastProcessed, workOrder["last processed"]);
+    ExpectFalse(service->domainFacilityWorkOrderHasBacklog(
+        workOrder, now, 1),
+        "A paused mining-company order cannot schedule catch-up");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void PausedOfflineMiningCompanyProductionReplaysWithoutOutput()
+{
+    Player->seedDomainUpgradeForTest("eledhel trading post", "trading",
+        "mining company");
+    Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    Player->initiateResearch(
+        "/lib/instances/research/domains/tasks/basicTasks.c");
+    object service = getService("dueWork");
+    service->reconcileDomainProductionForPlayer(Player, 0);
+
+    object miner = Player->addHenchman("eledhel trading post", ([
+        "name": "Paused Offline Mine Worker",
+        "type": "miner",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    object foreman = Player->addHenchman("eledhel trading post", ([
+        "name": "Paused Offline Mine Foreman",
+        "type": "foreman",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    object domainService = getService("domain");
+    ExpectTrue(domainService->assignHenchmanToFacilityWorkOrderForPlayer(
+        Player, "eledhel trading post", miner->rosterId()));
+    ExpectTrue(domainService->assignHenchmanToFacilityWorkOrderForPlayer(
+        Player, "eledhel trading post", foreman->rosterId()));
+    ExpectTrue(Player->setDomainFacilityProductionTimeForTest(
+        "eledhel trading post", time() - 20 * 3600));
+
+    mapping snapshot = playerSnapshot();
+    mapping workOrder = snapshot["holdings"]["eledhel trading post"]
+        ["facility work orders"]["mining company"];
+    workOrder["paused"] = 1;
+    int lastProcessed = workOrder["last processed"];
+    int initialStock = workOrder["stock"];
+    int initialReserve = workOrder["source remaining"];
+    mapping first = service->processDueWorkSnapshotForTesting(snapshot,
+        getService("environment")->worldMinute());
+    mapping replay = service->processDueWorkSnapshotForTesting(first["data"],
+        getService("environment")->worldMinute());
+    mapping firstOrder = first["data"]["holdings"]
+        ["eledhel trading post"]["facility work orders"]["mining company"];
+    mapping replayOrder = replay["data"]["holdings"]
+        ["eledhel trading post"]["facility work orders"]["mining company"];
+
+    ExpectTrue(first["success"]);
+    ExpectEq(0, first["processed"]);
+    ExpectEq(initialStock, firstOrder["stock"]);
+    ExpectEq(initialReserve, firstOrder["source remaining"]);
+    ExpectEq(lastProcessed, firstOrder["last processed"]);
+    ExpectTrue(replay["success"]);
+    ExpectEq(0, replay["processed"]);
+    ExpectEq(firstOrder["stock"], replayOrder["stock"]);
+    ExpectEq(firstOrder["source remaining"], replayOrder["source remaining"]);
+    ExpectEq(firstOrder["last processed"], replayOrder["last processed"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void PausedOfflineResourceSiteWorkOrderReplaysWithoutProduction()
+{
+    string siteIdentity =
+        "/areas/test-resource-sites/region.c|2x5|test-coppice|test-wood";
+    Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    Player->initiateResearch(
+        "/lib/instances/research/domains/tasks/basicTasks.c");
+    object forester = Player->addHenchman("eledhel trading post", ([
+        "name": "Paused Offline Coppice Worker",
+        "type": "forester",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    object foreman = Player->addHenchman("eledhel trading post", ([
+        "name": "Paused Offline Coppice Foreman",
+        "type": "foreman",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    Player->seedDomainResourceSiteWorkOrderForTest("eledhel trading post",
+        siteIdentity, resourceSiteOrder(siteIdentity, 50, 50));
+    ExpectTrue(getService("domain")->assignHenchmanToResourceSiteForPlayer(
+        Player, "eledhel trading post", siteIdentity,
+        forester->rosterId()));
+    ExpectTrue(getService("domain")->assignHenchmanToResourceSiteForPlayer(
+        Player, "eledhel trading post", siteIdentity,
+        foreman->rosterId()));
+    Player->setDomainResourceSiteProductionTimeForTest(
+        "eledhel trading post", siteIdentity, time() - 20 * 3600);
+
+    mapping snapshot = playerSnapshot();
+    mapping order = snapshot["holdings"]["eledhel trading post"]
+        ["resource site work orders"][siteIdentity];
+    order["paused"] = 1;
+    int lastProcessed = order["last processed"];
+    mapping first = getService("dueWork")->processDueWorkSnapshotForTesting(
+        snapshot, getService("environment")->worldMinute());
+    mapping replay = getService("dueWork")->processDueWorkSnapshotForTesting(
+        snapshot, getService("environment")->worldMinute());
+    mapping firstOrder = first["data"]["holdings"]
+        ["eledhel trading post"]["resource site work orders"][siteIdentity];
+    mapping replayOrder = replay["data"]["holdings"]
+        ["eledhel trading post"]["resource site work orders"][siteIdentity];
+
+    ExpectEq(0, firstOrder["stock"]);
+    ExpectEq(50, firstOrder["source remaining"]);
+    ExpectEq(lastProcessed, firstOrder["last processed"]);
+    ExpectEq(firstOrder["stock"], replayOrder["stock"]);
+    ExpectEq(firstOrder["source remaining"], replayOrder["source remaining"]);
+    ExpectEq(firstOrder["last processed"], replayOrder["last processed"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void SeasonalResourceSiteProductionExcludesOffSeasonAndKeepsProgress()
 {
     object service = getService("dueWork");

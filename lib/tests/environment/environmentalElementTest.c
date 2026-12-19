@@ -108,6 +108,71 @@ void OakWinterDescriptionOnlyReportsSnowWhenWeatherShowsSnowCover()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+void AuthoredWeatherDescriptionUsesTemplateStateVisibilityAndBudget()
+{
+    object marker = clone_object(
+        "/lib/tests/support/environment/weather-description-feature.c");
+    mapping sample = ([
+        "available": 1,
+        "visible": 1,
+        "precipitationType": "rain",
+        "reactionBudget": ([ "remaining": 1 ])
+    ]);
+
+    ExpectTrue(marker->hasWeatherResponses());
+    ExpectEq("a marker", marker->description("default", 10));
+    ExpectEq(-1, strstr(marker->description("default", 6, 0, sample),
+        "falling rain"));
+    ExpectEq("a marker, streaked by falling rain",
+        marker->description("default", 10, 0, sample));
+    ExpectEq("a marker", marker->description("default", 10, 0, sample));
+
+    sample["sense"] = "inspection";
+    ExpectTrue(strstr(marker->long(0, 0, sample), "falling rain") > -1);
+    ExpectEq("a broken marker, rain pooling in the cracks",
+        marker->description("broken", 10, 0, sample));
+    sample["precipitationType"] = "snow";
+    ExpectEq("a broken marker, fringed by falling snow",
+        marker->description("broken", 10, 0, sample));
+    ExpectEq("a marker, fringed by falling snow",
+        marker->description("default", 10, 0, sample));
+    sample["visible"] = 0;
+    ExpectEq("a marker", marker->description("default", 10, 0, sample));
+
+    destruct(marker);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void OutdoorElementsReceiveDefaultWeatherFlavorWithoutLightTemplates()
+{
+    object feature = clone_object(
+        "/lib/tests/support/environment/fakeSimpleFeature.c");
+    mapping sample = ([
+        "available": 1,
+        "visible": 1,
+        "sense": "inspection",
+        "precipitationType": "rain",
+        "reactionBudget": ([ "remaining": 1 ])
+    ]);
+    string baseline = feature->description("default", 10);
+
+    ExpectTrue(feature->hasWeatherResponses());
+    ExpectTrue(strstr(feature->description("default", 10, 0, sample),
+        "exposed to the falling rain") > -1);
+    ExpectEq(-1, strstr(baseline, "exposed to the falling rain"));
+
+    sample["precipitationType"] = "none";
+    sample["sunny"] = 1;
+    ExpectTrue(strstr(feature->description("default", 10, 0, sample),
+        "bright, clear sky") > -1);
+    sample["visible"] = 0;
+    ExpectEq(baseline,
+        feature->description("default", 10, 0, sample));
+
+    destruct(feature);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 void WindowDescriptionDoesNotAssumeDirectSunlight()
 {
     object window = clone_object(

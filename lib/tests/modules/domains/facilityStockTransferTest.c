@@ -452,12 +452,19 @@ void QuarryProductionCanBeTransferredToAnExistingPortWarehouse()
     Player->setDomainResourceSiteProductionTimeForTest(location, siteIdentity,
         time() - 20 * 3600);
 
-    mapping producedOrder = Player->getDomainResourceSiteWorkOrder(location,
-        siteIdentity);
-    int produced = getService("dueWork")->processDomainResourceSiteWorkOrder(
-        producedOrder, time(), 1);
-    ExpectEq(site["capacity"], produced,
-        "Quarry production respects its configured capacity");
+    mapping domains = Player->snapshotDomainsForTest();
+    mapping trader = Player->snapshotTraderForTest();
+    mapping snapshot = ([
+        "holdings": domains["holdings"],
+        "henchmen": domains["henchmen"],
+        "trader": trader["trader"],
+        "runtime domain revision": 0
+    ]);
+    mapping due = getService("dueWork")->processDueWorkSnapshotForTesting(
+        snapshot, getService("environment")->worldMinute());
+    ExpectTrue(due["success"]);
+    mapping producedOrder = due["data"]["holdings"][location]
+        ["resource site work orders"][siteIdentity];
     ExpectEq(site["capacity"], producedOrder["stock"]);
     ExpectEq(site["reserve"] - site["capacity"],
         producedOrder["source remaining"]);

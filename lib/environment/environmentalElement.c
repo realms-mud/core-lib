@@ -93,6 +93,8 @@ public nomask void create()
         Setup();
     }
 
+    addDefaultOutdoorWeatherDescriptions();
+
     if (getService("environment") && stringp(elementName) &&
         !getService("environment")->isValidEnvironmentItem(elementName,
             Type()))
@@ -136,20 +138,22 @@ public nomask varargs string description(string state, int illuminationLevel,
         if (harvestedDescriptions)
         {
             ret = parseTemplate(harvestedDescriptions,
-                descriptionData[state], illuminationLevel, weatherContext);
+                descriptionData[state], illuminationLevel, weatherContext,
+                state);
         }
         else if (member(descriptionData, state) && member(descriptionData[state],
             templateKey))
         {
             ret = parseTemplate(descriptionData[state][templateKey],
-                descriptionData[state], illuminationLevel, weatherContext);
+                descriptionData[state], illuminationLevel, weatherContext,
+                state);
         }
         else if (member(descriptionData, "default") &&
             member(descriptionData["default"], templateKey))
         {
             ret = parseTemplate(descriptionData["default"][templateKey],
                 descriptionData["default"], illuminationLevel,
-                weatherContext);
+                weatherContext, "default");
         }
     }
 
@@ -180,7 +184,7 @@ public nomask varargs string long(int brief, object room,
         ret = introText +
             parseTemplate(descriptionData[state]["item template"],
                 descriptionData[state], illuminationLevel,
-                weatherContext) + ".\n";
+                weatherContext, state) + ".\n";
     }
     else if (member(descriptionData, "default") && 
         member(descriptionData["default"], "item template"))
@@ -188,7 +192,7 @@ public nomask varargs string long(int brief, object room,
         ret = introText +
             parseTemplate(descriptionData["default"]["item template"],
                 descriptionData["default"], illuminationLevel,
-                weatherContext) + ".\n";
+                weatherContext, "default") + ".\n";
     }
 
     if (!ret)

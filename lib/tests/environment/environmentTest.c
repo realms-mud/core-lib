@@ -9,6 +9,7 @@ object Service;
 object WeatherService;
 object Region;
 object ShelteredEnvironment;
+object WeatherElementEnvironment;
 
 /////////////////////////////////////////////////////////////////////////////
 void Setup()
@@ -34,6 +35,10 @@ void CleanUp()
     if (ShelteredEnvironment)
     {
         destruct(ShelteredEnvironment);
+    }
+    if (WeatherElementEnvironment)
+    {
+        destruct(WeatherElementEnvironment);
     }
     destruct(Environment);
     destruct(Service);
@@ -68,7 +73,6 @@ void WeatherRenderingSeparatesShelterAndDoesNotMutateSharedScenery()
         "/lib/environment/features/paths/road.c", "north", "open");
     Environment.testAddFeatureWithWeatherExposure(
         "/lib/environment/features/paths/road.c", "south", "sheltered");
-
     ShelteredEnvironment =
         clone_object("/lib/tests/support/environment/testEnvironment.c");
     ShelteredEnvironment.setRegion(Region);
@@ -77,6 +81,18 @@ void WeatherRenderingSeparatesShelterAndDoesNotMutateSharedScenery()
     ShelteredEnvironment.testSetWeatherExposure("sheltered");
     ShelteredEnvironment.testAddFeature(
         "/lib/environment/features/paths/road.c", "north");
+
+    WeatherElementEnvironment = clone_object(
+        "/lib/tests/support/environment/testEnvironment.c");
+    WeatherElementEnvironment.setRegion(Region);
+    WeatherElementEnvironment.testSetTerrain(
+        "/lib/tests/support/environment/fakeTerrain.c");
+    WeatherElementEnvironment.testAddFeatureWithWeatherExposure(
+        "/lib/tests/support/environment/weather-description-feature.c",
+        "east", "open");
+    ShelteredEnvironment.testAddFeature(
+        "/lib/tests/support/environment/weather-description-feature.c",
+        "east");
 
     int foundRain = 0;
     int selectedMinute = 0;
@@ -90,6 +106,7 @@ void WeatherRenderingSeparatesShelterAndDoesNotMutateSharedScenery()
             Service.worldMinute());
         selectedSummary = WeatherService.weatherSummary(sample);
         foundRain = sample["precipitationType"] == "rain" &&
+            !sample["thunder"] && !sample["hail"] &&
             selectedSummary != "";
         if (foundRain)
         {
@@ -115,9 +132,62 @@ void WeatherRenderingSeparatesShelterAndDoesNotMutateSharedScenery()
             "another room render does not change the weather observation");
         ExpectEq(-1, strstr(sheltered, selectedSummary),
             "sheltered room omits visible atmospheric details");
+        string weatherElementRoom = regreplace(
+            WeatherElementEnvironment.long(), "\n", " ", 1);
+        ExpectTrue(strstr(weatherElementRoom, "falling rain") > -1,
+            "room rendering uses a blueprint phrase without a profile");
+        string inspection = WeatherElementEnvironment
+            ->inspectEnvironmentalElement("weather test marker", 0, 0);
+        ExpectTrue(strstr(inspection, "streaked by falling rain") > -1,
+            "targeted inspection also uses the blueprint phrase");
+        ExpectEq(-1, strstr(sheltered, "streaked by falling rain"),
+            "the same blueprint does not describe rainfall under cover");
         ExpectTrue(strstr(openBefore, "north") > -1 &&
             strstr(openBefore, "south") > -1,
             "placements of the same blueprint retain both directions");
+
+        object sealedInterior = clone_object(
+            "/lib/tests/support/environment/testEnvironment.c");
+        sealedInterior.setRegion(Region);
+        sealedInterior.testSetInterior(
+            "/lib/tests/support/environment/fakeInterior.c");
+        sealedInterior.testAddFeature(
+            "/lib/tests/support/environment/fakeFeature.c", "north");
+        string sealedInspection = sealedInterior
+            ->inspectEnvironmentalElement("fake feature", 0, 0);
+        ExpectEq(-1, strstr(sealedInspection, "exposed to the falling rain"),
+            "sealed interior scenery does not inherit outdoor weather");
+
+        object windowedInterior = clone_object(
+            "/lib/tests/support/environment/testEnvironment.c");
+        windowedInterior.setRegion(Region);
+        windowedInterior.testSetInterior(
+            "/lib/tests/support/environment/fakeInterior.c");
+        windowedInterior.testAddItem(
+            "/lib/environment/items/lighting/window.c", "south");
+        windowedInterior.testAddFeature(
+            "/lib/tests/support/environment/fakeFeature.c", "north");
+        windowedInterior.testAddFeatureWithWeatherExposure(
+            "/lib/tests/support/environment/weather-description-feature.c",
+            "east", "window");
+        string interiorScenery = windowedInterior
+            ->inspectEnvironmentalElement("fake feature", 0, 0);
+        string interiorWindow = windowedInterior
+            ->inspectEnvironmentalElement("window", 0, 0);
+        string windowFacingFeature = windowedInterior
+            ->inspectEnvironmentalElement("weather test marker", 0, 0);
+        ExpectEq(-1, strstr(interiorScenery, "exposed to the falling rain"),
+            "ordinary interior scenery stays weather sheltered by a window");
+        ExpectTrue(strstr(interiorWindow,
+            "Rain tracks down the outside of the glass") > -1,
+            "a window can reveal the weather outside an interior");
+        ExpectTrue(strstr(windowFacingFeature, "streaked by falling rain") > -1,
+            "explicitly window-facing scenery receives authored weather text");
+        ExpectEq(-1, strstr(regreplace(windowedInterior.long(), "\n", " ", 1),
+            "exposed to the falling rain"),
+            "room summary does not apply generic weather to interior scenery");
+        destruct(sealedInterior);
+        destruct(windowedInterior);
 
         string blueprintDescription =
             load_object("/lib/environment/features/paths/road.c")->long(0);

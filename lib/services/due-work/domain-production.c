@@ -154,6 +154,7 @@ public nomask int processDomainFacilityWorkOrder(mapping workOrder,
         intp(workOrder["capacity"]) &&
         intp(workOrder["output per cycle"]) &&
         workOrder["output per cycle"] > 0 &&
+        workOrder["paused"] != 1 &&
         now > workOrder["last processed"] && isStaffed &&
         workOrder["source remaining"] > 0 &&
         workOrder["stock"] < workOrder["capacity"])
@@ -302,7 +303,8 @@ public nomask int processDomainResourceSiteWorkOrder(mapping workOrder,
         cycleSeconds == LEGACY_RESOURCE_SITE_CYCLE_SECONDS &&
         member(workOrder, "quantity per hour");
 
-    if (mappingp(workOrder) && member(workOrder, "seasons"))
+    if (mappingp(workOrder) && workOrder["paused"] != 1 &&
+        member(workOrder, "seasons"))
     {
         if (pointerp(workOrder["seasons"]) &&
             sizeof(workOrder["seasons"]) &&
@@ -321,7 +323,8 @@ public nomask int processDomainResourceSiteWorkOrder(mapping workOrder,
                 "production schedule.\n");
         }
     }
-    else if (mappingp(workOrder) && intp(workOrder["last processed"]) &&
+    else if (mappingp(workOrder) && workOrder["paused"] != 1 &&
+        intp(workOrder["last processed"]) &&
         intp(workOrder["source remaining"]) &&
         cycleSeconds > 0 && outputPerCycle > 0 &&
         intp(workOrder["stock"]) && intp(workOrder["capacity"]) &&
@@ -394,8 +397,10 @@ public nomask int processDomainResourceSiteWorkOrder(mapping workOrder,
             }
         }
     }
-    else if (mappingp(workOrder) && !isStaffed &&
-        intp(workOrder["last processed"]) && now > workOrder["last processed"])
+    else if (mappingp(workOrder) && workOrder["paused"] != 1 &&
+        !isStaffed &&
+        intp(workOrder["last processed"]) &&
+        now > workOrder["last processed"])
     {
         workOrder["last processed"] = now;
     }
@@ -406,7 +411,7 @@ public nomask int processDomainResourceSiteWorkOrder(mapping workOrder,
 public nomask int domainFacilityWorkOrderHasBacklog(mapping workOrder,
     int now, int isStaffed)
 {
-    return mappingp(workOrder) && isStaffed &&
+    return mappingp(workOrder) && workOrder["paused"] != 1 && isStaffed &&
         intp(workOrder["last processed"]) &&
         intp(workOrder["cycle seconds"]) &&
         workOrder["cycle seconds"] > 0 &&
@@ -426,7 +431,7 @@ public nomask int domainResourceSiteWorkOrderHasBacklog(mapping workOrder,
         intp(workOrder["cycle seconds"]) ?
         workOrder["cycle seconds"] :
         LEGACY_RESOURCE_SITE_CYCLE_SECONDS;
-    int ret = mappingp(workOrder) && isStaffed &&
+    int ret = mappingp(workOrder) && workOrder["paused"] != 1 && isStaffed &&
         intp(workOrder["last processed"]) &&
         intp(workOrder["source remaining"]) &&
         workOrder["source remaining"] > 0 &&
@@ -692,7 +697,8 @@ private nomask void processFacilityOrder(mapping summary, string location,
         summary["backlog"] ||= domainFacilityWorkOrderHasBacklog(workOrder,
             now, staffed);
     }
-    else if (workOrder["last processed"] < now)
+    else if (workOrder["paused"] != 1 &&
+        workOrder["last processed"] < now)
     {
         workOrder["last processed"] = now;
     }
