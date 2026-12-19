@@ -17,6 +17,7 @@ virtual inherit "/lib/services/domains/sub-services/troops-menu.c";
 virtual inherit "/lib/services/domains/sub-services/units.c";
 virtual inherit "/lib/services/domains/sub-services/unit-provider-grants.c";
 virtual inherit "/lib/services/domains/sub-services/fixed-emplacement-crew.c";
+virtual inherit "/lib/services/domains/sub-services/station-projections.c";
 virtual inherit "/lib/services/domains/sub-services/structural-integrity.c";
 virtual inherit "/lib/services/domains/sub-services/unit-campaigns.c";
 virtual inherit "/lib/services/domains/sub-services/unit-commanders.c";

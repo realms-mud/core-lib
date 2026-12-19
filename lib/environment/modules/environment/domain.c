@@ -23,6 +23,67 @@ public nomask string domainProjectionOwner()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask void clearDomainStationProjections()
+{
+    foreach (object item in all_inventory(this_object()))
+    {
+        if (objectp(item) && function_exists("query", item) &&
+            item->query("domain station projection"))
+        {
+            destruct(item);
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void refreshDomainStationProjections(object viewer)
+{
+    object region = getRegion();
+    object owner = 0;
+    object domainService = getService("domain");
+
+    clearDomainStationProjections();
+    if (DomainSegmentConfigured && objectp(region) &&
+        function_exists("domainLocation", region) &&
+        function_exists("domainProjectionOwner", region) &&
+        objectp(viewer) && function_exists("RealName", viewer) &&
+        stringp(viewer->RealName()) &&
+        objectp(domainService))
+    {
+        string ownerName = region->domainProjectionOwner();
+        if (stringp(ownerName) &&
+            lower_case(ownerName) == lower_case(viewer->RealName()))
+        {
+            owner = viewer;
+        }
+        else if (stringp(ownerName))
+        {
+            owner = domainService->findOnlineDomainCampaignOwner(ownerName);
+        }
+
+        if (objectp(owner))
+        {
+            mapping *projections =
+                domainService->getDomainStationProjectionsForPlayer(owner,
+                    region->domainLocation(), getCoordinates());
+            foreach (mapping projection in projections)
+            {
+                object item = clone_object("/lib/items/item.c");
+                item->set("domain station projection",
+                    projection["reference"]);
+                item->set("name", projection["name"]);
+                item->set("short", projection["short"]);
+                item->set("long", projection["long"]);
+                item->set("ungettable", 1);
+                item->set("no steal", 1);
+                item->set("no sell", 1);
+                move_object(item, this_object());
+            }
+        }
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////////
 public nomask void setDomainSegmentExits(mapping segmentExits)
 {

@@ -305,6 +305,11 @@ public varargs string long(string item, object viewer)
         viewer = this_player();
     }
 
+    if (function_exists("refreshDomainStationProjections", this_object()))
+    {
+        this_object()->refreshDomainStationProjections(viewer);
+    }
+
     if (viewer)
     {
         colorConfiguration = viewer->colorConfiguration();

@@ -1043,9 +1043,11 @@ public nomask mapping getDomainLocationForPersistence()
         if (function_exists("isDomainRegion", region) &&
             region->isDomainRegion() &&
             function_exists("domainProjectionOwner", region) &&
+            function_exists("domainLocation", region) &&
             function_exists("getCoordinates", room))
         {
             string ownerName = region->domainProjectionOwner();
+            string location = region->domainLocation();
             string segment = room->getCoordinates();
             object owner = ownerName == this_object()->RealName() ?
                 this_object() : findOnlineDomainOwner(ownerName);
@@ -1055,61 +1057,53 @@ public nomask mapping getDomainLocationForPersistence()
                 sizeof(ownerName) && function_exists(
                     "getExistingDomainRegion", owner) &&
                 function_exists("getPlayerHoldingLocations", owner) &&
-                objectp(domainService))
+                objectp(domainService) && stringp(location) &&
+                member(owner->getPlayerHoldingLocations(), location) >= 0 &&
+                owner->getExistingDomainRegion(location) == region &&
+                region->isDomainSegment(segment))
             {
-                foreach (string location in owner->getPlayerHoldingLocations())
-                {
-                    if (owner->getExistingDomainRegion(location) == region &&
-                        region->isDomainSegment(segment))
-                    {
-                        mapping holding =
-                            domainService->getPlayerHolding(owner, location);
-                        int canPersist = owner == this_object() ||
-                            canUseDomainEntryKey(location);
+                mapping holding =
+                    domainService->getPlayerHolding(owner, location);
+                int canPersist = owner == this_object() ||
+                    canUseDomainEntryKey(location);
 
-                        if (mappingp(holding) && canPersist)
+                if (mappingp(holding) && canPersist)
+                {
+                    string fallback = StartLocation();
+                    if (stringp(holding["authored region"]))
+                    {
+                        object authoredRegion = 0;
+                        mixed loadFailure = catch(authoredRegion =
+                            load_object(holding["authored region"]));
+                        if (!loadFailure && objectp(authoredRegion))
                         {
-                            string fallback = StartLocation();
-                            if (stringp(holding["authored region"]))
+                            int x = to_int(regreplace(segment,
+                                "x[0-9]+$", "", 1));
+                            int y = to_int(regreplace(segment,
+                                "^[0-9]+x", "", 1));
+                            mapping authoredCell =
+                                authoredRegion->coordinateToMapping(x, y);
+                            if (mappingp(authoredCell) &&
+                                objectp(authoredCell["environment"]))
                             {
-                                object authoredRegion = 0;
-                                mixed loadFailure = catch(authoredRegion =
-                                    load_object(
-                                        holding["authored region"]));
-                                if (!loadFailure &&
-                                    objectp(authoredRegion))
+                                object authoredRoom =
+                                    authoredCell["environment"];
+                                string authoredFallback =
+                                    authoredRoom->environmentName();
+                                if (stringp(authoredFallback) &&
+                                    sizeof(authoredFallback))
                                 {
-                                    int x = to_int(regreplace(segment,
-                                        "x[0-9]+$", "", 1));
-                                    int y = to_int(regreplace(segment,
-                                        "^[0-9]+x", "", 1));
-                                    mapping authoredCell =
-                                        authoredRegion->coordinateToMapping(
-                                            x, y);
-                                    if (mappingp(authoredCell) &&
-                                        objectp(
-                                            authoredCell["environment"]))
-                                    {
-                                        object authoredRoom =
-                                            authoredCell["environment"];
-                                        string authoredFallback =
-                                            authoredRoom->environmentName();
-                                        if (stringp(authoredFallback) &&
-                                            sizeof(authoredFallback))
-                                        {
-                                            fallback = authoredFallback;
-                                        }
-                                    }
+                                    fallback = authoredFallback;
                                 }
                             }
-                            ret = ([
-                                "owner": ownerName,
-                                "holding": location,
-                                "segment": segment,
-                                "fallback": fallback
-                            ]);
                         }
                     }
+                    ret = ([
+                        "owner": ownerName,
+                        "holding": location,
+                        "segment": segment,
+                        "fallback": fallback
+                    ]);
                 }
             }
         }

@@ -9,6 +9,7 @@ private mapping authoredEdges = ([]);
 private mapping campaignBreachableEdges = ([]);
 private string authoredRegionPath;
 private string DomainProjectionOwner;
+private string DomainLocation;
 
 /////////////////////////////////////////////////////////////////////////////
 public nomask void setDomainProjectionOwner(string owner)
@@ -20,6 +21,18 @@ public nomask void setDomainProjectionOwner(string owner)
 public nomask string domainProjectionOwner()
 {
     return DomainProjectionOwner;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void setDomainLocation(string location)
+{
+    DomainLocation = location;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask string domainLocation()
+{
+    return DomainLocation;
 }
 /////////////////////////////////////////////////////////////////////////////
 public nomask void setAuthoredRegionIdentity(string regionPath)
@@ -730,6 +743,12 @@ public nomask int isCampaignBreachableEdge(mapping edge)
 public nomask void loadDomain(object user, string domainName)
 {
     object domainService = getService("domain");
+
+    DomainLocation = domainName;
+    if (objectp(user) && function_exists("RealName", user))
+    {
+        DomainProjectionOwner = user->RealName();
+    }
 
     mapping holding = domainService->getPlayerHolding(user, domainName);
     mapping domainInfo = domainService->getPlayerDomain(

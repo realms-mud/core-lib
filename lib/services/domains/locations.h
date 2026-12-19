@@ -28,6 +28,7 @@ protected mapping Locations = ([
     "durthan castle":([
         "name": "Durthan Castle",
         "entry point": "/lib/areas/eledhel/durthan/entry.c",
+        "entry coordinate": "17x1",
         "title": "##Count## of Durthan",
         "type": "castle"
     ]),

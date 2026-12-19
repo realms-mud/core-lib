@@ -1543,6 +1543,12 @@ void PlayerCampaignAgainstArgalachAddsAnchoredDefenseOnce()
     ExpectTrue(service->assignHenchmanToFixedEmplacementForPlayer(Player,
         "argalach castle", "northwest castle tower", "Trebuchet Platform",
         engineer->rosterId()), "The fixed emplacement is staffed");
+    mapping *roomProjections =
+        service->getDomainStationProjectionsForPlayer(Player,
+            "argalach castle", "0x2");
+    ExpectEq(2, sizeof(roomProjections),
+        "the anchored room projects its stationed unit and assigned crew");
+    ExpectEq("posted emplacement crew", roomProjections[1]["name"]);
 
     mapping targets = playerDomainCampaignTargets(Player, "argalen keep",
         attackerId);

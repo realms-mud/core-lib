@@ -903,6 +903,35 @@ void ArgalenStorehouseCargoCanBeDispatchedToEledhel()
     ExpectEq("delivered",
         dispatchService->getHoldingFleetDispatchStatus(Player,
             requestId)["dispatch"]["status"]);
+
+    Player->setCurrentLocation("Eledhel");
+    caravel = Player->getTraderVehicleById(vehicleId);
+    ExpectTrue(getService("warehouse")->transferWarehouseToVehicle(Player,
+        oak, 1, "Eledhel", caravel),
+        "Claimed Argalen cargo should be loadable for a local sale");
+    object salePort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    salePort->setPortName("Eledhel");
+    salePort->configureLocalMarketItemWithBudget(oak, 0.85, 8, 10, 0,
+        1000000);
+    object tradingService = getService("trading");
+    mapping quote = tradingService->quoteLocalMarketOrder(salePort, oak, 1,
+        "sell");
+    ExpectTrue(quote["valid"],
+        "The isolated Eledhel sale ledger should quote delivered stock");
+    int startingCash = tradingService->getTradingCash(Player);
+    mapping allocation = ([ "caravel": ([
+        "object": caravel,
+        "quantity": 1
+    ]) ]);
+    ExpectTrue(tradingService->processSell(Player, salePort, oak, allocation,
+        salePort->getItemPrice(oak)),
+        "The delivered stock should settle against Eledhel's market");
+    ExpectEq(0, caravel->getCargoQuantity(oak));
+    ExpectEq(9, salePort->getLocalMarketStock(oak));
+    ExpectTrue(tradingService->getTradingCash(Player) > startingCash);
+
+    destruct(salePort);
 }
 
 /////////////////////////////////////////////////////////////////////////////

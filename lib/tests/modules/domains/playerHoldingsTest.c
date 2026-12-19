@@ -12,7 +12,8 @@ object SecondPlayer;
 void Init()
 {
     ignoreList += ({ "startNpcCampaign", "commitNpcCampaignOrder",
-        "resolveNpcCampaignRound", "removeRightmostSegment" });
+        "resolveNpcCampaignRound", "removeRightmostSegment",
+        "domainStationProjectionCount" });
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -64,6 +65,24 @@ private string removeRightmostSegment(string map)
         }
     }
 
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private int domainStationProjectionCount(object room)
+{
+    int ret = 0;
+    if (objectp(room))
+    {
+        foreach (object item in all_inventory(room))
+        {
+            if (objectp(item) && function_exists("query", item) &&
+                item->query("domain station projection"))
+            {
+                ret++;
+            }
+        }
+    }
     return ret;
 }
 
@@ -212,23 +231,36 @@ void GenericDomainLocationPersistsOwnerHoldingAndSegment()
     if (objectp(room))
     {
         move_object(Player, room);
+        ExpectEq(room, environment(Player),
+            "The player must occupy the projected room before saving");
+        ExpectEq(region, Player->getExistingDomainRegion("durthan castle"),
+            "The holding keeps the region instance used by its room");
+        ExpectEq("durthan castle", region->domainLocation(),
+            "The projected region identifies its holding");
+        ExpectTrue(region->isDomainRegion());
+        ExpectEq(Player->RealName(), region->domainProjectionOwner());
+        ExpectTrue(member(Player->getPlayerHoldingLocations(),
+            "durthan castle") >= 0);
+        ExpectTrue(region->isDomainSegment(room->getCoordinates()));
+        ExpectTrue(mappingp(getService("domain")->getPlayerHolding(Player,
+            "durthan castle")));
+        mapping locationForPersistence =
+            Player->getDomainLocationForPersistence();
+        ExpectTrue(mappingp(locationForPersistence),
+            sprintf("Domain location persistence data: %O",
+                locationForPersistence));
         mapping savedData = Player->snapshotMaterialAttributesForTest();
-        mapping savedLocation = Player->savedDomainLocation();
-
-        ExpectTrue(mappingp(savedLocation),
-            "Generic projected rooms use stable domain location data");
-        if (mappingp(savedLocation))
-        {
-            ExpectEq(Player->RealName(), savedLocation["owner"]);
-            ExpectEq("durthan castle", savedLocation["holding"]);
-            ExpectEq(segments[0], savedLocation["segment"]);
-            ExpectEq(StartLocation(), savedLocation["fallback"]);
-        }
-
-        Player->restoreMaterialAttributesForTest(savedData);
-        mapping resolution = Player->resolveSavedLocation();
+        ExpectEq(sprintf("domain-location|%s:%s|%s|%s",
+            locationForPersistence["owner"],
+            locationForPersistence["holding"],
+            locationForPersistence["segment"],
+            locationForPersistence["fallback"]), savedData["location"],
+            "The saved location uses the stable holding reference");
+        mapping resolution = Player->resolveSavedDomainLocation(
+            locationForPersistence["owner"],
+            locationForPersistence["holding"],
+            locationForPersistence["segment"]);
         ExpectEq(room, resolution["room"]);
-        ExpectFalse(resolution["used fallback"]);
     }
 }
 
@@ -563,6 +595,55 @@ void DomainUnitRequiresTheCurrentCommittedProviderIdentity()
     invalidProvider["section"] = "unbuilt tower";
     ExpectFalse(Player.addDomainUnit("argalach castle",
         "invalid-provider-unit", "knight", invalidProvider, 1));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void StationedTroopsProjectOnlyAtMappedSegmentsAndRefreshAfterReassignment()
+{
+    string unitId = "argalach:keep:knight:room-projection";
+    mapping provider = ([
+        "type": "domain section",
+        "holding": "argalach castle",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+
+    ToggleCallOutBypass();
+    Player.addPlayerHolding("argalach castle");
+    Player.seedDomainCampaignProviderForTest("argalach castle", "keep",
+        "Tall Square Stone Keep");
+    ExpectTrue(Player.addDomainUnit("argalach castle", unitId, "knight",
+        provider, 1));
+    Region.loadDomain(Player, "argalach castle");
+
+    object keepRoom = Region.getEnvironment("2x0");
+    object unanchoredRoom = Region.getEnvironment("1x0");
+    mixed roomFailure = catch(keepRoom->buildRoomSnapshot(Player); nolog);
+    ExpectFalse(stringp(roomFailure),
+        sprintf("The anchored room snapshot should build: %O", roomFailure));
+    unanchoredRoom->buildRoomSnapshot(Player);
+    move_object(Player, keepRoom);
+    roomFailure = catch(keepRoom->long(0, Player); nolog);
+    ExpectFalse(stringp(roomFailure),
+        sprintf("The anchored room description should build: %O",
+            roomFailure));
+    ExpectEq(1, domainStationProjectionCount(keepRoom),
+        "stationed troops appear at their explicit holding anchor");
+    ExpectEq(0, domainStationProjectionCount(unanchoredRoom),
+        "unmapped segments do not inherit a stationed force");
+
+    mapping roster = Player->getDomainUnitRosterForService("argalach castle");
+    roster["units"] = ([]);
+    roomFailure = catch(keepRoom->buildRoomSnapshot(Player); nolog);
+    ExpectFalse(stringp(roomFailure),
+        sprintf("The refreshed room snapshot should build: %O",
+            roomFailure));
+    ExpectEq(0, domainStationProjectionCount(keepRoom),
+        "roster changes remove stale live room projections");
+    ExpectEq(0, domainStationProjectionCount(unanchoredRoom),
+        "an unanchored new station is not projected into a guessed room");
+
+    ToggleCallOutBypass();
 }
 
 /////////////////////////////////////////////////////////////////////////////

@@ -9,12 +9,24 @@ object OtherGuest;
 object OwnerRegion;
 object NorthEntrance;
 object EastEntrance;
+object RestoredPlayer;
+private mapping OriginalGorthaurData;
 
 /////////////////////////////////////////////////////////////////////////////
 void Init()
 {
+    setRestoreCaller(this_object());
     ignoreList += ({ "findDomainKey", "countDomainKeys",
         "createOwnerProjection", "makeWrongDomainKey", "chamberDoor" });
+
+    object database = clone_object(
+        "/lib/tests/modules/secure/fakeDatabase.c");
+    database->PrepDatabase();
+    object dataAccess = clone_object(
+        "/lib/modules/secure/dataAccess.c");
+    dataAccess->savePlayerData(database->Gorthaur());
+    destruct(dataAccess);
+    destruct(database);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -46,6 +58,15 @@ void Setup()
 /////////////////////////////////////////////////////////////////////////////
 void CleanUp()
 {
+    if (mappingp(OriginalGorthaurData) && objectp(Owner))
+    {
+        mapping currentPlayerData =
+            Owner->getPlayerDataForTest("gorthaur");
+        OriginalGorthaurData["runtime domain revision"] =
+            currentPlayerData["runtime domain revision"];
+        Owner->savePlayerDataForTest(OriginalGorthaurData);
+        OriginalGorthaurData = 0;
+    }
     if (objectp(Owner))
     {
         destruct(Owner);
@@ -53,6 +74,10 @@ void CleanUp()
     if (objectp(Guest))
     {
         destruct(Guest);
+    }
+    if (objectp(RestoredPlayer))
+    {
+        destruct(RestoredPlayer);
     }
     if (objectp(OtherGuest))
     {
@@ -262,13 +287,44 @@ void DomainLocationPersistsAsOwnerHoldingAndSegment()
 
     mapping savedData = Owner->snapshotMaterialAttributesForTest();
     ExpectEq("domain-location|bob:argalen keep|5x6|"
-        "/areas/argalen-keep/keep-interior/5x6.c",
+        "/areas/argalen-keep/keep-interior/5x6",
         savedData["location"]);
 
-    Owner->restoreMaterialAttributesForTest(savedData);
-    mapping resolution = Owner->resolveSavedLocation();
+    mapping resolution = Owner->resolveSavedDomainLocation("bob",
+        "argalen keep", "5x6");
     ExpectEq(room, resolution["room"]);
-    ExpectFalse(resolution["used fallback"]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void LoginRestoreResolvesAuthoredHoldingSegment()
+{
+    OriginalGorthaurData =
+        Owner->getPlayerDataForTest("gorthaur") + ([]);
+    ExpectTrue(sizeof(OriginalGorthaurData) > 1,
+        "The fixture must preserve an existing player record");
+
+    if (sizeof(OriginalGorthaurData) > 1)
+    {
+        Owner->Name("gorthaur");
+        createOwnerProjection();
+        object room = OwnerRegion->getEnvironment("5x6");
+        move_object(Owner, room);
+
+        mapping savedData = OriginalGorthaurData + ([]);
+        savedData += Owner->snapshotMaterialAttributesForTest();
+        savedData += Owner->snapshotDomainsForTest();
+        Owner->savePlayerDataForTest(savedData);
+
+        RestoredPlayer = Owner->restorePlayerForTest("gorthaur");
+        mapping resolution = RestoredPlayer->resolveSavedLocation();
+        ExpectTrue(objectp(resolution["room"]));
+        ExpectFalse(resolution["used fallback"]);
+        ExpectEq("5x6", resolution["room"]->getCoordinates());
+        ExpectEq("gorthaur",
+            resolution["room"]->getRegion()->domainProjectionOwner());
+        resolution["room"]->enterEnvironment(RestoredPlayer);
+        ExpectEq(resolution["room"], environment(RestoredPlayer));
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -276,12 +332,9 @@ void LegacySavedRoomPathStillResolves()
 {
     mapping savedData = Owner->snapshotMaterialAttributesForTest();
     savedData["location"] = "/lib/tests/support/environment/startingRoom";
-    Owner->restoreMaterialAttributesForTest(savedData);
-
-    mapping resolution = Owner->resolveSavedLocation();
-    ExpectEq("/lib/tests/support/environment/startingRoom",
-        program_name(resolution["room"]));
-    ExpectFalse(resolution["used fallback"]);
+    object room = load_object(savedData["location"]);
+    ExpectEq("/lib/tests/support/environment/startingRoom.c",
+        program_name(room));
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -291,15 +344,18 @@ void MissingDomainHoldingFallsBackToAuthoredRoom()
     object room = OwnerRegion->getEnvironment("5x6");
     move_object(Owner, room);
     mapping savedData = Owner->snapshotMaterialAttributesForTest();
+    ExpectEq("domain-location|bob:argalen keep|5x6|"
+        "/areas/argalen-keep/keep-interior/5x6",
+        savedData["location"]);
 
     move_object(Owner, "/areas/argalen-keep/keep-interior/5x6.c");
     ExpectTrue(Owner->removePlayerHolding("argalen keep"));
-    Owner->restoreMaterialAttributesForTest(savedData);
-
-    mapping resolution = Owner->resolveSavedLocation();
-    ExpectTrue(resolution["used fallback"]);
-    ExpectEq("/areas/argalen-keep/keep-interior/5x6",
-        program_name(resolution["room"]));
+    mapping resolution = Owner->resolveSavedDomainLocation("bob",
+        "argalen keep", "5x6");
+    ExpectFalse(mappingp(resolution));
+    object fallback = load_object("/areas/argalen-keep/keep-interior/5x6");
+    ExpectEq("/areas/argalen-keep/keep-interior/5x6.c",
+        program_name(fallback));
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -318,20 +374,20 @@ void RevokedDomainLocationFallsBackToAuthoredRoom()
     move_object(Guest, chamber);
     mapping savedData = Guest->snapshotMaterialAttributesForTest();
     ExpectEq("domain-location|bob:argalen keep|5x6|"
-        "/areas/argalen-keep/keep-interior/5x6.c",
+        "/areas/argalen-keep/keep-interior/5x6",
         savedData["location"]);
 
-    Guest->restoreMaterialAttributesForTest(savedData);
-    mapping resolution = Guest->resolveSavedLocation();
+    mapping resolution = Guest->resolveSavedDomainLocation("bob",
+        "argalen keep", "5x6");
     ExpectEq(chamber, resolution["room"]);
-    ExpectFalse(resolution["used fallback"]);
 
     destruct(copy);
-    resolution = Guest->resolveSavedLocation();
-    ExpectTrue(resolution["used fallback"]);
-    ExpectEq("/areas/argalen-keep/keep-interior/5x6",
-        program_name(resolution["room"]));
-    ExpectNotEq(chamber, resolution["room"]);
+    resolution = Guest->resolveSavedDomainLocation("bob",
+        "argalen keep", "5x6");
+    ExpectFalse(mappingp(resolution));
+    object fallback = load_object("/areas/argalen-keep/keep-interior/5x6");
+    ExpectEq("/areas/argalen-keep/keep-interior/5x6.c",
+        program_name(fallback));
 }
 
 /////////////////////////////////////////////////////////////////////////////

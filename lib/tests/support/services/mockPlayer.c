@@ -415,11 +415,33 @@ public mapping snapshotMaterialAttributesForTest()
 }
 
 /////////////////////////////////////////////////////////////////////////////
-public void restoreMaterialAttributesForTest(mapping data)
+public mapping getPlayerDataForTest(string name)
 {
-    loadMaterialAttributes(data, this_object());
+    object dataAccess =
+        clone_object("/lib/modules/secure/dataAccess.c");
+    mapping ret = dataAccess->getPlayerData(name);
+    destruct(dataAccess);
+    return ret;
 }
 
+/////////////////////////////////////////////////////////////////////////////
+public void savePlayerDataForTest(mapping data)
+{
+    object dataAccess =
+        clone_object("/lib/modules/secure/dataAccess.c");
+    dataAccess->savePlayerData(data);
+    destruct(dataAccess);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public object restorePlayerForTest(string name)
+{
+    object ret = clone_object("/lib/realizations/player.c");
+    ret->restore(name);
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////////
 public void restoreDomainsForTest(mapping data)

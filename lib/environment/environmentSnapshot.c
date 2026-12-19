@@ -202,6 +202,11 @@ public nomask varargs mapping buildRoomSnapshot(object viewer,
 {
     object region = getRegion();
 
+    if (function_exists("refreshDomainStationProjections", this_object()))
+    {
+        this_object()->refreshDomainStationProjections(viewer);
+    }
+
     mapping ret = ([
         "coordinate": getCoordinates(),
         "region": objectp(region) ? region->regionName() : 0,
