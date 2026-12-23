@@ -42,6 +42,12 @@ public nomask mapping getTroopBlueprint(string troopType)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask string *getDomainTroopTypes()
+{
+    return m_indices(TroopBlueprints);
+}
+
+/////////////////////////////////////////////////////////////////////////////
 protected nomask int validFixedEmplacementDefinition(mapping blueprint)
 {
     return mappingp(blueprint) &&
@@ -351,6 +357,11 @@ private nomask mapping copyUnitRecord(mapping unit)
         copySectionReference(unit["station"]) : 0;
     ret["return station"] = mappingp(unit["return station"]) ?
         copySectionReference(unit["return station"]) : 0;
+    ret["equipment"] = mappingp(unit["equipment"]) ?
+        unit["equipment"] + ([]) : 0;
+    ret["equipment modifiers"] =
+        mappingp(unit["equipment modifiers"]) ?
+        unit["equipment modifiers"] + ([]) : 0;
 
     return ret;
 }
@@ -391,6 +402,14 @@ protected nomask mapping copyCampaignResult(mapping result)
         ret["round retreated units"] =
             ret["round retreated units"] + ({});
     }
+    if (mappingp(ret) && mappingp(ret["attacker unit"]))
+    {
+        ret["attacker unit"] = copyUnitRecord(ret["attacker unit"]);
+    }
+    if (mappingp(ret) && mappingp(ret["defender unit"]))
+    {
+        ret["defender unit"] = copyUnitRecord(ret["defender unit"]);
+    }
     return ret;
 }
 
@@ -407,6 +426,14 @@ private nomask mapping copyCampaign(mapping campaign)
     ret["result"] = copyCampaignResult(campaign["result"]);
     ret["last round result"] =
         copyCampaignResult(campaign["last round result"]);
+    if (mappingp(campaign["attacker unit"]))
+    {
+        ret["attacker unit"] = copyUnitRecord(campaign["attacker unit"]);
+    }
+    if (mappingp(campaign["defender unit"]))
+    {
+        ret["defender unit"] = copyUnitRecord(campaign["defender unit"]);
+    }
     return ret;
 }
 

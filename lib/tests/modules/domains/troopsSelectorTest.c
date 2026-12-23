@@ -13,6 +13,8 @@ object Unauthorized;
 object Opponent;
 object OpponentSelector;
 object InventoryUnit;
+object PrimaryPlayer;
+object PrimarySelector;
 object *BonusCampaignOwners;
 
 /////////////////////////////////////////////////////////////////////////////
@@ -296,7 +298,11 @@ void Init()
         "startPlayerDomainCampaign", "commitPlayerDomainCampaignOrder",
         "commitPlayerDomainCampaignDefenseOrder",
         "playerDomainCampaign",
-        "resolvePlayerDomainCampaign", "resolveOwnerBonusCampaign" });
+        "resolvePlayerDomainCampaign", "resolveOwnerBonusCampaign",
+        "troopEquipmentOption", "equipmentStock",
+        "completeEquipmentFacility", "completeEquipmentStorehouse",
+        "addEquipmentStaff", "seedEquipmentUnit",
+        "setupEquipmentTestFixture", "cleanupEquipmentTestFixture" });
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -323,6 +329,8 @@ void Setup()
     Selector = clone_object("/lib/modules/domains/troopsSelector.c");
     Selector->setLocation("argalach castle");
     move_object(Selector, Player);
+    PrimaryPlayer = Player;
+    PrimarySelector = Selector;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -372,10 +380,321 @@ void CleanUp()
     {
         destruct(Player);
     }
+    if (objectp(PrimarySelector) && PrimarySelector != Selector)
+    {
+        destruct(PrimarySelector);
+    }
+    if (objectp(PrimaryPlayer) && PrimaryPlayer != Player)
+    {
+        destruct(PrimaryPlayer);
+    }
     if (objectp(Database))
     {
         destruct(Database);
     }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private string troopEquipmentOption(string location, string unitId,
+    string material)
+{
+    string ret = 0;
+    mapping menu = getService("domain")->getTroopsMenu(Player, location);
+
+    foreach (string option in m_indices(menu))
+    {
+        if (menu[option]["type"] == "equip-unit-material" &&
+            menu[option]["unit id"] == unitId &&
+            menu[option]["material"] == material)
+        {
+            ret = option;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private string troopEquipmentFacilityStaffOption(string location,
+    string type, string reference, string rosterId)
+{
+    string ret = 0;
+    mapping menu = getService("domain")->getTroopsMenu(Player, location);
+
+    foreach (string option in m_indices(menu))
+    {
+        if (menu[option]["type"] == type &&
+            menu[option]["facility reference"] == reference &&
+            menu[option]["roster id"] == rosterId)
+        {
+            ret = option;
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private mapping equipmentStock(int strength, int sets)
+{
+    mapping ret = ([]);
+    mapping quantities =
+        getService("materials")->getBlueprintCraftingMaterials("long sword");
+    mapping armor =
+        getService("materials")->getBlueprintCraftingMaterials("chainmail");
+    mapping fixed = ([
+        "metal": "iron",
+        "wood": "pine",
+        "leather": "leather",
+        "textile": "linen"
+    ]);
+
+    foreach (string materialClass, int quantity in armor)
+    {
+        quantities[materialClass] = intp(quantities[materialClass]) ?
+            quantities[materialClass] + quantity : quantity;
+    }
+    foreach (string materialClass, int quantity in quantities)
+    {
+        if (quantity > 0)
+        {
+            string material = materialClass == "metal" ? "iron" :
+                fixed[materialClass];
+            string item = sprintf("/lib/instances/items/materials/%s/%s.c",
+                materialClass, material);
+            ret[item] = quantity * strength * sets;
+            if (materialClass == "metal")
+            {
+                ret["/lib/instances/items/materials/metal/obsynite.c"] =
+                    quantity * strength * sets;
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private mapping equipmentStockForProfile(string troopType, string material,
+    int strength, int sets)
+{
+    mapping ret = ([]);
+    mapping profile =
+        getService("domain")->getDomainUnitEquipmentProfile(troopType);
+    mapping selected = mappingp(profile) ?
+        profile["material choices"][material] : 0;
+    mapping quantities = ([]);
+    object materials = getService("materials");
+    mapping fixed = ([
+        "wood": "pine",
+        "leather": "leather",
+        "textile": "linen"
+    ]);
+
+    if (mappingp(profile) && mappingp(selected))
+    {
+        mapping weapon = materials->getBlueprintCraftingMaterials(
+            profile["weapon recipe"]);
+        mapping armor = materials->getBlueprintCraftingMaterials(
+            profile["armor recipe"]);
+
+        foreach (string materialClass, int quantity in weapon)
+        {
+            quantities[materialClass] = quantity;
+        }
+        foreach (string materialClass, int quantity in armor)
+        {
+            quantities[materialClass] = intp(quantities[materialClass]) ?
+                quantities[materialClass] + quantity : quantity;
+        }
+        foreach (string materialClass, int quantity in quantities)
+        {
+            if (quantity > 0)
+            {
+                string weaponMaterial = selected["weapon"];
+                string armorMaterial = selected["armor"];
+                mapping weaponData =
+                    materials->getMaterialData(weaponMaterial);
+                mapping armorData =
+                    materials->getMaterialData(armorMaterial);
+                string materialName = fixed[materialClass];
+
+                if (mappingp(weaponData) &&
+                    weaponData["class"] == materialClass)
+                {
+                    materialName = weaponMaterial;
+                }
+                else if (mappingp(armorData) &&
+                    armorData["class"] == materialClass)
+                {
+                    materialName = armorMaterial;
+                }
+                ret[sprintf("/lib/instances/items/materials/%s/%s.c",
+                    materialClass, materialName)] =
+                    quantity * strength * sets;
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void completeEquipmentFacility(string location, string element,
+    string blueprint)
+{
+    mapping holding =
+        Player->getDomainHoldingsForService()[location];
+    if (!mappingp(holding["upgrades"]))
+    {
+        holding["upgrades"] = ([]);
+    }
+    holding["upgrades"][element] = ([
+        "name": capitalize(blueprint),
+        "construction completion": time() - 1,
+        "condition": 100,
+        "selected sections": ([
+            "craftsman's floorplan": ([ "selection": blueprint ])
+        ])
+    ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void completeEquipmentStorehouse(string location, mapping inventory)
+{
+    mapping holding =
+        Player->getDomainHoldingsForService()[location];
+    if (!mappingp(holding["upgrades"]))
+    {
+        holding["upgrades"] = ([]);
+    }
+    holding["upgrades"]["storage northwest castle building"] = ([
+        "name": "Storehouse",
+        "construction completion": time() - 1,
+        "selected sections": ([
+            "storage floorplan": ([ "selection": "warehouse" ])
+        ])
+    ]);
+    holding["storehouse"] = ([ "inventory": inventory + ([]) ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void addEquipmentStaff(string location)
+{
+    Player->addHenchman(location, ([
+        "name": "Skilled Weaponsmith",
+        "type": "weaponsmith",
+        "persona": "swordsman",
+        "level": 10,
+        "activity": "idle",
+        "skills": ([ "weapon smithing": 10 ])
+    ]));
+    Player->addHenchman(location, ([
+        "name": "Skilled Armorer",
+        "type": "armorer",
+        "persona": "swordsman",
+        "level": 10,
+        "activity": "idle",
+        "skills": ([ "armorer": 10 ])
+    ]));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void assignEquipmentStaff(string location)
+{
+    object service = getService("domain");
+    mapping facilities =
+        service->getDomainTroopEquipmentFacilitiesForPlayer(Player, location);
+    mapping staff = Player->getHenchmen("all", location);
+    string *references = sort_array(m_indices(facilities),
+        (: $1 < $2 :));
+
+    foreach (string reference in references)
+    {
+        mapping facility = facilities[reference];
+        int assigned = 0;
+        foreach (string rosterId, object worker in staff)
+        {
+            if (!assigned && worker->type() == facility["profession"])
+            {
+                ExpectTrue(service->
+                    assignDomainTroopEquipmentFacilityWorkerForPlayer(
+                        Player, location, reference, rosterId));
+                assigned = 1;
+            }
+        }
+        ExpectTrue(assigned,
+            sprintf("a %s is available for assignment",
+                facility["profession"]));
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void seedEquipmentUnit(string location, string unitId)
+{
+    mapping provider = ([
+        "type": "domain section",
+        "holding": location,
+        "section": "keep",
+        "blueprint": "Large Square Stone Keep"
+    ]);
+    object service = getService("domain");
+
+    ExpectTrue(mappingp(service->getTroopBlueprint("swordsman")),
+        "swordsman is a supported troop definition");
+    ExpectTrue(Player->seedDomainCampaignProviderForTest(location, "keep",
+        "Large Square Stone Keep"), "the test troop provider is seeded");
+    ExpectTrue(Player->seedDomainUnitForTest(location, unitId, "swordsman",
+        provider, 2), "the equipment test troop is seeded");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void seedEquipmentUnitType(string location, string unitId,
+    string troopType, int strength)
+{
+    string providerBlueprint = troopType == "archer" ?
+        "Simple Stone Battlement" : "Large Square Stone Keep";
+    mapping provider = ([
+        "type": "domain section",
+        "holding": location,
+        "section": "keep",
+        "blueprint": providerBlueprint
+    ]);
+
+    ExpectTrue(Player->seedDomainUnitForTest(location, unitId, troopType,
+        provider, strength), "the equipment test troop is seeded");
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void setupEquipmentTestFixture()
+{
+    Player = clone_object("/lib/tests/support/services/mockPlayer.c");
+    Player->Name(sprintf("eqtest%d", random(1000000000)));
+    createTestPlayerAccount(Player->RealName());
+    Player->Race("human");
+    Player->addCommands();
+    Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    Player->initiateResearch(
+        "/lib/instances/research/domains/troops/troops/basicTroops.c");
+    Player->initiateResearch(
+        "/lib/instances/research/domains/tasks/basicTasks.c");
+    Player->addPlayerHolding("argalach castle");
+
+    Selector = clone_object("/lib/modules/domains/troopsSelector.c");
+    Selector->setLocation("argalach castle");
+    move_object(Selector, Player);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void cleanupEquipmentTestFixture()
+{
+    if (objectp(Selector))
+    {
+        destruct(Selector);
+    }
+    if (objectp(Player))
+    {
+        destruct(Player);
+    }
+    Player = PrimaryPlayer;
+    Selector = PrimarySelector;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -387,6 +706,784 @@ void TroopManagementShowsEmptyHoldingClearly()
         Player->caughtMessage());
     ExpectSubStringMatch("Exit Troop Management Menu",
         Player->caughtMessage());
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void TroopEquipmentMenuUsesMaterialStatisticsAndRetriesIdempotently()
+{
+    string location = "argalach castle";
+    string unitId = "argalach:keep:swordsman:equipment";
+    string defenderId = "argalen:keep:knight:equipment";
+    string campaignId = "equipment-snapshot";
+    string ironOption;
+    string obsyniteOption;
+    string ironPath = "/lib/instances/items/materials/metal/iron.c";
+    mapping stock;
+    mapping oneSetStock;
+    mapping defenderProvider = ([
+        "type": "domain section",
+        "holding": "argalen keep",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    mapping holdings;
+    mapping roster;
+    mapping unit;
+    mapping inventoryAfterIron;
+    mapping targets;
+    mapping campaign;
+    object service;
+    int ironDamage;
+    int ironSoak;
+    float ironAttack;
+    float ironDefense;
+    int ironRemaining;
+    int revisionAfterIron;
+
+    setupEquipmentTestFixture();
+    stock = equipmentStock(2, 2);
+    oneSetStock = equipmentStock(2, 1);
+    holdings = Player->getDomainHoldingsForService();
+    service = getService("domain");
+    seedEquipmentUnit(location, unitId);
+    completeEquipmentFacility(location,
+        "craftsman's northwest castle building", "weaponsmith");
+    completeEquipmentFacility(location,
+        "craftsman's northeast castle building", "armorer");
+    completeEquipmentStorehouse(location, stock);
+    addEquipmentStaff(location);
+    assignEquipmentStaff(location);
+
+    Selector->initiateSelector(Player);
+    ironOption = troopEquipmentOption(location, unitId, "iron");
+    ExpectTrue(stringp(ironOption),
+        "the troops selector exposes the iron loadout");
+    if (stringp(ironOption))
+    {
+        Selector->applySelection(ironOption);
+    }
+
+    roster = Player->getDomainUnitRosterForService(location);
+    unit = mappingp(roster["units"]) &&
+        mappingp(roster["units"][unitId]) ? roster["units"][unitId] : ([]);
+    if (mappingp(unit["equipment"]))
+    {
+        ExpectEq("iron", unit["equipment"]["weapon material"]);
+        ExpectEq("iron", unit["equipment"]["armor material"]);
+        ironDamage = unit["equipment"]["weapon damage"];
+        ironSoak = unit["equipment"]["armor soak"];
+        ironAttack = unit["equipment modifiers"]["attack"];
+        ironDefense = unit["equipment modifiers"]["defense"];
+    }
+    ironRemaining =
+        holdings[location]["storehouse"]["inventory"][ironPath];
+    ExpectEq(stock[ironPath] - ironRemaining, oneSetStock[ironPath],
+        "recipe consumption is multiplied by troop strength");
+    revisionAfterIron = roster["revision"];
+    inventoryAfterIron =
+        holdings[location]["storehouse"]["inventory"] + ([]);
+
+    ExpectTrue(service->equipDomainUnitForPlayer(Player, location, unitId,
+        "iron"), "a same-material retry is accepted");
+    ExpectEq(revisionAfterIron,
+        Player->getDomainUnitRosterForService(location)["revision"]);
+    ExpectEq(ironRemaining, holdings[location]["storehouse"]["inventory"]
+        [ironPath]);
+    ExpectEq(inventoryAfterIron,
+        holdings[location]["storehouse"]["inventory"]);
+
+    obsyniteOption = troopEquipmentOption(location, unitId, "obsynite");
+    ExpectTrue(stringp(obsyniteOption),
+        "the troops selector exposes the obsynite loadout");
+    if (stringp(obsyniteOption))
+    {
+        Selector->applySelection(obsyniteOption);
+    }
+    roster = Player->getDomainUnitRosterForService(location);
+    unit = mappingp(roster["units"]) &&
+        mappingp(roster["units"][unitId]) ? roster["units"][unitId] : ([]);
+    if (mappingp(unit["equipment"]))
+    {
+        ExpectEq("obsynite", unit["equipment"]["weapon material"]);
+        ExpectTrue(unit["equipment"]["weapon damage"] > ironDamage);
+        ExpectTrue(unit["equipment"]["armor soak"] > ironSoak);
+        ExpectTrue(unit["equipment modifiers"]["attack"] > ironAttack);
+        ExpectTrue(unit["equipment modifiers"]["defense"] > ironDefense);
+    }
+
+    Player->addPlayerHolding("argalen keep");
+    Player->seedDomainCampaignProviderForTest("argalen keep", "keep",
+        "Tall Square Stone Keep");
+    Player->seedDomainUnitForTest("argalen keep", defenderId, "knight",
+        defenderProvider, 5);
+    targets = playerDomainCampaignTargets(Player, location, unitId);
+    ExpectTrue(member(targets, "argalen keep"));
+    if (member(targets, "argalen keep"))
+    {
+        ExpectTrue(startPlayerDomainCampaign(Player, location,
+            "argalen keep", unitId, campaignId,
+            targets["argalen keep"]["target edge"]));
+        campaign = playerDomainCampaign(Player, location);
+        ExpectEq("obsynite",
+            campaign["attacker unit"]["equipment"]["weapon material"]);
+        ExpectEq(to_int(campaign["attacker unit"]["equipment modifiers"]
+            ["attack"] * 100.0), campaign["attacker attack bonus"]);
+
+        Player->getDomainUnitRosterForService(location)["units"][unitId]
+            ["equipment"]["weapon material"] = "iron";
+        campaign = playerDomainCampaign(Player, location);
+        ExpectEq("obsynite",
+            campaign["attacker unit"]["equipment"]["weapon material"],
+            "the campaign keeps its immutable equipment snapshot");
+    }
+    cleanupEquipmentTestFixture();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void TroopEquipmentSmithsAreAssignedToSpecificFacilities()
+{
+    string location = "argalach castle";
+    string unitId = "argalach:keep:swordsman:assigned-equipment";
+    string weaponsmithReference = 0;
+    string armorerReference = 0;
+    string weaponsmithId = 0;
+    string armorerId = 0;
+    string option;
+    mapping facilities;
+    mapping staff;
+    mapping stock = equipmentStock(2, 1);
+    mapping snapshot;
+    mapping workerRecords;
+    mapping workerRecord;
+    mapping roster;
+    mapping unit;
+    object service;
+    object restoredWorker;
+
+    setupEquipmentTestFixture();
+    service = getService("domain");
+    seedEquipmentUnit(location, unitId);
+    completeEquipmentFacility(location,
+        "craftsman's northwest castle building", "weaponsmith");
+    completeEquipmentFacility(location,
+        "craftsman's northeast castle building", "armorer");
+    completeEquipmentStorehouse(location, stock);
+    addEquipmentStaff(location);
+    facilities =
+        service->getDomainTroopEquipmentFacilitiesForPlayer(Player, location);
+    staff = Player->getHenchmen("all", location);
+
+    foreach (string reference in m_indices(facilities))
+    {
+        mapping facility = facilities[reference];
+        if (facility["profession"] == "weaponsmith")
+        {
+            weaponsmithReference = reference;
+        }
+        else if (facility["profession"] == "armorer")
+        {
+            armorerReference = reference;
+        }
+    }
+    foreach (string rosterId, object worker in staff)
+    {
+        if (worker->type() == "weaponsmith")
+        {
+            weaponsmithId = rosterId;
+        }
+        else if (worker->type() == "armorer")
+        {
+            armorerId = rosterId;
+        }
+    }
+
+    ExpectTrue(stringp(weaponsmithReference));
+    ExpectTrue(stringp(armorerReference));
+    ExpectTrue(stringp(weaponsmithId));
+    ExpectTrue(stringp(armorerId));
+    ExpectFalse(service->equipDomainUnitForPlayer(Player, location, unitId,
+        "iron"), "unassigned idle smiths do not satisfy facility staffing");
+
+    Player->failDomainSnapshotSaveForTest(1);
+    ExpectFalse(service->assignDomainTroopEquipmentFacilityWorkerForPlayer(
+        Player, location, weaponsmithReference, weaponsmithId),
+        "failed persistence rejects a facility assignment");
+    ExpectEq("idle", Player->getHenchmanById(weaponsmithId)->activity(),
+        "failed assignment persistence releases the worker");
+    Player->failDomainSnapshotSaveForTest(0);
+
+    Selector->initiateSelector(Player);
+    option = troopEquipmentFacilityStaffOption(location,
+        "assign-equipment-facility-staff", weaponsmithReference,
+        weaponsmithId);
+    ExpectTrue(stringp(option),
+        "the troop menu offers a weaponsmith assignment to its facility");
+    if (stringp(option))
+    {
+        Selector->applySelection(option);
+    }
+    ExpectEq(weaponsmithReference,
+        Player->getHenchmanById(weaponsmithId)->dutyAssignment()
+            ["reference"]);
+
+    Player->failDomainSnapshotSaveForTest(1);
+    ExpectFalse(service->releaseDomainTroopEquipmentFacilityWorkerForPlayer(
+        Player, location, weaponsmithReference, weaponsmithId),
+        "failed persistence rejects a facility release");
+    ExpectEq(weaponsmithReference,
+        Player->getHenchmanById(weaponsmithId)->dutyAssignment()
+            ["reference"],
+        "failed release persistence restores the assignment");
+    Player->failDomainSnapshotSaveForTest(0);
+
+    Selector->initiateSelector(Player);
+    option = troopEquipmentFacilityStaffOption(location,
+        "release-equipment-facility-staff", weaponsmithReference,
+        weaponsmithId);
+    ExpectTrue(stringp(option),
+        "the troop menu can release facility-specific staff");
+    if (stringp(option))
+    {
+        Selector->applySelection(option);
+    }
+    ExpectEq("idle", Player->getHenchmanById(weaponsmithId)->activity());
+
+    Selector->initiateSelector(Player);
+    option = troopEquipmentFacilityStaffOption(location,
+        "assign-equipment-facility-staff", weaponsmithReference,
+        weaponsmithId);
+    if (stringp(option))
+    {
+        Selector->applySelection(option);
+    }
+    Selector->initiateSelector(Player);
+    option = troopEquipmentFacilityStaffOption(location,
+        "assign-equipment-facility-staff", armorerReference, armorerId);
+    if (stringp(option))
+    {
+        Selector->applySelection(option);
+    }
+
+    ExpectTrue(service->equipDomainUnitForPlayer(Player, location, unitId,
+        "iron"), "assigned, qualified staff can equip the unit");
+    roster = Player->getDomainUnitRosterForService(location);
+    unit = roster["units"][unitId];
+    ExpectEq("iron", unit["equipment"]["weapon material"]);
+
+    snapshot = Player->snapshotDomainDataForService();
+    workerRecords = snapshot["henchmen"][location];
+    workerRecord = workerRecords[weaponsmithId];
+    restoredWorker = clone_object("/lib/realizations/henchman.c");
+    ExpectTrue(restoredWorker->restoreFollowerData(
+        workerRecord["follower data"]));
+    ExpectEq(weaponsmithReference,
+        restoredWorker->dutyAssignment()["reference"],
+        "the facility assignment survives henchman snapshot encoding");
+    destruct(restoredWorker);
+    cleanupEquipmentTestFixture();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void AssignedFacilitySmithProjectsOnlyAtItsMappedHoldingSection()
+{
+    string location = "argalach castle";
+    string reference = 0;
+    string rosterId = 0;
+    mapping holding;
+    mapping facilities;
+    mapping staff;
+    mapping *projections;
+    object service;
+
+    setupEquipmentTestFixture();
+    service = getService("domain");
+    holding = Player->getDomainHoldingsForService()[location];
+    holding["upgrades"] = ([
+        "keep": ([
+            "name": "Keep",
+            "construction completion": time() - 1,
+            "selected sections": ([
+                "keep": ([ "selection": "weaponsmith" ])
+            ])
+        ])
+    ]);
+    addEquipmentStaff(location);
+    facilities =
+        service->getDomainTroopEquipmentFacilitiesForPlayer(Player, location);
+    staff = Player->getHenchmen("all", location);
+
+    foreach (string facilityReference in m_indices(facilities))
+    {
+        if (facilities[facilityReference]["profession"] == "weaponsmith")
+        {
+            reference = facilityReference;
+        }
+    }
+    foreach (string id, object worker in staff)
+    {
+        if (worker->type() == "weaponsmith")
+        {
+            rosterId = id;
+        }
+    }
+
+    ExpectTrue(stringp(reference));
+    ExpectTrue(stringp(rosterId));
+    ExpectTrue(service->assignDomainTroopEquipmentFacilityWorkerForPlayer(
+        Player, location, reference, rosterId));
+
+    projections = service->getDomainStationProjectionsForPlayer(Player,
+        location, "2x0");
+    ExpectEq(1, sizeof(projections),
+        "assigned facility staff appear at the explicit component anchor");
+    if (sizeof(projections))
+    {
+        ExpectEq("posted facility staff", projections[0]["name"]);
+        ExpectSubStringMatch("Skilled Weaponsmith",
+            projections[0]["short"]);
+    }
+    ExpectEq(0, sizeof(service->getDomainStationProjectionsForPlayer(Player,
+        location, "1x0")),
+        "facility staff are not projected into unanchored rooms");
+
+    cleanupEquipmentTestFixture();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////
+void TroopEquipmentProfilesCoverPersonnelAndExcludeSiegeEngines()
+{
+    string *siegeTypes = ({
+        "ballistae", "cannon", "catapult", "cheiroballistra", "couillard",
+        "katapeltikon", "mangonel", "onager", "oxybeles",
+        "petrartia arcatinus", "polybolos", "scorpion", "trebuchet"
+    });
+    string *troopTypes = getService("domain")->getDomainTroopTypes();
+    string *metalMaterials =
+        getService("materials")->getMaterialsByClass("metal");
+    object service = getService("domain");
+    object materials = getService("materials");
+    object warehouse = getService("warehouse");
+    mapping knight = service->getDomainUnitEquipmentProfile("knight");
+    mapping mage = service->getDomainUnitEquipmentProfile("mage");
+
+    ExpectTrue(sizeof(metalMaterials) > 0,
+        "the material catalog exposes metal and alloy materials");
+    foreach (string metal in metalMaterials)
+    {
+        mapping data = materials->getMaterialData(metal);
+        string itemName = implode(explode(metal, " "), "-");
+        string itemPath = sprintf(
+            "/lib/instances/items/materials/metal/%s.c", itemName);
+
+        ExpectEq("metal", data["class"],
+            sprintf("%s is catalogued as metal", metal));
+        ExpectTrue(warehouse->isRegisteredWarehouseCommodity(Player, itemPath),
+            sprintf("%s is available as a warehouse commodity", metal));
+    }
+
+    foreach (string troopType in troopTypes)
+    {
+        int isSiege = member(siegeTypes, troopType) > -1;
+        mapping profile =
+            service->getDomainUnitEquipmentProfile(troopType);
+
+        ExpectEq(!isSiege, service->isDomainUnitEquipmentSupported(troopType),
+            sprintf("%s support matches personnel-only policy", troopType));
+        ExpectEq(!isSiege, mappingp(profile),
+            sprintf("%s has a profile only when it is personnel", troopType));
+        if (!isSiege)
+        {
+            ExpectTrue(stringp(profile["weapon blueprint"]) &&
+                sizeof(profile["weapon blueprint"]) > 0,
+                sprintf("%s has a weapon item path", troopType));
+            ExpectTrue(stringp(profile["armor blueprint"]) &&
+                sizeof(profile["armor blueprint"]) > 0,
+                sprintf("%s has an armor item path", troopType));
+            ExpectTrue(mappingp(materials->getBlueprintCraftingMaterials(
+                profile["weapon recipe"])));
+            ExpectTrue(mappingp(materials->getBlueprintCraftingMaterials(
+                profile["armor recipe"])));
+            ExpectTrue(mappingp(profile["material choices"]) &&
+                sizeof(profile["material choices"]) > 0);
+
+            mapping weaponRecipe =
+                materials->getBlueprintCraftingMaterials(
+                    profile["weapon recipe"]);
+            mapping armorRecipe =
+                materials->getBlueprintCraftingMaterials(
+                    profile["armor recipe"]);
+            int weaponUsesMetal = intp(weaponRecipe["metal"]) &&
+                weaponRecipe["metal"] > 0;
+            int armorUsesMetal = intp(armorRecipe["metal"]) &&
+                armorRecipe["metal"] > 0;
+
+            if (weaponUsesMetal || armorUsesMetal)
+            {
+                foreach (string metal in metalMaterials)
+                {
+                    mapping choice =
+                        profile["material choices"][metal];
+                    ExpectTrue(mappingp(choice),
+                        sprintf("%s exposes %s", troopType, metal));
+                    if (weaponUsesMetal && mappingp(choice))
+                    {
+                        ExpectEq(metal, choice["weapon"],
+                            sprintf("%s weapon can use %s", troopType,
+                                metal));
+                    }
+                    if (armorUsesMetal && mappingp(choice))
+                    {
+                        ExpectEq(metal, choice["armor"],
+                            sprintf("%s armor can use %s", troopType,
+                                metal));
+                    }
+                }
+            }
+        }
+    }
+    ExpectEq("long sword", knight["weapon recipe"]);
+    ExpectEq("plate armor", knight["armor recipe"]);
+    ExpectTrue(mappingp(knight["material choices"]["iron"]) &&
+        mappingp(knight["material choices"]["obsynite"]));
+    ExpectEq("quarterstaff", mage["weapon recipe"]);
+    ExpectEq("padded armor", mage["armor recipe"]);
+    ExpectTrue(mappingp(mage["material choices"]["cedar"]) &&
+        mappingp(mage["material choices"]["pine"]));
+    ExpectFalse(mappingp(mage["material choices"]["obsynite"]));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void TroopEquipmentSupportsCataloguedMetalAlloys()
+{
+    string location = "argalach castle";
+    string unitId = "argalach:keep:knight:bronze-equipment";
+    string bronzePath = "/lib/instances/items/materials/metal/bronze.c";
+    string option;
+    mapping stock = equipmentStockForProfile("knight", "bronze", 2, 1);
+    mapping holdings;
+    mapping unit;
+    mapping roster;
+    object service;
+
+    setupEquipmentTestFixture();
+    holdings = Player->getDomainHoldingsForService();
+    service = getService("domain");
+    ExpectTrue(Player->seedDomainCampaignProviderForTest(location, "keep",
+        "Large Square Stone Keep"), "the test troop provider is seeded");
+    seedEquipmentUnitType(location, unitId, "knight", 2);
+    completeEquipmentFacility(location,
+        "craftsman's northwest castle building", "weaponsmith");
+    completeEquipmentFacility(location,
+        "craftsman's northeast castle building", "armorer");
+    completeEquipmentStorehouse(location, stock);
+    addEquipmentStaff(location);
+    assignEquipmentStaff(location);
+
+    Selector->initiateSelector(Player);
+    option = troopEquipmentOption(location, unitId, "bronze");
+    ExpectTrue(stringp(option),
+        "the troop selector exposes a catalogued alloy");
+    if (stringp(option))
+    {
+        Selector->applySelection(option);
+    }
+
+    roster = Player->getDomainUnitRosterForService(location);
+    unit = mappingp(roster["units"]) ? roster["units"][unitId] : 0;
+    ExpectTrue(mappingp(unit) && mappingp(unit["equipment"]));
+    if (mappingp(unit) && mappingp(unit["equipment"]))
+    {
+        ExpectEq("bronze", unit["equipment"]["weapon material"]);
+        ExpectEq("bronze", unit["equipment"]["armor material"]);
+    }
+    ExpectFalse(member(holdings[location]["storehouse"]["inventory"],
+        bronzePath));
+    cleanupEquipmentTestFixture();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void TroopEquipmentSupportsDistinctArchetypesAndMaterialRecipes()
+{
+    string location = "argalach castle";
+    string knightId = "argalach:keep:knight:equipment-profile";
+    string archerId = "argalach:keep:archer:equipment-profile";
+    mapping stock = equipmentStockForProfile("knight", "obsynite", 2, 1);
+    mapping archerStock =
+        equipmentStockForProfile("archer", "cedar", 2, 1);
+    mapping holdings;
+    mapping roster;
+    mapping knight;
+    mapping archer;
+    object service;
+
+    foreach (string item, int quantity in archerStock)
+    {
+        stock[item] = intp(stock[item]) ? stock[item] + quantity : quantity;
+    }
+    setupEquipmentTestFixture();
+    holdings = Player->getDomainHoldingsForService();
+    service = getService("domain");
+    ExpectTrue(Player->seedDomainCampaignProviderForTest(location, "keep",
+        "Large Square Stone Keep"), "the test troop provider is seeded");
+    seedEquipmentUnitType(location, knightId, "knight", 2);
+    seedEquipmentUnitType(location, archerId, "archer", 2);
+    completeEquipmentFacility(location,
+        "craftsman's northwest castle building", "weaponsmith");
+    completeEquipmentFacility(location,
+        "craftsman's northeast castle building", "armorer");
+    completeEquipmentStorehouse(location, stock);
+    addEquipmentStaff(location);
+    assignEquipmentStaff(location);
+
+    ExpectTrue(service->equipDomainUnitForPlayer(Player, location, knightId,
+        "obsynite"), "a knight can use its obsynite sword and plate profile");
+    ExpectTrue(service->equipDomainUnitForPlayer(Player, location, archerId,
+        "cedar"), "an archer can use its cedar bow and linen armor profile");
+
+    roster = Player->getDomainUnitRosterForService(location);
+    knight = roster["units"][knightId];
+    archer = roster["units"][archerId];
+    ExpectEq("obsynite", knight["equipment"]["weapon material"]);
+    ExpectEq("obsynite", knight["equipment"]["armor material"]);
+    ExpectTrue(knight["equipment modifiers"]["attack"] > 0.0);
+    ExpectTrue(knight["equipment modifiers"]["defense"] > 0.0);
+    ExpectEq("cedar", archer["equipment"]["weapon material"]);
+    ExpectEq("linen", archer["equipment"]["armor material"]);
+    ExpectEq("/lib/instances/items/weapons/bows/short-bow.c",
+        archer["equipment"]["weapon blueprint"]);
+    ExpectEq("/lib/instances/items/armor/light-armor/padded-armor.c",
+        archer["equipment"]["armor blueprint"]);
+    ExpectTrue(archer["equipment modifiers"]["attack"] > 0.0);
+    ExpectTrue(archer["equipment modifiers"]["defense"] > 0.0);
+    ExpectFalse(member(holdings[location]["storehouse"]["inventory"],
+        "/lib/instances/items/materials/metal/obsynite.c"));
+    ExpectFalse(member(holdings[location]["storehouse"]["inventory"],
+        "/lib/instances/items/materials/wood/cedar.c"));
+    cleanupEquipmentTestFixture();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void TroopEquipmentRejectsMissingFacilitiesStaffAndStockWithoutMutation()
+{
+    string location = "argalach castle";
+    string unitId = "argalach:keep:swordsman:equipment-rejected";
+    mapping stock;
+    mapping holdings;
+    mapping roster;
+    mapping unit;
+    mapping originalInventory;
+    int originalRevision;
+    object service;
+
+    setupEquipmentTestFixture();
+    stock = equipmentStock(2, 1);
+    holdings = Player->getDomainHoldingsForService();
+    service = getService("domain");
+    seedEquipmentUnit(location, unitId);
+    completeEquipmentFacility(location,
+        "craftsman's northwest castle building", "weaponsmith");
+    completeEquipmentStorehouse(location, stock);
+    Player->addHenchman(location, ([
+        "name": "Qualified Weaponsmith",
+        "type": "weaponsmith",
+        "persona": "swordsman",
+        "level": 10,
+        "activity": "idle",
+        "skills": ([ "weapon smithing": 10 ])
+    ]));
+
+    roster = Player->getDomainUnitRosterForService(location);
+    originalRevision = roster["revision"];
+    originalInventory =
+        holdings[location]["storehouse"]["inventory"] + ([]);
+    ExpectFalse(service->equipDomainUnitForPlayer(Player, location, unitId,
+        "iron"), "a missing armorer facility rejects the request");
+    ExpectEq(originalRevision,
+        Player->getDomainUnitRosterForService(location)["revision"]);
+    ExpectEq(originalInventory,
+        holdings[location]["storehouse"]["inventory"]);
+    unit = mappingp(roster["units"]) && mappingp(roster["units"][unitId]) ?
+        roster["units"][unitId] : ([]);
+    ExpectFalse(member(unit, "equipment"));
+
+    completeEquipmentFacility(location,
+        "craftsman's northeast castle building", "armorer");
+    ExpectFalse(service->equipDomainUnitForPlayer(Player, location, unitId,
+        "iron"), "a missing qualified armorer rejects the request");
+    ExpectEq(originalRevision,
+        Player->getDomainUnitRosterForService(location)["revision"]);
+    ExpectEq(originalInventory,
+        holdings[location]["storehouse"]["inventory"]);
+    unit = mappingp(roster["units"]) && mappingp(roster["units"][unitId]) ?
+        roster["units"][unitId] : ([]);
+    ExpectFalse(member(unit, "equipment"));
+
+    Player->addHenchman(location, ([
+        "name": "Qualified Armorer",
+        "type": "armorer",
+        "persona": "swordsman",
+        "level": 10,
+        "activity": "idle",
+        "skills": ([ "armorer": 10 ])
+    ]));
+    holdings[location]["storehouse"]["inventory"] = ([]);
+    originalInventory =
+        holdings[location]["storehouse"]["inventory"] + ([]);
+    ExpectFalse(service->equipDomainUnitForPlayer(Player, location, unitId,
+        "iron"), "missing recipe stock rejects the request");
+    ExpectEq(originalRevision,
+        Player->getDomainUnitRosterForService(location)["revision"]);
+    ExpectEq(originalInventory,
+        holdings[location]["storehouse"]["inventory"]);
+    unit = mappingp(roster["units"]) && mappingp(roster["units"][unitId]) ?
+        roster["units"][unitId] : ([]);
+    ExpectFalse(member(unit, "equipment"));
+    cleanupEquipmentTestFixture();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void TroopEquipmentRollsBackWhenSnapshotPersistenceFails()
+{
+    string location = "argalach castle";
+    string unitId = "argalach:keep:swordsman:equipment-save";
+    string ironPath = "/lib/instances/items/materials/metal/iron.c";
+    mapping stock;
+    mapping holdings;
+    mapping roster;
+    mapping unit;
+    mapping originalInventory;
+    int originalRevision;
+    object service;
+
+    setupEquipmentTestFixture();
+    stock = equipmentStock(2, 1);
+    holdings = Player->getDomainHoldingsForService();
+    service = getService("domain");
+    seedEquipmentUnit(location, unitId);
+    completeEquipmentFacility(location,
+        "craftsman's northwest castle building", "weaponsmith");
+    completeEquipmentFacility(location,
+        "craftsman's northeast castle building", "armorer");
+    completeEquipmentStorehouse(location, stock);
+    addEquipmentStaff(location);
+    assignEquipmentStaff(location);
+    roster = Player->getDomainUnitRosterForService(location);
+    originalRevision = roster["revision"];
+    originalInventory =
+        holdings[location]["storehouse"]["inventory"] + ([]);
+
+    Player->failPersonalWarehouseTransferPersistenceForTest(1);
+    ExpectFalse(service->equipDomainUnitForPlayer(Player, location, unitId,
+        "iron"), "a failed snapshot save rejects the loadout");
+    ExpectEq(originalRevision, roster["revision"]);
+    ExpectEq(originalInventory,
+        holdings[location]["storehouse"]["inventory"]);
+    unit = mappingp(roster["units"]) && mappingp(roster["units"][unitId]) ?
+        roster["units"][unitId] : ([]);
+    ExpectFalse(member(unit, "equipment"));
+
+    Player->failPersonalWarehouseTransferPersistenceForTest(0);
+    Player->resetPlayerSaveOutcomeForTest();
+    ExpectTrue(service->equipDomainUnitForPlayer(Player, location, unitId,
+        "iron"), "a retry succeeds after persistence recovers");
+    ExpectEq(originalRevision + 1, roster["revision"]);
+    ExpectEq(0,
+        holdings[location]["storehouse"]["inventory"][ironPath]);
+    cleanupEquipmentTestFixture();
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void NpcCampaignIncludesUnitEquipmentModifiers()
+{
+    object service = getService("domain");
+    string campaignId = "equipment-npc-campaign";
+    string attackerId = "equipment-attacker";
+    string defenderId = "equipment-defender";
+    mapping provider = ([
+        "type": "domain section",
+        "holding": "argalach castle",
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    mapping roster = service->createDomainUnitRoster();
+    mapping attacker = ([
+        "unit id": attackerId,
+        "troop type": "swordsman",
+        "strength": 5,
+        "status": "mustered",
+        "deployment": campaignId,
+        "home provider": provider,
+        "station": provider,
+        "return station": provider,
+        "equipment modifiers": ([ "attack": 0.25 ])
+    ]);
+    mapping defender = ([
+        "unit id": defenderId,
+        "troop type": "swordsman",
+        "strength": 5,
+        "status": "mustered",
+        "deployment": campaignId,
+        "home provider": provider,
+        "station": provider,
+        "return station": provider,
+        "equipment modifiers": ([ "defense": 0.5 ])
+    ]);
+
+    roster["units"][attackerId] = attacker;
+    roster["units"][defenderId] = defender;
+    roster["campaigns"][campaignId] = ([
+        "id": campaignId,
+        "type": "npc",
+        "status": "orders",
+        "enemy strength": 1,
+        "enemy force": 12,
+        "round": 1,
+        "round id": campaignId + ":round:1",
+        "participating units": ({ attackerId, defenderId }),
+        "orders": ([ attackerId: "attack", defenderId: "guard" ]),
+        "result": 0
+    ]);
+    roster["active campaign"] = campaignId;
+
+    mapping result = service->resolveNpcDomainCampaignRound(roster,
+        campaignId, campaignId + ":round:1", 0);
+    mapping blueprint = service->getTroopBlueprint("swordsman");
+    ExpectTrue(mappingp(result));
+    if (mappingp(result) && mappingp(blueprint))
+    {
+        ExpectEq(to_int(5 * blueprint["ground attack"] * 1.25 / 100.0),
+            result["attack power"]);
+        ExpectEq(to_int(5 * blueprint["defense"] * 1.5 / 100.0),
+            result["defense power"]);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void SmithHirelingsHaveEquipmentTraits()
+{
+    object service = getService("domain");
+    string *ratings = ({ "apprentice", "journeyman", "master" });
+
+    foreach (string profession in ({ "weaponsmith", "armorer" }))
+    {
+        foreach (string rating in ratings)
+        {
+            mapping workerData = service->getRandomHenchman(profession,
+                rating, 1, 100);
+            object worker = Player->addHenchman("argalach castle",
+                workerData);
+
+            ExpectTrue(objectp(worker), sprintf(
+                "A %s %s can be created", rating, profession));
+            if (objectp(worker))
+            {
+                ExpectEq(profession, worker->type());
+                ExpectTrue(worker->hasTraitOfRoot(profession),
+                    sprintf("The %s trait is available", profession));
+            }
+        }
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -2303,8 +3400,10 @@ void UnitCommandersPersistAndApplyBonusesToCampaignReplay()
         ExpectEq(ownerDefenseBonus + result["defender commander bonus"],
             result["defender defense bonus"],
             "Defender bonus includes owner and commander contributions");
-        ExpectEq(4, result["attacker commander bonus"]);
-        ExpectEq(4, result["defender commander bonus"]);
+        ExpectEq(4, result["attacker commander bonus"],
+            "Attacker commander bonus is based on its assigned officer");
+        ExpectEq(4, result["defender commander bonus"],
+            "Defender commander bonus is based on its assigned officer");
         mapping retryRoster = Retry->getDomainUnitRoster(
             "argalach castle");
         mapping retryAttacker = mappingp(retryRoster) &&
@@ -2795,6 +3894,52 @@ void TroopManagementMustersAndRecallsAUnit()
     ExpectFalse(roster[unitId]["deployment"]);
     ExpectSubStringMatch("returned to its station",
         implode(Player->caughtMessages(), "\n"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void UnitCapacityChecksBlockOverfillOnRecruitmentAndRecall()
+{
+    string location = "argalach castle";
+    string deploymentId = "capacity-recall-expedition";
+    string stationedId = "argalach:east-tower:knight:capacity";
+    string addedId = "argalach:keep:knight:capacity";
+    mapping keep = ([
+        "type": "domain section",
+        "holding": location,
+        "section": "keep",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    mapping eastTower = ([
+        "type": "domain section",
+        "holding": location,
+        "section": "east tower",
+        "blueprint": "Tall Square Stone Keep"
+    ]);
+    object service = getService("domain");
+
+    completeUnitStation(location, "keep", "Tall Square Stone Keep");
+    completeUnitStation(location, "east tower", "Tall Square Stone Keep");
+    ExpectTrue(Player->seedDomainUnitForTest(location, stationedId, "knight",
+        eastTower, 5));
+    ExpectTrue(service->stationDomainUnitForPlayer(Player, location,
+        stationedId, keep));
+
+    ExpectFalse(Player->addDomainUnit(location, addedId, "knight", keep, 1),
+        "recruitment cannot overfill a station occupied by another provider");
+    ExpectTrue(Player->musterDomainUnit(location, stationedId, deploymentId));
+    ExpectTrue(Player->addDomainUnit(location, addedId, "knight", keep, 5),
+        "a freed station accepts troops within its capacity");
+
+    ExpectFalse(Player->recallDomainUnit(location, stationedId, deploymentId),
+        "recall cannot overfill the unit's return station");
+    ExpectEq("mustered",
+        Player->getDomainUnitRoster(location)[stationedId]["status"]);
+    ExpectTrue(service->stationDomainUnitForPlayer(Player, location, addedId,
+        eastTower));
+    ExpectTrue(Player->recallDomainUnit(location, stationedId, deploymentId),
+        "recall succeeds after capacity becomes available");
+    ExpectEq("stationed",
+        Player->getDomainUnitRoster(location)[stationedId]["status"]);
 }
 
 /////////////////////////////////////////////////////////////////////////////

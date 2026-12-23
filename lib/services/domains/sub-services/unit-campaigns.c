@@ -163,6 +163,7 @@ private nomask mapping evaluateNpcCampaignOrders(mapping roster,
         "defense power": 0,
         "retreated units": ({})
     ]);
+    object service = getService("domain");
 
     foreach (string unitId in campaign["participating units"])
     {
@@ -181,14 +182,20 @@ private nomask mapping evaluateNpcCampaignOrders(mapping roster,
         if (ret["complete"] &&
             campaign["orders"][unitId] == "attack")
         {
-            ret["attack power"] += unit["strength"] *
-                blueprint["ground attack"] / 100;
+            ret["attack power"] += to_int(unit["strength"] *
+                blueprint["ground attack"] *
+                (1.0 + (objectp(service) ?
+                    service->getDomainUnitEquipmentCombatBonus(unit,
+                        "attack") : 0.0)) / 100.0);
         }
         else if (ret["complete"] &&
             campaign["orders"][unitId] == "guard")
         {
-            ret["defense power"] += unit["strength"] *
-                blueprint["defense"] / 100;
+            ret["defense power"] += to_int(unit["strength"] *
+                blueprint["defense"] *
+                (1.0 + (objectp(service) ?
+                    service->getDomainUnitEquipmentCombatBonus(unit,
+                        "defense") : 0.0)) / 100.0);
         }
         else if (ret["complete"] &&
             campaign["orders"][unitId] == "retreat")

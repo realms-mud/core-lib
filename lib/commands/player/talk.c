@@ -26,6 +26,69 @@ private void openDomainManagement(object initiator, string location)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private void openDomainStorehouse(object initiator, string location)
+{
+    object selector =
+        clone_object("/lib/modules/domains/domainStorehouseSelector.c");
+    selector->setLocation(location);
+    move_object(selector, initiator);
+    selector->registerEvent(this_object());
+    selector->initiateSelector(initiator);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int isCurrentStorehouseClerkProjection(object target,
+    object initiator)
+{
+    int ret = 0;
+    object room = objectp(initiator) ? environment(initiator) : 0;
+    object region = objectp(room) && function_exists("getRegion", room) ?
+        room->getRegion() : 0;
+    object domainService = getService("domain");
+    string location = objectp(target) && function_exists("query", target) ?
+        target->query("domain station projection location") : 0;
+    string reference = objectp(target) && function_exists("query", target) ?
+        target->query("domain station projection") : 0;
+
+    if (objectp(target) && objectp(initiator) && objectp(region) &&
+        objectp(domainService) && environment(target) == room &&
+        target->query("domain station projection interaction") ==
+            "domain storehouse clerk" &&
+        stringp(location) && stringp(reference) &&
+        function_exists("domainLocation", region) &&
+        function_exists("domainProjectionOwner", region) &&
+        function_exists("RealName", initiator) &&
+        function_exists("getPlayerHoldingLocations", initiator))
+    {
+        string ownerName = region->domainProjectionOwner();
+        ret = region->domainLocation() == location &&
+            stringp(ownerName) &&
+            lower_case(ownerName) == lower_case(initiator->RealName()) &&
+            member(initiator->getPlayerHoldingLocations(), location) >= 0;
+
+        if (ret)
+        {
+            mapping *projections =
+                domainService->getDomainStationProjectionsForPlayer(
+                    initiator, location, room->getCoordinates());
+            ret = 0;
+            foreach (mapping projection in projections)
+            {
+                if (projection["reference"] == reference &&
+                    projection["interaction"] ==
+                        "domain storehouse clerk" &&
+                    projection["roster id"] ==
+                        target->query("domain storehouse clerk roster id"))
+                {
+                    ret = 1;
+                }
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 public nomask void onSelectorCompleted(object caller)
 {
     caller->cleanUp();
@@ -53,7 +116,23 @@ public nomask int execute(string command, object initiator)
             initiator->getDomainType(target->location()) &&
             environment(target) == environment(initiator);
 
-        if (openedDomainManagement)
+        int isStorehouseClerk = target &&
+            function_exists("query", target) &&
+            target->query("domain station projection interaction") ==
+                "domain storehouse clerk";
+
+        if (isStorehouseClerk &&
+            isCurrentStorehouseClerkProjection(target, initiator))
+        {
+            openDomainStorehouse(initiator,
+                target->query("domain station projection location"));
+            ret = 1;
+        }
+        else if (isStorehouseClerk)
+        {
+            notify_fail("The storehouse clerk is no longer available.\n");
+        }
+        else if (openedDomainManagement)
         {
             openDomainManagement(initiator, target->location());
             ret = 1;

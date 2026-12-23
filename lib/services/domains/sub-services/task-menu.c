@@ -520,6 +520,52 @@ private void addDutyReleaseOption(object worker, string rosterId,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private void addStorehouseClerkReleaseOption(object worker,
+    string rosterId, string location, mapping state)
+{
+    state["menu"][to_string(state["next choice"])] = ([
+        "name": sprintf("Release %s from storehouse clerk duty",
+            this_object()->getHenchmanDisplayName(worker)),
+        "type": "release storehouse clerk",
+        "roster id": rosterId,
+        "duty": "domain storehouse clerk",
+        "reference": location,
+        "description": sprintf("Release %s from storehouse clerk duty.\n",
+            this_object()->getHenchmanDisplayName(worker)),
+        "canShow": 1
+    ]);
+    state["next choice"] = state["next choice"] + 1;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void addStorehouseClerkAssignmentOption(object user,
+    object worker, string rosterId, string location, mapping state)
+{
+    mapping storehouse =
+        this_object()->getDomainStorehouse(user, location);
+    object currentClerk =
+        this_object()->getDomainStorehouseClerkForPlayer(user, location);
+
+    if (storehouse["active"] && !objectp(currentClerk) &&
+        worker->activity() == "idle" && !worker->isHirelingExpired())
+    {
+        state["menu"][to_string(state["next choice"])] = ([
+            "name": sprintf("Assign %s as the storehouse clerk",
+                this_object()->getHenchmanDisplayName(worker)),
+            "type": "assign storehouse clerk",
+            "roster id": rosterId,
+            "duty": "domain storehouse clerk",
+            "reference": location,
+            "description": sprintf("Assign %s to serve as the clerk at "
+                "the completed domain storehouse.\n",
+                this_object()->getHenchmanDisplayName(worker)),
+            "canShow": 1
+        ]);
+        state["next choice"] = state["next choice"] + 1;
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private void addFixedEmplacementCrewReleaseOption(object worker,
     string rosterId, mapping duty, mapping state)
 {
@@ -622,8 +668,8 @@ private void addGeneralDutyAssignmentOption(object worker, string rosterId,
 
 /////////////////////////////////////////////////////////////////////////////
 private void addWorkerTaskOptions(object worker, string rosterId,
-    string location, mapping duty, int projectBound, mapping workOrder,
-    mapping resourceOrders, mapping state)
+    string location, object user, mapping duty, int projectBound,
+    mapping workOrder, mapping resourceOrders, mapping state)
 {
     if (!projectBound && mappingp(duty) && duty["duty"] == "harvest site")
     {
@@ -634,6 +680,12 @@ private void addWorkerTaskOptions(object worker, string rosterId,
         duty["duty"] == "fixed emplacement crew")
     {
         addFixedEmplacementCrewReleaseOption(worker, rosterId, duty, state);
+    }
+    else if (!projectBound && mappingp(duty) &&
+        duty["duty"] == "domain storehouse clerk" &&
+        duty["reference"] == location)
+    {
+        addStorehouseClerkReleaseOption(worker, rosterId, location, state);
     }
     else if (!projectBound && mappingp(duty))
     {
@@ -646,6 +698,8 @@ private void addWorkerTaskOptions(object worker, string rosterId,
             workOrder, state);
         addResourceSiteWorkAssignmentOptions(worker, rosterId,
             resourceOrders, state);
+        addStorehouseClerkAssignmentOption(user, worker, rosterId, location,
+            state);
         addGeneralDutyAssignmentOption(worker, rosterId, location, state);
     }
 }
@@ -796,8 +850,8 @@ private void addDomainEdgeRepairOptions(object user, string location,
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private void addStaffRosterOptions(string location, mapping workers,
-    mapping projects, mapping workOrder,
+private void addStaffRosterOptions(object user, string location,
+    mapping workers, mapping projects, mapping workOrder,
     mapping resourceOrders, mapping state)
 {
     if (mappingp(workers) && sizeof(workers))
@@ -813,7 +867,7 @@ private void addStaffRosterOptions(string location, mapping workers,
                     duty["duty"] == "pending project");
 
                 appendWorkerStatus(worker, duty, projectBound, state);
-                addWorkerTaskOptions(worker, rosterId, location, duty,
+                addWorkerTaskOptions(worker, rosterId, location, user, duty,
                     projectBound, workOrder, resourceOrders, state);
             }
         }
@@ -958,7 +1012,7 @@ public nomask mapping getTaskMenu(object user, string location)
             "canShow": 1
         ]);
         state["next choice"] = state["next choice"] + 1;
-        addStaffRosterOptions(location, workers, projects, workOrder,
+        addStaffRosterOptions(user, location, workers, projects, workOrder,
             resourceOrders, state);
         addFixedEmplacementCrewOptions(workers, projects, fixedEmplacements,
             state);

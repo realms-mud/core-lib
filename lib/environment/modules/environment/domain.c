@@ -77,6 +77,17 @@ public nomask void refreshDomainStationProjections(object viewer)
                 item->set("ungettable", 1);
                 item->set("no steal", 1);
                 item->set("no sell", 1);
+                if (projection["interaction"] ==
+                    "domain storehouse clerk")
+                {
+                    item->set("domain station projection interaction",
+                        projection["interaction"]);
+                    item->set("domain station projection location",
+                        region->domainLocation());
+                    item->set("domain storehouse clerk roster id",
+                        projection["roster id"]);
+                    item->set("aliases", ({ "clerk" }));
+                }
                 move_object(item, this_object());
             }
         }

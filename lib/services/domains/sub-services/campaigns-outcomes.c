@@ -657,11 +657,15 @@ private nomask mapping playerCampaignNextRoundPayload(object player,
             "last round result": result + ([]),
             "attacker attack bonus": objectp(service) ?
                 to_int(service->getOwnerCombatBonusForDomainUnit(player,
-                    attacker["troop type"], "attack") * 100.0) :
+                    attacker["troop type"], "attack") * 100.0) +
+                to_int(service->getDomainUnitEquipmentCombatBonus(attacker,
+                    "attack") * 100.0) :
                 payload["attacker attack bonus"],
             "defender defense bonus": objectp(service) ?
                 to_int(service->getOwnerCombatBonusForDomainUnit(player,
-                    defender["troop type"], "defense") * 100.0) :
+                    defender["troop type"], "defense") * 100.0) +
+                to_int(service->getDomainUnitEquipmentCombatBonus(defender,
+                    "defense") * 100.0) :
                 payload["defender defense bonus"],
             "attacker unit": attacker + ([]),
             "defender unit": defender + ([])

@@ -54,6 +54,18 @@ private mapping ProfessionSkills = ([
             "metal crafting": ({ "duration", "materials", "structure" }),
         ])
     ]),
+    "weaponsmith": ([
+        "primary": "weapon smithing",
+        "others": ([
+            "metal crafting": ({ "duration", "materials", "structure" }),
+        ])
+    ]),
+    "armorer": ([
+        "primary": "armorer",
+        "others": ([
+            "metal crafting": ({ "duration", "materials", "structure" }),
+        ])
+    ]),
     "carpenter": ([
         "primary": "carpentry",
         "others": ([

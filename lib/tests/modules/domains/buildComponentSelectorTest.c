@@ -1216,7 +1216,7 @@ void DisplayBenefitsFromBuilding()
 }
 
 /////////////////////////////////////////////////////////////////////////////
-private mapping completeBuildDraft()
+private mapping completeBuildDraftForLocation(string location)
 {
     mapping selectedMaterials = ([
         "stone": "granite",
@@ -1268,8 +1268,7 @@ private mapping completeBuildDraft()
         {
             mapping workerData = service->getRandomHenchman(
                 workerTypes[i], "apprentice", 1, 100);
-            object worker = Player.addHenchman("argalach castle",
-                workerData);
+            object worker = Player.addHenchman(location, workerData);
             DraftWorkers += ({ worker });
             workers[sprintf("%s %d", workerTypes[i], workerNumber)] = ([
                 "object": worker,
@@ -1303,6 +1302,13 @@ private mapping completeBuildDraft()
         "selected sections": selectedSections,
         "assigned workers": assignedWorkers
     ]);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private mapping completeBuildDraft()
+{
+    mapping ret = completeBuildDraftForLocation("argalach castle");
+    return ret;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -1745,6 +1751,45 @@ void DueConstructionPromotesOnceAndIncrementsTopologyOnce()
 
     getService("domain")->reconcilePendingDomainProjects(Player);
     ExpectEq(1, Player.getDomainTopologyRevision("argalach castle"));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void DueConstructionPatchesOccupiedGenericDomainRoomsImmediately()
+{
+    string location = "durthan castle";
+    getService("environment");
+    ExpectTrue(Player.addPlayerHolding(location));
+
+    object region = Player.getDomainRegion(location);
+    string *segments = region->getDomainSegmentKeys();
+    mapping previousIcons = ([]);
+    foreach (string segment in segments)
+    {
+        previousIcons[segment] =
+            sprintf("%O", region->getDomainMapIcon(segment));
+    }
+
+    object occupiedRoom = region->getEnvironment("17x1");
+    move_object(Player, occupiedRoom);
+    mapping draft = completeBuildDraftForLocation(location);
+    ExpectTrue(startDomainUpgrade(location, "keep", "stone keep", draft));
+    ExpectTrue(Player.makeDomainProjectDueForTest(location, "keep"));
+
+    int changedIcons = 0;
+    foreach (string segment in segments)
+    {
+        if (previousIcons[segment] !=
+            sprintf("%O", region->getDomainMapIcon(segment)))
+        {
+            changedIcons++;
+        }
+    }
+    ExpectTrue(changedIcons > 0,
+        "completion updates the cached domain map immediately");
+    ExpectEq(occupiedRoom, region->getEnvironment("17x1"),
+        "completion preserves the occupied room instance");
+    ExpectEq(occupiedRoom, environment(Player),
+        "completion does not move the occupant");
 }
 
 /////////////////////////////////////////////////////////////////////////////

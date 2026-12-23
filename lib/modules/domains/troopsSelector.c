@@ -104,6 +104,57 @@ protected nomask int processSelection(string selection)
             }
             ret = -1;
         }
+        else if (type == "assign-equipment-facility-staff")
+        {
+            if (service->assignDomainTroopEquipmentFacilityWorkerForPlayer(
+                User, Location, Data[selection]["facility reference"],
+                Data[selection]["roster id"]))
+            {
+                tell_object(User, "The qualified worker is assigned to "
+                    "that equipment facility.\n");
+            }
+            else
+            {
+                tell_object(User, "That worker or equipment facility is no "
+                    "longer eligible for assignment.\n");
+            }
+            ret = -1;
+        }
+        else if (type == "release-equipment-facility-staff")
+        {
+            if (service->releaseDomainTroopEquipmentFacilityWorkerForPlayer(
+                User, Location, Data[selection]["facility reference"],
+                Data[selection]["roster id"]))
+            {
+                tell_object(User, "The worker is released from that "
+                    "equipment facility.\n");
+            }
+            else
+            {
+                tell_object(User, "That equipment facility assignment "
+                    "could not be released.\n");
+            }
+            ret = -1;
+        }
+        else if (type == "equip-unit-material")
+        {
+            string material = Data[selection]["material"];
+            if (service->equipDomainUnitForPlayer(User, Location, unitId,
+                material))
+            {
+                tell_object(User, sprintf("%s now has the %s equipment "
+                    "loadout per soldier.\n", Data[selection]["name"],
+                    material));
+            }
+            else
+            {
+                tell_object(User, "That loadout requires completed, "
+                    "operational weaponsmith and armorer facilities, "
+                    "qualified staff assigned to those facilities, and "
+                    "enough storehouse materials.\n");
+            }
+            ret = -1;
+        }
         else if (type == "campaign")
         {
             tell_object(User,

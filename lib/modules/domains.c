@@ -101,27 +101,34 @@ public nomask mapping getDomainUpgrades(string location)
 private nomask string completedDomainStorageFloorplan(string location)
 {
     string ret = 0;
-    if (member(holdings, location) &&
-        mappingp(holdings[location]["upgrades"]) &&
-        mappingp(holdings[location]["upgrades"]
-            ["storage northwest castle building"]))
+    mapping holding = member(holdings, location) ?
+        holdings[location] : 0;
+    mapping upgrades = mappingp(holding) &&
+        mappingp(holding["upgrades"]) ? holding["upgrades"] : ([]);
+
+    foreach (string component, mapping project in upgrades)
     {
-        mapping project = holdings[location]["upgrades"]
-            ["storage northwest castle building"];
-        mapping sections = mappingp(project["selected sections"]) ?
-            project["selected sections"] : ([]);
-        mapping floorplan = mappingp(sections["storage floorplan"]) ?
-            sections["storage floorplan"] : ([]);
-        string selection = floorplan["selection"];
-        if (intp(project["construction completion"]) &&
-            project["construction completion"] <= time() &&
-            (!member(project, "condition") ||
-                (intp(project["condition"]) &&
-                    project["condition"] > 0 &&
-                    project["condition"] <= 100)) &&
-            member(({ "warehouse", "lumber yard" }), selection) >= 0)
+        if (mappingp(project) &&
+            (component == "storage northwest castle building" ||
+                project["name"] == "storage northwest castle building"))
         {
-            ret = selection;
+            mapping sections =
+                mappingp(project["selected sections"]) ?
+                    project["selected sections"] : ([]);
+            mapping floorplan =
+                mappingp(sections["storage floorplan"]) ?
+                    sections["storage floorplan"] : ([]);
+            string selection = floorplan["selection"];
+            if (intp(project["construction completion"]) &&
+                project["construction completion"] <= time() &&
+                (!member(project, "condition") ||
+                    (intp(project["condition"]) &&
+                        project["condition"] > 0 &&
+                        project["condition"] <= 100)) &&
+                member(({ "warehouse", "lumber yard" }), selection) >= 0)
+            {
+                ret = selection;
+            }
         }
     }
     return ret;
@@ -1170,6 +1177,16 @@ public nomask void setDomainRegionRevisionForService(string location,
     int revision)
 {
     domainRegionRevisions[location] = revision;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask void refreshDomainRegionForService(string location)
+{
+    if (stringp(location) && member(holdings, location))
+    {
+        refreshStaleDomainRegion(location,
+            getDomainTopologyRevision(location));
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////

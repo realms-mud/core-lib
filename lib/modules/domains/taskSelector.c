@@ -69,6 +69,28 @@ private nomask int isDutyActionAvailable(string type, string rosterId,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int isStorehouseClerkActionAvailable(string type,
+    string rosterId)
+{
+    int ret = 0;
+    object Service = getService("domain");
+
+    if (Service)
+    {
+        mapping currentMenu = Service->getTaskMenu(User, Location);
+        foreach (string key, mapping option in currentMenu)
+        {
+            if (option["type"] == type &&
+                option["roster id"] == rosterId)
+            {
+                ret = 1;
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask int isResourceSiteToolProvisionAvailable(
     string siteIdentity, string rosterId)
 {
@@ -309,6 +331,49 @@ protected nomask int processSelection(string selection)
                 tell_object(User,
                     "This is not one of your active holdings.\n");
             }
+            ret = 0;
+        }
+        else if (Data[selection]["type"] == "assign storehouse clerk")
+        {
+            int assigned = isStorehouseClerkActionAvailable(
+                Data[selection]["type"], Data[selection]["roster id"]) &&
+                domainService->assignDomainStorehouseClerkForPlayer(User,
+                    Location, Data[selection]["roster id"]);
+            if (assigned)
+            {
+                tell_object(User,
+                    "Staff member assigned as the storehouse clerk.\n");
+                catch(User->notifyCustomEvent("onDomainDutyAssigned");
+                    nolog);
+            }
+            else
+            {
+                tell_object(User, "Could not assign that staff member as "
+                    "the storehouse clerk. Check that the storehouse is "
+                    "complete and the worker is idle at this holding.\n");
+            }
+            setUpUserForSelection();
+            ret = 0;
+        }
+        else if (Data[selection]["type"] == "release storehouse clerk")
+        {
+            int released =
+                isStorehouseClerkActionAvailable(Data[selection]["type"],
+                    Data[selection]["roster id"]) &&
+                domainService->releaseDomainStorehouseClerkForPlayer(User,
+                    Location, Data[selection]["roster id"]);
+            if (released)
+            {
+                tell_object(User, "Storehouse clerk duty released.\n");
+                catch(User->notifyCustomEvent("onDomainDutyReleased");
+                    nolog);
+            }
+            else
+            {
+                tell_object(User,
+                    "Could not release the storehouse clerk duty.\n");
+            }
+            setUpUserForSelection();
             ret = 0;
         }
         else if (Data[selection]["type"] == "assign duty")

@@ -11,8 +11,9 @@ public nomask int getDomainHenchmanHireCost(string profession,
 {
     int ret = 0;
     string *hireableProfessions = ({
-        "arcane craftsman", "architect", "blacksmith", "carpenter",
-        "engineer", "foreman", "forester", "miner", "stonemason"
+        "arcane craftsman", "architect", "armorer", "blacksmith",
+        "carpenter", "engineer", "foreman", "forester", "miner",
+        "stonemason", "weaponsmith"
     });
 
     if (member(hireableProfessions, profession) > -1)

@@ -53,3 +53,60 @@ public nomask mapping getMaterialData(string materialName)
     }
     return ([]);
 }
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask string *getMaterialsByClass(string materialClass)
+{
+    string *ret = ({});
+
+    if (stringp(materialClass))
+    {
+        foreach (string material in m_indices(materials))
+        {
+            if (isValidMaterial(material) &&
+                materials[material]["class"] == materialClass)
+            {
+                ret += ({ material });
+            }
+        }
+        ret = sort_array(ret, (: $1 < $2 :));
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask mapping getBlueprintCraftingMaterials(string blueprint)
+{
+    mapping ret = ([]);
+    mapping recipe = 0;
+
+    if (isValidWeaponBlueprint(blueprint))
+    {
+        recipe = weaponBlueprints[blueprint]["crafting materials"];
+    }
+    else if (isValidArmorBlueprint(blueprint))
+    {
+        recipe = armorBlueprints[blueprint]["crafting materials"];
+    }
+
+    if (mappingp(recipe))
+    {
+        foreach (string component, mixed componentMaterials in recipe)
+        {
+            if (intp(componentMaterials))
+            {
+                ret[component] = componentMaterials;
+            }
+            else if (mappingp(componentMaterials))
+            {
+                foreach (string materialClass, int quantity
+                    in componentMaterials)
+                {
+                    ret[materialClass] = intp(ret[materialClass]) ?
+                        ret[materialClass] + quantity : quantity;
+                }
+            }
+        }
+    }
+    return ret;
+}

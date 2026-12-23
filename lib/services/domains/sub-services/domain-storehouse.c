@@ -115,6 +115,110 @@ private nomask mapping storehouseState(object user, string location)
 }
 
 /////////////////////////////////////////////////////////////////////////////
+public nomask object getDomainStorehouseClerkForPlayer(object player,
+    string location)
+{
+    object ret = 0;
+    mapping state = storehouseState(player, location);
+    mapping staff = objectp(player) ?
+        player->getHenchmen("all", location) : 0;
+
+    if (state["active"] && mappingp(staff))
+    {
+        foreach (string rosterId, object worker in staff)
+        {
+            mapping assignment = objectp(worker) ?
+                worker->dutyAssignment() : 0;
+            if (objectp(worker) && mappingp(assignment) &&
+                assignment["duty"] == "domain storehouse clerk" &&
+                assignment["reference"] == location &&
+                !worker->isHirelingExpired())
+            {
+                ret = worker;
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int assignDomainStorehouseClerkForPlayer(object player,
+    string location, string rosterId)
+{
+    mapping state = storehouseState(player, location);
+    mapping staff = objectp(player) ?
+        player->getHenchmen("all", location) : 0;
+    object worker = objectp(player) ?
+        player->getHenchmanById(rosterId) : 0;
+    mapping assignment = objectp(worker) ? worker->dutyAssignment() : 0;
+    object currentClerk =
+        getDomainStorehouseClerkForPlayer(player, location);
+    int eligible = state["active"] && objectp(worker) &&
+        mappingp(staff) && member(staff, rosterId) &&
+        staff[rosterId] == worker && worker->activity() == "idle" &&
+        !worker->isHirelingExpired();
+    int ret = 0;
+
+    if (eligible && mappingp(assignment) &&
+        assignment["duty"] == "domain storehouse clerk" &&
+        assignment["reference"] == location)
+    {
+        ret = 1;
+    }
+    else if (eligible && !mappingp(assignment) && !objectp(currentClerk) &&
+        getService("domain")->assignHenchmanToDutyForPlayer(player, rosterId,
+            "domain storehouse clerk", location))
+    {
+        if (player->persistDomainStockStateForService())
+        {
+            ret = 1;
+        }
+        else
+        {
+            if (!worker->releaseDuty("domain storehouse clerk", location))
+            {
+                raise_error("Could not roll back storehouse clerk "
+                    "assignment.\n");
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+public nomask int releaseDomainStorehouseClerkForPlayer(object player,
+    string location, string rosterId)
+{
+    mapping staff = objectp(player) ?
+        player->getHenchmen("all", location) : 0;
+    object worker = objectp(player) ?
+        player->getHenchmanById(rosterId) : 0;
+    mapping assignment = objectp(worker) ? worker->dutyAssignment() : 0;
+    int valid = objectp(worker) && mappingp(staff) &&
+        member(staff, rosterId) && staff[rosterId] == worker &&
+        mappingp(assignment) &&
+        assignment["duty"] == "domain storehouse clerk" &&
+        assignment["reference"] == location;
+    int ret = 0;
+
+    if (valid && worker->releaseDuty("domain storehouse clerk", location))
+    {
+        if (player->persistDomainStockStateForService())
+        {
+            ret = 1;
+        }
+        else
+        {
+            if (!worker->assignDuty("domain storehouse clerk", location))
+            {
+                raise_error("Could not roll back storehouse clerk release.\n");
+            }
+        }
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask int validStorehouseDepositMaterial(object user,
     mapping state, string blueprint)
 {

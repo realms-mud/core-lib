@@ -7,6 +7,8 @@ object Player;
 object TaskSelector;
 object StorehouseSelector;
 object VehicleSelector;
+object TalkCommand;
+object ProductionRegion;
 private object Database;
 
 private string oak =
@@ -20,7 +22,9 @@ void Init()
     ignoreList += ({ "findTaskOption", "findStorehouseOption", "addMaterial",
         "completeWarehouseConstruction", "operationId", "addMaterialTo",
         "leasePortWarehouse", "seedStorehouseStock", "addHoldingWagon",
-        "makeCargoVehicle", "runtimeSnapshot", "findVehicleOption" });
+        "makeCargoVehicle", "runtimeSnapshot", "findVehicleOption",
+        "addStorehouseClerkWorker", "prepareStorehouseClerkPersistence",
+        "constructWarehouseForConnectedEconomy" });
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -48,6 +52,14 @@ void CleanUp()
     {
         destruct(VehicleSelector);
     }
+    if (objectp(TalkCommand))
+    {
+        destruct(TalkCommand);
+    }
+    if (objectp(ProductionRegion))
+    {
+        destruct(ProductionRegion);
+    }
     if (objectp(Database))
     {
         destruct(Database);
@@ -64,6 +76,42 @@ void CleanUp()
         }
         destruct(Player);
     }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private object addStorehouseClerkWorker(string name)
+{
+    Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    Player->initiateResearch(
+        "/lib/instances/research/domains/tasks/basicTasks.c");
+    return Player->addHenchman("argalach castle", ([
+        "name": name,
+        "gender": "female",
+        "type": "architect",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private void prepareStorehouseClerkPersistence()
+{
+    setRestoreCaller(this_object());
+    object authentication = clone_object(
+        "/lib/modules/secure/dataServices/authenticationDataService.c");
+    authentication->saveUser("domainstorehousetest",
+        "domainstorehousetest", "127.0.0.1");
+    destruct(authentication);
+
+    object dataAccess =
+        clone_object("/lib/modules/secure/dataAccess.c");
+    mapping playerData = Database->Gorthaur();
+    playerData["name"] = "domainstorehousetest";
+    playerData["userName"] = "domainstorehousetest";
+    dataAccess->savePlayerData(playerData);
+    destruct(dataAccess);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -209,6 +257,96 @@ private void completeWarehouseConstruction()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private void constructWarehouseForConnectedEconomy()
+{
+    string location = "argalach castle";
+    string element = "northwest building";
+    string upgrade = "storage northwest castle building";
+    mapping materials = ([
+        "stone": "granite",
+        "wood": "pine",
+        "metal": "iron",
+        "textile": "linen"
+    ]);
+    mapping selectedSections = ([
+        "building type": ([
+            "selection": "single-story wood",
+            "materials": materials + ([])
+        ]),
+        "storage floorplan": ([
+            "selection": "warehouse",
+            "materials": materials + ([])
+        ])
+    ]);
+    mapping assignedWorkers = ([]);
+    string *workerTypes = ({
+        "stonemason", "carpenter", "blacksmith", "architect"
+    });
+    int *workerCounts = ({ 1, 3, 1, 1 });
+    object domainService = getService("domain");
+    mapping draft;
+
+    addMaterial(
+        "/lib/instances/items/materials/stone/granite.c", 500);
+    addMaterial(
+        "/lib/instances/items/materials/wood/pine.c", 500);
+    addMaterial(
+        "/lib/instances/items/materials/metal/iron.c", 100);
+    addMaterial(
+        "/lib/instances/items/materials/textile/linen.c", 100);
+
+    Player->initiateResearch(
+        "/lib/instances/research/domains/construction/basicBuilding.c");
+    for (int i = 0; i < sizeof(workerTypes); i++)
+    {
+        mapping workers = ([]);
+        for (int workerNumber = 0; workerNumber < workerCounts[i];
+            workerNumber++)
+        {
+            object worker = Player->addHenchman(location,
+                domainService->getRandomHenchman(workerTypes[i],
+                    "apprentice", 1, 100));
+            workers[sprintf("%s %d", workerTypes[i], workerNumber)] = ([
+                "object": worker,
+                "benefits": ([
+                    "description": "",
+                    "duration": 10
+                ]),
+                "level": "low end worker"
+            ]);
+        }
+        assignedWorkers[workerTypes[i]] = workers;
+    }
+
+    draft = ([
+        "type": element,
+        "name": upgrade,
+        "selected sections": selectedSections,
+        "assigned workers": assignedWorkers
+    ]);
+    ExpectTrue(Player->canApplyResearchBonus(
+        "/lib/instances/research/domains/construction/basicBuilding.c"),
+        "Basic Building research must be available");
+    ExpectEq("castle", Player->getDomainType(location),
+        "The target holding must be an authored castle");
+    ExpectTrue(domainService->getTroopProviderGrantReport(
+        "single-story wood")["complete"],
+        "The selected building type must have a complete provider report");
+    ExpectTrue(domainService->getTroopProviderGrantReport(
+        "warehouse")["complete"],
+        "The selected floorplan must have a complete provider report");
+    ExpectTrue(domainService->canBuild(Player, location, "castle", element,
+        upgrade, draft), "The selected storehouse draft must be buildable");
+    ExpectTrue(domainService->startDomainUpgrade(Player,
+        Player->getDomainHoldingsForService(), location, element, upgrade,
+        draft), "Commit the warehouse through domain construction");
+    ExpectTrue(Player->makeDomainProjectDueForTest(location, element),
+        "Complete the storehouse construction project");
+    ExpectTrue(domainService->hasDomainStorehouse(Player, location),
+        "The completed construction should activate the storehouse");
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private int seedStorehouseStock(string blueprint, int quantity, int sequence)
 {
     int ret = 0;
@@ -282,6 +420,123 @@ void CompletedWarehouseExposesDomainOwnedStorehouseSelector()
     ExpectEq(2, state["inventory"][oak]);
     ExpectFalse(member(getService("warehouse")->
         getPersonalWarehouseInventory(Player), oak));
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void AssignedStorehouseClerkAppearsAtItsAnchorAndOpensTheLedger()
+{
+    completeWarehouseConstruction();
+    prepareStorehouseClerkPersistence();
+    object service = getService("domain");
+    object clerk = addStorehouseClerkWorker("Mira");
+    string assignment = findTaskOption(service->getTaskMenu(Player,
+        "argalach castle"), "assign storehouse clerk");
+
+    ExpectTrue(objectp(clerk), "The clerk fixture should be created");
+    ExpectTrue(stringp(assignment),
+        "A completed storehouse should offer clerk assignment");
+    if (stringp(assignment))
+    {
+        TaskSelector->initiateSelector(Player);
+        command(assignment, Player);
+    }
+
+    mapping duty = objectp(clerk) ? clerk->dutyAssignment() : 0;
+    ExpectTrue(mappingp(duty),
+        "The selected worker should receive a duty assignment");
+    if (mappingp(duty))
+    {
+        ExpectEq("domain storehouse clerk", duty["duty"],
+            "The worker should be assigned as the storehouse clerk");
+        ExpectEq("argalach castle", duty["reference"],
+            "The clerk duty should be scoped to this holding");
+    }
+    ExpectEq(clerk, service->getDomainStorehouseClerkForPlayer(Player,
+        "argalach castle"), "The assigned local worker should be the clerk");
+    ExpectFalse(service->assignDomainStorehouseClerkForPlayer(Player,
+        "argalach castle", "not-a-local-worker"));
+
+    mapping snapshot = Player->snapshotDomainsForTest();
+    object restored =
+        clone_object("/lib/tests/support/services/mockPlayer.c");
+    restored->restoreDomainsForTest(snapshot);
+    object restoredClerk =
+        service->getDomainStorehouseClerkForPlayer(restored,
+            "argalach castle");
+    ExpectTrue(objectp(restoredClerk),
+        "The clerk assignment should survive a domain snapshot restore");
+    ExpectEq(clerk->rosterId(), objectp(restoredClerk) ?
+        restoredClerk->rosterId() : 0);
+    destruct(restored);
+
+    mapping *projections = service->getDomainStationProjectionsForPlayer(
+        Player, "argalach castle", "1x0");
+    ExpectEq(1, sizeof(projections),
+        "The clerk should be projected at its mapped segment");
+    if (sizeof(projections))
+    {
+        ExpectEq("domain storehouse clerk", projections[0]["interaction"],
+            "The room marker should expose clerk interaction");
+        ExpectEq(clerk->rosterId(), projections[0]["roster id"],
+            "The room marker should reference the assigned worker");
+    }
+    ExpectEq(0, sizeof(service->getDomainStationProjectionsForPlayer(Player,
+        "argalach castle", "1x1")));
+
+    object region = Player->getDomainRegion("argalach castle");
+    object room = region->getEnvironment("1x0");
+    move_object(Player, room);
+    room->refreshDomainStationProjections(Player);
+
+    object clerkMarker = 0;
+    foreach (object item in all_inventory(room))
+    {
+        if (item->query("domain station projection interaction") ==
+            "domain storehouse clerk")
+        {
+            clerkMarker = item;
+        }
+    }
+    ExpectTrue(objectp(clerkMarker),
+        "The authored 1x0 room should contain the clerk marker");
+    if (objectp(clerkMarker))
+    {
+        TalkCommand =
+            clone_object("/lib/commands/player/talk.c");
+        TalkCommand->SetupCommand();
+        ExpectTrue(TalkCommand->execute("talk to clerk", Player),
+            "Talking to the clerk should open storehouse management");
+        int selectorFound = 0;
+        foreach (object item in all_inventory(Player))
+        {
+            if (program_name(item) ==
+                "/lib/modules/domains/domainStorehouseSelector.c")
+            {
+                selectorFound = 1;
+                StorehouseSelector = item;
+            }
+        }
+        ExpectTrue(selectorFound,
+            "Clerk conversation should open the ledger-backed selector");
+    }
+
+    string release = findTaskOption(service->getTaskMenu(Player,
+        "argalach castle"), "release storehouse clerk");
+    ExpectTrue(stringp(release),
+        "Task management should offer clerk duty release");
+    if (stringp(release))
+    {
+        if (objectp(StorehouseSelector))
+        {
+            StorehouseSelector->cleanUp();
+        }
+        TaskSelector->initiateSelector(Player);
+        command(release, Player);
+    }
+    ExpectFalse(service->getDomainStorehouseClerkForPlayer(Player,
+        "argalach castle"));
+    ExpectEq(0, sizeof(service->getDomainStationProjectionsForPlayer(Player,
+        "argalach castle", "1x0")));
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -931,6 +1186,242 @@ void ArgalenStorehouseCargoCanBeDispatchedToEledhel()
     ExpectEq(9, salePort->getLocalMarketStock(oak));
     ExpectTrue(tradingService->getTradingCash(Player) > startingCash);
 
+    destruct(salePort);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+void QuarryOutputSurvivesReconnectAndSellsAfterAuthoredDispatch()
+{
+    object domainService = getService("domain");
+    object warehouseService = getService("warehouse");
+    object tradingService = getService("trading");
+    object dispatchService = getService("holdingFleetDispatch");
+    string location = "argalach castle";
+    string ownerName = sprintf("connected-economy-%d",
+        random(1000000000));
+    if (objectp(TaskSelector))
+    {
+        destruct(TaskSelector);
+        TaskSelector = 0;
+    }
+    destruct(Player);
+    Player = clone_object(
+        "/lib/tests/support/services/mockResourceSitePlayer.c");
+    Player.Name(ownerName);
+    Player->resetClaimsForTesting();
+    Player->addPlayerHolding(location);
+    Player->skipDomainSnapshotSaveForTest(1);
+    Player->initializeTrader();
+    Player->addCash(2000);
+    Player->addResearchTree(
+        "/lib/instances/research/domains/domainStewardship.c");
+    Player->initiateResearch(
+        "/lib/instances/research/domains/tasks/basicTasks.c");
+    Player->initiateResearch(
+        "/lib/instances/research/domains/holdings/basicHoldings.c");
+    Player->addCommands();
+    ProductionRegion = clone_object("/areas/minlach/surrounding/region.c");
+    object room = ProductionRegion->getEnvironment("3x5");
+    mapping site = room->getCapturableHarvestSite("granite");
+    string siteIdentity = site["site identity"];
+    string product = site["product"];
+    move_object(Player, room);
+    command("harvest tag granite for argalach castle", Player);
+    ExpectEq(sprintf("You tag the granite site for %s. Staff it from the "
+        "holding's task menu; anyone can still harvest it by hand.\n",
+        location), Player->caughtMessage(),
+        "The authored quarry should be claimable through the player command");
+
+    object mason = Player->addHenchman(location, ([
+        "name": "Connected Economy Mason",
+        "gender": "female",
+        "type": "stonemason",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    object foreman = Player->addHenchman(location, ([
+        "name": "Connected Economy Foreman",
+        "gender": "female",
+        "type": "foreman",
+        "persona": "swordsman",
+        "level": 5,
+        "activity": "idle"
+    ]));
+    object pickaxe = clone_object(
+        "/lib/instances/items/weapons/hammers/pick-axe.c");
+    move_object(pickaxe, Player);
+    string masonId = mason->rosterId();
+    string foremanId = foreman->rosterId();
+    ExpectTrue(domainService->assignHenchmanToResourceSiteForPlayer(Player,
+        location, siteIdentity, masonId), "Assign the quarry stonemason");
+    ExpectTrue(domainService->assignHenchmanToResourceSiteForPlayer(Player,
+        location, siteIdentity, foremanId), "Assign the quarry foreman");
+    ExpectTrue(domainService->provisionHenchmanForResourceSiteForPlayer(
+        Player, location, siteIdentity, masonId),
+        "Provision the quarry stonemason");
+    Player->setDomainResourceSiteProductionTimeForTest(location, siteIdentity,
+        time() - 20 * 3600);
+
+    mapping domains = Player->snapshotDomainsForTest();
+    mapping trader = Player->snapshotTraderForTest();
+    mapping productionSnapshot = ([
+        "holdings": domains["holdings"],
+        "henchmen": domains["henchmen"],
+        "trader": trader["trader"],
+        "runtime domain revision": 0
+    ]);
+    mapping production = getService("dueWork")->
+        processDueWorkSnapshotForTesting(productionSnapshot,
+            getService("environment")->worldMinute());
+    ExpectTrue(production["success"]);
+    mapping producedOrder =
+        production["data"]["holdings"][location]
+            ["resource site work orders"][siteIdentity];
+    ExpectEq(site["capacity"], producedOrder["stock"]);
+    ExpectEq(site["reserve"] - site["capacity"],
+        producedOrder["source remaining"]);
+    Player->seedDomainResourceSiteWorkOrderForTest(location, siteIdentity,
+        producedOrder);
+
+    constructWarehouseForConnectedEconomy();
+    ExpectTrue(domainService->transferDomainFacilityStockToStorehouseForPlayer(
+        Player, location, product, 3, "connected-quarry-storehouse",
+        siteIdentity), "Transfer produced quarry stock to the storehouse");
+    ExpectTrue(leasePortWarehouse("Eledhel"),
+        "Lease the Eledhel destination warehouse");
+    ExpectTrue(domainService->configureDomainStorehousePortForPlayer(Player,
+        location, "Eledhel"), "Link the domain storehouse to Eledhel");
+    ExpectTrue(domainService->transferDomainStorehouseToPortForPlayer(Player,
+        product, 1, location, operationId(126)),
+        "Transfer produced stock into the linked Eledhel warehouse");
+    ExpectEq(2, domainService->getDomainStorehouse(Player,
+        location)["inventory"][product],
+        "Two units remain before vehicle loading");
+
+    Player->setCurrentLocation(location);
+    object caravel = makeCargoVehicle("caravel", location);
+    string vehicleId = Player->getTraderVehicleId(caravel);
+    ExpectTrue(domainService->transferDomainStorehouseToVehicleForPlayer(
+        Player, product, 1, location, operationId(127), vehicleId),
+        "Load produced quarry stock onto the caravel");
+    ExpectEq(1, caravel->getCargoQuantity(product),
+        "The caravel carries one unit to Eledhel");
+
+    ExpectTrue(dispatchService->setEncounterForTesting(99, "", ([])));
+    VehicleSelector = clone_object(
+        "/lib/modules/domains/trading/selectors/vehicleSelector.c");
+    VehicleSelector->setLocation(location);
+    move_object(VehicleSelector, Player);
+    VehicleSelector->initiateSelector(Player);
+    string dispatchOption = findVehicleOption("Dispatch .* to Eledhel");
+    ExpectTrue(dispatchOption != "0",
+        "The authored Argalach route should be available to the caravel");
+    if (dispatchOption != "0")
+    {
+        command(dispatchOption, Player);
+    }
+
+    mapping dispatches =
+        dispatchService->getOwnerHoldingFleetDispatches(Player);
+    string requestId;
+    mapping started;
+    foreach (string id, mapping dispatch in dispatches)
+    {
+        if (dispatch["destination"] == "Eledhel")
+        {
+            requestId = id;
+            started = dispatch;
+        }
+    }
+    ExpectTrue(stringp(requestId) && sizeof(requestId));
+    ExpectTrue(mappingp(started),
+        "Dispatch should persist a route record");
+    if (mappingp(started))
+    {
+        ExpectEq("in transit", started["status"]);
+    }
+    int arrivalMinute = mappingp(started) ? started["arrival minute"] : 0;
+
+    mapping domainSnapshot = Player->snapshotDomainsForTest();
+    mapping traderSnapshot = Player->snapshotTraderForTest();
+    object disconnectedPlayer = Player;
+    destruct(VehicleSelector);
+    VehicleSelector = 0;
+    Player = clone_object("/lib/tests/support/services/mockPlayer.c");
+    Player.Name(ownerName);
+    Player->addPlayerHolding(location);
+    Player->restoreDomainsForTest(domainSnapshot);
+    Player->restoreTraderForTest(traderSnapshot);
+    destruct(disconnectedPlayer);
+
+    object restoredMason = Player->getHenchmanById(masonId);
+    object restoredForeman = Player->getHenchmanById(foremanId);
+    ExpectTrue(objectp(restoredMason));
+    ExpectTrue(objectp(restoredForeman));
+    ExpectEq("harvest site",
+        restoredMason->dutyAssignment()["duty"]);
+    ExpectEq("harvest site",
+        restoredForeman->dutyAssignment()["duty"]);
+
+    mapping due = getService("dueWork")->
+        processDueWorkSnapshotForTesting(runtimeSnapshot(), arrivalMinute);
+    ExpectTrue(due["success"]);
+    ExpectTrue(due["processed"] >= 1,
+        "Arrival and eligible production work should be processed");
+    Player->restoreTraderForTest(([
+        "trader": due["data"]["trader"]
+    ]));
+
+    caravel = Player->getTraderVehicleById(vehicleId);
+    ExpectEq("Eledhel", caravel->getLocation());
+    VehicleSelector = clone_object(
+        "/lib/modules/domains/trading/selectors/vehicleSelector.c");
+    VehicleSelector->setLocation(location);
+    move_object(VehicleSelector, Player);
+    VehicleSelector->initiateSelector(Player);
+    string claimOption = findVehicleOption("Claim delivery at Eledhel");
+    ExpectTrue(claimOption != "0");
+    if (claimOption != "0")
+    {
+        command(claimOption, Player);
+    }
+    ExpectEq(2, Player->getWarehouse("Eledhel")["inventory"][product]);
+    ExpectEq(0, caravel->getCargoQuantity(product));
+    mapping dispatchStatus =
+        dispatchService->getHoldingFleetDispatchStatus(Player, requestId);
+    ExpectTrue(mappingp(dispatchStatus["dispatch"]),
+        "The delivered dispatch should remain queryable");
+    if (mappingp(dispatchStatus["dispatch"]))
+    {
+        ExpectEq("delivered", dispatchStatus["dispatch"]["status"]);
+    }
+
+    Player->setCurrentLocation("Eledhel");
+    caravel = Player->getTraderVehicleById(vehicleId);
+    ExpectTrue(warehouseService->transferWarehouseToVehicle(Player, product,
+        1, "Eledhel", caravel), "Load the produced commodity for sale");
+    object salePort = clone_object(
+        "/lib/tests/support/environment/mockLocalMarketPort.c");
+    salePort->setPortName("Eledhel");
+    salePort->configureLocalMarketItemWithBudget(product, 0.85, 8, 10, 0,
+        1000000);
+    mapping quote =
+        tradingService->quoteLocalMarketOrder(salePort, product, 1, "sell");
+    ExpectTrue(quote["valid"]);
+    int startingCash = tradingService->getTradingCash(Player);
+    mapping allocation = ([ "caravel": ([
+        "object": caravel,
+        "quantity": 1
+    ]) ]);
+    ExpectTrue(tradingService->processSell(Player, salePort, product,
+        allocation, salePort->getItemPrice(product)),
+        "Settle the produced commodity sale at Eledhel");
+    ExpectEq(0, caravel->getCargoQuantity(product));
+    ExpectEq(9, salePort->getLocalMarketStock(product));
+    ExpectEq(1, Player->getWarehouse("Eledhel")["inventory"][product],
+        "One unit remains in the warehouse after the sale");
+    ExpectTrue(tradingService->getTradingCash(Player) > startingCash);
     destruct(salePort);
 }
 

@@ -21,6 +21,23 @@ private nomask int stationHasMappedSegment(string location, string section,
 }
 
 /////////////////////////////////////////////////////////////////////////////
+private nomask int facilityHasMappedSegment(string location, string section,
+    string segment)
+{
+    int ret = 0;
+    mapping anchors = member(Locations, location) &&
+        mappingp(Locations[location]["structural component segment anchors"]) ?
+        Locations[location]["structural component segment anchors"] : ([]);
+    mixed segments = anchors[section];
+
+    if (pointerp(segments))
+    {
+        ret = member(segments, segment) >= 0;
+    }
+    return ret;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 private nomask int isAssignedStationProjectionWorker(object player,
     mapping henchmen, string location, string rosterId, string duty,
     string reference, string role)
@@ -99,6 +116,67 @@ public nomask mapping *getDomainStationProjectionsForPlayer(object player,
                     ]) });
                 }
             }
+        }
+
+        mapping facilities =
+            domainService->getDomainTroopEquipmentFacilitiesForPlayer(
+                player, location);
+        mapping localWorkers = mappingp(henchmen) &&
+            mappingp(henchmen[location]) ? henchmen[location] : ([]);
+        if (mappingp(facilities))
+        {
+            foreach (string reference, mapping facility in facilities)
+            {
+                string section = mappingp(facility) ?
+                    facility["section"] : 0;
+                string profession = mappingp(facility) ?
+                    facility["profession"] : 0;
+                if (stringp(section) && stringp(profession) &&
+                    facilityHasMappedSegment(location, section, segment))
+                {
+                    foreach (string rosterId, object worker in localWorkers)
+                    {
+                        if (isAssignedStationProjectionWorker(player,
+                            henchmen, location, rosterId,
+                            "troop equipment facility", reference,
+                            profession) &&
+                            worker->activity() == "troop equipment facility" &&
+                            !worker->isHirelingExpired())
+                        {
+                            ret += ({ ([
+                                "reference": "facility staff:" + rosterId,
+                                "name": "posted facility staff",
+                                "short": sprintf("%s is assigned to the %s "
+                                    "facility.", worker->short(), profession),
+                                "long": "This staff member is assigned to "
+                                    "an operational facility in this "
+                                    "holding section."
+                            ]) });
+                        }
+                    }
+                }
+            }
+        }
+
+        mapping storehouse =
+            domainService->getDomainStorehouse(player, location);
+        object clerk =
+            domainService->getDomainStorehouseClerkForPlayer(player,
+                location);
+        if (storehouse["active"] && objectp(clerk) &&
+            facilityHasMappedSegment(location,
+                "storage northwest castle building", segment))
+        {
+            ret += ({ ([
+                "reference": "storehouse clerk:" + clerk->rosterId(),
+                "interaction": "domain storehouse clerk",
+                "roster id": clerk->rosterId(),
+                "name": "storehouse clerk",
+                "short": sprintf("%s is serving as the storehouse clerk.",
+                    clerk->short()),
+                "long": "This staff member is assigned to the completed "
+                    "storehouse at this holding."
+            ]) });
         }
 
         mapping providers =

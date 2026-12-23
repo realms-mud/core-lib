@@ -331,6 +331,140 @@ private nomask int addUnitStationOptions(mapping ret, object user,
     return counter;
 }
 
+/////////////////////////////////////////////////////////////////////////////
+private nomask int addEquipmentFacilityStaffOptions(mapping ret, object user,
+    string location, int counter)
+{
+    object service = getService("domain");
+    mapping facilities =
+        service->getDomainTroopEquipmentFacilitiesForPlayer(user, location);
+    mapping staff = user->getHenchmen("all", location);
+    string *references = sort_array(m_indices(facilities),
+        (: $1 < $2 :));
+
+    foreach (string reference in references)
+    {
+        mapping facility = facilities[reference];
+        string assignedId = 0;
+        object assignedWorker = 0;
+
+        foreach (string rosterId, object worker in staff)
+        {
+            mapping assignment = objectp(worker) ?
+                worker->dutyAssignment() : 0;
+            if (mappingp(assignment) &&
+                assignment["duty"] == "troop equipment facility" &&
+                assignment["reference"] == reference)
+            {
+                assignedId = rosterId;
+                assignedWorker = worker;
+            }
+        }
+
+        if (objectp(assignedWorker))
+        {
+            counter = appendMenuEntry(ret, ([
+                "name": sprintf("Release %s from the %s",
+                    service->getHenchmanDisplayName(assignedWorker),
+                    facility["profession"]),
+                "type": "release-equipment-facility-staff",
+                "roster id": assignedId,
+                "facility reference": reference,
+                "description": sprintf("Release %s from the %s in %s.\n",
+                    service->getHenchmanDisplayName(assignedWorker),
+                    facility["profession"], facility["element"]),
+                "canShow": 1
+            ]), counter);
+        }
+        else
+        {
+            foreach (string rosterId, object worker in staff)
+            {
+                mapping assignment = objectp(worker) ?
+                    worker->dutyAssignment() : 0;
+                if (objectp(worker) &&
+                    worker->type() == facility["profession"] &&
+                    worker->activity() == "idle" &&
+                    !mappingp(assignment) &&
+                    worker->getSkill(facility["skill"]) >= 10 &&
+                    !worker->isHirelingExpired())
+                {
+                    counter = appendMenuEntry(ret, ([
+                        "name": sprintf("Assign %s to the %s",
+                            service->getHenchmanDisplayName(worker),
+                            facility["profession"]),
+                        "type": "assign-equipment-facility-staff",
+                        "roster id": rosterId,
+                        "facility reference": reference,
+                        "description": sprintf("Assign %s to the completed "
+                            "%s facility in %s. This reserves the worker "
+                            "for troop equipment production.\n",
+                            service->getHenchmanDisplayName(worker),
+                            facility["profession"], facility["element"]),
+                        "canShow": 1
+                    ]), counter);
+                }
+            }
+        }
+    }
+
+    foreach (string rosterId, object worker in staff)
+    {
+        mapping assignment = objectp(worker) ?
+            worker->dutyAssignment() : 0;
+        string reference = mappingp(assignment) ?
+            assignment["reference"] : 0;
+        if (mappingp(assignment) &&
+            assignment["duty"] == "troop equipment facility" &&
+            !member(facilities, reference))
+        {
+            counter = appendMenuEntry(ret, ([
+                "name": sprintf("Release %s from an unavailable facility",
+                    service->getHenchmanDisplayName(worker)),
+                "type": "release-equipment-facility-staff",
+                "roster id": rosterId,
+                "facility reference": reference,
+                "description": sprintf("Release %s from its unavailable "
+                    "troop equipment facility assignment.\n",
+                    service->getHenchmanDisplayName(worker)),
+                "canShow": 1
+            ]), counter);
+        }
+    }
+    return counter;
+}
+
+/////////////////////////////////////////////////////////////////////////////
+private nomask int addEquipmentOptions(mapping ret, mapping unit,
+    string unitId, int counter)
+{
+    object service = getService("domain");
+    mapping profile = service->getDomainUnitEquipmentProfile(
+        unit["troop type"]);
+
+    if (unit["status"] == "stationed" && mappingp(profile))
+    {
+        foreach (string material in m_indices(profile["material choices"]))
+        {
+            mapping materials = profile["material choices"][material];
+            counter = appendMenuEntry(ret, ([
+                "name": sprintf("Equip with %s", material),
+                "type": "equip-unit-material",
+                "unit id": unitId,
+                "material": material,
+                "description": sprintf("Equip every soldier in this unit "
+                    "with a %s made from %s and %s made from %s. The "
+                    "completed weaponsmith and armorer, qualified staff, "
+                    "and full storehouse recipe are required.\n",
+                    profile["weapon recipe"], materials["weapon"],
+                    profile["armor recipe"], materials["armor"]),
+                "canShow": 1
+            ]), counter);
+        }
+    }
+    return counter;
+}
+
 private nomask int addCampaignOrderOption(mapping ret, string campaignId,
     string unitId, string troopName, string order, string description,
     int counter)
@@ -562,6 +696,7 @@ private nomask int addUnitMenuEntry(mapping ret, object user,
         counter = addUnitStateOptions(ret, user, campaignService, location,
             campaign, campaignId, campaignActive, domainCampaignActive, unit,
             unitId, troopName, stationName, counter);
+        counter = addEquipmentOptions(ret, unit, unitId, counter);
         counter = addUnitStationOptions(ret, user, campaignService, location,
             unit, unitId, troopName, counter);
         counter = addUnitCommanderOptions(ret, user, location, unit, unitId,
@@ -780,6 +915,8 @@ public nomask varargs mapping getTroopsMenu(object user, string location)
             campaignService, counter);
         counter = addCampaignStatusMenu(ret, campaign, campaignId,
             campaignActive, counter);
+        counter = addEquipmentFacilityStaffOptions(ret, user, location,
+            counter);
         if (mappingp(roster))
         {
             counter = addProviderWarnings(ret, user, location, counter);

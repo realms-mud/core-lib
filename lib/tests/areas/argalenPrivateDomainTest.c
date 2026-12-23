@@ -324,6 +324,14 @@ void LoginRestoreResolvesAuthoredHoldingSegment()
             resolution["room"]->getRegion()->domainProjectionOwner());
         resolution["room"]->enterEnvironment(RestoredPlayer);
         ExpectEq(resolution["room"], environment(RestoredPlayer));
+
+        move_object(RestoredPlayer,
+            "/areas/argalen-keep/keep-interior/5x5.c");
+        ExpectTrue(RestoredPlayer->removePlayerHolding("argalen keep"));
+        mapping revokedResolution = RestoredPlayer->resolveSavedLocation();
+        ExpectTrue(revokedResolution["used fallback"]);
+        ExpectEq("/areas/argalen-keep/keep-interior/5x6.c",
+            program_name(revokedResolution["room"]));
     }
 }
 

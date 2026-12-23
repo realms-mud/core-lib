@@ -239,6 +239,12 @@ private nomask int promoteProject(object player, mapping holdings,
         holding["topology revision"] =
             to_int(holding["topology revision"]) + 1;
         ret = 1;
+
+        if (objectp(player) &&
+            function_exists("refreshDomainRegionForService", player))
+        {
+            player->refreshDomainRegionForService(location);
+        }
     }
     return ret;
 }
